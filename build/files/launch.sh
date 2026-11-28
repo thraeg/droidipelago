@@ -1,0 +1,439 @@
+#!/bin/bash
+# Starts the Archipelago client, then BizHawk with the ROM and the connector script already loaded.
+# Closing BizHawk stops everything. Called by Play.sh with the package folder as $1.
+PKG=${1:?package folder}
+APP=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+SHARED=
+for d in /root/Storage /storage/emulated/0 /sdcard "$HOME/Storage"; do
+  if [ -d "$d" ] && [ -w "$d" ]; then SHARED=$d/Droidipelago; break; fi
+done
+
+# ---- which game: a patch file (or ROM) inside the game folder, or else the newest Archipelago patch file
+# the player put in Droidipelago/patches on internal storage. The second form needs nothing built per player.
+is_patch() { grep -E '\.ap[a-z0-9]+$' | grep -Ev '\.(apsave|apworld|apk)$'; }
+# A few games are played from the unmodified ROM and have no patch file. For those the player writes a small
+# text file in Droidipelago/patches instead (a "game file") with SLOT=, SERVER= and ROM= lines. The newest
+# of all patch files and game files is the game that starts.
+is_gamefile() { case "$1" in *.txt) grep -q '^SLOT=' "$1" 2>/dev/null ;; *) return 1 ;; esac; }
+gf() { sed -n "s/^$1=//p" "$GAMEFILE" | tr -d '\r' | head -1; }
+PATCH=$(ls "$PKG"/game/* 2>/dev/null | is_patch | head -1)
+FROM_SHARED=0; GAMEFILE=
+if [ -z "$PATCH" ] && [ ! -d "$PKG/game" ] && [ -n "$SHARED" ]; then
+  while IFS= read -r f; do
+    if echo "$f" | is_patch > /dev/null; then PATCH=$f; break; fi
+    case "$f" in "$SHARED"/patches/*) is_gamefile "$f" && { GAMEFILE=$f; break; } ;; esac
+  done < <(ls -td "$SHARED"/patches/* "$SHARED"/* 2>/dev/null)
+  [ -n "$PATCH$GAMEFILE" ] && FROM_SHARED=1
+fi
+if [ -f "$PKG/name" ]; then NAME=$(cat "$PKG/name")
+elif [ "$FROM_SHARED" = 1 ]; then NAME=$(basename "${PATCH:-$GAMEFILE}" | sed 's/\.[^.]*$//' | tr -c 'A-Za-z0-9._\n-' '_')
+elif [ -d "$PKG/game" ]; then NAME=$(basename "$PKG")
+else NAME=setup
+fi
+
+# ---- settings: ap.conf in the game folder, optionally overridden from shared storage without rebuilding
+SERVER=local; PASSWORD=; SLOT=; CLIENT=; EMU=; GUI=0; FULLSCREEN=1; ROOM=
+[ "$FROM_SHARED" = 1 ] && SERVER=auto
+[ -f "$PKG/ap.conf" ] && . "$PKG/ap.conf"
+[ -n "$SHARED" ] && [ -f "$SHARED/settings.conf" ] && . "$SHARED/settings.conf"
+[ -n "$SHARED" ] && [ -f "$SHARED/$NAME.conf" ] && . "$SHARED/$NAME.conf"
+if [ -n "$GAMEFILE" ]; then
+  SLOT=$(gf SLOT); v=$(gf SERVER); [ -n "$v" ] && SERVER=$v
+  v=$(gf PASSWORD); [ -n "$v" ] && PASSWORD=$v
+  v=$(gf ROOM); [ -n "$v" ] && ROOM=$v
+fi
+
+# ---- saves and logs live outside the package so removing/updating the app keeps them
+DATA=${XDG_DATA_HOME:-$HOME/.local/share}/archipelago-android/$NAME
+LOGS=$DATA/logs
+mkdir -p "$LOGS" "$DATA/save" "$DATA/bizhawk" || { DATA=$PKG/data; LOGS=$DATA/logs; mkdir -p "$LOGS" "$DATA/save" "$DATA/bizhawk"; }
+rm -f "$LOGS"/*.log "$LOGS/.stop"
+exec > >(tee "$LOGS/launcher.log") 2>&1
+echo "== $(date) $NAME  server=$SERVER  data=$DATA  shared=${SHARED:-none}"
+echo "== $(uname -m) $(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-unknown os}") user=$(id -un 2>/dev/null)"
+
+PY=$APP/runtime/python/bin/python3
+MONO=$APP/runtime/mono/bin/mono
+BIZ=$APP/bizhawk
+AP=$APP/archipelago
+# Show a problem on screen as well as in the log (the handheld has no terminal to read).
+notify() {
+  echo "!! $*"
+  # The runtime's own full-screen message needs nothing installed; a tap, a key or 90 seconds closes it.
+  if [ -n "${AP_SELFTEST:-}" ]; then "$PY" "$APP/msgbox.py" --seconds 2 --png "$LOGS/message.png" "$*" 2>&1 | grep '^msgbox' ; return 0; fi
+  "$PY" "$APP/msgbox.py" "$*" > "$LOGS/msgbox.log" 2>&1; grep -q '^msgbox: shown' "$LOGS/msgbox.log" && return 0
+  if command -v zenity >/dev/null 2>&1; then zenity --error --width=700 --title="Droidipelago" --text="$*" 2>/dev/null
+  elif command -v xmessage >/dev/null 2>&1; then xmessage -center "$*" 2>/dev/null; fi
+  return 0
+}
+# The native SNI helper that Play.sh keeps waiting is only wanted for SNES games.
+drop_sni() { [ -n "${AP_SNI_PID:-}" ] && { pkill -P "$AP_SNI_PID" 2>/dev/null; kill "$AP_SNI_PID" 2>/dev/null; }; AP_SNI_PID=; }
+# Copy the logs where a file manager on the device can read them (plain mkdir: see sync_logs below).
+early_logs() {
+  [ -n "$SHARED" ] || return 0
+  mkdir "$SHARED" 2>/dev/null; mkdir "$SHARED/logs" 2>/dev/null; mkdir "$SHARED/logs/$NAME" 2>/dev/null
+  cp "$LOGS"/*.log "$SHARED/logs/$NAME/" 2>/dev/null; return 0
+}
+stop_early() { drop_sni; early_logs; notify "$@"; early_logs; exit 2; }
+
+# ---- community (non-core) games need their world file: from the game folder or Droidipelago/apworlds
+for w in "$PKG"/apworlds/*.apworld ${SHARED:+"$SHARED"/apworlds/*.apworld}; do
+  [ -f "$w" ] || continue
+  mkdir -p "$AP/custom_worlds"
+  cmp -s "$w" "$AP/custom_worlds/$(basename "$w")" && continue
+  "$PY" -c 'import sys, zipfile; sys.exit(0 if zipfile.is_zipfile(sys.argv[1]) else 1)' "$w" 2>/dev/null || {
+    rm -f "$AP/custom_worlds/$(basename "$w")"
+    stop_early "$(basename "$w")
+
+This .apworld file in Droidipelago/apworlds is damaged or incomplete. Get it again from whoever generated the multiworld (or the game's own download page) and replace it."; }
+  cp -f "$w" "$AP/custom_worlds/" && echo "== installed $(basename "$w")"
+done
+
+# ---- the game: either a ready-patched ROM, or an Archipelago patch file to apply to the player's own ROM
+if [ -n "$GAMEFILE" ]; then
+  # No patching: the ROM named in the game file is played as it is.
+  WANT=$(gf ROM)
+  ROM=$(ls -d "$SHARED/roms/$WANT" "$SHARED/$WANT" 2>/dev/null | head -1)
+  [ -n "$WANT" ] && [ -f "$ROM" ] || stop_early "$(basename "$GAMEFILE")
+
+This game file needs a line  ROM=<file name>  naming a file that is in the Droidipelago/roms folder.${WANT:+
+'$WANT' was not found there.}"
+  echo "== game file $(basename "$GAMEFILE"): slot=$SLOT rom=$WANT"
+elif [ -n "$PATCH" ]; then
+  mkdir -p "$DATA/rom"
+  STAMP=$(cksum < "$PATCH")
+  ROM=$(cat "$DATA/rom/.rom" 2>/dev/null)
+  if [ ! -f "$ROM" ] || [ "$(cat "$DATA/rom/.patch" 2>/dev/null)" != "$STAMP" ]; then
+    echo "== patching $(basename "$PATCH") with the player's own ROM"
+    rm -f "$DATA"/rom/* 2>/dev/null
+    ROMDIRS="$PKG/game:$PKG/roms${SHARED:+:$SHARED/roms:$SHARED}"
+    ( cd "$AP" && SKIP_REQUIREMENTS_UPDATE=1 AP_HEADLESS=1 "$PY" "$APP/patch_any.py" "$PATCH" "$ROMDIRS" "$DATA/rom" ) > "$LOGS/patch.log" 2>&1
+    ROM=$(tail -1 "$LOGS/patch.log")
+    grep -E '^(patch:|base rom:|!!)' "$LOGS/patch.log"
+    if [ ! -f "$ROM" ]; then
+      WHY=$(grep '^!!' "$LOGS/patch.log" | tail -1 | sed 's/^!! //')
+      case "$WHY" in
+        *"ROM not found"*) WHY="$WHY
+
+Put your own copy of that game in the Droidipelago/roms folder on internal storage (the file name does not matter and a zip is fine), then start this again." ;;
+        "") WHY="The patch file could not be applied. See Droidipelago/logs/$NAME/patch.log on internal storage." ;;
+      esac
+      stop_early "$(basename "$PATCH")
+
+$WHY"
+    fi
+    echo "$ROM" > "$DATA/rom/.rom"; echo "$STAMP" > "$DATA/rom/.patch"
+    sed -n 's/^patch: .*  server: \([^ ]*\)$/\1/p' "$LOGS/patch.log" | grep -v '^-$' > "$DATA/rom/.server"
+  fi
+  # Patch files downloaded from a room page know the room's address.
+  if [ -z "$SERVER" ] || [ "$SERVER" = auto ]; then SERVER=$(cat "$DATA/rom/.server" 2>/dev/null); fi
+else
+  ROM=$(ls "$PKG"/game/* 2>/dev/null | grep -Ev '\.(archipelago|apsave|txt|zip|conf)$' | head -1)
+fi
+if [ -z "$ROM" ] || [ ! -f "$ROM" ]; then
+  if [ -d "$PKG/game" ]; then stop_early "No game was found in this folder ($PKG/game)."
+  else stop_early "No Archipelago patch file was found.
+
+Download your patch file from the room page (the Download Patch File link next to your name) and put it in the Droidipelago/patches folder on internal storage, then start this again."
+  fi
+fi
+[ -n "$SERVER" ] && [ "$SERVER" != auto ] || stop_early "No room address is set for this game. ${GAMEFILE:+Add a line  SERVER=host:port  to $(basename "$GAMEFILE"). Or: }Create the text file Droidipelago/settings.conf on internal storage containing SERVER=host:port (the address shown on the room page)."
+case "$(echo "$ROM" | tr 'A-Z' 'a-z')" in
+  *.pce|*.32x|*.gdi|*.cso)
+    stop_early "$(basename "$ROM"): this system is not supported yet. Working today: Game Boy, Game Boy Color, Game Boy Advance, NES, SNES, Master System, Game Gear and PlayStation; Genesis, DS and N64 are experimental." ;;
+esac
+# Systems BizHawk cannot run on Android (its cores for them need the "waterbox" sandbox) are played in
+# RetroArch, with a bridge program standing in for BizHawk towards the Archipelago client (bridge/).
+BRIDGE_CORE=
+case "$(echo "$ROM" | tr 'A-Z' 'a-z')" in
+  *.cue|*.chd|*.iso|*.pbp|*.m3u) BRIDGE_CORE=pcsx_rearmed ;;
+  *.md|*.gen|*.smd) BRIDGE_CORE=genesis_plus_gx ;;
+  *.nds) BRIDGE_CORE=melondsds ;;
+  *.z64|*.n64|*.v64) BRIDGE_CORE=mupen64plus_next ;;
+esac
+# Which Archipelago client the game uses: SNES games go through SNI, everything else here is BizHawk Client.
+if [ -z "$CLIENT" ]; then
+  case "$(echo "$ROM" | tr 'A-Z' 'a-z')" in *.sfc|*.smc) CLIENT=sni ;; *) CLIENT=bizhawk ;; esac
+fi
+# Which emulator: SNES games use RetroArch (BizHawk's SNES cores cannot run on Android); the rest use BizHawk.
+if [ -z "$EMU" ]; then
+  EMU=bizhawk; [ "$CLIENT" = sni ] && [ -x "$APP/retroarch/usr/bin/retroarch" ] && EMU=retroarch
+  [ "$CLIENT" = bizhawk ] && [ -n "$BRIDGE_CORE" ] && EMU=retroarch
+fi
+BRIDGE=0; [ "$CLIENT" = bizhawk ] && [ "$EMU" = retroarch ] && BRIDGE=1
+echo "== rom=$(basename "$ROM") client=$CLIENT emulator=$EMU${BRIDGE_CORE:+ core=$BRIDGE_CORE bridge=$BRIDGE}"
+
+# x86-64 libraries shipped in the payload come first; the system's C library and GPU drivers are used as-is.
+export LD_LIBRARY_PATH="$BIZ/dll:$BIZ:$APP/runtime/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export MONO_CFG_DIR="$APP/runtime/mono/etc"
+export MONO_GAC_PREFIX="$APP/runtime/mono"
+export MONO_CRASH_NOFILE=1 MONO_WINFORMS_XIM_STYLE=disabled
+export SKIP_REQUIREMENTS_UPDATE=1 PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 KIVY_NO_ARGS=1
+
+# The session is usually killed outright when the player quits, so logs are mirrored to shared storage
+# while running (a file manager on the device can read them there) rather than copied at exit.
+# (On DroidDeck, "mkdir -p" from an x86 program silently does nothing on Android's shared storage, so each
+# level is created with a plain mkdir.)
+sync_logs() {
+  [ -n "$SHARED" ] || return 0
+  mkdir "$SHARED" 2>/dev/null; mkdir "$SHARED/logs" 2>/dev/null; mkdir "$SHARED/logs/$NAME" 2>/dev/null
+  [ -n "${AP_SNI_LOG:-}" ] && cp "$AP_SNI_LOG" "$LOGS/sni.log" 2>/dev/null
+  [ -d "$SHARED/logs/$NAME" ] && cp "$LOGS"/*.log "$LOGS"/*.png "$SHARED/logs/$NAME/" 2>/dev/null
+  return 0
+}
+
+PIDS=()
+# Background loops wait in one-second steps and stop as soon as the ".stop" file appears. DroidDeck keeps
+# the session (a black screen) until every process started from the game folder has gone, so a loop asleep
+# for ten seconds would hold the exit for that long.
+nap() { local n=$1; while [ "$n" -gt 0 ] && [ ! -f "$LOGS/.stop" ]; do sleep 1; n=$((n - 1)); done; }
+cleanup() {
+  touch "$LOGS/.stop"
+  for p in "${PIDS[@]}"; do pkill -P "$p" 2>/dev/null; kill "$p" 2>/dev/null; done
+  # The client runs under a restart loop; stop the loop first, then the client itself, so nothing is left
+  # behind to hold the session open or to grab the next game's connector.
+  kill "$(cat "$LOGS/client.pid" 2>/dev/null)" 2>/dev/null; rm -f "$LOGS/client.pid"
+  rm -f "$LOGS/client.in" "$LOGS/server.in"
+  sync_logs
+}
+trap cleanup EXIT
+( while [ ! -f "$LOGS/.stop" ]; do nap 10; sync_logs; done ) &
+PIDS+=($!)
+
+# ---- solo/offline mode: host the bundled multiworld inside the container
+# The room page is only looked for when the room is somewhere else (WAKE_ROOM=0 in settings.conf: never).
+ROOM_WAKE=${WAKE_ROOM:-1}
+if [ "$SERVER" = local ]; then
+  ROOM_WAKE=0
+  MW=$(ls "$PKG"/game/*.archipelago 2>/dev/null | head -1)
+  [ -n "$MW" ] || { echo "!! SERVER=local but no .archipelago file in game/"; exit 2; }
+  # The server keeps its save next to the multiworld file, so run it from a copy in the data folder.
+  cp -n "$MW" "$DATA/save/" 2>/dev/null; MW=$DATA/save/$(basename "$MW")
+  # Server console commands can be written to this pipe:  echo '/send Test Double' > .../logs/server.in
+  rm -f "$LOGS/server.in"; mkfifo "$LOGS/server.in"; exec 4<>"$LOGS/server.in"
+  ( cd "$AP" && exec "$PY" MultiServer.py --host localhost --port 38281 "$MW" ) <&4 > "$LOGS/server.log" 2>&1 &
+  PIDS+=($!)
+  SERVER=localhost:38281
+  sleep 3
+fi
+
+# ---- SNES games: SNI sits between the Archipelago client and BizHawk
+CLIENT_PY=BizHawkClient.py
+if [ "$CLIENT" = sni ]; then
+  CLIENT_PY=SNIClient.py
+fi
+[ "$CLIENT" = sni ] || drop_sni
+if [ "$CLIENT" = sni ] && [ -n "${AP_SNI_PID:-}" ]; then
+  # Play.sh already started the native (ARM) SNI; just make sure it is stopped with everything else.
+  PIDS+=("$AP_SNI_PID")
+  echo "== using native SNI (pid $AP_SNI_PID)"
+elif [ "$CLIENT" = sni ]; then
+  ( cd "$APP/sni" && unset DBUS_SESSION_BUS_ADDRESS && SNI_USB2SNES_LISTEN_ADDRS=127.0.0.1:23074 SNI_GRPC_LISTEN_HOST=127.0.0.1       exec ./sni ) > "$LOGS/sni.log" 2>&1 &
+  PIDS+=($!)
+fi
+
+# ---- Archipelago client (restarted if it dies while the emulator is still open)
+# It reads commands from this pipe, which must never hit EOF:  echo '!hint Roc Wing' > .../logs/client.in
+rm -f "$LOGS/client.in"; mkfifo "$LOGS/client.in"; exec 3<>"$LOGS/client.in"
+CLIENT_ARGS=(--connect "$SERVER")
+[ -n "$PASSWORD" ] && CLIENT_ARGS+=(--password "$PASSWORD")
+# Games whose ROM is not patched cannot tell the client who they are, so the slot name is passed in
+# (read by the bundled client through AP_SLOT, see patch_ap.py).
+[ -n "$SLOT" ] && export AP_SLOT="$SLOT"
+[ "$GUI" = 1 ] || CLIENT_ARGS+=(--nogui)
+# No window may appear over the game: file choosers in the bundled client are disabled (see patch_ap.py).
+[ "$GUI" = 1 ] || export AP_HEADLESS=1
+(
+  cd "$AP" || exit
+  CPID=
+  trap 'kill "$CPID" 2>/dev/null; exit 0' TERM INT
+  while [ ! -f "$LOGS/.stop" ]; do
+    "$PY" "$CLIENT_PY" "${CLIENT_ARGS[@]}" <&3 >> "$LOGS/client.log" 2>&1 &
+    CPID=$!
+    echo "$CPID" > "$LOGS/client.pid"
+    wait "$CPID"
+    [ -f "$LOGS/.stop" ] || { echo "== client exited, restarting" >> "$LOGS/client.log"; sleep 2; }
+  done
+) &
+PIDS+=($!)
+
+# ---- keep the room connection up without the player doing anything
+# Two things break it. archipelago.gg pauses a room after two hours without activity: the connection is then
+# refused, and the client gives up and waits for a command. And DroidDeck stops every program of the session
+# while the screen is off or the player has switched away: the room drops the silent client after about 40
+# seconds, and when the handheld wakes the client may not notice that its connection is dead.
+# This loop handles both: it opens the room's web page (which wakes a paused room, see wake_room.py) and
+# tells the client to connect again.
+wake_room() {
+  [ "$ROOM_WAKE" = 1 ] || return 0
+  local out addr
+  # (Only the helper's own two lines are read: under x86 translation other notes get mixed into the output.)
+  out=$("$PY" "$APP/wake_room.py" "$SERVER" "$(basename "${PATCH:-none}")" "${ROOM:-}" 2>/dev/null)
+  echo "== $(echo "$out" | grep '^room page: ' | head -1)" | tee -a "$LOGS/client.log"
+  addr=$(echo "$out" | grep -E '^[A-Za-z0-9.-]+:[0-9]+$' | tail -1)
+  case "$out" in *"not known"*) ROOM_WAKE=0 ;; esac          # nothing to ask again later
+  case "$addr" in
+    "$SERVER"|"") ;;
+    *:*) echo "== the room's address is now $addr (was $SERVER)" | tee -a "$LOGS/client.log"; SERVER=$addr ;;
+  esac
+  return 0
+}
+reconnect() {
+  echo "== asking the client to connect to $SERVER ($1)" | tee -a "$LOGS/client.log"
+  echo "/connect $SERVER" > "$LOGS/client.in"
+}
+(
+  wake_room                                    # a head start for a paused room; harmless for a running one
+  SLEPT_AT=0; LAST=$(date +%s)
+  while [ ! -f "$LOGS/.stop" ]; do
+    nap 10
+    [ -f "$LOGS/.stop" ] && break
+    NOW=$(date +%s); GAP=$((NOW - LAST - 10)); LAST=$NOW
+    if [ "$GAP" -ge 60 ]; then
+      # Far more time went by than this loop waited: everything was stopped for that long.
+      echo "== the handheld was asleep for about $((GAP / 60)) min $((GAP % 60)) s; checking the room connection" | tee -a "$LOGS/client.log"
+      SLEPT_AT=$(wc -l < "$LOGS/client.log")
+      continue                                 # one more round, so the client can notice and reconnect itself
+    fi
+    OK=$(grep -n '^Connected$\|has joined' "$LOGS/client.log" 2>/dev/null | tail -1 | cut -d: -f1)
+    BAD=$(grep -n 'Connection refused by the server\|no active multiworld server connection' "$LOGS/client.log" 2>/dev/null | tail -1 | cut -d: -f1)
+    if [ -n "$BAD" ] && [ "$BAD" -gt "${OK:-0}" ]; then
+      wake_room; nap 5
+      reconnect "the room refused the connection"
+      nap 15
+    elif [ "$SLEPT_AT" -gt 0 ] && [ "${OK:-0}" -le "$SLEPT_AT" ]; then
+      reconnect "no sign of a new connection since waking"
+    fi
+    SLEPT_AT=0
+  done
+) &
+PIDS+=($!)
+
+if [ "$EMU" = retroarch ]; then . "$APP/launch-retroarch.sh"; fi
+
+# ---- BizHawk settings: created once, then BizHawk keeps them (controller remaps etc. persist)
+CFG=$DATA/bizhawk/config.ini
+if [ ! -f "$CFG" ]; then
+  FS=false; [ "$FULLSCREEN" = 1 ] && FS=true
+  cat > "$CFG" <<EOF
+{
+  "LastWrittenFrom": "$(cat "$BIZ/.version" 2>/dev/null)",
+  "SkipSuperuserPrivsCheck": true,
+  "StartFullscreen": $FS,
+  "SuppressAskSave": true,
+  "AutosaveSaveRAM": true,
+  "FlushSaveRamFrames": 300,
+  "BackupSaveram": true,
+  "UpdateAutoCheckEnabled": false,
+  "RunInBackground": true,
+  "AcceptBackgroundInput": true,
+  "AcceptBackgroundInputControllerOnly": true,
+  "PreferredCores": { "SNES": "BSNESv115+" }
+}
+EOF
+fi
+# Settings the launcher needs on every start, also in a config BizHawk has since rewritten.
+# The right stick click (R3) opens the launcher's own in-game menu (apmenu.lua). BizHawk's menu bar is not
+# bound to the controller: on the handheld its menus only open once per launch and need a pointer. To get
+# it anyway, set BIZ_MENU_KEYS in the game's .conf file (for example BIZ_MENU_KEYS="X1 RightTrigger").
+BIZ_MENU_KEYS=${BIZ_MENU_KEYS:-} "$PY" - "$CFG" <<'PYEOF'
+import json, os, sys
+path = sys.argv[1]
+cfg = json.load(open(path, encoding="utf-8-sig"))
+keys = cfg.setdefault("HotkeyBindings", {})
+if isinstance(keys, dict):
+    keys["Toggle Menu"] = os.environ["BIZ_MENU_KEYS"]
+    # While BizHawk is paused its menus do not open on the handheld, so pausing must not depend on the
+    # menu: the left stick click (L3) pauses and unpauses.
+    keys["Pause"] = os.environ.get("BIZ_PAUSE_KEYS", "Pause, X1 LeftThumb")
+# A double tap on the game picture would otherwise switch BizHawk between full-screen and windowed.
+cfg["DispChromeAllowDoubleClickFullscreen"] = False
+cfg["SkipSuperuserPrivsCheck"] = True
+json.dump(cfg, open(path, "w", encoding="utf-8"), indent=2)
+PYEOF
+
+# BizHawk writes battery saves and savestates under its own folder; point those at the data folder.
+for sys in GBA Gameboy NES SNES N64 PSX NDS Genesis SMS; do
+  mkdir -p "$DATA/bizhawk/$sys"
+  # The runtime is shared between games, so the links are re-pointed at this game's data on every start.
+  if [ ! -L "$BIZ/$sys" ] && [ -d "$BIZ/$sys" ]; then
+    cp -an "$BIZ/$sys/." "$DATA/bizhawk/$sys/" 2>/dev/null; rm -rf "$BIZ/$sys"
+  fi
+  ln -sfn "$DATA/bizhawk/$sys" "$BIZ/$sys"
+done
+
+# BizHawk loads a "session" of scripts: the Archipelago connector, and the controller-driven in-game menu.
+CONNECTOR=$AP/data/lua/connector_bizhawk_generic.lua
+[ "$CLIENT" = sni ] && CONNECTOR=$APP/sni/lua/Connector.lua
+LUA=$DATA/bizhawk/archipelago.luases
+{
+  echo "1 $CONNECTOR"
+  [ "${AP_MENU:-1}" = 1 ] && echo "1 $APP/apmenu.lua"
+} > "$LUA"
+export AP_LOGS="$LOGS"
+if [ -n "${AP_SELFTEST:-}" ]; then
+  # Self-test: run N frames, save a screenshot to the logs folder, then quit.
+  cat > "$DATA/bizhawk/selftest.lua" <<EOF
+local n = 0
+while true do
+  n = n + 1
+  if n == $AP_SELFTEST then client.screenshot("$LOGS/selftest.png") end
+  if n == $AP_SELFTEST + 60 then client.exit() end
+  emu.frameadvance()
+end
+EOF
+  echo "1 $DATA/bizhawk/selftest.lua" >> "$LUA"
+fi
+
+# ---- keep BizHawk's Lua Console (which must stay open) from covering the game in game mode
+if [ "${HIDE_LUA_CONSOLE:-1}" = 1 ]; then
+  "$PY" "$APP/hidewin.py" 0 "Lua Console" >> "$LOGS/hidewin.log" 2>&1 &
+  PIDS+=($!)
+fi
+
+# ---- BizHawk, restarted automatically if it stalls or fails before the connector script loads
+# Two start-up failures happen now and then on the handheld: BizHawk hangs before opening its window, or it
+# starts while the display is not accepting programs yet ("x11 not available") and shows an error box instead
+# of the game. Both are cured by starting it again, so that is done here without the player doing anything.
+x_ready() {
+  "$PY" - <<'PYEOF' 2>/dev/null
+import ctypes, ctypes.util, sys
+x = ctypes.CDLL(ctypes.util.find_library("X11") or "libX11.so.6")
+x.XOpenDisplay.restype = ctypes.c_void_p
+x.XOpenDisplay.argtypes = [ctypes.c_char_p]
+sys.exit(0 if x.XOpenDisplay(None) else 1)
+PYEOF
+}
+cd "$BIZ" || exit 1
+ATTEMPT=0; MAX_ATTEMPTS=${START_ATTEMPTS:-5}
+while :; do
+  ATTEMPT=$((ATTEMPT + 1))
+  # Wait (15 seconds at most) until the display takes connections; right after a restart it may not.
+  n=0; until x_ready || [ "$n" -ge 15 ]; do sleep 1; n=$((n + 1)); done
+  [ "$n" -gt 0 ] && echo "== waited ${n}s for the display"
+  # DroidDeck's game mode normally shows only the game's graphics surface, which hides BizHawk's menu bar.
+  # With its direct-present layer off, the whole window is shown, so the menu is visible when toggled.
+  ENABLE_GAMESCOPE_WSI=${BIZ_GAMESCOPE_WSI:-0} "$MONO" EmuHawk.exe --config="$CFG" --lua="$LUA" "$ROM" > "$LOGS/emuhawk.log" 2>&1 &
+  EMU=$!
+  WAITED=0; STALLED=
+  while kill -0 "$EMU" 2>/dev/null; do
+    sleep 5; WAITED=$((WAITED + 5))
+    grep -q "loaded script" "$LOGS/emuhawk.log" 2>/dev/null && break
+    [ "$ATTEMPT" -lt "$MAX_ATTEMPTS" ] || continue
+    if grep -q "x11 not available\|Could not init SDL video" "$LOGS/emuhawk.log" 2>/dev/null; then STALLED="could not reach the display"; break; fi
+    if [ "$WAITED" -ge "${START_TIMEOUT:-45}" ]; then STALLED="did not finish starting in ${START_TIMEOUT:-45}s"; break; fi
+  done
+  if [ -n "$STALLED" ]; then
+    echo "== BizHawk $STALLED (attempt $ATTEMPT); restarting it"
+    # Ask Mono for a dump of what every thread is doing, for whoever looks into the cause later.
+    kill -QUIT "$EMU" 2>/dev/null; sleep 2
+    cp "$LOGS/emuhawk.log" "$LOGS/emuhawk-stalled-$ATTEMPT.log" 2>/dev/null
+    kill "$EMU" 2>/dev/null; sleep 2; kill -9 "$EMU" 2>/dev/null; wait "$EMU" 2>/dev/null
+    sleep 2
+    continue
+  fi
+  echo "== BizHawk up after ${WAITED}s (attempt $ATTEMPT)"
+  wait "$EMU"
+  echo "== BizHawk exited ($?)"
+  break
+done

@@ -1,0 +1,42 @@
+#!/bin/bash
+# Unpacks Python, Archipelago and BizHawk into ~/apbuild/stage and installs Archipelago's Python deps.
+set -euo pipefail
+B=~/apbuild; S=$B/stage
+mkdir -p "$S" && cd "$S"
+
+if [ ! -x python/bin/python3 ]; then
+  tar xf "$B/dl/python.tar.gz"            # creates ./python
+fi
+if [ ! -f archipelago/Launcher.py ]; then
+  mkdir -p archipelago && tar xf "$B/dl/archipelago-src.tar.gz" --strip-components=1 -C archipelago
+fi
+if ! ls bizhawk/*/EmuHawk.exe >/dev/null 2>&1; then
+  mkdir -p bizhawk && tar xf "$B/dl/bizhawk.tar.gz" -C bizhawk
+fi
+
+rm -rf sni && mkdir -p sni && tar xf "$B/dl/sni.tar.xz" --strip-components=1 -C sni
+tar xf "$B/dl/sni-arm64.tar.xz" --strip-components=1 -C sni --wildcards '*/sni' --transform 's|/sni$|/sni-arm64|'
+rm -rf bb-arm && mkdir bb-arm && ( cd bb-arm && ar x "$B/dl/busybox-arm64.deb" && tar xf data.tar.* ./bin/busybox 2>/dev/null || tar xf data.tar.* ./usr/bin/busybox ) && cp bb-arm/bin/busybox busybox-arm64 2>/dev/null || cp bb-arm/usr/bin/busybox busybox-arm64; rm -rf bb-arm
+
+# RetroArch: unpack the AppImage (needs 7z: sudo apt install p7zip-full) and keep the program, its
+# libraries, controller profiles and the SNES core.
+if [ ! -x retroarch/usr/bin/retroarch ]; then
+  rm -rf retroarch ra-tmp && mkdir -p ra-tmp retroarch/cores
+  ( cd ra-tmp && 7z x -y "$B/dl/retroarch-x64.7z" >/dev/null && cd RetroArch-Linux-x86_64 && chmod +x *.AppImage && ./RetroArch-Linux-x86_64.AppImage --appimage-extract >/dev/null )
+  cp -a ra-tmp/RetroArch-Linux-x86_64/squashfs-root/usr retroarch/usr
+  cp -a ra-tmp/RetroArch-Linux-x86_64/RetroArch-Linux-x86_64.AppImage.home/.config/retroarch/autoconfig retroarch/autoconfig
+  ( cd retroarch/cores && "$S/python/bin/python3" -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall('.')" "$B/dl/bsnes_mercury_performance.zip" )
+  rm -rf ra-tmp
+fi
+for z in "$B"/dl/core-*.zip; do
+  c=$(basename "$z" .zip); c=${c#core-}
+  [ -f "retroarch/cores/${c}_libretro.so" ] || ( cd retroarch/cores && "$S/python/bin/python3" -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall('.')" "$z" )
+done
+
+PY="$S/python/bin/python3"
+"$PY" -m pip install --no-warn-script-location -q -r archipelago/requirements.txt
+# pkg_resources (dropped from newer setuptools) is still imported by some worlds, Pokemon Emerald among them.
+"$PY" -m pip install --no-warn-script-location -q "setuptools<81"
+"$PY" -m pip list 2>/dev/null | grep -iE "kivy|websockets|bsdiff|orjson|yaml" || true
+ls bizhawk | head -30
+du -sh python archipelago bizhawk

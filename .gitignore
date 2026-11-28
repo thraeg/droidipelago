@@ -1,0 +1,10 @@
+# Built downloads, test captures and unpacked copies (the download itself goes out as a release asset)
+dist/
+# Android platform-tools (adb) copied in for convenience; get them from Google
+tools/platform-tools/
+# A generated multiworld from a real room: other players' data, not ours to publish
+room/
+__pycache__/
+*.pyc
+# This machine's paths, device address and test room (see tools/local.env.example)
+tools/local.env

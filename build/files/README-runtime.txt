@@ -1,0 +1,180 @@
+Droidipelago: Archipelago on an Android handheld, through DroidDeck
+===================================================================
+
+Droidipelago is an unofficial fan project.
+It is not affiliated with, or endorsed by, the Archipelago project or DroidDeck.
+
+It is free and must stay free: it passes on other projects' emulators and tools, each under its own
+licence, and some of them may not be sold. LICENSES.txt next to this file lists every part, its
+licence and where its source code is. If you pass this folder on, pass on all of it.
+
+
+WHAT THIS IS
+------------
+
+  Archipelago (archipelago.gg) is a multiworld randomizer: the items of several players' games are
+  shuffled across all of them, so finding an item in your game may send it to someone else. For
+  retro games that needs two programs running together: an emulator playing your game, and an
+  Archipelago client that watches the emulator's memory and talks to your group's room.
+
+  Those programs exist for PCs, not for Android. DroidDeck can run PC (Linux) programs on a
+  handheld, so Droidipelago packs the PC emulators and the Archipelago client into one folder with a
+  launcher that does the fiddly part for you: it reads your patch file, finds the matching ROM,
+  builds the randomized game, starts the right emulator and client, connects them to each other and
+  to your room, and keeps that connection up.
+
+  It does not set up the multiworld itself. Choosing your game's options (your "YAML"), generating
+  the multiworld and hosting the room are done on the Archipelago website as usual:
+      https://archipelago.gg                 start here: setup guides, options pages, hosting
+      https://archipelago.gg/games           each game's page, options and setup guide
+  Follow your game's setup guide there up to the point where it says to open the patch file on a PC.
+  From that point on, this folder takes over.
+
+  Works today:    Game Boy, Game Boy Color, Game Boy Advance, NES, SNES, Master System, Game Gear,
+                  PlayStation.
+  Experimental:   Genesis / Mega Drive, Nintendo DS, Nintendo 64 (wired up, not yet tried with a real
+                  multiworld on a handheld; N64 and DS may be slow).
+  Not yet:        other systems.
+
+
+WHERE YOUR FILES GO
+-------------------
+
+    Droidipelago/patches/     <- 1. THE PATCH FILE from your room page. This decides everything.
+    Droidipelago/roms/        <- 2. YOUR OWN GAME ROM, the one that patch file is for
+    Droidipelago/apworlds/    <- 3. only for community games: that game's .apworld file
+
+  1. The patch file: the source of truth
+    The newest patch file in Droidipelago/patches is the game that starts. Nothing else chooses the
+    game: the patch file says which game it is, which player you are and which room to join, and
+    therefore which ROM (and, for a community game, which .apworld) has to be present. To play a
+    different game or a new multiworld, put its patch file in the folder; older ones can stay.
+
+    To get it: on your room page on archipelago.gg, find the row with your name and tap "Download
+    Patch File". You get a small file named like  P3_YourName_xxxxxxxx.aptmc  (the ending differs per
+    game: .apsm, .apemerald ...). Keep the name it came with: it tells Droidipelago which room page
+    belongs to it. A file your group's host sent you (named like  AP_12345_P3_YourName.aptmc ) works
+    too, but then a paused room cannot be woken automatically unless you add the room page's address
+    (see ROOM= under "If something goes wrong").
+
+  2. The ROM the patch file asks for
+    The original, unmodified game from your own library. The file name does not matter and a .zip is
+    fine. It must be the exact version the game's setup guide on archipelago.gg asks for (for example
+    The Minish Cap needs the European version). You can keep ROMs for many games in the folder; the one
+    matching the patch file is found by itself, and if none matches, a message on screen names the game
+    and version that is missing.
+
+  3. Community games only: the .apworld file
+    Games on archipelago.gg's supported list need nothing here. A community (unofficial) game needs
+    its .apworld file, which whoever generated the multiworld has. If the patch file is for a game
+    Droidipelago does not know, a message on screen tells you to add it.
+
+  Games that have no patch file
+    A few games (some PlayStation ones, for example) are played from the unmodified ROM and their room
+    page offers no patch file. For those, create a small text file in Droidipelago/patches instead,
+    with any name ending in .txt, containing these lines:
+        SLOT=YourName
+        SERVER=archipelago.gg:12345
+        ROM=the exact file name of the game in Droidipelago/roms
+        ROOM=https://archipelago.gg/room/xxxxxxxx
+    SLOT is your player name in the room, SERVER the address shown on the room page, ROOM the room
+    page itself (optional; it lets a paused room be woken). This file then plays the part of the patch
+    file: the newest of all patch files and such text files is what starts.
+
+
+ONE-TIME SETUP (about 20 minutes, mostly waiting)
+-------------------------------------------------
+
+  1. Install DroidDeck on the handheld, open it, and let it finish its own setup.
+  2. In DroidDeck press Play once and sign in to Steam, then exit back to DroidDeck. You never need
+     Steam again; DroidDeck downloads the part that runs PC programs through it.
+  3. Android 14 or newer only: in Android's Settings > System > Developer options, turn on
+     "Disable child process restrictions".
+  4. Copy this whole "Droidipelago" folder to the top of the handheld's internal storage (next to
+     Download, DCIM, Music ...). Check that this exists:
+         Internal storage/Droidipelago/runtime/payload.tar.gz
+  5. Put your patch file in Droidipelago/patches and the ROM it is for in Droidipelago/roms (see
+     above; plus the .apworld file in Droidipelago/apworlds if it is a community game).
+  6. Add the launcher to DroidDeck:
+       a. In DroidDeck go to the "Desktop" tab.
+       b. Press the "+" button (bottom of the screen, to the right of "Install & open desktop").
+          A window called "Add an app" opens, with "Script" already selected at the top.
+       c. Press "Choose file" and pick:   Internal storage/Droidipelago/Play.sh
+       d. Under "Name" type  Droidipelago  (or anything you like), then press "Add".
+     A tile called "Droidipelago" now appears first under "Emulators & apps" on the Desktop tab.
+
+  That is the last time you need the Add screen. For a new game or a new multiworld, just put the new
+  patch file in Droidipelago/patches (and the ROM in Droidipelago/roms if it is a different game).
+
+
+PLAYING
+-------
+
+  On DroidDeck's Desktop tab, select the "Droidipelago" tile and press "Open". The very first start
+  unpacks the emulators and takes a minute or two on a black screen; after that a game starts in
+  about 30 to 45 seconds. The game opens full screen, already connected to your room. Your save is
+  kept between sessions.
+
+  If something is missing or damaged (no patch file, a patch file or .apworld that did not download
+  completely, no matching ROM, the wrong version of the ROM, no .apworld), the game does not start
+  and a full-screen message says what is wrong and what to add. It stays for 90 seconds or until you
+  tap the screen; after it, DroidDeck shows its own "The session ended" screen, which is expected.
+  The same text is kept in Droidipelago/logs/<game>/launcher.log.
+
+  The same two buttons work in every game:
+      click the right stick (R3)   open or close the menu
+      click the left stick (L3)    pause / unpause
+
+  The menu (SNES, PlayStation, Genesis, DS and N64 games show RetroArch's own menu instead, which has
+  the same things):
+      Resume game, Pause emulation, Save state, Load state, Reboot core, Quit game, connection status.
+      Move with the D-pad, choose with A, go back with B. On Save state and Load state, press left or
+      right to pick one of nine slots.
+
+  The room connection looks after itself:
+    - archipelago.gg pauses a room nobody has used for two hours. Droidipelago opens the room's web
+      page for you, which wakes it, and connects once it is up (give it up to a minute). This needs a
+      patch file downloaded from the room page, or the ROOM= setting below.
+    - When the handheld's screen turns off, or you leave the game for another app, DroidDeck freezes the
+      game and the room drops the connection. When you come back it reconnects within about half a
+      minute, and anything sent to you in the meantime arrives then.
+  The menu's status line shows whether you are connected.
+
+  Two-screen handhelds: set DroidDeck's second screen to Terminal and type  ap  to get the Archipelago
+  text client (hints, chat, item log) on the bottom screen.
+
+
+OPTIONAL: YOUR OWN RETROARCH SETTINGS (GAMES THAT RUN IN RETROARCH)
+-------------------------------------------------------------------
+
+  If you already use RetroArch on Android, you can carry some of its look-and-feel over by copying its
+  retroarch.cfg into  Droidipelago/retroarch/ . Nothing happens unless you put a file there. (In
+  Android RetroArch, Settings > Directory shows where it keeps its config; often that is
+  Internal storage/RetroArch/ .)
+
+  Taken over: picture settings (smoothing, integer scaling, aspect ratio), volume, rewind, fast-forward
+  and run-ahead settings, save state options, menu appearance and notifications.
+  Not taken over: button mappings, shaders and overlays, folders, drivers and accounts. Android and
+  this Linux RetroArch number controller buttons differently and keep files in different places, so
+  those would break the game rather than help. Remap buttons once in the RetroArch menu instead
+  (Quick Menu > Controls); that is remembered.
+
+
+IF SOMETHING GOES WRONG
+-----------------------
+
+  Logs appear in  Droidipelago/logs/<game name>/  while a game runs. launcher.log is the one to read
+  first, or to send to whoever is helping you.
+
+  To use a room address other than the one inside the patch file, create a text file
+  Droidipelago/settings.conf  containing:   SERVER=archipelago.gg:12345
+  (and PASSWORD=... if the room has one).
+
+  If your patch file did not come from the room page (or you renamed it), add the room page's address
+  to the same file, so a paused room can be woken:   ROOM=https://archipelago.gg/room/xxxxxxxx
+
+  To keep the game running with the screen off (so it never disconnects, at the cost of battery), set
+  "Background behavior" to "Never" in DroidDeck's session settings.
+
+  To update, replace Droidipelago/Play.sh and the Droidipelago/runtime folder with the ones from a
+  newer download. Your roms, patches and saves are not touched.

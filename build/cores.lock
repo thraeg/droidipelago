@@ -1,0 +1,12 @@
+# RetroArch cores shipped in the download. The libretro buildbot only offers "latest nightly", so these are
+# pinned by checksum: 01-download.sh refuses a download whose sha256 differs from this file.
+# To move to a newer build: delete the zip from ~/apbuild/dl, run 01-download.sh with UPDATE_CORES=1, test the
+# game(s), then replace the line here with the one it prints. Keep the pinned zips: the buildbot does not.
+# Version and commit are what the core reports about itself (tools/core-versions.py).
+#
+# zip in ~/apbuild/dl             | sha256 of the zip                                                | version (commit)          | licence            | source
+bsnes_mercury_performance.zip | 4f3a319d4c99e6c2a69d0858025db9c9c2d67bf5a0c173b7b96dfb9fee06ba0e | v094 (Performance) 79d7f9d | GPL-3.0            | https://github.com/libretro/bsnes-mercury
+core-pcsx_rearmed.zip         | 3d723e3021e12f42c1779571e599e857815b8c8a4ef222e9bf064d08e200a10a | r26 69dbeba                | GPL-2.0-or-later   | https://github.com/libretro/pcsx_rearmed
+core-genesis_plus_gx.zip      | 1cd64231ad67bb9b846753ce1e8bf38da3b141e9c721a66483850c50e52668d6 | v1.7.4 51348f6             | non-commercial     | https://github.com/libretro/Genesis-Plus-GX
+core-melondsds.zip            | 617a7d373cc0527dda75142cb1341deb1098d1579bbe2f5abcfcb5b9ee427233 | 1.4.0 (nightly, 27 Nov 2026; reports no commit) | GPL-3.0 | https://github.com/JesseTG/melonds-ds
+core-mupen64plus_next.zip     | c0e3cf74f1339f85fa792942ebea4fafef6ceb474e3f92d8d4928dc56c14054f | 3.0-Vulkan 8623e49         | GPL-2.0-or-later   | https://github.com/libretro/mupen64plus-libretro-nx

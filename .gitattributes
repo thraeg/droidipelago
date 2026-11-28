@@ -1,0 +1,3 @@
+# Store every file byte for byte: the shell scripts must keep LF line endings to run in WSL and on the
+# handheld, and the player guide keeps CRLF so it reads properly in Windows Notepad.
+* -text
