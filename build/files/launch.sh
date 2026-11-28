@@ -53,6 +53,10 @@ echo "== $(date) $NAME  server=$SERVER  data=$DATA  shared=${SHARED:-none}"
 echo "== $(uname -m) $(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-unknown os}") user=$(id -un 2>/dev/null)"
 
 PY=$APP/runtime/python/bin/python3
+# Run Archipelago optimized, as its official release build does (setup.py "optimize": 1). Without it
+# Utils.deprecate() raises instead of warning, and community .apworlds that still call a deprecated API
+# (ActRaiser's Rom.py calls Utils.get_options(), for one) fail to patch.
+export PYTHONOPTIMIZE=1
 MONO=$APP/runtime/mono/bin/mono
 BIZ=$APP/bizhawk
 AP=$APP/archipelago

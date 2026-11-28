@@ -12,6 +12,10 @@
 # launcher under x86 translation.
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 cd "$HERE" || exit 1
+# Archipelago runs optimized, like its official release (also set in launch.sh; here too so that a newer
+# Play.sh fixes an older unpacked runtime): otherwise Utils.deprecate() raises and some community
+# .apworlds fail to patch.
+export PYTHONOPTIMIZE=1
 RT=${XDG_DATA_HOME:-$HOME/.local/share}/archipelago-android/runtime
 ARCH=$(uname -m)
 BB=$HERE/busybox; [ "$ARCH" = aarch64 ] && BB=$HERE/busybox-arm64      # only in per-game folders
