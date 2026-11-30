@@ -5,6 +5,9 @@ this: see the [README](../README.md). [AGENTS.md](../AGENTS.md) is the short ori
 
 Paths like `build/...` and `tools/...` are relative to the repository root.
 
+Most of the code and these notes were written by an AI coding assistant under human direction. The test
+record below says what was actually run and where; treat anything not listed there as untested.
+
 ## How the download is laid out
 
 `Droidipelago.zip` (built by `build/05-runtime.sh`, copied to the git-ignored `dist/` by `tools/export-dist.sh`) is the same for every player and game. It unzips

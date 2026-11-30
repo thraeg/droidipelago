@@ -4,6 +4,9 @@
 
 Droidipelago is an unofficial fan project. It is not affiliated with, or endorsed by, the Archipelago project or DroidDeck.
 
+Most of its code and documentation was written by an AI coding assistant, under the direction of a human who
+decided what to build and tested it on real handhelds.
+
 Archipelago shuffles the items of several players' games across all of them. For emulated games that takes an
 emulator and an Archipelago client running side by side, and those exist for PCs, not for Android.
 [DroidDeck](https://github.com/Droid-Deck/DroidDeck) can run PC (Linux) programs on a handheld, so Droidipelago

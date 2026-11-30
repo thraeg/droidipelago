@@ -10,6 +10,9 @@ One download, `Droidipelago.zip`, that lets a player run Archipelago multiworld 
 inside DroidDeck's x86-64 Linux environment. The player adds their own ROM and the patch file from their room;
 `Play.sh` does the rest. It is an unofficial fan project: every public-facing document (README, player guide,
 release notes, `LICENSES.txt`) must say it is not affiliated with or endorsed by Archipelago or DroidDeck.
+The README, player guide and release notes also carry the AI disclosure next to that disclaimer: most of the
+code and documentation was written by an AI coding assistant, under the direction of a human who decided what
+to build and tested it on real handhelds. Keep both statements when editing those documents.
 
 ## Layout
 

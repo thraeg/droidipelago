@@ -4,6 +4,9 @@ Droidipelago: Archipelago on an Android handheld, through DroidDeck
 Droidipelago is an unofficial fan project.
 It is not affiliated with, or endorsed by, the Archipelago project or DroidDeck.
 
+Most of its code and this guide were written by an AI coding assistant, under the direction of a
+human who decided what to build and tested it on real handhelds.
+
 It is free and must stay free: it passes on other projects' emulators and tools, each under its own
 licence, and some of them may not be sold. LICENSES.txt next to this file lists every part, its
 licence and where its source code is. If you pass this folder on, pass on all of it.
