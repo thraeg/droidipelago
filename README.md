@@ -2,48 +2,35 @@
 
 Droidipelago is an unofficial fan project. It is not affiliated with, or endorsed by, the Archipelago project or DroidDeck.
 
-Runs emulator games in Archipelago mode on an Android handheld, inside DroidDeck's x86 Linux environment,
-started by one script with the game, connector and room address preloaded.
+[Archipelago](https://archipelago.gg) is a multiworld randomizer. For emulated games it needs an emulator and an
+Archipelago client running side by side, and both exist for PCs only. Droidipelago packs the PC (Linux x86-64)
+emulators and the client into one folder that runs inside [DroidDeck](https://github.com/Droid-Deck/DroidDeck) on
+an Android handheld, with a launcher that reads your patch file, finds your ROM, patches it, starts the right
+emulator and client, connects them to your room and keeps that connection up.
 
-- GBA and other BizHawk Client games: BizHawk (Linux x86-64 build, under Mono) + Archipelago's BizHawk client.
+- GBA and other BizHawk Client games: BizHawk (under Mono) + Archipelago's BizHawk client.
 - SNES games: RetroArch (bsnes-mercury core) + SNI + Archipelago's SNI client.
+- PlayStation, and experimentally Genesis, DS and N64: RetroArch plus a small bridge that stands in for BizHawk.
 
-**Status (27 Nov 2026):** working on an AYN Thor (Snapdragon 8 Gen 2, Android 13, DroidDeck 0.7.11) in a real
-archipelago.gg room: Yu-Gi-Oh! 2006 (GBA, BizHawk) and Super Metroid (SNES, RetroArch) both joined at full
-speed. Circle of the Moon was played solo with sound and controller confirmed by hand. Nobody has yet played
-a session through with items moving between players.
+No games, ROMs or BIOS files are included. You bring your own ROM and the patch file from your room.
 
-## What players get
+## For players
 
-Two things, in [dist/](dist/):
+Download `Droidipelago.zip` from the [releases page](../../releases), unzip it to the top of the handheld's
+internal storage, and follow `README.txt` inside it (the same text is
+[build/files/README-runtime.txt](build/files/README-runtime.txt)). Setting up the multiworld itself (options,
+generation, hosting) is done on archipelago.gg as usual.
 
-| File | Size | How often | What it is |
-|---|---|---|---|
-| `Archipelago-Runtime.zip` | 221 MB | once per device | BizHawk 2.11.1, RetroArch 1.22.2 + bsnes-mercury, SNI, Archipelago 0.6.8, Python 3.12, Mono 6.8 |
-| `<game>.zip` | about 2 MB | per player per seed | the player's patch file, launcher. No ROM. |
+**Status: early test builds.** Run so far on an AYN Thor and an Odin 2 Portal (both Android 13): GBA, SNES and
+PlayStation games have started and joined real archipelago.gg rooms, and an SNES game has sent its
+checks. Genesis, DS and N64 are wired up but have not been played on a handheld. Expect rough edges.
 
-Player steps:
+The download is free and must stay free: some of the software it passes on may only be shared
+non-commercially. See the next section and `LICENSES.txt` in the download.
 
-1. One time: install DroidDeck, sign in to Steam in it once, and copy the `Archipelago` folder from the
-   runtime zip to the top of internal storage.
-2. One time per game owned: put your own ROM in `Droidipelago/roms` (any file name; zip files are fine).
-3. Per seed: unzip the game folder, then in DroidDeck choose Emulators & apps > Add > Script and pick `Play.sh`.
-
-On first start the launcher finds the right ROM in `Droidipelago/roms` by checksum, applies the patch, and
-takes the room address from the patch file. A cold first start on the Thor (runtime unpack + patch + launch +
-join) took about 30 seconds; later starts are similar. Saves, settings and logs are kept per game outside the
-game folder. A game folder can also carry a ready-patched ROM instead of a patch file.
-
-```
-Internal storage/
-  Archipelago/
-    runtime/payload.tar.gz, payload.id     shared runtime (from Archipelago-Runtime.zip)
-    roms/                                  the player's own ROMs, matched by checksum
-    logs/<game>/                           launcher, emulator, client and server logs, updated while playing
-    <game>.conf                            optional: overrides the room address without rebuilding
-  Download/<game>/                         game folder: Play.sh, busybox, busybox-arm64, ap.conf, name,
-                                           game/<patch file or rom>, apworlds/ (community games)
-```
+Everything below is developer notes: how it is built, what was tested, and what the launcher works around. Some
+of it describes the older per-game packaging (`06-package.sh`), which still works but is not what players get.
+`AGENTS.md` is the short orientation for anyone (or any coding agent) working on the code.
 
 ## Licences of what the download passes on
 
@@ -58,8 +45,7 @@ The download redistributes other projects' builds, so it carries their licences 
   (`licenses/debian/`), and a list of the Python packages with their licences.
 - `build/cores.lock` pins the RetroArch cores by checksum, because the libretro buildbot only offers "latest
   nightly". `01-download.sh` and `05-runtime.sh` stop if a core zip differs. The buildbot does not keep old
-  builds, so the pinned zips in `~/apbuild/dl` are the only copies: keep them (attach them to the release once
-  this is hosted).
+  builds, so the pinned zips are attached to each release (`tools/pack-cores.sh`).
 
 Not covered: the per-game folders made by `06-package.sh` contain busybox (GPL-2.0) and have no licence files.
 BizHawk's own licence file says its mix of core licences is unresolved; we pass on its official release
@@ -76,8 +62,8 @@ plus plain Xlib, so nothing has to be installed on the device; the Thor's Linux 
 ROM; damaged ROM zip; cut-short, garbage and empty patch file; missing and damaged .apworld; host-named patch
 with no room address; game file with missing ROM, no ROM line, no SERVER line, unsupported system) and saves each
 screen to `dist/messages/`. All sixteen stop with exit 2 and a specific message. On the Thor the message was
-seen on screen for the missing-ROM game-file case; closing it by tap was not confirmed there, and my screenshot
-tool only captured DroidDeck's overlay. Not covered: an .apworld that is a valid zip but fails to load, a patch
+seen on screen for the missing-ROM game-file case; closing it by tap was not confirmed there, and the
+screenshot tool only captured DroidDeck's overlay. Not covered: an .apworld that is a valid zip but fails to load, a patch
 made by a newer Archipelago than the bundled one, and the two messages from `Play.sh` before the runtime is
 unpacked (those only show if the device has zenity or xmessage; they are also written to
 `Droidipelago/logs/start-problem.txt`).
@@ -274,7 +260,7 @@ controls, dashboard, and Desktop (KDE Plasma on the bottom screen with its own c
 
 ## Generic download (no per-player build)
 
-`dist/Droidipelago.zip` (built by `build/05-runtime.sh`) is the same for every player and game. It unzips
+`Droidipelago.zip` (built by `build/05-runtime.sh`, copied to the git-ignored `dist/` by `tools/export-dist.sh`) is the same for every player and game. It unzips
 to one `Droidipelago` folder for the top of internal storage:
 
 | Folder | What goes in it |
