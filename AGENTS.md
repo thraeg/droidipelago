@@ -1,7 +1,8 @@
 # Working on Droidipelago
 
-Orientation for anyone, human or coding agent, picking this project up. `README.md` holds the long-form
-notes (what was tested, what the launcher works around); this file is the short version plus the rules.
+Orientation for anyone, human or coding agent, picking this project up. `docs/DEVELOPMENT.md` holds the
+long-form notes (what was tested, what the launcher works around); this file is the short version plus the
+rules. `README.md` is for players only: keep it about getting set up, and put developer detail in `docs/`.
 
 ## What this is
 
