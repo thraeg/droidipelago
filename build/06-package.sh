@@ -5,7 +5,7 @@
 #   found by checksum in Droidipelago/roms on internal storage. "auto" takes the room address from the patch file.
 #   SLOT=<player name> in the environment: needed only for games whose ROM is not patched (no patch file)
 #   APWORLDS="a.apworld b.apworld" in the environment: community world files this game needs
-#   server = the room address players connect to, e.g. archipelago.gg:38281
+#   server = the room address players connect to, e.g. archipelago.gg:12345
 #   "local" + a .archipelago file = self-contained solo game hosted inside the container
 # The folder is small (ROM + settings + launcher). It uses the shared runtime installed once per device
 # from Archipelago-Runtime.zip. Set FULL=1 to embed the runtime instead (one big all-in-one folder).

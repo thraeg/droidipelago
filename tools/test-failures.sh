@@ -8,7 +8,7 @@ C=/opt/apchroot/clean; S=$C/root/Storage/Droidipelago; D=$C/root/.local/share/ar
 W=/tmp/failcases; rm -rf $W; mkdir -p $W
 TMC=${PATCH_TMC:?set PATCH_TMC and PATCH_SM in tools/local.env}
 SM=$PATCH_SM; TMCN=$(basename "$TMC"); SMN=$(basename "$SM")
-COTM=$B/seed/out/AP_78884883532521224891_P1_Test.apcvcotm
+COTM=$(ls "$B"/seed/out/AP_*_P1_Test.apcvcotm 2>/dev/null | head -1)   # a seed generated locally for the tests
 EU="$B/roms-in/Legend of Zelda, The - The Minish Cap (Europe) (En,Fr,De,Es,It).gba"
 US="$B/roms-in/tmc/Legend of Zelda, The - The Minish Cap (USA).gba"
 SMROM=${SMROM:-/tmp/roms/Super Metroid (Japan, USA) (En,Ja).sfc}

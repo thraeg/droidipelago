@@ -47,7 +47,7 @@ fi
 DATA=${XDG_DATA_HOME:-$HOME/.local/share}/archipelago-android/$NAME
 LOGS=$DATA/logs
 mkdir -p "$LOGS" "$DATA/save" "$DATA/bizhawk" || { DATA=$PKG/data; LOGS=$DATA/logs; mkdir -p "$LOGS" "$DATA/save" "$DATA/bizhawk"; }
-rm -f "$LOGS"/*.log "$LOGS/.stop"
+rm -f "$LOGS"/*.log "$LOGS/.stop" "$LOGS/status.txt"
 exec > >(tee "$LOGS/launcher.log") 2>&1
 echo "== $(date) $NAME  server=$SERVER  data=$DATA  shared=${SHARED:-none}"
 echo "== $(uname -m) $(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-unknown os}") user=$(id -un 2>/dev/null)"
@@ -311,6 +311,13 @@ reconnect() {
     SLEPT_AT=0
   done
 ) &
+PIDS+=($!)
+
+# ---- room connection status for the player, who has no client window on a handheld: kept in status.txt
+# for BizHawk's in-game menu, and shown on the game screen as notifications in RetroArch (ap_status.py)
+STATUS_ARGS=(); [ "$EMU" = retroarch ] && STATUS_ARGS=(--retroarch)
+# (NOTIFY_ITEMS=0 in settings.conf turns off the RetroArch notifications for items sent and received.)
+AP_SERVER=$SERVER NOTIFY_ITEMS=${NOTIFY_ITEMS:-1} "$PY" "$APP/ap_status.py" "$LOGS" "${STATUS_ARGS[@]}" > "$LOGS/status.log" 2>&1 &
 PIDS+=($!)
 
 if [ "$EMU" = retroarch ]; then . "$APP/launch-retroarch.sh"; fi

@@ -138,7 +138,13 @@ PLAYING
     - When the handheld's screen turns off, or you leave the game for another app, DroidDeck freezes the
       game and the room drops the connection. When you come back it reconnects within about half a
       minute, and anything sent to you in the meantime arrives then.
-  The menu's status line shows whether you are connected.
+  The menu's status line shows whether you are connected, and to which room address. Games that run in
+  RetroArch show it as a notification at the bottom of the screen instead: once the game is up, after
+  the handheld wakes, every 30 seconds while the room is not connected (with how long it has been), and
+  once it is connected again (with how many checks went through then). Checks you make while
+  disconnected are not lost: the game keeps them and they are sent as soon as the room is back.
+  RetroArch games also show a notification for every item you send, find or receive. To turn those off,
+  put the line  NOTIFY_ITEMS=0  in  Droidipelago/settings.conf  (see "If something goes wrong").
 
   Two-screen handhelds: set DroidDeck's second screen to Terminal and type  ap  to get the Archipelago
   text client (hints, chat, item log) on the bottom screen.

@@ -69,6 +69,15 @@ local function archipelago_status()
         end
     end
     if event and #event > 60 then event = event:sub(1, 57) .. "..." end
+    -- The launcher's status helper (ap_status.py) follows the whole log and names the room's address, so
+    -- its line is preferred; the guess above is kept for a runtime without it.
+    local sf = io.open(LOGS .. "/status.txt", "r")
+    if sf then
+        local s = sf:read("*l")
+        sf:close()
+        -- ("Archipelago: connected (host:port)": shortened to fit the menu's width)
+        if s and s ~= "" then room = s:gsub(" to the room", "") end
+    end
     return room, event
 end
 
@@ -141,7 +150,8 @@ local function draw()
     end
     local fy = y + 58 + #items * line + 6
     local room, event = archipelago_status()
-    gui.drawText(x + 20, fy, "Archipelago: " .. (room or "status unknown"), 0xFF90D0A0, 0x00000000, 12)
+    local ok = room and room:find("^connected")
+    gui.drawText(x + 20, fy, "Archipelago: " .. (room or "status unknown"), ok and 0xFF90D0A0 or 0xFFFFA060, 0x00000000, 12)
     if event then
         gui.drawText(x + 20, fy + 18, event, 0xFFB0B8C0, 0x00000000, 11)
     end
