@@ -82,9 +82,21 @@ if [ "$SNES" = 1 ]; then
     # SNI must not probe the emulator while it is still loading the game (that can crash RetroArch), so it
     # waits here until the launcher creates the "go" file, or two minutes at most.
     export AP_SNI_GO=/tmp/ap-sni-go-$$; rm -f "$AP_SNI_GO"
+    # The Archipelago client starts the SNI it finds in archipelago/SNI when none answers yet. That is the
+    # x86 build: under translation it works for a few minutes and then dies, and while it runs this one
+    # refuses to start ("another instance is already running"). An empty folder in place of the link gives
+    # it nothing to start, so it keeps waiting for this one. (No folder at all is worse: the client then
+    # asks for one, cannot ask without a window, and stops trying to connect.)
+    rm -f "$RT/archipelago/SNI"; mkdir -p "$RT/archipelago/SNI"
+    PLAY_PID=$$                 # becomes the launcher's PID through exec below
     ( cd "$RT/sni" && unset DBUS_SESSION_BUS_ADDRESS
       n=0; until [ -f "$AP_SNI_GO" ] || [ "$n" -ge 120 ]; do sleep 1; n=$((n + 1)); done
-      SNI_USB2SNES_LISTEN_ADDRS=127.0.0.1:23074 SNI_GRPC_LISTEN_HOST=127.0.0.1 exec ./sni-arm64 ) > "$AP_SNI_LOG" 2>&1 &
+      # Started again if it ever exits while the game is still running. The launcher stops this loop and
+      # its child together (pkill -P, then kill).
+      while kill -0 "$PLAY_PID" 2>/dev/null; do
+        SNI_USB2SNES_LISTEN_ADDRS=127.0.0.1:23074 SNI_GRPC_LISTEN_HOST=127.0.0.1 ./sni-arm64
+        echo "== $(date +%T) SNI exited ($?); starting it again"; sleep 5
+      done ) > "$AP_SNI_LOG" 2>&1 &
     export AP_SNI_PID=$!
     echo "== native SNI waiting to start (pid $AP_SNI_PID)"
   fi
