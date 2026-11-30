@@ -98,7 +98,8 @@ add("  If one of those addresses stops working and you need the source for a GPL
 add("  download, ask whoever gave you this download; they are required to help you get it.")
 add("")
 add("  Droidipelago's own launcher scripts and RetroArch bridge are in runtime/payload.tar.gz as plain")
-add("  text.")
+add("  text. They are under the MIT licence (licenses/Droidipelago-LICENSE.txt), copyright thraeg. That")
+add("  licence covers Droidipelago's own files only, not the other projects' software listed above.")
 add("")
 
 open(out, "w", encoding="utf-8", newline="").write("\r\n".join(t))

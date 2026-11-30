@@ -63,7 +63,9 @@ The download redistributes other projects' builds, so it carries their licences 
 
 Not covered: the per-game folders made by `06-package.sh` contain busybox (GPL-2.0) and have no licence files.
 BizHawk's own licence file says its mix of core licences is unresolved; we pass on its official release
-unchanged. Droidipelago's own scripts have no licence chosen yet. This is a good-faith reading, not legal advice.
+unchanged. Droidipelago's own work (the launcher, the bridge, the build and test scripts) is under the MIT licence, see
+`LICENSE`; that licence does not extend to the software the download passes on. This is a good-faith reading,
+not legal advice.
 
 ## Failure messages
 

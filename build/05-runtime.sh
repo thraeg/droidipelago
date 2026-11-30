@@ -115,6 +115,7 @@ cp "$HERE"/files/licenses/*.txt "$L/"
 cp "$S/retroarch/usr/share/doc/retroarch/COPYING" "$L/RetroArch-COPYING.txt"
 cp "$S/archipelago/LICENSE" "$L/Archipelago-LICENSE.txt"
 cp "$S/sni/LICENSE" "$L/SNI-LICENSE.txt"
+cp "$HERE/../LICENSE" "$L/Droidipelago-LICENSE.txt"      # Droidipelago's own scripts
 cp "$S/python/lib/python3.12/LICENSE.txt" "$L/Python-LICENSE.txt"
 : > "$B/payload/debian-packages.txt"
 sort -u "$DEBLIBS" | while read -r f; do
