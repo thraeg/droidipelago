@@ -9,6 +9,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -25,11 +26,16 @@ import android.webkit.WebViewClient;
  * Droidipelago Companion: shows the page that the running Droidipelago game serves on this device
  * (ap_panel.py, http://127.0.0.1:38290/) full screen, meant for the bottom screen of a two-screen handheld.
  *
- * The window does not take the controller or keyboard from the game on the other screen, except while the
- * player is typing in the page's text box: the page tells the app (DroidipelagoCompanion.typing) when the
- * box is touched and when the line has been sent.
+ * Once the player has gone back to the game on the other screen, the window stops taking focus, so touching
+ * the page's buttons leaves the controller with the game. It takes focus again only to type in the page's
+ * text box: the page tells the app (DroidipelagoCompanion.typing) when the box is touched and when the line
+ * has been sent.
+ *
+ * The window is never unfocusable while it has focus: Android then still sends this screen's key presses to
+ * the app, finds no window to take them and reports the app as not responding.
  */
 public class MainActivity extends Activity {
+    static final String TAG = "DroidipelagoCompanion";
     static final String PAGE = "http://127.0.0.1:38290/";
     static final int RETRY_MS = 3000;
 
@@ -43,20 +49,25 @@ public class MainActivity extends Activity {
     private WebView web;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean waiting;
+    private boolean typing;
+    private boolean top = true;
+    private volatile boolean focusable = true;
     private final Runnable retry = () -> web.loadUrl(PAGE);
 
     /** Called from the page. Only switches the window between "can type" and "leaves the controller alone". */
     public class Bridge {
+        /** Returns whether the window could already take the keyboard (if not, the page asks for another tap). */
         @JavascriptInterface
-        public void typing(boolean on) {
+        public boolean typing(boolean on) {
+            boolean could = focusable;
             handler.post(() -> setTyping(on));
+            return could;
         }
     }
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
         web = new WebView(this);
         web.setBackgroundColor(Color.rgb(0x10, 0x14, 0x18));
         WebSettings s = web.getSettings();
@@ -108,16 +119,50 @@ public class MainActivity extends Activity {
     }
 
     private void setTyping(boolean on) {
+        typing = on;
+        Log.i(TAG, "typing " + on + ", top " + top + ", focusable " + focusable);
         if (on) {
             // The window can now take the keyboard; Android gives it focus at the player's next touch (the page
             // asks for one), since an app cannot move focus between screens by itself.
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+            focusable = true;
             web.requestFocus();
         } else {
             InputMethodManager ime = getSystemService(InputMethodManager.class);
             if (ime != null) ime.hideSoftInputFromWindow(web.getWindowToken(), 0);
-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+            // Stays focusable until the player goes back to the game (onWindowFocusChanged).
+            if (!top) leaveFocus();
         }
+    }
+
+    // When the player touches the game's screen, Android makes that screen the focused one. On a two-screen
+    // handheld each screen keeps its own focused window, so this window is not told it lost focus; it is told
+    // that it is no longer the top activity.
+    @Override
+    public void onTopResumedActivityChanged(boolean top) {
+        super.onTopResumedActivityChanged(top);
+        this.top = top;
+        Log.i(TAG, "top activity " + top + ", typing " + typing);
+        if (!top && !typing) leaveFocus();
+        // This screen became the focused one some other way (a system window or gesture here): be able to take
+        // its key presses, or Android reports the app as not responding.
+        if (top && !focusable) {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+            focusable = true;
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        Log.i(TAG, "window focus " + hasFocus + ", typing " + typing);
+        if (!hasFocus && !typing && Build.VERSION.SDK_INT < 29) leaveFocus();   // older Android: one focus
+    }
+
+    /** The player is back in the game: touches here no longer take the controller from it. */
+    private void leaveFocus() {
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+        focusable = false;
     }
 
     @Override

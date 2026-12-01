@@ -13,11 +13,15 @@ decided what to build and tested it on real handhelds.
 
 - One full-screen WebView of the page, with no browser or system bars. With no game running it shows
   "Waiting for a Droidipelago game" and tries again every 3 seconds.
-- The window does not take focus (`FLAG_NOT_FOCUSABLE`), so the controller stays with the game on the other
-  screen while the player taps the page's buttons. When the player touches the text box, the page calls
-  `DroidipelagoCompanion.typing(true)` and the window becomes focusable; Android moves the keyboard to this
-  screen at the next touch, so the page asks for a second tap. After Send (or when the box loses focus) the
-  page calls `typing(false)`.
+- Once the player has gone back to the game (Android reports that as this app no longer being the top
+  activity), the window stops taking focus (`FLAG_NOT_FOCUSABLE`), so the controller stays with the game
+  while the player taps the page's buttons. When the player touches the text box, the page calls
+  `DroidipelagoCompanion.typing(true)`, which says whether the window could already take the keyboard; if
+  not, the window becomes focusable and the page asks for a second tap, since Android moves the keyboard to
+  this screen only on a touch. After Send the page calls `typing(false)`; the window stays focusable until
+  the player taps the game again. Without a second tap it gives focus back after 5 seconds.
+- The window is never unfocusable while its screen is the focused one: Android would then send that screen's
+  key presses to the app, find no window to take them, and report the app as not responding.
 - Links that leave the device (the room's page and trackers) open in the player's browser.
 - Plain HTTP is allowed to `127.0.0.1` and `localhost` only (`res/xml/network.xml`). The only permission
   is `INTERNET`.

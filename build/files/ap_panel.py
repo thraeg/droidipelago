@@ -243,15 +243,19 @@ const fs = document.getElementById('fs'), root = document.documentElement;
 // In the Droidipelago Companion app (companion/), the window leaves the controller with the game except while
 // the player types in the box, and is full screen already.
 const app = window.DroidipelagoCompanion;
-// Android moves the keyboard to this screen only when the player touches a window that can take it, so the
-// first touch makes the window able to, and the second one brings up the keyboard.
+// Android moves the keyboard to this screen only when the player touches a window that can take it. While the
+// player is in the game the app's window cannot, so the first touch makes it able to (the app says whether it
+// already could) and the second one brings up the keyboard.
 const hint = input.placeholder;
 if (app) {
   input.addEventListener('pointerdown', e => {
-    if (document.hasFocus()) return;
-    e.preventDefault(); app.typing(true); input.placeholder = 'Tap again to type';
+    if (app.typing(true)) return;
+    e.preventDefault(); input.placeholder = 'Tap again to type';
+    setTimeout(() => {          // no second tap: give the controller back
+      if (document.activeElement !== input) { input.placeholder = hint; app.typing(false); }
+    }, 5000);
   });
-  addEventListener('focus', () => { input.placeholder = hint; });
+  input.addEventListener('focus', () => { input.placeholder = hint; });
   input.addEventListener('blur', () => { input.placeholder = hint; app.typing(false); });
 }
 if (root.requestFullscreen && !app) {

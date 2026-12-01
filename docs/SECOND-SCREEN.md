@@ -97,7 +97,7 @@ author on an AYN Thor with DroidDeck.
 | Terminal mode, `ap` | Yes, on the Thor's bottom screen | done | none | nothing | text only; typing needs the on-screen keyboard |
 | Served page in an Android browser on the bottom screen | Yes, on the Thor, in Chrome | done (`ap_panel.py`) | low: stdlib Python, one file | nothing (Chrome is on the device) | DroidDeck's panel covers the browser until the player closes it; after a touch on the page the controller drives Chrome until the player taps the top screen (the Thor can lock its controls to one screen); the player opens the URL once and Chrome keeps the tab |
 | Served page in Desktop mode's Firefox | Yes, on the Thor; the controller stays with the game | done | none on our side | DroidDeck's desktop package, installed once from DroidDeck | KDE + Firefox leave little memory free and cost a few frames (below); Firefox's first run asks the player to accept Mozilla's terms; typing the address once on the on-screen keyboard |
-| Our own WebView app, Droidipelago Companion (`companion/`) | Yes, on the Thor; buttons leave the controller with the game | done: one Activity, built without Gradle | a release asset, signed with the same key every time; keep it working across Android versions | a sideloaded APK ("install unknown apps") | sideloading puts some players off; DroidDeck's panel covers it until closed; typing needs two taps and probably a tap on the top screen afterwards |
+| Our own WebView app, Droidipelago Companion (`companion/`) | Yes, on the Thor; buttons leave the controller with the game | done: one Activity, built without Gradle | a release asset, signed with the same key every time; keep it working across Android versions | a sideloaded APK ("install unknown apps") | sideloading puts some players off; DroidDeck's panel covers it until closed; typing needs two taps, then a tap on the game gives it the controller back |
 | A launcher-opened window on the bottom screen (X/Wayland) | no documented way | high, depends on DroidDeck internals | breaks when DroidDeck changes | nothing | not supported by DroidDeck; their Companion API (proposal 8) may replace this |
 | Archipelago's own GUI client (Kivy) in Desktop mode | not tried | medium: a second client instance, or moving the headless one | medium | nothing extra | two clients on one slot, or giving up the headless client the launcher relies on |
 | DroidDeck Companion API panel | not built by DroidDeck yet | unknown | unknown | nothing | does not exist yet |
@@ -214,17 +214,28 @@ page's status line stayed at "Starting...".
   the controller stays with the game.
 - Typing: the first touch on the box makes the window able to take the keyboard and the box says "Tap again
   to type"; the second touch brings up the on-screen keyboard on the bottom screen (Android moves the
-  keyboard only on a touch, and an app cannot move focus between screens itself). `/received` typed and
-  sent reached the client and its answer showed; then the keyboard closed and the window stopped taking
-  focus again. Android's focused display then stayed the bottom screen with no window focused there, so
-  the controller probably needs a tap on the top screen after typing (not yet checked by hand). Only
-  typing has this; the buttons do not.
+  keyboard only on a touch, and an app cannot move focus between screens itself). Without a second touch
+  the window gives focus back after 5 seconds. `/received` typed and sent reached the client and its answer
+  showed.
+- The first version made the window unfocusable again right after Send, while Android still had the bottom
+  screen focused. The next key press for that screen then found no window, and Android reported the app as
+  not responding (an ANR, seen by hand: the keyboard also stopped coming up). Now the window stays
+  focusable until the player taps the game, which Android reports to the app as "no longer the top
+  activity" (on the Thor each screen keeps its own focused window, so the app is not told it lost focus).
+  If the bottom screen becomes the focused one in some other way, the window becomes focusable again. In
+  this sequence there was no ANR: start, tap the game, button, one tap and wait, button, two taps and type,
+  Send, a key sent to the bottom screen, tap the game.
+- Known limit: a key sent to the bottom screen while the game has focus and the window is unfocusable
+  still makes Android report the app as not responding. A controller sends its keys to the focused screen,
+  so this needs the handheld itself to route buttons to the bottom screen. Only seen with keys injected
+  over adb.
 - `Play.sh` with the new block wrote `droidipelago-companion.desktop` into the desktop folder (executable)
   and the application menu when the game started. Not yet tapped on the desktop.
 
 Still open:
 
-- By hand on the Thor: the controller after typing in the app, and the desktop icon.
+- By hand on the Thor: typing in the app after the fix, and the desktop icon. (The controller stays with the
+  game while the app's buttons are used: checked by hand.)
 - A release signing key for the app (kept outside the repo; the same key for every release).
 - Whether to mention DroidDeck's Home-button-shortcuts service, which would let DroidDeck step aside for the
   app by itself, or just tell players to close DroidDeck's panel.
