@@ -221,7 +221,8 @@ page's status line stayed at "Starting...".
 - Then with The Minish Cap (GBA in BizHawk, no bridge) on the same Thor and in the same room: the client
   joined, the app showed "Connected to the room", and its `!status` button got the room's answer. By hand:
   the buttons (`!help` included) and typing a line with the two-tap keyboard all worked, and the controller
-  stayed with the game while the app's buttons were used.
+  stayed with the game while the app's buttons were used. Also by hand: with the app opened first and the
+  game started from DroidDeck afterwards, the app showed the waiting screen and then connected by itself.
 
 ### The Droidipelago Companion app
 
@@ -272,4 +273,6 @@ Still open:
 - Whether to mention DroidDeck's Home-button-shortcuts service, which would let DroidDeck step aside for the
   app by itself, or just tell players to close DroidDeck's panel.
 - Frame rate of Desktop mode with lighter systems.
-- A rebuilt `Droidipelago.zip` with this in it, then the player guide.
+- A rebuilt `Droidipelago.zip` with this in it, and the APK on the release page. The player guide section
+  ("TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP" in `README-runtime.txt`) and a short section in
+  `README.md` are written.

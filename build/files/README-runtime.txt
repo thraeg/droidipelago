@@ -149,8 +149,45 @@ PLAYING
   RetroArch games also show a notification for every item you send, find or receive. To turn those off,
   put the line  NOTIFY_ITEMS=0  in  Droidipelago/settings.conf  (see "If something goes wrong").
 
-  Two-screen handhelds: set DroidDeck's second screen to Terminal and type  ap  to get the Archipelago
-  text client (hints, chat, item log) on the bottom screen.
+
+TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
+---------------------------------------------------
+
+  On a handheld with a second screen (AYN Thor, Retroid Pocket Duo) the Droidipelago Companion app shows
+  the Archipelago client on the bottom screen while you play on the top one: items sent and received,
+  hints, chat, whether you are connected, and buttons for !hint, !status, /missing, /received and !help,
+  plus a box for typing a hint request or a chat message. "Room and trackers" opens your room's page in
+  your browser.
+
+  Install it once:
+    1. On the handheld, download  DroidipelagoCompanion.apk  from the same releases page as
+       Droidipelago.zip.
+    2. Open the downloaded file. If Android asks, allow installing apps from your browser or file
+       manager, then press "Install".
+
+  Using it:
+    - Open "Droidipelago Companion" on the bottom screen, the same way you open any app there. You can
+      open it before or after starting a game: until a game is running it says "Waiting for a
+      Droidipelago game", then it connects by itself. You can leave it open between games.
+    - During a game DroidDeck puts its own menu on the bottom screen, on top of the app. Close it with
+      its X button (top left of the bottom screen) to see the app. If it shows another mode (Terminal,
+      for example), press X twice.
+    - Tapping the app's buttons leaves the controller with the game.
+    - To type: tap the box once (it says "Tap again to type"), tap it again and the keyboard appears.
+      Type, then press Send or Enter. Afterwards tap the game screen once to give it the controller back.
+    - The top line says whether you are connected. Commands starting with ! (like !hint and !status) are
+      answered by the room, so they only work while it says "Connected to the room". While it says
+      "waiting for the game to connect", give it a moment. Commands starting with / are answered on the
+      handheld and always work.
+
+  Without the app: set DroidDeck's bottom screen to Terminal and type  ap  for the same messages as
+  plain text, where you can type hints and chat too.
+
+  The bottom screen can also show DroidDeck's full desktop with a web browser, but next to a game that
+  can use up the handheld's memory, and Android then closes the game. Use the app instead.
+
+  The page the app shows is served by Droidipelago itself while a game runs, only to apps on the same
+  handheld. To turn it off, put the line  AP_PANEL=0  in  Droidipelago/settings.conf .
 
 
 OPTIONAL: YOUR OWN RETROARCH SETTINGS (GAMES THAT RUN IN RETROARCH)
