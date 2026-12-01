@@ -7,11 +7,16 @@
 #          display server's libraries do not leak into the clean system.
 ARG BASE=debian:bullseye-20260824@sha256:6f519a81440354a85eb592c5f32109ab80605f6b892455983a6f618bf87fabe9
 
-# Only Debian 11's main repository, as debootstrap sets up for the WSL chroots. The image also lists
-# bullseye-updates and bullseye-security; the security mirror's index still names packages that are no longer
-# in its pool (404), and the builds tested on handhelds never used either.
+# Debian 11's repositories from archive.debian.org. The image's own sources point at the live mirrors, whose
+# bullseye-security index still names packages that are gone from its pool (404). Main alone is not enough
+# either: the image already carries security updates that main's packages cannot be installed next to.
+# The WSL chroots (debootstrap) use main only, so libraries copied from this image can be newer patch releases
+# than in a chroot build.
 FROM ${BASE} AS base
-RUN rm -f /etc/apt/sources.list.d/* && echo "deb http://deb.debian.org/debian bullseye main" > /etc/apt/sources.list
+RUN rm -f /etc/apt/sources.list.d/* && printf '%s\n' \
+      "deb http://archive.debian.org/debian bullseye main" \
+      "deb http://archive.debian.org/debian bullseye-updates main" \
+      "deb http://archive.debian.org/debian-security bullseye-security main" > /etc/apt/sources.list
 
 FROM base AS build
 COPY donor-setup.sh /tmp/donor-setup.sh
