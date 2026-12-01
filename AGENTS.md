@@ -34,10 +34,12 @@ Build state lives outside the repo: `~/apbuild` (downloads, staging, payload) an
 ```
 bash build/01-download.sh && bash build/02-stage.sh        # as a normal user
 sudo bash build/04-chroot.sh                               # once
+sudo bash build/04b-snes9x.sh                              # once, and when its pinned commit changes
 sudo bash build/05-runtime.sh                              # the download: ~/apbuild/payload/Droidipelago.zip
 sudo bash tools/export-dist.sh                             # copy it to dist/
 sudo bash tools/test-failures.sh [letters]                 # 16 "something is missing or broken" cases
 sudo bash tools/test-sleep.sh                              # start a real game, suspend it, check it rejoins
+sudo bash tools/test-snes9x.sh                             # KDL3 + Yoshi's Island through snes9x-nwa, solo seed
 sudo bash build/09-test-generic.sh <patch> <rom> [frames] [apworld ...]
 ```
 

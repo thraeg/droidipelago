@@ -73,12 +73,49 @@ cp -a "$OUT"/runtime/lib/libmono-native* "$OUT"/runtime/lib/libMono* "$OUT"/runt
 ( cd "$OUT/runtime/lib" && ln -sf libgdiplus.so.0 libgdiplus.so; [ -e liblua5.4.so.0 ] && ln -sf liblua5.4.so.0 liblua5.4.so; true )
 echo "bundled: $(ls "$OUT/runtime/lib" | tr '\n' ' ')"
 
+echo "== snes9x-nwa"
+# Built by 04b-snes9x.sh. GTK 3 and its helpers come along in snes9x/lib (unless runtime/lib already has the
+# same file). Unlike for Mono, the smaller X11 extension and the Wayland client libraries (which GTK and SDL
+# link to even when running on X11) are bundled too: only libX11 and libxcb are
+# left to the system, with the C library, the GPU stack, audio servers and dbus.
+[ -x "$S/snes9x/snes9x-gtk" ] || { echo "STOP: $S/snes9x/snes9x-gtk is missing; run build/04b-snes9x.sh first"; exit 1; }
+SX=$OUT/snes9x; mkdir -p "$SX/lib" "$SX/pixbuf" "$SX/schemas"
+cp -a "$S/snes9x/snes9x-gtk" "$S/snes9x/LICENSE" "$S/snes9x/cheats.bml" "$S/snes9x/VERSION" "$SX/"
+SX_SKIP='^(ld-linux|linux-vdso|libc\.so|libm\.so|libdl\.|libpthread\.|librt\.|libresolv\.|libnsl\.|libnss_|libutil\.|libgcc_s|libstdc\+\+|libGL|libEGL|libGLX|libOpenGL|libdrm|libgbm|libvulkan|libX11\.|libX11-xcb|libxcb\.so|libXau\.|libXdmcp\.|libasound|libpulse|libdbus|libsystemd|libudev)'
+PB=/usr/lib/x86_64-linux-gnu/gdk-pixbuf-2.0/2.10.0
+cp "$S/snes9x/snes9x-gtk" "$C/tmp/probe-s9x"
+{ chroot "$C" ldd /tmp/probe-s9x; chroot "$C" ldd "$PB/loaders/libpixbufloader-png.so"; } | awk '$2=="=>" && $3 ~ /^\// {print $3}' | sort -u |
+while read -r lib; do
+  base=$(basename "$lib")
+  [[ $base =~ $SX_SKIP ]] && continue
+  [ -e "$OUT/runtime/lib/$base" ] && continue
+  cp -aL "$C$lib" "$SX/lib/$base"; echo "$lib" >> "$DEBLIBS"
+done
+rm -f "$C/tmp/probe-s9x"
+# GTK stops with "could not load image-missing" when it cannot read a PNG, so the PNG loader and a loader list
+# go along; the launcher rewrites the list's path to wherever the runtime is unpacked.
+cp -L "$C$PB/loaders/libpixbufloader-png.so" "$SX/pixbuf/"; echo "$PB/loaders/libpixbufloader-png.so" >> "$DEBLIBS"
+chroot "$C" /usr/lib/x86_64-linux-gnu/gdk-pixbuf-2.0/gdk-pixbuf-query-loaders "$PB/loaders/libpixbufloader-png.so" |
+  sed "s|$PB/loaders|@PIXBUF@|" > "$SX/pixbuf/loaders.cache.in"
+# The loader is only chosen once GIO recognises the data as a PNG, which takes the shared MIME database.
+[ -f "$C/usr/share/mime/mime.cache" ] || chroot "$C" bash -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y -qq shared-mime-info >/dev/null 2>&1'
+mkdir -p "$SX/share/mime"; cp "$C/usr/share/mime/mime.cache" "$SX/share/mime/"; echo /usr/share/mime/packages/freedesktop.org.xml >> "$DEBLIBS"
+# GTK's settings schemas, without which its file and colour choosers abort.
+rm -rf "$C/tmp/s9x-schemas"; mkdir -p "$C/tmp/s9x-schemas"
+cp "$C"/usr/share/glib-2.0/schemas/org.gtk.Settings.*.gschema.xml "$C/tmp/s9x-schemas/"
+chroot "$C" glib-compile-schemas /tmp/s9x-schemas && cp "$C/tmp/s9x-schemas/gschemas.compiled" "$SX/schemas/"
+rm -rf "$C/tmp/s9x-schemas"
+echo "/usr/share/glib-2.0/schemas/org.gtk.Settings.FileChooser.gschema.xml" >> "$DEBLIBS"
+echo "snes9x bundled: $(ls "$SX/lib" | wc -l) libraries, $(du -sh "$SX" | cut -f1)"
+
 cp "$HERE/files/launch.sh" "$OUT/launch.sh"
 cp "$HERE/files/hidewin.py" "$OUT/hidewin.py"
 cp "$HERE/files/apmenu.lua" "$OUT/apmenu.lua"
 cp "$HERE/files/ap-console.sh" "$OUT/ap-console.sh"; chmod +x "$OUT/ap-console.sh"
 cp "$HERE/files/patch_any.py" "$OUT/patch_any.py"
 cp "$HERE/files/launch-retroarch.sh" "$OUT/launch-retroarch.sh"
+cp "$HERE/files/launch-snes9x.sh" "$OUT/launch-snes9x.sh"
+cp "$HERE/files/s9x_config.py" "$OUT/s9x_config.py"
 cp "$HERE/files/ra_import.py" "$OUT/ra_import.py"
 cp "$HERE/files/wake_room.py" "$OUT/wake_room.py"
 cp "$HERE/files/ap_status.py" "$OUT/ap_status.py"
@@ -115,6 +152,7 @@ cp "$HERE"/files/licenses/*.txt "$L/"
 cp "$S/retroarch/usr/share/doc/retroarch/COPYING" "$L/RetroArch-COPYING.txt"
 cp "$S/archipelago/LICENSE" "$L/Archipelago-LICENSE.txt"
 cp "$S/sni/LICENSE" "$L/SNI-LICENSE.txt"
+cp "$S"/snes9x/licenses/*.txt "$L/"
 cp "$HERE/../LICENSE" "$L/Droidipelago-LICENSE.txt"      # Droidipelago's own scripts
 cp "$S/python/lib/python3.12/LICENSE.txt" "$L/Python-LICENSE.txt"
 : > "$B/payload/debian-packages.txt"
@@ -137,7 +175,7 @@ for d in sorted(m.distributions(), key=lambda d: d.metadata["Name"].lower()):
 ' > "$L/python-packages.txt"
 eval "$(grep -E '^(BIZHAWK_VER|AP_VER|SNI_VER|RA_VER)=' "$HERE/01-download.sh")"
 python3 "$HERE/files/mknotices.py" "$Z/LICENSES.txt" "$HERE/cores.lock" "$B/payload/debian-packages.txt" \
-  BIZHAWK="$BIZHAWK_VER" AP="$AP_VER" RA="$RA_VER" SNI="$SNI_VER" PYTHON="$("$S/python/bin/python3" -V | cut -d' ' -f2)"
+  BIZHAWK="$BIZHAWK_VER" AP="$AP_VER" RA="$RA_VER" SNI="$SNI_VER" SNES9X="$(cat "$S/snes9x/VERSION")" PYTHON="$("$S/python/bin/python3" -V | cut -d' ' -f2)"
 # The pinned cores must be the ones actually staged.
 grep -v '^#' "$HERE/cores.lock" | while IFS='|' read -r z want rest; do
   z=$(echo $z); [ -n "$z" ] || continue

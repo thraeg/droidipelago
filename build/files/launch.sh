@@ -160,10 +160,22 @@ if [ -z "$CLIENT" ]; then
   case "$(echo "$ROM" | tr 'A-Z' 'a-z')" in *.sfc|*.smc) CLIENT=sni ;; *) CLIENT=bizhawk ;; esac
 fi
 # Which emulator: SNES games use RetroArch (BizHawk's SNES cores cannot run on Android); the rest use BizHawk.
+# Kirby's Dream Land 3 and Yoshi's Island do not work in RetroArch and use snes9x-nwa instead. Any other SNES
+# game can be moved to it with SNES_EMULATOR=snes9x in settings.conf or the game's own .conf file.
+NEEDS_SNES9X=0
+case "$(echo "${PATCH:-}" | tr 'A-Z' 'a-z')" in *.apkdl3|*.apyi) NEEDS_SNES9X=1 ;; esac
 if [ -z "$EMU" ]; then
-  EMU=bizhawk; [ "$CLIENT" = sni ] && [ -x "$APP/retroarch/usr/bin/retroarch" ] && EMU=retroarch
+  EMU=bizhawk
+  if [ "$CLIENT" = sni ]; then
+    case "${SNES_EMULATOR:-}" in
+      snes9x) EMU=snes9x ;;
+      retroarch) EMU=retroarch ;;
+      *) if [ "$NEEDS_SNES9X" = 1 ]; then EMU=snes9x; elif [ -x "$APP/retroarch/usr/bin/retroarch" ]; then EMU=retroarch; fi ;;
+    esac
+  fi
   [ "$CLIENT" = bizhawk ] && [ -n "$BRIDGE_CORE" ] && EMU=retroarch
 fi
+[ "$EMU" = retroarch ] && [ "$NEEDS_SNES9X" = 1 ] && echo "!! $(basename "$PATCH"): this game's guide says it does not work in RetroArch (SNES_EMULATOR=retroarch is set)"
 BRIDGE=0; [ "$CLIENT" = bizhawk ] && [ "$EMU" = retroarch ] && BRIDGE=1
 echo "== rom=$(basename "$ROM") client=$CLIENT emulator=$EMU${BRIDGE_CORE:+ core=$BRIDGE_CORE bridge=$BRIDGE}"
 
@@ -321,6 +333,7 @@ AP_SERVER=$SERVER NOTIFY_ITEMS=${NOTIFY_ITEMS:-1} "$PY" "$APP/ap_status.py" "$LO
 PIDS+=($!)
 
 if [ "$EMU" = retroarch ]; then . "$APP/launch-retroarch.sh"; fi
+if [ "$EMU" = snes9x ]; then . "$APP/launch-snes9x.sh"; fi
 
 # ---- BizHawk settings: created once, then BizHawk keeps them (controller remaps etc. persist)
 CFG=$DATA/bizhawk/config.ini
