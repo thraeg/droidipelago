@@ -21,8 +21,9 @@ source or docs), **tested on PC**, or **tested on the AYN Thor** (DroidDeck 0.7.
    settings and bars. It is a sideloaded APK.
 3. **Firefox in DroidDeck's bottom-screen Desktop mode**, opened from the "Droidipelago Companion" icon that
    `Play.sh` puts on that desktop. The controller stays with the game, but KDE and Firefox beside the game
-   cost memory and frames (measured below): too much for a PlayStation game, possibly fine for lighter
-   systems.
+   cost memory and frames (measured below). On the Thor, opening Firefox from the icon beside a GBA game in
+   BizHawk ran Android out of memory and it killed DroidDeck, ending the game (below). Not a route to offer
+   players on an 8 GB handheld.
 4. **Chrome on the bottom screen** works with nothing to install, but DroidDeck's panel covers it until the
    player closes that panel, and Chrome takes the controller after each touch on the page until the top
    screen is tapped.
@@ -257,11 +258,16 @@ page's status line stayed at "Starting...".
   38291; after `kill -9` of the launcher the page server exited within about 3 s and removed `panel.url`;
   with 38290 free again, the next game start took 38290 and the app moved there by itself. The same cases
   and the desktop script were tested on PC first.
+- The desktop icon, by hand on the Thor with The Minish Cap in BizHawk and the bottom-screen desktop open:
+  Firefox started, then the game session ended. Android's log: memory available was about 2.3 GB of 7.2 GB
+  (0.8 GB in swap) just before; as Firefox started, the low-memory killer reported "critical pressure and
+  device is low on memory", killed about 15 background apps (Chrome and the keyboard among them), then
+  `com.droiddeck.launcher` and its bottom-desktop process with the same reason, which ended the game.
+  DroidDeck showed a short note that Android had closed it for lack of memory.
 
 Still open:
 
-- By hand on the Thor: the Desktop-mode icon (the app's buttons, typing and the controller were checked by
-  hand with The Minish Cap).
+- Whether to keep the Desktop-mode icon at all, given the memory kill above.
 - A release signing key for the app (kept outside the repo; the same key for every release).
 - Whether to mention DroidDeck's Home-button-shortcuts service, which would let DroidDeck step aside for the
   app by itself, or just tell players to close DroidDeck's panel.
