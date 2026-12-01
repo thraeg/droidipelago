@@ -47,7 +47,7 @@ fi
 DATA=${XDG_DATA_HOME:-$HOME/.local/share}/archipelago-android/$NAME
 LOGS=$DATA/logs
 mkdir -p "$LOGS" "$DATA/save" "$DATA/bizhawk" || { DATA=$PKG/data; LOGS=$DATA/logs; mkdir -p "$LOGS" "$DATA/save" "$DATA/bizhawk"; }
-rm -f "$LOGS"/*.log "$LOGS/.stop" "$LOGS/status.txt"
+rm -f "$LOGS"/*.log "$LOGS/.stop" "$LOGS/status.txt" "$LOGS/panel.url"
 exec > >(tee "$LOGS/launcher.log") 2>&1
 echo "== $(date) $NAME  server=$SERVER  data=$DATA  shared=${SHARED:-none}"
 echo "== $(uname -m) $(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-unknown os}") user=$(id -un 2>/dev/null)"
@@ -319,6 +319,18 @@ STATUS_ARGS=(); [ "$EMU" = retroarch ] && STATUS_ARGS=(--retroarch)
 # (NOTIFY_ITEMS=0 in settings.conf turns off the RetroArch notifications for items sent and received.)
 AP_SERVER=$SERVER NOTIFY_ITEMS=${NOTIFY_ITEMS:-1} "$PY" "$APP/ap_status.py" "$LOGS" "${STATUS_ARGS[@]}" > "$LOGS/status.log" 2>&1 &
 PIDS+=($!)
+
+# ---- a web page with the client's messages and a box for hints and chat, on 127.0.0.1 only, for a second
+# screen or a browser beside the game (ap_panel.py, docs/SECOND-SCREEN.md; AP_PANEL=0 in settings.conf: off)
+if [ "${AP_PANEL:-1}" != 0 ]; then
+  "$PY" "$APP/ap_panel.py" "$LOGS" > "$LOGS/panel.log" 2>&1 &
+  PIDS+=($!)
+  ( for _ in $(seq 30); do                    # (Python starts slowly under x86 translation)
+      [ -s "$LOGS/panel.url" ] && { echo "== companion page: $(head -1 "$LOGS/panel.url")" >> "$LOGS/client.log"; break; }
+      nap 1
+    done ) &
+  PIDS+=($!)
+fi
 
 if [ "$EMU" = retroarch ]; then . "$APP/launch-retroarch.sh"; fi
 
