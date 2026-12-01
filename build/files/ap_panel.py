@@ -5,8 +5,7 @@ usage: ap_panel.py <logs dir> [launcher pid]   (started by launch.sh; AP_PANEL=0
 Serves http://127.0.0.1:38290/ for as long as the game runs. If that port is taken (another app, or a
 previous game's server still stopping) it waits a few seconds for it, then takes the next free port up to
 38299. The address goes in <logs dir>/panel.url (removed again on exit), and /api/hello answers with a
-Droidipelago marker, so the companion app and the desktop icon find the page on whichever port it got. The page
-shows what the client prints (items sent and received, hints, chat, the launcher's "==" notes), the room
+Droidipelago marker, so the companion app finds the page on whichever port it got. The page shows what the client prints (items sent and received, hints, chat, the launcher's "==" notes), the room
 status line that ap_status.py keeps, and a link to the room's page, where the room's trackers are. A text box
 sends a line to the client the way the `ap` console does: "!hint <item>", "!status", chat, or client
 commands such as "/missing".

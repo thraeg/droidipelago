@@ -259,8 +259,8 @@ a panel, and no documented way for our launcher to open a window on the bottom s
   so an Android app on the handheld can open it. The intended way is the Droidipelago Companion app
   (`companion/`, built by `tools/build-companion.sh`, shipped as a separate release asset), which leaves the
   controller with the game except while the player types. Firefox in DroidDeck's bottom-screen Desktop
-  mode also works (`Play.sh` puts a "Droidipelago Companion" icon on that desktop) but costs too much memory
-  and too many frames beside a PS1 game; Chrome works too but takes the controller after each touch.
+  mode also works, but beside a game it ran the Thor out of memory and Android killed DroidDeck, so
+  Droidipelago does not set it up; Chrome works too but takes the controller after each touch.
   DroidDeck's own panel covers any Android app on the bottom screen until it is closed with X. Details and
   figures in SECOND-SCREEN.md. `AP_PANEL=0` in `settings.conf` turns the page off.
 - **Not possible without changing the emulators:** moving the emulator's own menu to the bottom screen. In both

@@ -19,11 +19,11 @@ source or docs), **tested on PC**, or **tested on the AYN Thor** (DroidDeck 0.7.
    leaves the controller with the game while the player taps the page's buttons, and takes the keyboard
    only while the player types. Chosen over a browser so players do not deal with their browser's tabs,
    settings and bars. It is a sideloaded APK.
-3. **Firefox in DroidDeck's bottom-screen Desktop mode**, opened from the "Droidipelago Companion" icon that
-   `Play.sh` puts on that desktop. The controller stays with the game, but KDE and Firefox beside the game
-   cost memory and frames (measured below). On the Thor, opening Firefox from the icon beside a GBA game in
-   BizHawk ran Android out of memory and it killed DroidDeck, ending the game (below). Not a route to offer
-   players on an 8 GB handheld.
+3. **Firefox in DroidDeck's bottom-screen Desktop mode** works, and the controller stays with the game, but
+   KDE and Firefox beside the game cost memory and frames (measured below). On the Thor, opening Firefox
+   beside a GBA game in BizHawk ran Android out of memory and it killed DroidDeck, ending the game (below).
+   Not a route to offer players on an 8 GB handheld, so Droidipelago does not set it up (a desktop icon for
+   it was tried and removed).
 4. **Chrome on the bottom screen** works with nothing to install, but DroidDeck's panel covers it until the
    player closes that panel, and Chrome takes the controller after each touch on the page until the top
    screen is tapped.
@@ -138,8 +138,7 @@ author on an AYN Thor with DroidDeck.
   5 s for it, then takes the next free port up to 38299 (38281 is the local server's). The address is in
   `logs/panel.url` while it runs, and `GET /api/hello` answers `{"droidipelago": "companion-page", ...}`,
   so the companion app tries 38290-38299 and shows the first port that answers as Droidipelago (another
-  program on 38290 is never shown), and the desktop icon (`companion-open.sh`) opens the address in the
-  running game's `panel.url`. In the app, after 5 failed polls the page asks the app to look again, so it
+  program on 38290 is never shown). In the app, after 5 failed polls the page asks the app to look again, so it
   follows a new game to another port.
 - Stops when the launcher's `.stop` file appears, or when the launcher process (its pid is passed in) is
   gone, so a launcher that was killed does not leave it holding the port; removes `panel.url` on exit.
@@ -251,23 +250,24 @@ page's status line stayed at "Starting...".
   still makes Android report the app as not responding. A controller sends its keys to the focused screen,
   so this needs the handheld itself to route buttons to the bottom screen. Only seen with keys injected
   over adb.
-- `Play.sh` with the new block wrote `droidipelago-companion.desktop` into the desktop folder (executable)
-  and the application menu when the game started. Not yet tapped on the desktop.
+- `Play.sh` (in a version since removed) wrote a "Droidipelago Companion" icon into the desktop folder and
+  the application menu when the game started; it ran a script that opened the running game's `panel.url`
+  in Firefox.
 - Port and lifetime, tested on the Thor with The Minish Cap: with 38290 held by a listener that never
   answers (started from `adb shell`), the page server took 38291 and the app skipped 38290 and showed
   38291; after `kill -9` of the launcher the page server exited within about 3 s and removed `panel.url`;
   with 38290 free again, the next game start took 38290 and the app moved there by itself. The same cases
-  and the desktop script were tested on PC first.
+  were tested on PC first.
 - The desktop icon, by hand on the Thor with The Minish Cap in BizHawk and the bottom-screen desktop open:
   Firefox started, then the game session ended. Android's log: memory available was about 2.3 GB of 7.2 GB
   (0.8 GB in swap) just before; as Firefox started, the low-memory killer reported "critical pressure and
   device is low on memory", killed about 15 background apps (Chrome and the keyboard among them), then
   `com.droiddeck.launcher` and its bottom-desktop process with the same reason, which ended the game.
-  DroidDeck showed a short note that Android had closed it for lack of memory.
+  DroidDeck showed a short note that Android had closed it for lack of memory. The icon was removed from
+  `Play.sh` after this, so players are not led into it.
 
 Still open:
 
-- Whether to keep the Desktop-mode icon at all, given the memory kill above.
 - A release signing key for the app (kept outside the repo; the same key for every release).
 - Whether to mention DroidDeck's Home-button-shortcuts service, which would let DroidDeck step aside for the
   app by itself, or just tell players to close DroidDeck's panel.

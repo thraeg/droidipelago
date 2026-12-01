@@ -59,24 +59,6 @@ fi
 # "ap" in a terminal (DroidDeck's bottom-screen Terminal, for one) opens a console for the running game.
 ln -sf "$RT/ap-console.sh" /usr/local/bin/ap 2>/dev/null
 
-# "Droidipelago Companion" on DroidDeck's KDE desktop (its bottom-screen Desktop mode): opens the running
-# game's companion page (ap_panel.py) in Firefox. Only where that desktop is installed (it has a Desktop
-# folder); also listed in the desktop's application menu.
-if [ -d "$HOME/Desktop" ]; then
-  COMPANION="[Desktop Entry]
-Type=Application
-Name=Droidipelago Companion
-Comment=Items, hints and chat for the Archipelago game that is running
-Exec=/bin/sh $RT/companion-open.sh
-Icon=applications-games
-Terminal=false
-Categories=Game;"
-  printf '%s\n' "$COMPANION" > "$HOME/Desktop/droidipelago-companion.desktop" 2>/dev/null &&
-    chmod 755 "$HOME/Desktop/droidipelago-companion.desktop"
-  [ -d "$HOME/.local/share/applications" ] || mkdir "$HOME/.local/share/applications" 2>/dev/null
-  printf '%s\n' "$COMPANION" > "$HOME/.local/share/applications/droidipelago-companion.desktop" 2>/dev/null
-fi
-
 if [ "$ARCH" != aarch64 ]; then
   exec bash "$RT/launch.sh" "$HERE"          # x86 Linux PC: everything runs directly
 fi
