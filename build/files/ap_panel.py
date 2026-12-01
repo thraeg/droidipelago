@@ -8,7 +8,8 @@ previous game's server still stopping) it waits a few seconds for it, then takes
 Droidipelago marker, so the companion app finds the page on whichever port it got. The page shows what the client prints (items sent and received, hints, chat, the launcher's "==" notes), the room
 status line that ap_status.py keeps, and a link to the room's page, where the room's trackers are. A text box
 sends a line to the client the way the `ap` console does: "!hint <item>", "!status", chat, or client
-commands such as "/missing".
+commands such as "/missing". When the launcher runs PopTracker for the game (ap_tracker.py), a Tracker tab
+shows its screen, and taps on it are passed to PopTracker as mouse clicks.
 
 How it reaches the second screen: DroidDeck runs the session without a network namespace of its own, so a
 server on 127.0.0.1 here is reachable from Android apps on the same device (a browser, or a small WebView
@@ -30,6 +31,12 @@ import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    import ap_tracker               # PopTracker's screen, when the launcher started it (docs/TRACKERS.md)
+except ImportError:
+    ap_tracker = None
 
 LOGS = sys.argv[1]
 PARENT = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 0
@@ -146,6 +153,19 @@ def status() -> tuple:
     return text, bad
 
 
+def tracker_state() -> dict:
+    """What the page's Tracker tab shows: nothing (no tracker started), a problem for the player, or the
+    screen's size once PopTracker runs."""
+    if not ap_tracker:
+        return {}
+    t = ap_tracker.info(LOGS)
+    if t.get("problem"):
+        return {"problem": t["problem"]}
+    if t.get("display"):
+        return {"width": t.get("width"), "height": t.get("height"), "pack": t.get("pack", "")}
+    return {}
+
+
 def send(text: str) -> str:
     text = text.replace("\r", " ").replace("\n", " ").strip()[:MAX_LINE]
     if not text:
@@ -202,19 +222,60 @@ class Handler(BaseHTTPRequestHandler):
                 start = -1
             lines, nxt = read_log(start)
             st, bad = status()
-            return self.json({"lines": lines, "next": nxt, "status": st, "bad": bad, "room": room_page})
+            return self.json({"lines": lines, "next": nxt, "status": st, "bad": bad, "room": room_page,
+                              "tracker": tracker_state()})
+        if path == "/api/tracker/frame":
+            t = ap_tracker.info(LOGS) if ap_tracker else {}
+            if not t.get("fb"):
+                return self.reply(404, b"no tracker", "text/plain")
+            try:
+                os.utime(os.path.join(LOGS, "tracker.seen"), None)   # someone is looking (TRACKER_IDLE)
+            except OSError:
+                pass
+            try:
+                crc, bmp = ap_tracker.frame(t["fb"], int(t.get("width", 0)), int(t.get("height", 0)))
+            except (OSError, ValueError, IndexError):
+                return self.reply(503, b"tracker screen not ready", "text/plain")
+            if query == f"have={crc}":
+                self.send_response(204)
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "image/bmp")
+            self.send_header("Content-Length", str(len(bmp)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Frame", str(crc))
+            self.end_headers()
+            self.wfile.write(bmp)
+            return
         self.reply(404, b"not found", "text/plain")
 
     def do_POST(self):
         if not self.allowed_host() or self.headers.get(HEADER) != "1":
             return self.reply(403, b"forbidden", "text/plain")
-        if self.path != "/api/send":
+        if self.path not in ("/api/send", "/api/tracker/input"):
             return self.reply(404, b"not found", "text/plain")
         try:
             n = min(int(self.headers.get("Content-Length", "0")), 4096)
-            text = json.loads(self.rfile.read(n).decode("utf-8")).get("text", "")
+            body = json.loads(self.rfile.read(n).decode("utf-8"))
+            text = body.get("text", "")
         except (ValueError, AttributeError):
             return self.json({"error": "bad request"}, 400)
+        if self.path == "/api/tracker/input":
+            t = ap_tracker.info(LOGS) if ap_tracker else {}
+            if not t.get("display"):
+                return self.json({"error": "the tracker is not running"})
+            try:
+                x = max(0, min(int(body["x"]), int(t["width"]) - 1))
+                y = max(0, min(int(body["y"]), int(t["height"]) - 1))
+                button = int(body.get("button", 1))
+            except (KeyError, ValueError, TypeError):
+                return self.json({"error": "bad request"}, 400)
+            if button not in (1, 3, 4, 5):
+                return self.json({"error": "bad request"}, 400)
+            problem = ap_tracker.click(t["display"], x, y, button, bool(body.get("move")))
+            return self.json({"error": problem} if problem else {"ok": True})
         problem = send(str(text))
         self.json({"error": problem} if problem else {"ok": True})
 
@@ -248,11 +309,21 @@ form { display: flex; gap: 6px; padding: 6px 10px 8px; }
 input { flex: 1; min-width: 0; background: #0d1117; color: var(--text); border: 1px solid #444c56;
         border-radius: 6px; padding: 8px; font: inherit; }
 #err { color: var(--bad); padding: 0 10px; min-height: 0; }
+#tb { background: #2d333b; color: var(--text); border: 1px solid #444c56; border-radius: 6px; padding: 6px 10px;
+      font: inherit; }
+#tb.on { background: var(--accent); color: #000; }
+#tv { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#ti { max-width: 100%; max-height: 100%; touch-action: none; user-select: none; -webkit-user-select: none;
+      -webkit-touch-callout: none; image-rendering: auto; }
+#tmsg { padding: 12px; color: var(--dim); max-width: 36em; }
+body.tracker #log, body.tracker .quick, body.tracker #f, body.tracker nav { display: none; }
+body:not(.tracker) #tv { display: none; }
 </style></head><body>
 <header><span id="status">Waiting for the game...</span><a id="room" target="_blank" rel="noopener" hidden>Room
  and trackers</a><nav><button data-f="all" class="on">All</button><button data-f="item">Items</button><button
- data-f="hint">Hints</button></nav><button id="fs" title="Full screen" hidden>&#x26F6;</button></header>
+ data-f="hint">Hints</button></nav><button id="tb" hidden>Tracker</button><button id="fs" title="Full screen" hidden>&#x26F6;</button></header>
 <div id="log"></div>
+<div id="tv"><div id="tmsg">Starting the tracker...</div><img id="ti" alt="" draggable="false" hidden></div>
 <div id="err"></div>
 <div class="quick"><button data-q="!hint ">!hint</button><button data-q="!status">!status</button><button
  data-q="/missing">/missing</button><button data-q="/received">/received</button><button
@@ -292,6 +363,7 @@ async function poll() {
     const s = document.getElementById('status');
     s.textContent = j.status || 'Starting...'; s.className = j.bad ? 'bad' : '';
     const a = document.getElementById('room'); if (j.room) { a.href = j.room; a.hidden = false; }
+    tracker(j.tracker || {});
     // "!" commands go to the room's server; "/" commands are answered by the client itself. The server only
     // answers once the client is logged in to the room, which needs the game to be connected first.
     if (askedAt && Date.now() - askedAt > 6000) {
@@ -353,6 +425,73 @@ async function send(text) {
 document.getElementById('f').onsubmit = async e => {
   e.preventDefault(); if (await send(input.value)) { input.value = ''; if (app) input.blur(); }
 };
+// ---- Tracker tab: PopTracker's screen (ap_tracker.py) as a picture. A tap is a left click where it lands (the
+// pointer stays there, so PopTracker shows what it shows on hover), a long press a right click, and a drag
+// up or down turns the mouse wheel.
+const tb = document.getElementById('tb'), ti = document.getElementById('ti'), tmsg = document.getElementById('tmsg');
+let tinfo = {}, frameAt = '', fastUntil = 0;
+function tracker(t) {
+  tinfo = t; tb.hidden = !(t.width || t.problem);
+  ti.hidden = !t.width;
+  tmsg.textContent = t.problem || (t.width ? '' : 'Starting the tracker...'); tmsg.hidden = !tmsg.textContent;
+  if (tb.hidden && document.body.classList.contains('tracker')) view(false);
+}
+function view(on) {
+  document.body.classList.toggle('tracker', on); tb.classList.toggle('on', on);
+  if (on) { fastUntil = Date.now() + 2000; } else log.scrollTop = log.scrollHeight;
+}
+tb.onclick = () => view(!document.body.classList.contains('tracker'));
+async function frames() {
+  if (document.body.classList.contains('tracker') && tinfo.width && !document.hidden) {
+    try {
+      const r = await fetch('/api/tracker/frame?have=' + frameAt);
+      if (r.status === 200) {
+        frameAt = r.headers.get('X-Frame') || '';
+        const url = URL.createObjectURL(await r.blob()), old = ti.src;
+        ti.onload = () => { if (old.startsWith('blob:')) URL.revokeObjectURL(old); };
+        ti.src = url;
+      }
+    } catch (e) {}
+  }
+  setTimeout(frames, Date.now() < fastUntil ? 150 : 700);
+}
+function at(e) {
+  const r = ti.getBoundingClientRect();
+  return {x: Math.round((e.clientX - r.left) * ti.naturalWidth / r.width),
+          y: Math.round((e.clientY - r.top) * ti.naturalHeight / r.height)};
+}
+async function press(p, button, move) {
+  fastUntil = Date.now() + 2000;
+  try {
+    const r = await fetch('/api/tracker/input', {method: 'POST', headers: {'X-Droidipelago': '1',
+      'Content-Type': 'application/json'}, body: JSON.stringify({x: p.x, y: p.y, button, move: !!move})});
+    const j = await r.json(); if (j.error) say(j.error);
+  } catch (e) { say('Could not reach the tracker.'); }
+}
+let touch = null;
+ti.addEventListener('contextmenu', e => e.preventDefault());
+ti.addEventListener('pointerdown', e => {
+  e.preventDefault(); ti.setPointerCapture(e.pointerId);
+  const p = at(e);
+  touch = {p, y: e.clientY, x: e.clientX, drag: false, sent: 0, done: false};
+  touch.timer = setTimeout(() => { if (touch && !touch.drag) { touch.done = true; press(p, 3); } }, 600);
+});
+ti.addEventListener('pointermove', e => {
+  if (!touch || touch.done) return;
+  const dy = e.clientY - touch.y;
+  if (!touch.drag && Math.abs(dy) < 14 && Math.abs(e.clientX - touch.x) < 14) return;
+  clearTimeout(touch.timer); touch.drag = true;          // a drag: no click when it ends
+  const want = Math.trunc(dy / 40);                      // one wheel step per 40 pixels; down = wheel up
+  for (; touch.sent < want; touch.sent++) press(touch.p, 4);
+  for (; touch.sent > want; touch.sent--) press(touch.p, 5);
+});
+ti.addEventListener('pointerup', e => {
+  if (!touch) return; clearTimeout(touch.timer);
+  if (!touch.done && !touch.drag) press(touch.p, 1);
+  touch = null;
+});
+ti.addEventListener('pointercancel', () => { if (touch) clearTimeout(touch.timer); touch = null; });
+frames();
 poll();
 </script></body></html>
 """

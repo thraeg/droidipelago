@@ -1,0 +1,5 @@
+# Source tarballs build/04b-poptracker.sh builds PopTracker from: <file> <sha256>
+poptracker_0-36-0_full-source.tar.xz 87afbdb3d29765e5a3997e886ef50a8ff5c5ec7eb41d495b07bfcd758eeb89c4
+SDL2-2.30.9.tar.gz 24b574f71c87a763f50704bbb630cbe38298d544a1f890f099a4696b1d6beba4
+SDL2_ttf-2.22.0.tar.gz d48cbd1ce475b9e178206bf3b72d56b66d84d44f64ac05803328396234d67723
+SDL2_image-2.8.2.tar.gz 8f486bbfbcf8464dd58c9e5d93394ab0255ce68b51c5a966a918244820a76ddc

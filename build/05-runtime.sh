@@ -42,6 +42,13 @@ rm -rf "$P"/lib/python3.12/site-packages/{pip,Cython,cython*,pyximport}
 find "$P" -name __pycache__ -prune -exec rm -rf {} +
 strip --strip-unneeded "$P"/lib/libpython3.12.so.1.0 "$P"/bin/python3.12 2>/dev/null || true
 
+echo "== PopTracker"
+# Built by 04b-poptracker.sh: PopTracker, its SDL, and the Xvfb screen it draws into (docs/TRACKERS.md).
+[ -x "$S/poptracker/poptracker" ] || { echo "STOP: run build/04b-poptracker.sh first"; exit 1; }
+cp -a "$S/poptracker" "$OUT/poptracker"
+rm -f "$OUT"/poptracker/{debian-files.txt,LICENSE,asset-licenses.txt,CREDITS.md,SDL-LICENSE.txt}
+cat "$S/poptracker/debian-files.txt" >> "$DEBLIBS"
+
 echo "== Mono"
 cp -aL "$C/usr/bin/mono-sgen" "$OUT/runtime/mono/bin/mono"
 cp -a "$C/usr/lib/mono/4.5" "$C/usr/lib/mono/gac" "$OUT/runtime/mono/lib/mono/"
@@ -83,6 +90,7 @@ cp "$HERE/files/ra_import.py" "$OUT/ra_import.py"
 cp "$HERE/files/wake_room.py" "$OUT/wake_room.py"
 cp "$HERE/files/ap_status.py" "$OUT/ap_status.py"
 cp "$HERE/files/ap_panel.py" "$OUT/ap_panel.py"
+cp "$HERE/files/ap_tracker.py" "$OUT/ap_tracker.py"
 cp "$HERE/files/msgbox.py" "$OUT/msgbox.py"
 mkdir -p "$OUT/bridge" && cp "$HERE/../bridge/ra_bridge.py" "$HERE/../bridge/systems.py" "$OUT/bridge/"
 "$S/python/bin/python3" "$HERE/files/patch_ap.py" "$OUT/archipelago"
@@ -106,7 +114,7 @@ sha256sum "$B/payload/payload.tar.gz" | cut -c1-16 > "$B/payload/payload.id"
 # contain any program (ELF) files: DroidDeck would then copy the whole folder, ROMs included, into its own
 # storage instead of running the script where it is.
 Z=$B/payload/zip/Droidipelago; R=$Z/runtime; rm -rf "$B/payload/zip"
-mkdir -p "$R" "$Z/roms" "$Z/patches" "$Z/apworlds" "$Z/retroarch"
+mkdir -p "$R" "$Z/roms" "$Z/patches" "$Z/apworlds" "$Z/retroarch" "$Z/trackers"
 cp "$B/payload/payload.tar.gz" "$B/payload/payload.id" "$R/"
 cp "$HERE/files/README-runtime.txt" "$Z/README.txt"
 
@@ -118,6 +126,9 @@ cp "$S/archipelago/LICENSE" "$L/Archipelago-LICENSE.txt"
 cp "$S/sni/LICENSE" "$L/SNI-LICENSE.txt"
 cp "$HERE/../LICENSE" "$L/Droidipelago-LICENSE.txt"      # Droidipelago's own scripts
 cp "$S/python/lib/python3.12/LICENSE.txt" "$L/Python-LICENSE.txt"
+cp "$S/poptracker/LICENSE" "$L/PopTracker-LICENSE.txt"
+cp "$S/poptracker/asset-licenses.txt" "$L/PopTracker-assets.txt"
+cp "$S/poptracker/SDL-LICENSE.txt" "$L/SDL-LICENSE.txt"
 : > "$B/payload/debian-packages.txt"
 sort -u "$DEBLIBS" | while read -r f; do
   chroot "$C" dpkg -S "$f" 2>/dev/null || chroot "$C" dpkg -S "*/$(basename "$f")" 2>/dev/null | head -1 || echo "licences: no Debian package found for $f" >&2
@@ -138,7 +149,7 @@ for d in sorted(m.distributions(), key=lambda d: d.metadata["Name"].lower()):
 ' > "$L/python-packages.txt"
 eval "$(grep -E '^(BIZHAWK_VER|AP_VER|SNI_VER|RA_VER)=' "$HERE/01-download.sh")"
 python3 "$HERE/files/mknotices.py" "$Z/LICENSES.txt" "$HERE/cores.lock" "$B/payload/debian-packages.txt" \
-  BIZHAWK="$BIZHAWK_VER" AP="$AP_VER" RA="$RA_VER" SNI="$SNI_VER" PYTHON="$("$S/python/bin/python3" -V | cut -d' ' -f2)"
+  BIZHAWK="$BIZHAWK_VER" AP="$AP_VER" RA="$RA_VER" SNI="$SNI_VER" PYTHON="$("$S/python/bin/python3" -V | cut -d' ' -f2)"   POPTRACKER="$(cat "$S/poptracker/.version")" SDL="$(cat "$S/poptracker/.sdl-versions")"
 # The pinned cores must be the ones actually staged.
 grep -v '^#' "$HERE/cores.lock" | while IFS='|' read -r z want rest; do
   z=$(echo $z); [ -n "$z" ] || continue
@@ -148,6 +159,7 @@ cp "$HERE/files/Play.sh" "$Z/Play.sh"
 echo "Put your own game ROM here: the one your patch file is for. File names do not matter and .zip files are fine. See README.txt in the Droidipelago folder." > "$Z/roms/PUT YOUR GAME ROMS HERE.txt"
 echo "Put the patch file from your Archipelago room page (P3_YourName_....ap...) in this folder. The newest one decides which game starts, and so which ROM must be in the roms folder. See README.txt in the Droidipelago folder." > "$Z/patches/PUT YOUR PATCH FILE HERE.txt"
 echo "Only for community (unofficial) games: put the game's .apworld file in this folder. See README.txt in the Droidipelago folder." > "$Z/apworlds/ONLY FOR COMMUNITY GAMES - APWORLD FILES GO HERE.txt"
+echo "Optional, for a tracker on the companion page: put the PopTracker pack for your game here (the .zip from the pack's download page, as it is). See README.txt in the Droidipelago folder." > "$Z/trackers/OPTIONAL - POPTRACKER PACKS GO HERE.txt"
 echo "Optional, for games that run in RetroArch: put the retroarch.cfg from your Android RetroArch in this folder to carry over its look-and-feel settings. See README.txt in the Droidipelago folder." > "$Z/retroarch/OPTIONAL - YOUR RETROARCH.CFG GOES HERE.txt"
 ( cd "$B/payload/zip" && rm -f ../Archipelago-Runtime.zip ../Droidipelago.zip && python3 "$HERE/files/mkzip.py" ../Droidipelago.zip Droidipelago )
 chown -R "$BUILD_USER:" "$B/payload"

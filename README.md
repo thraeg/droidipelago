@@ -81,6 +81,9 @@ from the [releases page](../../releases) on the handheld and install it, then op
 It waits for a game and connects by itself. During a game, close DroidDeck's own bottom-screen menu with its X
 to see it. `README.txt` explains typing and the controller.
 
+If your game's setup guide recommends a PopTracker pack, put the pack's `.zip` in `Droidipelago/trackers`: the
+app then gets a **Tracker** button showing PopTracker (included), already following your room and slot.
+
 ## If something goes wrong
 
 Read `Droidipelago/logs/<game>/launcher.log` first, and include it if you

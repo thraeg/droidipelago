@@ -18,9 +18,9 @@ to build and tested it on real handhelds. Keep both statements when editing thos
 
 | Path | What it is |
 |---|---|
-| `build/01..05-*.sh` | The build, run in order in WSL/Linux x86-64. `05-runtime.sh` produces the download. |
+| `build/01..05-*.sh` | The build, run in order in WSL/Linux x86-64. `05-runtime.sh` produces the download. `04b-poptracker.sh` builds PopTracker, its SDL and the Xvfb it draws into (`build/poptracker.lock` pins the sources). |
 | `build/06..09-*.sh` | Older per-game packaging and the chroot test runners (`09-test-generic.sh` is the one in use). |
-| `build/files/` | Everything that ships: `Play.sh` (entry point, runs natively on ARM), `launch.sh` and `launch-retroarch.sh` (run under x86 translation), helpers (`patch_any.py`, `wake_room.py`, `msgbox.py`, `ap_status.py`, `ap_panel.py`, `apmenu.lua`, `hidewin.py`, `ra_import.py`), `patch_ap.py` (patches applied to Archipelago at build time), `README-runtime.txt` (the player guide, shipped as `README.txt`). |
+| `build/files/` | Everything that ships: `Play.sh` (entry point, runs natively on ARM), `launch.sh` and `launch-retroarch.sh` (run under x86 translation), helpers (`patch_any.py`, `wake_room.py`, `msgbox.py`, `ap_status.py`, `ap_panel.py`, `ap_tracker.py`, `apmenu.lua`, `hidewin.py`, `ra_import.py`), `patch_ap.py` (patches applied to Archipelago at build time), `README-runtime.txt` (the player guide, shipped as `README.txt`). |
 | `build/files/licenses/`, `build/files/mknotices.py`, `build/cores.lock` | Licence texts, the generator for `LICENSES.txt`, and the pinned RetroArch cores. |
 | `bridge/` | `ra_bridge.py` + `systems.py`: speaks BizHawk's connector protocol to the Archipelago client and RetroArch's network commands to the emulator. Has its own README. |
 | `companion/` | The Droidipelago Companion Android app: a WebView of the page `ap_panel.py` serves, for a handheld's second screen. Built by `tools/build-companion.sh`; shipped as a separate release asset, not in the zip. |
@@ -35,11 +35,13 @@ Build state lives outside the repo: `~/apbuild` (downloads, staging, payload) an
 ```
 bash build/01-download.sh && bash build/02-stage.sh        # as a normal user
 sudo bash build/04-chroot.sh                               # once
+sudo bash build/04b-poptracker.sh                          # once per PopTracker/SDL version (docs/TRACKERS.md)
 sudo bash build/05-runtime.sh                              # the download: ~/apbuild/payload/Droidipelago.zip
 sudo bash tools/export-dist.sh                             # copy it to dist/
 sudo bash tools/test-failures.sh [letters]                 # 16 "something is missing or broken" cases
 sudo bash tools/test-sleep.sh                              # start a real game, suspend it, check it rejoins
 sudo bash build/09-test-generic.sh <patch> <rom> [frames] [apworld ...]
+CHECKS=40 sudo bash tools/test-tracker.sh <pack zip>       # PopTracker on the page, local room, no emulator
 ```
 
 The tests need a multiworld room, patch files and ROMs of your own; point to them in `tools/local.env`
@@ -99,6 +101,7 @@ true; they are different claims.
 2. Commit and push, move or create the release tag on that commit.
 3. If `companion/` changed, raise `versionCode` in its manifest and build it with `tools/build-companion.sh`
    signed with the project's release key (never the debug key).
-4. Upload `dist/Droidipelago.zip`, `dist/pinned-cores/pinned-retroarch-cores.tar.gz` and
-   `dist/DroidipelagoCompanion.apk` to the release; the notes carry the unofficial-project disclaimer, the
+4. Upload `dist/Droidipelago.zip`, `dist/pinned-cores/pinned-retroarch-cores.tar.gz`,
+   `dist/DroidipelagoCompanion.apk` and the four source tarballs named in `build/poptracker.lock` (from
+   `~/apbuild/dl`; PopTracker is GPL and built with changes, so its source goes with it) to the release; the notes carry the unofficial-project disclaimer, the
    payload id (`runtime/payload.id` in the zip) and the commit.

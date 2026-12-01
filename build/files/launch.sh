@@ -47,7 +47,7 @@ fi
 DATA=${XDG_DATA_HOME:-$HOME/.local/share}/archipelago-android/$NAME
 LOGS=$DATA/logs
 mkdir -p "$LOGS" "$DATA/save" "$DATA/bizhawk" || { DATA=$PKG/data; LOGS=$DATA/logs; mkdir -p "$LOGS" "$DATA/save" "$DATA/bizhawk"; }
-rm -f "$LOGS"/*.log "$LOGS/.stop" "$LOGS/status.txt" "$LOGS/panel.url"
+rm -f "$LOGS"/*.log "$LOGS/.stop" "$LOGS/status.txt" "$LOGS/panel.url" "$LOGS/tracker.json"
 exec > >(tee "$LOGS/launcher.log") 2>&1
 echo "== $(date) $NAME  server=$SERVER  data=$DATA  shared=${SHARED:-none}"
 echo "== $(uname -m) $(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-unknown os}") user=$(id -un 2>/dev/null)"
@@ -329,6 +329,19 @@ if [ "${AP_PANEL:-1}" != 0 ]; then
       [ -s "$LOGS/panel.url" ] && { echo "== companion page: $(head -1 "$LOGS/panel.url")" >> "$LOGS/client.log"; break; }
       nap 1
     done ) &
+  PIDS+=($!)
+fi
+
+# ---- PopTracker for the page's Tracker tab, when the player has put the game's pack in Droidipelago/trackers
+# (ap_tracker.py, docs/TRACKERS.md; TRACKER=0 in settings.conf: off). It joins the same room and slot.
+# Without a pack the tab says where to put one.
+if [ "${AP_PANEL:-1}" != 0 ] && [ "${TRACKER:-1}" != 0 ] && [ -x "$APP/poptracker/poptracker" ]; then
+  TRACKER_ARGS=(--server "$SERVER" --packs "$PKG/trackers" ${SHARED:+"$SHARED/trackers"})
+  [ -n "$SLOT" ] && TRACKER_ARGS+=(--slot "$SLOT")
+  [ -n "$PASSWORD" ] && TRACKER_ARGS+=(--password "$PASSWORD")
+  [ -n "$PATCH" ] && TRACKER_ARGS+=(--patch "$PATCH")
+  TRACKER_SIZE=${TRACKER_SIZE:-} TRACKER_VARIANT=${TRACKER_VARIANT:-} TRACKER_IDLE=${TRACKER_IDLE:-} \
+    "$PY" "$APP/ap_tracker.py" "$LOGS" $$ "${TRACKER_ARGS[@]}" > "$LOGS/tracker.log" 2>&1 &
   PIDS+=($!)
 fi
 
