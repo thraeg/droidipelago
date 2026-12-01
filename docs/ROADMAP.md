@@ -45,6 +45,8 @@ For each game, record:
 The player guide's "what works" lists use it, and the other workstreams take their game lists from it.
 Research only; no handheld needed.
 
+The sweep for 0.6.8 is in [CATALOG.md](CATALOG.md).
+
 ## 2. Bridge in real play
 
 The RetroArch bridge (`bridge/`) has joined rooms, but no item has been sent or received through it.
