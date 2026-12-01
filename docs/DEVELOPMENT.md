@@ -255,10 +255,11 @@ a panel, and no documented way for our launcher to open a window on the bottom s
   installed at each game start as `/usr/local/bin/ap`. Tested on the AYN Thor's bottom screen during a game.
 - **Tested on the AYN Thor, not yet in a release:** `ap_panel.py`, started by `launch.sh`, serves a page with
   the same messages, the room status, a link to the room's trackers and a box for hints and chat on
-  `http://127.0.0.1:38290/`. DroidDeck's Linux runtime shares Android's loopback, so Chrome on the bottom
-  screen opens it. DroidDeck's own panel covers Chrome until it is closed with its X (DroidDeck only steps
-  aside by itself when its optional Home-button-shortcuts accessibility service is on). Sending `!status` from
-  the page worked. Still open: whether the controller still reaches the game after a tap on the page.
+  `http://127.0.0.1:38290/`, with a full-screen button. DroidDeck's Linux runtime shares Android's loopback,
+  so a browser on the handheld opens it. Best route on the Thor: Firefox in DroidDeck's bottom-screen
+  Desktop mode, where the controller stays with the game; it costs memory and a few frames (figures in
+  SECOND-SCREEN.md). Chrome on the bottom screen also works, but DroidDeck's panel covers it until closed
+  with X, and Chrome takes the controller after each touch until the top screen is tapped.
   `AP_PANEL=0` in `settings.conf` turns it off.
 - **Not possible without changing the emulators:** moving the emulator's own menu to the bottom screen. In both
   BizHawk and RetroArch the menu is drawn inside the game window.

@@ -182,7 +182,7 @@ header { display: flex; gap: 8px; align-items: center; padding: 6px 10px; backgr
 #status.bad { color: var(--bad); }
 header a { color: var(--accent); }
 nav { display: flex; gap: 4px; }
-nav button, form button, .quick button { background: #2d333b; color: var(--text); border: 1px solid #444c56;
+nav button, form button, .quick button, #fs { background: #2d333b; color: var(--text); border: 1px solid #444c56;
          border-radius: 6px; padding: 6px 10px; font: inherit; }
 nav button.on { background: var(--accent); color: #000; }
 #log { flex: 1; overflow-y: auto; padding: 6px 10px; font-family: ui-monospace, monospace; font-size: 14px;
@@ -197,7 +197,7 @@ input { flex: 1; min-width: 0; background: #0d1117; color: var(--text); border: 
 </style></head><body>
 <header><span id="status">Waiting for the game...</span><a id="room" target="_blank" rel="noopener" hidden>Room
  and trackers</a><nav><button data-f="all" class="on">All</button><button data-f="item">Items</button><button
- data-f="hint">Hints</button></nav></header>
+ data-f="hint">Hints</button></nav><button id="fs" title="Full screen" hidden>&#x26F6;</button></header>
 <div id="log"></div>
 <div id="err"></div>
 <div class="quick"><button data-q="!hint ">!hint</button><button data-q="!status">!status</button><button
@@ -236,6 +236,13 @@ async function poll() {
     err.textContent = '';
   } catch (e) { err.textContent = 'The game has ended or is starting; trying again...'; }
   setTimeout(poll, 1000);
+}
+// Full screen hides the browser's tab and address bars (and covers a desktop's taskbar). Browsers only allow
+// it from a tap, so it is a button; Back or Esc leaves it.
+const fs = document.getElementById('fs'), root = document.documentElement;
+if (root.requestFullscreen) {
+  fs.hidden = false;
+  fs.onclick = () => document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen().catch(() => {});
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   filter = b.dataset.f; document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));

@@ -104,7 +104,8 @@ Make good use of the bottom screen on two-screen handhelds (and a usable fallbac
 the launcher.
 
 The comparison and the first route (a page served by the launcher on 127.0.0.1, opened on the bottom screen in a
-browser) are in [SECOND-SCREEN.md](SECOND-SCREEN.md). Tested on the AYN Thor; the controller check and a release build are left.
+browser) are in [SECOND-SCREEN.md](SECOND-SCREEN.md). Tested on the AYN Thor in Chrome and in Desktop mode's Firefox; a
+release build and the player guide are left.
 
 ## 6. Reproducible build and CI
 
