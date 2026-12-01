@@ -1,10 +1,12 @@
 #!/bin/bash
-# Run as root in WSL. Runs the generic download in the clean chroot through every "something is missing or
-# broken" case the player guide mentions and prints what the launcher said. Nothing here should start a game.
+# Run as root in WSL. Runs the generic download in the clean chroot through the "something is missing or
+# broken" cases that need ROMs and patch files of your own, and prints what the launcher said. Nothing here
+# should start a game. The cases that need neither (nothing added, game files, made-up patch files) are in
+# tools/test-norom.sh, which build/build.sh and CI run.
 # usage: test-failures.sh [case letters, default all]
 . "$(dirname "$0")/env.sh"
 B=$APBUILD; H=$H
-C=/opt/apchroot/clean; S=$C/root/Storage/Droidipelago; D=$C/root/.local/share/archipelago-android
+C=$APCHROOT/clean; S=$C/root/Storage/Droidipelago; D=$C/root/.local/share/archipelago-android
 W=/tmp/failcases; rm -rf $W; mkdir -p $W
 TMC=${PATCH_TMC:?set PATCH_TMC and PATCH_SM in tools/local.env}
 SM=$PATCH_SM; TMCN=$(basename "$TMC"); SMN=$(basename "$SM")
@@ -22,11 +24,6 @@ head -c 30000 /dev/urandom > "$W/garbage/$SMN"
 head -c 40000 /dev/urandom > $W/badworld/tmc.apworld
 head -c 9000000 "$EU" > "$W/badrom/Minish Cap (Europe) damaged.gba"
 head -c 50000 /dev/urandom > "$W/badzip/Super Metroid.zip"
-printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nROM=mgs1.chd\n' > "$W/gf/J missing rom.txt"
-printf 'SLOT=Player\nSERVER=archipelago.gg:12345\n' > "$W/gf/K no rom line.txt"
-printf 'SLOT=Player\nROM=dummy.chd\n' > "$W/gf/L no server.txt"
-printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nROM=dummy.pce\n' > "$W/gf/M unsupported.txt"
-echo dummy > $W/gf/dummy.chd; echo dummy > $W/gf/dummy.pce
 
 run() {  # run <letter> <description> <patch|none> <rom|none> [apworld] ; env GF=<game file>
   local L=$1 DESC=$2 P=$3 R=$4 A=${5:-}
@@ -47,7 +44,6 @@ run() {  # run <letter> <description> <patch|none> <rom|none> [apworld] ; env GF
   if [ -f "$PNG" ]; then cp "$PNG" "$H/dist/messages/$L.png"; echo "   screen picture saved: $L.png"; else echo "   NO SCREEN PICTURE"; fi
 }
 WANT=${*:-all}
-run A "nothing added at all" none none
 run B "community patch, ROM present, no apworld" "$TMC" "$EU"
 run C "patch + apworld, no ROM at all" "$TMC" none "$TMCW"
 run D "patch + apworld, wrong version of the ROM (USA instead of Europe)" "$TMC" "$US" "$TMCW"
@@ -59,7 +55,3 @@ run H "core-game patch, only a different game's ROM present" "$SM" "$EU"
 run O "core-game patch, ROM zip is damaged" "$SM" "$W/badzip/Super Metroid.zip"
 run I "patch + damaged apworld file + right ROM" "$TMC" "$EU" "$W/badworld/tmc.apworld"
 run N "patch from the host (no room address inside), right ROM, no settings.conf" "$COTM" "$B/seed/base.gba"
-GF="$W/gf/J missing rom.txt" run J "game file names a ROM that is not there" none none
-GF="$W/gf/K no rom line.txt" run K "game file without a ROM line" none none
-GF="$W/gf/L no server.txt" run L "game file without a SERVER line" none "$W/gf/dummy.chd"
-GF="$W/gf/M unsupported.txt" run M "game file for an unsupported system" none "$W/gf/dummy.pce"

@@ -55,28 +55,87 @@ not legal advice.
 `launch.sh` stops with `stop_early`, which shows the text full screen through `build/files/msgbox.py` (Pillow
 plus plain Xlib, so nothing has to be installed on the device; the Thor's Linux has no zenity). Before 28 Nov
 2026 the only path was zenity, so on the Thor a failure showed nothing but DroidDeck's "The session ended".
-`tools/test-failures.sh` runs sixteen cases in the clean chroot (nothing added; missing, wrong-version, damaged
-ROM; damaged ROM zip; cut-short, garbage and empty patch file; missing and damaged .apworld; host-named patch
-with no room address; game file with missing ROM, no ROM line, no SERVER line, unsupported system) and saves each
-screen to `dist/messages/`. All sixteen stop with exit 2 and a specific message. On the Thor the message was
+Until December 2026 `tools/test-failures.sh` ran sixteen cases in the clean chroot (nothing added; missing,
+wrong-version, damaged ROM; damaged ROM zip; cut-short, garbage and empty patch file; missing and damaged
+.apworld; host-named patch with no room address; game file with missing ROM, no ROM line, no SERVER line,
+unsupported system) and saved each screen to `dist/messages/`. All sixteen stopped with exit 2 and a specific
+message. The five that need no ROM or room (nothing added and the four game-file cases) have since moved to
+`tools/test-norom.sh`, with five new ones built from made-up patch files, and run on every build (see
+Building); `test-failures.sh` keeps the eleven that need your own ROMs and patch files. On the Thor the message was
 seen on screen for the missing-ROM game-file case; closing it by tap was not confirmed there, and the
 screenshot tool only captured DroidDeck's overlay. Not covered: an .apworld that is a valid zip but fails to load, a patch
 made by a newer Archipelago than the bundled one, and the two messages from `Play.sh` before the runtime is
 unpacked (those only show if the device has zenity or xmessage; they are also written to
 `Droidipelago/logs/start-problem.txt`).
 
-## Building (WSL Ubuntu, x86-64)
+## Building
+
+One command builds the download from a fresh clone, checks it and runs the tests that need no ROM:
+
+```
+bash build/build.sh                       # in Docker (build/Dockerfile); needs nothing else
+sudo bash build/build.sh --chroot         # WSL Ubuntu / Linux x86-64 without Docker: Debian 11 chroots
+```
+
+Both make whatever is missing (images or chroots, the build folder) and leave the download in `dist/`. The
+GitHub Actions workflow (`.github/workflows/build.yml`) runs `build/build.sh --docker` on every push and pull
+request, and on a `v*` tag publishes a release (see AGENTS.md, Releasing).
+
+What `build.sh` does:
+
+1. `01-download.sh`: every upstream file, each checked against a sha256 written in the script (BizHawk,
+   Archipelago source, python-build-standalone, SNI for x86 and ARM, RetroArch, Debian's ARM busybox with a
+   snapshot.debian.org fallback). The RetroArch cores are checked against `cores.lock`; missing ones come from
+   the `pinned-retroarch-cores.tar.gz` of the release that `cores.lock` names, because the libretro buildbot
+   only keeps its latest build.
+2. `02-stage.sh`: unpacks them and installs Archipelago's Python packages at the exact versions in
+   `python-constraints.txt`.
+3. `05-runtime.sh`: the payload and `Droidipelago.zip`. Mono and the bundled libraries come from a Debian 11
+   system with `donor-setup.sh` applied: the `build` image (where the build runs, `DONOR=` empty) or the
+   `$APCHROOT/bullseye` chroot (`04-chroot.sh`).
+4. Checks: `tools/check-zip.py` (one `Droidipelago` folder with the expected files and no ELF file outside
+   `runtime/payload.tar.gz`; with `--ref <zip>` the file list and `Play.sh`/`README.txt` against an earlier
+   build), `tools/check-private.sh` (see below), and `tools/test-norom.sh`.
+5. `tools/test-norom.sh` runs the unpacked download in a clean Debian 11 system (`clean-setup.sh`: the `clean`
+   image, or the `$APCHROOT/clean` chroot) through ten failure cases that need no ROM or room: nothing added, a
+   made-up core-game patch with no ROM, a community patch with no apworld, garbage and empty patch files, a
+   damaged apworld, and the four game-file cases. Each must stop with exit code 2, the expected text, a screen
+   picture (`dist/messages-norom/`) and logs copied to the player's folder. In Docker the message must also
+   reach a virtual X display, which runs in its own `xvfb` container so its libraries stay out of the clean one.
+
+`tools/check-private.sh` looks for personal details in the tracked files (`--tracked`) and in the built payload.
+Generic patterns live in the script (home folders with a user name, IPv4 address with port, archipelago.gg
+ports other than the placeholders); in the payload they apply only to Droidipelago's own files, because
+upstream files are full of their authors' example paths. Every built file, binaries included, is also searched
+for the build folders' paths (`/apbuild/`, `/apchroot/`). Private strings (your user name, room ids, device
+address, players' names) are never committed: one per line in `tools/private-patterns.txt` (git-ignored) or
+the `PRIVATE_PATTERNS` repository secret for CI, searched in every file and reported by file and pattern
+number only. A short string can turn up in upstream text (a first name in BizHawk's game database, say); a
+line `!bizhawk/gamedb/` in the same file skips such paths. The `v0.1-test` payload passes all three checks.
+
+What is not pinned, so a rebuild can still differ from an earlier one: the Debian 11 packages (Mono and the
+libraries) come from the live bullseye archive; bullseye's support ended in 2026, so they no longer change, but
+the build will need `archive.debian.org` once Debian moves bullseye there. The payload id, file times and
+the order inside the tarball differ on every build. The `build` image is pinned by digest.
+
+Mono is Debian 11's own 6.8.0.105. Until December 2026 the scripts said 6.12 from the Mono project's repository,
+but apt rejected that repository's key and the setup fell back to Debian's package without saying so: every
+build so far, `v0.1-test` included, shipped 6.8, and that is what was tested on handhelds.
+
+### The steps one by one (WSL Ubuntu, x86-64)
 
 Machine-specific values (the build folder if it is not `~/apbuild`, the handheld's adb address, and the patch
 files and room used by the `tools/test-*.sh` scripts) live in `tools/local.env`, which git ignores. Copy
 `tools/local.env.example` to start one. The build itself needs none of it when run with `sudo` by the user who
-ran `01-download.sh`.
+ran `01-download.sh`. `APBUILD`, `APCHROOT` (default `/opt/apchroot`) and `DIST` can also be set in the
+environment.
 
 ```
-bash build/01-download.sh                 # BizHawk, Archipelago source, relocatable Python
-bash build/02-stage.sh                    # unpack + pip install Archipelago requirements
+bash build/01-download.sh                 # the pinned upstream files, checksums checked
+bash build/02-stage.sh                    # unpack + pip install Archipelago requirements (constrained)
 sudo bash build/04-chroot.sh              # Debian 11 chroot with Mono (library donor)
 sudo bash build/05-runtime.sh             # the download: runtime payload + Droidipelago.zip
+sudo bash tools/export-dist.sh            # copy it to dist/
 
 # Older per-game packaging, still working. Solo test seed from a yaml:
 bash build/03-seed.sh Test.yaml "Castlevania - Circle of the Moon (USA).gba"

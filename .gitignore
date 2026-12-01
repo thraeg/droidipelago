@@ -8,3 +8,6 @@ __pycache__/
 *.pyc
 # This machine's paths, device address and test room (see tools/local.env.example)
 tools/local.env
+# Strings that must never be published (your user name, room ids, device address, players' names); see
+# tools/check-private.sh
+tools/private-patterns.txt

@@ -5,7 +5,11 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$(dirname "$0")/../tools/env.sh"
-C=/opt/apchroot/bullseye; B=$APBUILD; S=$B/stage; OUT=$B/payload/tree
+# C: the Debian 11 library donor, a chroot (WSL path) or, when DONOR is empty, this system (build container).
+C=$DONOR; B=$APBUILD; S=$B/stage; OUT=$B/payload/tree
+inroot() { if [ -n "$C" ]; then chroot "$C" "$@"; else "$@"; fi; }
+if [ -n "$C" ]; then [ -x "$C/usr/bin/mono-sgen" ] || { echo "STOP: no Mono in $C: run build/04-chroot.sh first"; exit 1; }
+else grep -q '^11' /etc/debian_version 2>/dev/null && [ -x /usr/bin/mono-sgen ] || { echo "STOP: DONOR is empty but this is not Debian 11 with build/donor-setup.sh applied"; exit 1; }; fi
 rm -rf "$B/payload"; mkdir -p "$OUT"/{runtime/lib,runtime/mono/bin,runtime/mono/lib/mono,runtime/mono/etc}
 DEBLIBS=$B/payload/debian-files.txt; : > "$DEBLIBS"     # every file copied out of the Debian build root (for the licence notices)
 
@@ -13,11 +17,13 @@ echo "== BizHawk"
 cp -a "$S"/bizhawk/*/ "$OUT/bizhawk"
 V=$(ls "$S/bizhawk" | head -1); V=${V#BizHawk-}; echo "${V%%-*}" > "$OUT/bizhawk/.version"
 rm -rf "$OUT"/bizhawk/config.ini "$OUT"/bizhawk/EmuHawkMono_last*.txt "$OUT"/bizhawk/dll/*.pdb "$OUT"/bizhawk/GBA/State "$OUT"/bizhawk/GBA/SaveRAM
+mkdir -p "$OUT/bizhawk/GBA"     # empty; every build tested on a handheld had it (from running BizHawk in staging)
 
 echo "== Archipelago"
 cp -a "$S/archipelago" "$OUT/archipelago"
 rm -rf "$OUT"/archipelago/{.github,test,docs,WebHostLib,deploy,typings,logs} "$OUT"/archipelago/host.yaml "$OUT"/archipelago/*.gba
 rm -f "$OUT"/archipelago/custom_worlds/*.apworld      # community worlds travel with each game folder
+mkdir -p "$OUT/archipelago/custom_worlds"               # kept empty, as in every build tested on a handheld
 find "$OUT/archipelago" -name __pycache__ -prune -exec rm -rf {} +
 
 echo "== SNI"
@@ -26,8 +32,8 @@ mkdir -p "$OUT/sni" && cp -a "$S"/sni/sni "$S"/sni/sni-arm64 "$S"/sni/lua "$S"/s
 echo "== RetroArch"
 cp -a "$S/retroarch" "$OUT/retroarch"
 # Libraries RetroArch links against that its AppImage leaves to the system (JACK audio and friends).
-[ -e "$C/usr/lib/x86_64-linux-gnu/libjack.so.0" ] || chroot "$C" bash -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libjack-jackd2-0 >/dev/null 2>&1'
-{ echo /usr/lib/x86_64-linux-gnu/libjack.so.0; chroot "$C" ldd /usr/lib/x86_64-linux-gnu/libjack.so.0 | awk '$3 ~ /^\// {print $3}';   for l in libffi.so.7 libgpg-error.so.0; do chroot "$C" sh -c "ls /usr/lib/x86_64-linux-gnu/$l /lib/x86_64-linux-gnu/$l 2>/dev/null | head -1"; done; } |
+[ -e "$C/usr/lib/x86_64-linux-gnu/libjack.so.0" ] || inroot bash -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libjack-jackd2-0 >/dev/null 2>&1'
+{ echo /usr/lib/x86_64-linux-gnu/libjack.so.0; inroot ldd /usr/lib/x86_64-linux-gnu/libjack.so.0 | awk '$3 ~ /^\// {print $3}';   for l in libffi.so.7 libgpg-error.so.0; do inroot sh -c "ls /usr/lib/x86_64-linux-gnu/$l /lib/x86_64-linux-gnu/$l 2>/dev/null | head -1"; done; } |
 while read -r lib; do
   base=$(basename "$lib")
   case "$base" in libc.so*|libm.so*|libdl.*|libpthread.*|librt.*|libstdc++*|libgcc_s*|ld-linux*) continue ;; esac
@@ -57,9 +63,9 @@ ROOTS=("$C/usr/bin/mono-sgen" "$C"/usr/lib/libmono-native.so* "$C"/usr/lib/libMo
 for r in "${ROOTS[@]}"; do [ -e "$r" ] && { echo "${r#$C}" >> "$DEBLIBS"; case "$r" in *mono-sgen) ;; *) cp -aL "$r" "$OUT/runtime/lib/";; esac; }; done
 echo /usr/lib/mono/4.5/mscorlib.dll >> "$DEBLIBS"; echo /etc/mono/config >> "$DEBLIBS"
 {
-  for r in "${ROOTS[@]}"; do [ -e "$r" ] && chroot "$C" ldd "${r#$C}" 2>/dev/null; done
+  for r in "${ROOTS[@]}"; do [ -e "$r" ] && inroot ldd "${r#$C}" 2>/dev/null; done
   for so in "$OUT"/bizhawk/dll/*.so; do
-    cp "$so" "$C/tmp/probe.so"; chroot "$C" ldd /tmp/probe.so 2>/dev/null || true
+    cp "$so" "$C/tmp/probe.so"; inroot ldd /tmp/probe.so 2>/dev/null || true
   done
   rm -f "$C/tmp/probe.so"
 } | awk '$2=="=>" && $3 ~ /^\// {print $3}' | sort -u | while read -r lib; do
@@ -84,11 +90,13 @@ cp "$HERE/files/wake_room.py" "$OUT/wake_room.py"
 cp "$HERE/files/ap_status.py" "$OUT/ap_status.py"
 cp "$HERE/files/msgbox.py" "$OUT/msgbox.py"
 mkdir -p "$OUT/bridge" && cp "$HERE/../bridge/ra_bridge.py" "$HERE/../bridge/systems.py" "$OUT/bridge/"
+# The same file modes whatever the checkout gave (git stores these as 644; a Windows drive shows 755).
+chmod 644 "$OUT"/*.py "$OUT"/*.lua "$OUT"/bridge/*.py; chmod 755 "$OUT"/*.sh
 "$S/python/bin/python3" "$HERE/files/patch_ap.py" "$OUT/archipelago"
 ln -sfn ../sni "$OUT/archipelago/SNI"       # where the SNES client looks for SNI by default
 
 echo "== static unpacker"
-[ -x "$C/bin/busybox" ] && chroot "$C" busybox 2>/dev/null | grep -q . || chroot "$C" bash -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y -qq busybox-static >/dev/null 2>&1'
+[ -x "$C/bin/busybox" ] && inroot busybox 2>/dev/null | grep -q . || inroot bash -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y -qq busybox-static >/dev/null 2>&1'
 cp -L "$C/bin/busybox" "$B/payload/busybox"
 cp "$S/busybox-arm64" "$B/payload/busybox-arm64"
 file "$B/payload/busybox" | cut -c1-120
@@ -119,10 +127,10 @@ cp "$HERE/../LICENSE" "$L/Droidipelago-LICENSE.txt"      # Droidipelago's own sc
 cp "$S/python/lib/python3.12/LICENSE.txt" "$L/Python-LICENSE.txt"
 : > "$B/payload/debian-packages.txt"
 sort -u "$DEBLIBS" | while read -r f; do
-  chroot "$C" dpkg -S "$f" 2>/dev/null || chroot "$C" dpkg -S "*/$(basename "$f")" 2>/dev/null | head -1 || echo "licences: no Debian package found for $f" >&2
+  inroot dpkg -S "$f" 2>/dev/null || inroot dpkg -S "*/$(basename "$f")" 2>/dev/null | head -1 || echo "licences: no Debian package found for $f" >&2
 done | cut -d: -f1 | tr ',' '\n' | tr -d ' ' | sort -u | while read -r p; do
   [ -n "$p" ] || continue
-  chroot "$C" dpkg-query -W -f='${Package} ${Version}\n' "$p" >> "$B/payload/debian-packages.txt"
+  inroot dpkg-query -W -f='${Package} ${Version}\n' "$p" >> "$B/payload/debian-packages.txt"
   cp "$C/usr/share/doc/$p/copyright" "$L/debian/$p.txt"
 done
 "$S/python/bin/python3" -c '
@@ -148,6 +156,7 @@ echo "Put your own game ROM here: the one your patch file is for. File names do 
 echo "Put the patch file from your Archipelago room page (P3_YourName_....ap...) in this folder. The newest one decides which game starts, and so which ROM must be in the roms folder. See README.txt in the Droidipelago folder." > "$Z/patches/PUT YOUR PATCH FILE HERE.txt"
 echo "Only for community (unofficial) games: put the game's .apworld file in this folder. See README.txt in the Droidipelago folder." > "$Z/apworlds/ONLY FOR COMMUNITY GAMES - APWORLD FILES GO HERE.txt"
 echo "Optional, for games that run in RetroArch: put the retroarch.cfg from your Android RetroArch in this folder to carry over its look-and-feel settings. See README.txt in the Droidipelago folder." > "$Z/retroarch/OPTIONAL - YOUR RETROARCH.CFG GOES HERE.txt"
+find "$Z" -type f -exec chmod 644 {} +; chmod 755 "$Z/Play.sh"
 ( cd "$B/payload/zip" && rm -f ../Archipelago-Runtime.zip ../Droidipelago.zip && python3 "$HERE/files/mkzip.py" ../Droidipelago.zip Droidipelago )
 chown -R "$BUILD_USER:" "$B/payload"
 du -sh "$OUT" "$B/payload/payload.tar.gz"; cat "$B/payload/payload.id"
