@@ -211,6 +211,8 @@ page's status line stayed at "Starting...".
   "Starting..."), and adds "waiting for the game to connect" while the client is not connected to the
   emulator. A `!` command with no answer within 6 seconds shows "No answer from the room ...". Checked on
   the Thor in the companion app.
+- Then with The Minish Cap (GBA in BizHawk, no bridge) on the same Thor and in the same room: the client
+  joined, the app showed "Connected to the room", and its `!status` button got the room's answer.
 
 ### The Droidipelago Companion app
 
