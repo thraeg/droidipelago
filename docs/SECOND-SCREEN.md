@@ -133,8 +133,15 @@ author on an AYN Thor with DroidDeck.
   preflight the server never answers; `/connect`, `/disconnect` and `/exit` are refused; never talks to the
   emulator. Any other Android app on the device can still reach it, as with QudLink. That allows at worst
   hints and chat in the player's name.
-- Port 38290, or the next free one up to 38299 (38281 is the local server's).
-- Stops when the launcher's `.stop` file appears; the launcher also kills it with the other helpers.
+- Port 38290. If that is taken (another app, or a previous game's server still stopping) it waits up to
+  5 s for it, then takes the next free port up to 38299 (38281 is the local server's). The address is in
+  `logs/panel.url` while it runs, and `GET /api/hello` answers `{"droidipelago": "companion-page", ...}`,
+  so the companion app tries 38290-38299 and shows the first port that answers as Droidipelago (another
+  program on 38290 is never shown), and the desktop icon (`companion-open.sh`) opens the address in the
+  running game's `panel.url`. In the app, after 5 failed polls the page asks the app to look again, so it
+  follows a new game to another port.
+- Stops when the launcher's `.stop` file appears, or when the launcher process (its pid is passed in) is
+  gone, so a launcher that was killed does not leave it holding the port; removes `panel.url` on exit.
 
 Tested on PC (WSL, system Python), with a fake `client.log` and a reader on `client.in`:
 
@@ -245,6 +252,11 @@ page's status line stayed at "Starting...".
   over adb.
 - `Play.sh` with the new block wrote `droidipelago-companion.desktop` into the desktop folder (executable)
   and the application menu when the game started. Not yet tapped on the desktop.
+- Port and lifetime, tested on the Thor with The Minish Cap: with 38290 held by a listener that never
+  answers (started from `adb shell`), the page server took 38291 and the app skipped 38290 and showed
+  38291; after `kill -9` of the launcher the page server exited within about 3 s and removed `panel.url`;
+  with 38290 free again, the next game start took 38290 and the app moved there by itself. The same cases
+  and the desktop script were tested on PC first.
 
 Still open:
 

@@ -1,8 +1,11 @@
 """A web page for the running game's Archipelago client, for a second screen or a browser beside the game.
 
-usage: ap_panel.py <logs dir>          (started by launch.sh; AP_PANEL=0 in settings.conf turns it off)
+usage: ap_panel.py <logs dir> [launcher pid]   (started by launch.sh; AP_PANEL=0 in settings.conf: off)
 
-Serves http://127.0.0.1:38290/ (or the next free port up to 38299) for as long as the game runs. The page
+Serves http://127.0.0.1:38290/ for as long as the game runs. If that port is taken (another app, or a
+previous game's server still stopping) it waits a few seconds for it, then takes the next free port up to
+38299. The address goes in <logs dir>/panel.url (removed again on exit), and /api/hello answers with a
+Droidipelago marker, so the companion app and the desktop icon find the page on whichever port it got. The page
 shows what the client prints (items sent and received, hints, chat, the launcher's "==" notes), the room
 status line that ap_status.py keeps, and a link to the room's page, where the room's trackers are. A text box
 sends a line to the client the way the `ap` console does: "!hint <item>", "!status", chat, or client
@@ -18,7 +21,8 @@ pages from elsewhere cannot add without a CORS preflight this server never appro
 the client to another room or stop it (/connect, /disconnect, /exit) are refused. Nothing is ever sent to
 the emulator.
 
-Uses only the standard library. Stops when <logs dir>/.stop appears.
+Uses only the standard library. Stops when <logs dir>/.stop appears, or when the launcher (its pid as the
+second argument) is gone, so a launcher that was killed does not leave it holding the port.
 """
 import json
 import os
@@ -29,6 +33,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 LOGS = sys.argv[1]
+PARENT = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 0
 LOG = os.path.join(LOGS, "client.log")
 FIFO = os.path.join(LOGS, "client.in")
 STATUS = os.path.join(LOGS, "status.txt")
@@ -188,6 +193,8 @@ class Handler(BaseHTTPRequestHandler):
         path, _, query = self.path.partition("?")
         if path == "/":
             return self.reply(200, PAGE.encode("utf-8"), "text/html; charset=utf-8")
+        if path == "/api/hello":
+            return self.json({"droidipelago": "companion-page", "version": 1})
         if path == "/api/log":
             params = dict(p.split("=", 1) for p in query.split("&") if "=" in p)
             try:
@@ -256,7 +263,7 @@ input { flex: 1; min-width: 0; background: #0d1117; color: var(--text); border: 
 const log = document.getElementById('log'), input = document.getElementById('t'), err = document.getElementById('err');
 let from = -1, filter = 'all', stick = true;
 // A line under the log for a few seconds: a send that failed, or a ! command the room did not answer.
-let notice = '', noticeUntil = 0, askedAt = 0;
+let notice = '', noticeUntil = 0, askedAt = 0, failed = 0;
 function say(text, ms) { notice = text; noticeUntil = Date.now() + (ms || 8000); err.textContent = text; }
 // Follow new lines unless the player has scrolled up to read (kept across the browser being frozen while
 // the handheld sleeps, when a size change would otherwise leave the view stuck above the newest lines).
@@ -275,6 +282,7 @@ async function poll() {
     const j = await r.json();
     const end = stick;
     if (j.next < from) log.textContent = '';
+    failed = 0;
     if (j.lines.length) askedAt = 0;
     for (const l of j.lines) {
       const d = document.createElement('div'); d.textContent = l; d.className = kind(l); show(d); log.append(d);
@@ -293,7 +301,11 @@ async function poll() {
           'the game to connect first). Try again in a moment.', 20000);
     }
     err.textContent = Date.now() < noticeUntil ? notice : '';
-  } catch (e) { err.textContent = 'The game has ended or is starting; trying again...'; }
+  } catch (e) {
+    err.textContent = 'The game has ended or is starting; trying again...';
+    // In the companion app: after 5 s the app looks for the page again (the next game may be on another port).
+    if (++failed >= 5 && app && app.lost) { failed = 0; app.lost(); }
+  }
   setTimeout(poll, 1000);
 }
 // Full screen hides the browser's tab and address bars (and covers a desktop's taskbar). Browsers only allow
@@ -347,14 +359,36 @@ poll();
 """
 
 
+def parent_alive() -> bool:
+    if not PARENT:
+        return True
+    try:
+        os.kill(PARENT, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        pass                     # exists, owned by someone else
+    return True
+
+
+def bind(port: int):
+    try:
+        return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    except OSError:
+        return None
+
+
 def main() -> int:
     server = None
-    for port in range(FIRST_PORT, FIRST_PORT + 10):
-        try:
-            server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    for _ in range(10):          # the usual port, for up to 5 s (a previous game's server may be stopping)
+        server = bind(FIRST_PORT)
+        if server or os.path.exists(STOP):
             break
-        except OSError:
-            continue
+        time.sleep(0.5)
+    for port in range(FIRST_PORT + 1, FIRST_PORT + 10):
+        if server:
+            break
+        server = bind(port)
     if server is None:
         print(f"no free port in {FIRST_PORT}-{FIRST_PORT + 9}")
         return 1
@@ -364,8 +398,12 @@ def main() -> int:
         f.write(url + "\n")
     print(f"panel: {url}", flush=True)
     threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.5}, daemon=True).start()
-    while not os.path.exists(STOP):
+    while not os.path.exists(STOP) and parent_alive():
         time.sleep(1)
+    try:
+        os.remove(URL_FILE)
+    except OSError:
+        pass
     server.shutdown()
     return 0
 

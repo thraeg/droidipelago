@@ -323,7 +323,7 @@ PIDS+=($!)
 # ---- a web page with the client's messages and a box for hints and chat, on 127.0.0.1 only, for a second
 # screen or a browser beside the game (ap_panel.py, docs/SECOND-SCREEN.md; AP_PANEL=0 in settings.conf: off)
 if [ "${AP_PANEL:-1}" != 0 ]; then
-  "$PY" "$APP/ap_panel.py" "$LOGS" > "$LOGS/panel.log" 2>&1 &
+  "$PY" "$APP/ap_panel.py" "$LOGS" $$ > "$LOGS/panel.log" 2>&1 &
   PIDS+=($!)
   ( for _ in $(seq 30); do                    # (Python starts slowly under x86 translation)
       [ -s "$LOGS/panel.url" ] && { echo "== companion page: $(head -1 "$LOGS/panel.url")" >> "$LOGS/client.log"; break; }

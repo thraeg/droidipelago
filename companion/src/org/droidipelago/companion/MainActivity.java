@@ -22,6 +22,14 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 /**
  * Droidipelago Companion: shows the page that the running Droidipelago game serves on this device
  * (ap_panel.py, http://127.0.0.1:38290/) full screen, meant for the bottom screen of a two-screen handheld.
@@ -36,7 +44,11 @@ import android.webkit.WebViewClient;
  */
 public class MainActivity extends Activity {
     static final String TAG = "DroidipelagoCompanion";
-    static final String PAGE = "http://127.0.0.1:38290/";
+    // ap_panel.py serves on 38290, or on the next free port up to 38299 when that one is taken. Each is asked
+    // for /api/hello, and the first that answers as Droidipelago's page is shown, so another program on 38290
+    // is never mistaken for it.
+    static final int FIRST_PORT = 38290, LAST_PORT = 38299;
+    static final String MARKER = "\"droidipelago\": \"companion-page\"";
     static final int RETRY_MS = 3000;
 
     static final String WAITING = "<!doctype html><html><head><meta name='viewport' content='width=device-width,"
@@ -52,7 +64,8 @@ public class MainActivity extends Activity {
     private boolean typing;
     private boolean top = true;
     private volatile boolean focusable = true;
-    private final Runnable retry = () -> web.loadUrl(PAGE);
+    private final Runnable retry = this::find;
+    private final ExecutorService probe = Executors.newSingleThreadExecutor();
 
     /** Called from the page. Only switches the window between "can type" and "leaves the controller alone". */
     public class Bridge {
@@ -62,6 +75,12 @@ public class MainActivity extends Activity {
             boolean could = focusable;
             handler.post(() -> setTyping(on));
             return could;
+        }
+
+        /** The page has stopped answering (the game ended, or a new one is on another port): look again. */
+        @JavascriptInterface
+        public void lost() {
+            handler.post(MainActivity.this::find);
         }
     }
 
@@ -102,7 +121,47 @@ public class MainActivity extends Activity {
             }
         });
         setContentView(web);
-        web.loadUrl(PAGE);
+        find();
+    }
+
+    /** Looks for the page on its ports (off the main thread), then shows it, or the waiting screen. */
+    private void find() {
+        handler.removeCallbacks(retry);
+        probe.execute(() -> {
+            String found = null;
+            for (int port = FIRST_PORT; port <= LAST_PORT && found == null; port++) {
+                if (answers(port)) found = "http://127.0.0.1:" + port + "/";
+            }
+            String url = found;
+            handler.post(() -> {
+                if (isFinishing()) return;
+                if (url != null) {
+                    Log.i(TAG, "page at " + url);
+                    web.loadUrl(url);
+                } else {
+                    showWaiting();
+                }
+            });
+        });
+    }
+
+    static boolean answers(int port) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL("http://127.0.0.1:" + port + "/api/hello").openConnection();
+            c.setConnectTimeout(400);
+            c.setReadTimeout(1500);
+            if (c.getResponseCode() != 200) return false;
+            try (InputStream in = c.getInputStream()) {
+                byte[] b = new byte[512];
+                int n = in.read(b);
+                return n > 0 && new String(b, 0, n, StandardCharsets.UTF_8).contains(MARKER);
+            }
+        } catch (IOException e) {
+            return false;
+        } finally {
+            if (c != null) c.disconnect();
+        }
     }
 
     static boolean isGamePage(Uri uri) {
@@ -172,8 +231,7 @@ public class MainActivity extends Activity {
         web.onResume();
         // The game may have started or ended while this was in the background.
         if (waiting) {
-            handler.removeCallbacks(retry);
-            web.loadUrl(PAGE);
+            find();
         }
     }
 
@@ -186,6 +244,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        probe.shutdownNow();
         web.destroy();
         super.onDestroy();
     }

@@ -11,8 +11,11 @@ decided what to build and tested it on real handhelds.
 
 ## What it does
 
-- One full-screen WebView of the page, with no browser or system bars. With no game running it shows
-  "Waiting for a Droidipelago game" and tries again every 3 seconds.
+- One full-screen WebView of the page, with no browser or system bars. It asks ports 38290-38299 for
+  `/api/hello` and shows the first that answers as Droidipelago's page (the page server takes another port
+  when 38290 is busy; another program on 38290 is never shown). With no game running it shows "Waiting for
+  a Droidipelago game" and looks again every 3 seconds; when an open page stops answering for 5 seconds the
+  page asks the app to look again, so it follows the next game.
 - Once the player has gone back to the game (Android reports that as this app no longer being the top
   activity), the window stops taking focus (`FLAG_NOT_FOCUSABLE`), so the controller stays with the game
   while the player taps the page's buttons. When the player touches the text box, the page calls

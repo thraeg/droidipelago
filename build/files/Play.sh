@@ -67,7 +67,7 @@ if [ -d "$HOME/Desktop" ]; then
 Type=Application
 Name=Droidipelago Companion
 Comment=Items, hints and chat for the Archipelago game that is running
-Exec=firefox --new-window http://127.0.0.1:38290/
+Exec=/bin/sh $RT/companion-open.sh
 Icon=applications-games
 Terminal=false
 Categories=Game;"
