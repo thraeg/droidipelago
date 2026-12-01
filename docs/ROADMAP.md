@@ -1,0 +1,171 @@
+# Roadmap
+
+Where Droidipelago could go after the first test build (`v0.1-test`). Each workstream below is sized to be
+picked up on its own, by a person or a coding agent, in a separate branch. It says what "done" looks like and
+what it depends on. `docs/DEVELOPMENT.md` records what has actually been tested; this file is plans only.
+
+**Guiding priority: Archipelago's core game list first.** The games archipelago.gg supports out of the box are
+what most groups play. Community (unofficial) worlds stay welcome, but many are unstable even on a PC, so they
+are not a reason to take on a system or feature unless a core game needs it too.
+
+## Order and dependencies
+
+| # | Workstream | Needs a handheld? | Depends on |
+|---|---|---|---|
+| 1 | Core catalog sweep | no | - |
+| 2 | Bridge in real play | yes | - |
+| 3 | PC games: feasibility | partly | 1 |
+| 4 | Trackers (PopTracker and game-specific) | partly | 1 |
+| 5 | Second screen | yes | 4 helps |
+| 6 | Reproducible build and CI | no | - |
+| 7 | Core-game systems sweep | yes | 1 |
+| 8 | Upstream version tracking | no | 6 helps |
+| 9 | Smaller, layered updates | partly | 6 |
+| 10 | In-game quality of life | yes | - |
+| 11 | More handhelds and first-run polish | yes | - |
+| 12 | Licences and project health | no | - |
+
+## 1. Core catalog sweep
+
+Go through every game on Archipelago's core list, using each game's setup guide, and record what it takes
+to play it. Gauntlet Legends is a known example: it is an N64 game but needs its own helper and different
+steps from the other N64 games.
+
+For each game, record:
+
+- **How it runs:** an emulated system (which one and which emulator the guide asks for), the PC/Steam
+  version, a recompilation or source port, or a standalone randomizer.
+- **Which client it uses:** BizHawk client, SNI client, its own client, or a mod or plug-in inside the game.
+- **Extra pieces:** helper apps, emulator settings, BIOS files, specific ROM versions, a mod loader.
+- **Recommended trackers:** PopTracker packs, web trackers, or the game's own tracker (this feeds 4).
+- **What Droidipelago can do with it now:** works, should work, needs work (what work), or out of reach
+  (why).
+
+**Done when:** `docs/CATALOG.md` holds that table for the whole core list at the pinned Archipelago version.
+The player guide's "what works" lists use it, and the other workstreams take their game lists from it.
+Research only; no handheld needed.
+
+## 2. Bridge in real play
+
+The RetroArch bridge (`bridge/`) has joined rooms, but no item has been sent or received through it.
+
+- Play a real multiworld through the bridge with items going both ways. Use a core game where there is one
+  (Castlevania 64 on N64, or whichever 1 finds), plus Metal Gear Solid on PS1.
+- Fix what turns up: domains missing from `systems.py`, guarded writes that are not atomic, `LOCK`/`UNLOCK`,
+  disc hashing, multi-disc games (`.m3u` and disc swapping).
+- Measure frame rate on the handheld for each core used.
+
+**Done when:** a full play session through the bridge on a handheld works with no manual fixes, and the
+remaining "Not solved" items in `bridge/README.md` are fixed or written up as known limits.
+
+## 3. PC games: feasibility
+
+A large part of the core list runs on PC: Steam games with mods, games that originally came out on other
+systems but whose worlds are built on the Steam version, and recompilation or source-port projects. That is
+the biggest step up in coverage, and the least explored.
+
+- Using 1's table, group the PC games by kind: native Linux build, Windows-only (would need Proton/Wine
+  under translation), open-source port that could be built for ARM directly, or a game that needs a launcher
+  or store DRM.
+- Check what DroidDeck already offers here (it runs Steam, and may run Proton), and how a game's mod
+  (BepInEx, a mod loader, a patched executable) would be installed and kept up to date.
+- Try one game of the most promising kind on a handheld, end to end, joined to a room.
+
+**Done when:** a written verdict per kind (`docs/PC-GAMES.md`), at least one PC game played in a room on a
+handheld, and a plan for how the player supplies the game (they own it; nothing copyrighted ships).
+
+## 4. Trackers
+
+Many setup guides recommend a tracker: PopTracker with a game's pack, a web tracker, or a game-specific one.
+
+- Bundle PopTracker (a native ARM build if possible, otherwise x86 under translation), with auto-tracking
+  connected to the same room and slot as the game, no typing needed.
+- Packs: the player supplies them like apworlds, or the launcher fetches the pack a guide names. Check
+  their licences before bundling any.
+- Game-specific and web trackers: which ones work offline or in a browser on the handheld.
+
+**Done when:** a core game with a PopTracker pack shows a live tracker on the handheld with no setup beyond
+dropping in the pack, and the player guide says how.
+
+## 5. Second screen
+
+Make good use of the bottom screen on two-screen handhelds (and a usable fallback on one-screen ones).
+
+- Find out what DroidDeck allows: its Desktop (KDE) mode on the bottom screen, placing a window from the
+  game's session on the other display, an Android app on the other screen talking to the session.
+- Candidates for that screen: PopTracker (from 4), Archipelago's text client (items, hints, chat; the `ap`
+  terminal command already exists), the room's web tracker.
+- On one-screen handhelds: a key to swap to the tracker or client and back.
+
+**Done when:** a written comparison of the options, with one working on a dual-screen handheld and started by
+the launcher.
+
+## 6. Reproducible build and CI
+
+The build depends on one machine's WSL setup (`~/apbuild`, chroots under `/opt/apchroot`).
+
+- Move it into a container image or one bootstrap script that builds from nothing.
+- A GitHub Actions workflow that builds the zip on a tag, runs `tools/test-failures.sh` in the clean
+  environment, checks the zip folder holds no ELF files outside the payload, searches tracked files and the
+  payload for personal details, and attaches the release assets.
+
+**Done when:** a fresh clone produces a matching `Droidipelago.zip` with one command, and a tag builds and
+publishes a release with no manual steps.
+
+## 7. Core-game systems sweep
+
+Run on a handheld the systems that core games need and that have not been run yet: Game Boy / Color in
+BizHawk, NES, the N64 games, and anything else 1 turns up. Systems with no core game (Genesis, DS) wait.
+
+**Done when:** each core-game system is played on a handheld, frame rate is recorded, and the "What works"
+tables in the README and player guide come from those results.
+
+## 8. Upstream version tracking
+
+Archipelago is pinned at 0.6.8 and BizHawk at 2.11.1.
+
+- A written procedure for moving to a new Archipelago release: what `patch_ap.py` touches, the debug-mode
+  `deprecate()` trap, the client restart behaviour, and the tests to rerun.
+- A clear on-screen message when an `.apworld` or patch file needs a newer Archipelago than the bundled one.
+- Move to the current Archipelago release.
+
+**Done when:** the procedure exists and has been followed once.
+
+## 9. Smaller, layered updates
+
+Every build changes the payload id, so every update is a full 229 MB download and a full unpack on the
+handheld.
+
+- Split the runtime into versioned layers (Python and Archipelago, BizHawk and Mono, RetroArch and cores, the
+  launcher scripts), each unpacked only when it changes.
+- Optionally (off by default, no tracking), say on screen when a newer release exists.
+- Check whether DroidDeck's GitHub install tab (AppImage from a repository's newest release) could replace
+  the manual unzip.
+
+**Done when:** a launcher-only fix reaches a handheld as a small download with no full unpack.
+
+## 10. In-game quality of life
+
+- Hints and a recent-items log in the BizHawk menu (`apmenu.lua`); something similar for RetroArch games.
+- Entering a room password without editing a file.
+- Choosing between several patch files instead of always the newest.
+
+## 11. More handhelds and first-run polish
+
+- Android 14 or newer, and handhelds beyond the two tested (another Snapdragon 8 Gen 2/3 device, a
+  Retroid).
+- First start: progress text instead of a black screen during the unpack, a check that DroidDeck's x86
+  translation and the Steam runtime are fully installed (with a message explaining the "FEX not installed"
+  case), and the occasional BizHawk stall at start.
+
+## 12. Licences and project health
+
+- Retire the older per-game packaging (`build/06-08`), which ships busybox without its licence text, or fix it.
+- Follow up BizHawk's licence caveat.
+- Issue templates that ask for `launcher.log` and the handheld model; a list of tested games that players
+  can add to.
+
+## Smaller items
+
+- See the bridge's `DISPLAY_MESSAGE` on screen on a handheld.
+- Note Saturn and PSP feasibility in `DEVELOPMENT.md` if 1 finds a core game that needs them.
