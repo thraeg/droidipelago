@@ -26,7 +26,7 @@ Droidipelago is an unofficial fan project, not affiliated with or endorsed by Ar
 |---|---|---|
 | Works (joined a real room on a handheld) | 2 | Yu-Gi-Oh! 2006 (GBA), Super Metroid (SNES) |
 | Should work: same path as a tested game | 8 | GBA through BizHawk: Circle of the Moon, Mario & Luigi, Pokemon Emerald. SNES through RetroArch, bsnes-mercury and SNI: A Link to the Past, Super Mario World, SMZ3, Lufia II, EarthBound |
-| Should work: the launcher handles it, but the system or route has not been run | 7 | Game Boy and NES through BizHawk: Pokemon Red/Blue, Super Mario Land 2, Mega Man 2, Mega Man 3, Final Fantasy. Final Fantasy Mystic Quest (ROM patched on a website). Castlevania 64 (N64 through the bridge) |
+| Should work: the launcher handles it, but the system or route has not been run | 7 | Game Boy and NES through BizHawk: Pokemon Red/Blue, Super Mario Land 2, Mega Man 2, Mega Man 3, Final Fantasy. Final Fantasy Mystic Quest (ROM made on the FFMQR website, brought with a game file). Castlevania 64 (N64 through the bridge) |
 | Should work in the handheld's own browser (no Droidipelago needed) | 4 | Yacht Dice, Paint, Bumper Stickers (itch.io web build), ChecksFinder (itch.io web build) |
 | Needs work: emulated or Archipelago-client games | 12 | Adventure, The Legend of Zelda, MegaMan Battle Network 3, Ocarina of Time (BizHawk with own connectors); Link's Awakening DX, Zillion, Gauntlet Legends (own client over RetroArch); Kirby's Dream Land 3, Yoshi's Island (RetroArch not supported); Secret of Evermore (browser client); The Wind Waker (Dolphin); APQuest (game inside a Kivy client) |
 | Needs work: ports and standalone games | 10 | DOOM 1993, DOOM II, Heretic, VVVVVV, Super Mario 64, Meritous, Faxanadu (build from source); Aquaria (Linux build exists); Jak and Daxter (OpenGOAL); Celeste 64 (Windows build, Proton) |
@@ -102,7 +102,7 @@ next release. After that it is a community world.
 | Factorio | [`factorio`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/factorio/docs/setup_en.md) | PC: factorio.com build (plus a second standalone copy as server) | FactorioClient in the launcher + per-seed mod | factorio.com login; Space Age off | none named | **Needs work (PC)**: native Linux build; two game processes plus the client |
 | Faxanadu | [`faxanadu`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/faxanadu/docs/setup_en.md) | Port-like: Daxanadu runs the NES ROM itself | built in | `Faxanadu (U).nes`; no patch file; text client recommended | built-in tracker | **Needs work (port)**: Windows exe; would need a Linux build *(source on GitHub, not in guide)* |
 | Final Fantasy | [`ff1`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/ff1/docs/multiworld_en.md) | NES, BizHawk | BH generic | ROM and yaml made on [finalfantasyrandomizer.com](https://finalfantasyrandomizer.com/); no AP patch | none named | **Should work, untested**: NES in BizHawk not yet run; play the ready ROM through a game file (`SLOT=`, `ROM=`) |
-| Final Fantasy Mystic Quest | [`ffmq`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/ffmq/docs/setup_en.md) | SNES: snes9x-rr, BizHawk, RetroArch 1.10.1+ bsnes-mercury, FXPak Pro | SNI | `.apmq` is applied on [ap.ffmqrando.net](https://ap.ffmqrando.net/Archipelago), not locally; NA 1.0/1.1 ROM | none named | **Should work, untested**: the patched `.sfc` through a game file goes to SNI + RetroArch |
+| Final Fantasy Mystic Quest | [`ffmq`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/ffmq/docs/setup_en.md) | SNES: snes9x-rr, BizHawk, RetroArch 1.10.1+ bsnes-mercury, FXPak Pro | SNI | `.apmq` is turned into a ROM on [ap.ffmqrando.net](https://ap.ffmqrando.net/Archipelago), not by Archipelago; NA 1.0/1.1 ROM | none named | **Should work, untested**: the player makes the ROM on the website and brings the `.sfc` with a game file; it then goes to SNI + RetroArch. Making it on the handheld is possible later (see notes) |
 | Gauntlet Legends | [`gl`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/gl/docs/setup_en.md) | N64, **RetroArch only**, Mupen64Plus-Next | Gauntlet Legends Client (launcher) over RA netcmd | US ROM; `.apgl`; network commands on | none named | **Needs work**: core is already in the download, but the launcher must start this client instead of BizHawk Client + bridge. See notes |
 | Heretic | [`heretic`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/heretic/docs/setup_en.md) | Port: APDOOM + `HERETIC.WAD` | built into the port | as DOOM | built-in level-select map | **Needs work (port)**: as DOOM 1993 |
 | Hollow Knight | [`hk`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/hk/docs/setup_en.md) | PC: Steam, GOG, Game Pass; Windows, Mac, Linux, Steam Deck | Archipelago mod via Lumafly (HK modding API, not BepInEx) | recommended add-on mods | in-game Archipelago Map Mod | **Needs work (PC)**: native Linux per guide |
@@ -278,14 +278,42 @@ table it already has, or to wait for upstream to move OoT to BizHawk Client. Eit
 plays every SNES game. The launcher would still send their `.sfc` to RetroArch, and the game would fail at
 connect. Until another route exists, the launcher should stop with a clear message for `.apkdl3` and `.apyi`.
 The supported emulators that could run on Linux are snes9x-nwa and bsnes-plus-nwa (through SNI's emulator
-network protocol). Neither is bundled, and BizHawk's SNES cores are waterboxed.
+network protocol). Neither is bundled, and BizHawk's SNES cores are waterboxed. snes9x-nwa
+([Skarsnik/snes9x-emunwa](https://github.com/Skarsnik/snes9x-emunwa), Snes9x 1.63 with an SA-1 fix, Dec 2024)
+only publishes a Windows build, but its GTK frontend compiles the network-access server in
+(`gtk/CMakeLists.txt`), so a Linux build, x86-64 or native ARM, looks possible. Roadmap workstream 13.
 
-**Final Fantasy and Final Fantasy Mystic Quest.** Neither is patched locally. Final Fantasy's ROM is made on
-finalfantasyrandomizer.com. Mystic Quest's `.apmq` is applied on ap.ffmqrando.net. The player brings the
-ready ROM and a game file (`SLOT=`, `SERVER=`, `ROM=`), which the launcher already supports. Confirm that a
-game file with an `.sfc` ROM takes the SNI route.
+**Final Fantasy.** Not patched locally: the ROM is made on finalfantasyrandomizer.com. The player brings the
+ready ROM and a game file (`SLOT=`, `SERVER=`, `ROM=`), which the launcher already supports.
 
-**SMZ3.** Its patch needs two base ROMs: Super Metroid and Zelda 3 (Japan 1.0). Both go in `roms/`. Check that
+**Final Fantasy Mystic Quest.** For now the player makes the ROM on ap.ffmqrando.net, as the guide says, and
+brings the `.sfc` with a game file. Making it on the handheld was looked at (1 Dec 2026) and set aside as too
+large and risky for now; the findings, for a later look: the `.apmq` file is not a patch. It is a zip of
+YAML files (item placement, starting items, setup, rooms, external placement) that the FFMQ Randomizer reads
+to run its whole randomizer with Archipelago's placements and write the ROM. The website
+(ap.ffmqrando.net) is that randomizer compiled to WebAssembly. Its source is
+[wildham0/FFMQRando](https://github.com/wildham0/FFMQRando) (MIT, C#, default branch `dev`):
+
+- `FFMQRLib/` (`FFMQLib.csproj`, `net9.0`, YamlDotNet; data files are embedded resources) holds everything,
+  including `Archipelago.cs` (`ApConfigs`, `ProcessYaml()`).
+- The web page's steps (`FFMQWebAsm/Pages/Archipelago.razor`, `Shared/GenerateButton.razor`) are short: read
+  the five YAML entries from the `.apmq` zip into `ApConfigs`, `ProcessYaml()`, `flags.ReadApYaml(...)`,
+  `rom.Load(<base ROM>)`, `rom.Randomize(seed, flags, preferences, apconfigs)`, save `<apmq name>.sfc`.
+- It checks the apworld version inside the `.apmq` (`Version`; the current site expects 1.7 and refuses
+  1.5/1.6), so the FFMQR build has to match the Archipelago version Droidipelago bundles.
+
+Feasible route: a small command-line wrapper around `FFMQLib` doing those steps, published by the build as a
+self-contained .NET 9 program. A `linux-x64` build runs under translation next to the rest of the payload; a
+`linux-arm64` NativeAOT build could run natively from `Play.sh`. Either way it lives inside the payload (no ELF
+files outside it). The bundled Mono 6.8 cannot run .NET 9 code. `patch_any.py` would call it for `.apmq`, then
+the game starts on the SNI route. Unknowns: size (a trimmed self-contained .NET program is tens of MB), whether
+the library uses anything trimming or NativeAOT breaks (reflection over embedded resources, YamlDotNet), and
+whether the output matches the website byte for byte for the same `.apmq` and ROM (compare one before
+relying on it). `LICENSES.txt` gains FFMQR (MIT), YamlDotNet (MIT) and the .NET runtime (MIT).
+
+**SMZ3.** archipelago.gg's games list describes the Python port of the SMZ3 randomizer (`worlds/smz3/TotalSMZ3`).
+That port only runs when the multiworld is generated and the patch is built; the game itself is the patched SNES
+ROM, played through SNI (`SMZ3SNIClient`) like Super Metroid. Its patch needs two base ROMs: Super Metroid and Zelda 3 (Japan 1.0). Both go in `roms/`. Check that
 `patch_any.py` finds both by checksum.
 
 **Secret of Evermore.** The client is a web page (evermizer.com/apclient) that talks to SNI over a websocket,

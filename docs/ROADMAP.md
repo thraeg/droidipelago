@@ -24,6 +24,7 @@ are not a reason to take on a system or feature unless a core game needs it too.
 | 10 | In-game quality of life | yes | - |
 | 11 | More handhelds and first-run polish | yes | - |
 | 12 | Licences and project health | no | - |
+| 13 | Standalone Snes9x (NWA) for SNES games RetroArch can't run | partly | - |
 
 ## 1. Core catalog sweep
 
@@ -167,7 +168,25 @@ handheld.
 - Issue templates that ask for `launcher.log` and the handheld model; a list of tested games that players
   can add to.
 
+## 13. Standalone Snes9x (NWA) for SNES games RetroArch can't run
+
+Kirby's Dream Land 3 and Yoshi's Island are core games whose guides rule out RetroArch. Their supported
+emulators include snes9x-nwa, which SNI talks to over its emulator network protocol. Its fork
+(Skarsnik/snes9x-emunwa) only releases Windows builds, but the GTK frontend builds the network server on Linux.
+
+- Build snes9x-nwa's GTK frontend for the payload (x86-64 against Debian 11, or native ARM started from
+  `Play.sh` like SNI); check its licence terms (Snes9x is non-commercial) and add it to `LICENSES.txt`.
+- Check that the native SNI finds it, full screen, controller mapping, save states, and frame rate on a
+  handheld (Yoshi's Island uses the Super FX chip).
+- Launcher: send `.apkdl3` and `.apyi` to it. Optionally offer it for other SNES games, if it runs better than
+  RetroArch under translation.
+
+**Done when:** Yoshi's Island or Kirby's Dream Land 3 joins a room on a handheld through it.
+
 ## Smaller items
+
+- Final Fantasy Mystic Quest: make the ROM on the handheld from the `.apmq` with FFMQR's own library instead of
+  the website. Set aside for now as too large and risky; findings are in `CATALOG.md`.
 
 - See the bridge's `DISPLAY_MESSAGE` on screen on a handheld.
 - Note Saturn and PSP feasibility in `DEVELOPMENT.md` if 1 finds a core game that needs them.
