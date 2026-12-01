@@ -252,12 +252,13 @@ a panel, and no documented way for our launcher to open a window on the bottom s
 
 - **Works now:** in Terminal mode, type `ap`. It opens a console for the running game's Archipelago client:
   it shows items, hints and chat, and sends what you type (`!hint <item>`, `!status`, chat). The command is
-  installed at each game start as `/usr/local/bin/ap`. Verified from the session's shell; not yet typed on the
-  bottom screen itself.
-- **Built, tested on PC only:** `ap_panel.py`, started by `launch.sh`, serves a page with the same messages,
-  the room status, a link to the room's trackers and a box for hints and chat on `http://127.0.0.1:38290/`.
-  DroidDeck's Linux runtime shares Android's loopback, so a browser on the bottom screen (DroidDeck yields
-  that screen to another app on the Thor and the Duo) or Firefox in Desktop mode can open it.
+  installed at each game start as `/usr/local/bin/ap`. Tested on the AYN Thor's bottom screen during a game.
+- **Tested on the AYN Thor, not yet in a release:** `ap_panel.py`, started by `launch.sh`, serves a page with
+  the same messages, the room status, a link to the room's trackers and a box for hints and chat on
+  `http://127.0.0.1:38290/`. DroidDeck's Linux runtime shares Android's loopback, so Chrome on the bottom
+  screen opens it. DroidDeck's own panel covers Chrome until it is closed with its X (DroidDeck only steps
+  aside by itself when its optional Home-button-shortcuts accessibility service is on). Sending `!status` from
+  the page worked. Still open: whether the controller still reaches the game after a tap on the page.
   `AP_PANEL=0` in `settings.conf` turns it off.
 - **Not possible without changing the emulators:** moving the emulator's own menu to the bottom screen. In both
   BizHawk and RetroArch the menu is drawn inside the game window.

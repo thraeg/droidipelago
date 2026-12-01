@@ -41,9 +41,12 @@ FIRST_READ = 64 * 1024          # how much of an existing log the page gets when
 
 ANSI = re.compile(r"\x1b\[[\d;]*m")
 ROOM_PAGE = re.compile(r"^== room page: .*?(https?://\S+)")
-# Python noise the client prints under x86 translation (same list as ap-console.sh).
+# Noise in the client's log: Python's (same list as ap-console.sh), the x86 translator's own notes, and
+# warnings about community .apworld manifests that the player can do nothing about. (Seen on an AYN Thor.)
 NOISE = re.compile(r"^(Traceback|  File |    |During handling|The above exception)|ModuleNotFoundError|UserWarning|"
-                   r"warnings\.warn|Could not load world|_speedups|logging initialized|^ *\^*$")
+                   r"warnings\.warn|Could not load world|_speedups|logging initialized|^ *\^*$|"
+                   r"^[EDIW] (Failed to remap|Hiding directory entry)|^  import pkg_resources|"
+                   r"^ERROR:root:(Invalid or missing manifest|compatible_version)")
 REFUSED = re.compile(r"^/(connect|disconnect|exit)\b", re.I)
 
 room_page = ""
@@ -203,7 +206,11 @@ input { flex: 1; min-width: 0; background: #0d1117; color: var(--text); border: 
 <form id="f"><input id="t" autocomplete="off" placeholder="!hint item, or a chat message"><button>Send</button></form>
 <script>
 const log = document.getElementById('log'), input = document.getElementById('t'), err = document.getElementById('err');
-let from = -1, filter = 'all';
+let from = -1, filter = 'all', stick = true;
+// Follow new lines unless the player has scrolled up to read (kept across the browser being frozen while
+// the handheld sleeps, when a size change would otherwise leave the view stuck above the newest lines).
+log.addEventListener('scroll', () => { stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 30; });
+addEventListener('resize', () => { if (stick) log.scrollTop = log.scrollHeight; });
 function kind(l) {
   if (/\[Hint\]:/.test(l)) return 'hint';
   if (/ sent .+ to .+ \(.+\)$| found their .+ \(.+\)$|^Received /.test(l)) return 'item';
@@ -215,7 +222,7 @@ async function poll() {
   try {
     const r = await fetch('/api/log?from=' + from);
     const j = await r.json();
-    const end = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
+    const end = stick;
     if (j.next < from) log.textContent = '';
     for (const l of j.lines) {
       const d = document.createElement('div'); d.textContent = l; d.className = kind(l); show(d); log.append(d);
