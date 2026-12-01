@@ -1,0 +1,51 @@
+# Droidipelago Companion (Android app)
+
+A small Android app for the bottom screen of a two-screen handheld. It shows the page that a running
+Droidipelago game serves on the same device (`build/files/ap_panel.py`, `http://127.0.0.1:38290/`): the
+Archipelago client's items, hints and chat, the room status, a link to the room's trackers, and a box for
+`!hint`, chat and client commands. Background and test results: [docs/SECOND-SCREEN.md](../docs/SECOND-SCREEN.md).
+
+Droidipelago is an unofficial fan project, not affiliated with or endorsed by Archipelago or DroidDeck. Most
+of its code, this app included, was written by an AI coding assistant under the direction of a human who
+decided what to build and tested it on real handhelds.
+
+## What it does
+
+- One full-screen WebView of the page, with no browser or system bars. With no game running it shows
+  "Waiting for a Droidipelago game" and tries again every 3 seconds.
+- The window does not take focus (`FLAG_NOT_FOCUSABLE`), so the controller stays with the game on the other
+  screen while the player taps the page's buttons. When the player touches the text box, the page calls
+  `DroidipelagoCompanion.typing(true)` and the window becomes focusable; Android moves the keyboard to this
+  screen at the next touch, so the page asks for a second tap. After Send (or when the box loses focus) the
+  page calls `typing(false)`.
+- Links that leave the device (the room's page and trackers) open in the player's browser.
+- Plain HTTP is allowed to `127.0.0.1` and `localhost` only (`res/xml/network.xml`). The only permission
+  is `INTERNET`.
+
+## Build
+
+```
+bash tools/build-companion.sh
+```
+
+Uses the Android SDK's command-line tools directly (aapt2, javac, d8, zipalign, apksigner); no Gradle. It
+finds Android Studio's SDK and its bundled JDK by itself, or takes `ANDROID_SDK_ROOT` and `JAVA_HOME`. The
+result is `dist/DroidipelagoCompanion.apk`.
+
+Signing: set `COMPANION_KEYSTORE`, `COMPANION_KS_PASS` and `COMPANION_KS_ALIAS` in `tools/local.env` for a
+release. Every release must be signed with the same key, or Android refuses to install it over the
+previous one. Without them the script signs with Android's standard debug key, for testing only. Keystores
+never go in the repo.
+
+## Install on a handheld
+
+Copy the APK to the handheld and open it (Android asks to allow installing apps from that source), or with
+adb: `adb install -r dist/DroidipelagoCompanion.apk`. Start it on the bottom screen with the handheld's own
+way of opening an app there; with adb: `adb shell am start --display <id> -n org.droidipelago.companion/.MainActivity`.
+
+DroidDeck draws its own bottom-screen panel over other apps unless its optional "Home button shortcuts"
+accessibility service is on; close the panel with its X to see the app.
+
+## Licence
+
+MIT, like the rest of Droidipelago's own files (`LICENSE`). It uses only the Android framework.

@@ -256,11 +256,13 @@ a panel, and no documented way for our launcher to open a window on the bottom s
 - **Tested on the AYN Thor, not yet in a release:** `ap_panel.py`, started by `launch.sh`, serves a page with
   the same messages, the room status, a link to the room's trackers and a box for hints and chat on
   `http://127.0.0.1:38290/`, with a full-screen button. DroidDeck's Linux runtime shares Android's loopback,
-  so a browser on the handheld opens it. Best route on the Thor: Firefox in DroidDeck's bottom-screen
-  Desktop mode, where the controller stays with the game; it costs memory and a few frames (figures in
-  SECOND-SCREEN.md). Chrome on the bottom screen also works, but DroidDeck's panel covers it until closed
-  with X, and Chrome takes the controller after each touch until the top screen is tapped.
-  `AP_PANEL=0` in `settings.conf` turns it off.
+  so an Android app on the handheld can open it. The intended way is the Droidipelago Companion app
+  (`companion/`, built by `tools/build-companion.sh`, shipped as a separate release asset), which leaves the
+  controller with the game except while the player types. Firefox in DroidDeck's bottom-screen Desktop
+  mode also works (`Play.sh` puts a "Droidipelago Companion" icon on that desktop) but costs too much memory
+  and too many frames beside a PS1 game; Chrome works too but takes the controller after each touch.
+  DroidDeck's own panel covers any Android app on the bottom screen until it is closed with X. Details and
+  figures in SECOND-SCREEN.md. `AP_PANEL=0` in `settings.conf` turns the page off.
 - **Not possible without changing the emulators:** moving the emulator's own menu to the bottom screen. In both
   BizHawk and RetroArch the menu is drawn inside the game window.
 - DroidDeck keeps the session open (a black screen) until every process started from the game folder has gone.

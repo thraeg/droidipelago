@@ -240,7 +240,21 @@ async function poll() {
 // Full screen hides the browser's tab and address bars (and covers a desktop's taskbar). Browsers only allow
 // it from a tap, so it is a button; Back or Esc leaves it.
 const fs = document.getElementById('fs'), root = document.documentElement;
-if (root.requestFullscreen) {
+// In the Droidipelago Companion app (companion/), the window leaves the controller with the game except while
+// the player types in the box, and is full screen already.
+const app = window.DroidipelagoCompanion;
+// Android moves the keyboard to this screen only when the player touches a window that can take it, so the
+// first touch makes the window able to, and the second one brings up the keyboard.
+const hint = input.placeholder;
+if (app) {
+  input.addEventListener('pointerdown', e => {
+    if (document.hasFocus()) return;
+    e.preventDefault(); app.typing(true); input.placeholder = 'Tap again to type';
+  });
+  addEventListener('focus', () => { input.placeholder = hint; });
+  input.addEventListener('blur', () => { input.placeholder = hint; app.typing(false); });
+}
+if (root.requestFullscreen && !app) {
   fs.hidden = false;
   fs.onclick = () => document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen().catch(() => {});
 }
@@ -259,7 +273,7 @@ async function send(text) {
   } catch (e) { err.textContent = 'Could not reach the game.'; return false; }
 }
 document.getElementById('f').onsubmit = async e => {
-  e.preventDefault(); if (await send(input.value)) input.value = '';
+  e.preventDefault(); if (await send(input.value)) { input.value = ''; if (app) input.blur(); }
 };
 poll();
 </script></body></html>

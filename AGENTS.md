@@ -23,6 +23,7 @@ to build and tested it on real handhelds. Keep both statements when editing thos
 | `build/files/` | Everything that ships: `Play.sh` (entry point, runs natively on ARM), `launch.sh` and `launch-retroarch.sh` (run under x86 translation), helpers (`patch_any.py`, `wake_room.py`, `msgbox.py`, `ap_status.py`, `ap_panel.py`, `apmenu.lua`, `hidewin.py`, `ra_import.py`), `patch_ap.py` (patches applied to Archipelago at build time), `README-runtime.txt` (the player guide, shipped as `README.txt`). |
 | `build/files/licenses/`, `build/files/mknotices.py`, `build/cores.lock` | Licence texts, the generator for `LICENSES.txt`, and the pinned RetroArch cores. |
 | `bridge/` | `ra_bridge.py` + `systems.py`: speaks BizHawk's connector protocol to the Archipelago client and RetroArch's network commands to the emulator. Has its own README. |
+| `companion/` | The Droidipelago Companion Android app: a WebView of the page `ap_panel.py` serves, for a handheld's second screen. Built by `tools/build-companion.sh`; shipped as a separate release asset, not in the zip. |
 | `tools/` | Test and device helpers. `env.sh` is sourced by everything; `dd.sh` drives a handheld over adb. |
 | `dist/` | Git-ignored. Built zip, unpacked copy, test screenshots. |
 
@@ -96,5 +97,8 @@ true; they are different claims.
 
 1. Rebuild (`05-runtime.sh`), run the tests, `tools/export-dist.sh`, and `tools/pack-cores.sh` if cores changed.
 2. Commit and push, move or create the release tag on that commit.
-3. Upload `dist/Droidipelago.zip` and `dist/pinned-cores/pinned-retroarch-cores.tar.gz` to the release; the
-   notes carry the unofficial-project disclaimer, the payload id (`runtime/payload.id` in the zip) and the commit.
+3. If `companion/` changed, raise `versionCode` in its manifest and build it with `tools/build-companion.sh`
+   signed with the project's release key (never the debug key).
+4. Upload `dist/Droidipelago.zip`, `dist/pinned-cores/pinned-retroarch-cores.tar.gz` and
+   `dist/DroidipelagoCompanion.apk` to the release; the notes carry the unofficial-project disclaimer, the
+   payload id (`runtime/payload.id` in the zip) and the commit.

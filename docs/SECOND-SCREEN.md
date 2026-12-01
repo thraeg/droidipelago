@@ -13,17 +13,19 @@ source or docs), **tested on PC**, or **tested on the AYN Thor** (DroidDeck 0.7.
    the client's messages (items, hints, chat, the launcher's notes), the room status line, a link to the
    room's page (where the room's trackers are), and a box that sends `!hint`, chat and client commands. It
    listens on `127.0.0.1:38290`. A full-screen button hides the browser's own bars. Tested on PC and on the
-   Thor, in both routes below, with a game running on top.
-2. **On a two-screen handheld, open it in Firefox in DroidDeck's bottom-screen Desktop mode.** The
-   controller stays with the game while the player uses the page, and with the page full screen only
-   DroidDeck's own bar is left above it. It costs memory and a few frames (measured below), and the player
-   installs DroidDeck's desktop once and types the address once (Firefox remembers it).
-3. **Chrome on the bottom screen is the lighter alternative.** No desktop to install, but DroidDeck's panel
-   covers it until the player closes that panel, and Chrome takes the controller after each touch on the
-   page until the player taps the top screen (the Thor can lock its controls to one screen, which avoids
-   that).
-4. **A small Droidipelago Android app** (a WebView around the same page, the way QudLink does it, below)
-   would fix Chrome's controller problem but needs a sideloaded APK. Not needed while route 2 works.
+   Thor, in all three routes below, with a game running on top.
+2. **The Droidipelago Companion app** (`companion/`, a release asset next to the zip): an Android app that
+   shows only that page, full screen, on the bottom screen. It waits for a game and connects by itself,
+   leaves the controller with the game while the player taps the page's buttons, and takes the keyboard
+   only while the player types. Chosen over a browser so players do not deal with their browser's tabs,
+   settings and bars. It is a sideloaded APK.
+3. **Firefox in DroidDeck's bottom-screen Desktop mode**, opened from the "Droidipelago Companion" icon that
+   `Play.sh` puts on that desktop. The controller stays with the game, but KDE and Firefox beside the game
+   cost memory and frames (measured below): too much for a PlayStation game, possibly fine for lighter
+   systems.
+4. **Chrome on the bottom screen** works with nothing to install, but DroidDeck's panel covers it until the
+   player closes that panel, and Chrome takes the controller after each touch on the page until the top
+   screen is tapped.
 
 PopTracker is workstream 4. It is a desktop program, so on the bottom screen it can only run in Desktop mode
 (or swapped in on one screen). The room's own web tracker works today from the page's "Room and trackers"
@@ -95,7 +97,7 @@ author on an AYN Thor with DroidDeck.
 | Terminal mode, `ap` | Yes, on the Thor's bottom screen | done | none | nothing | text only; typing needs the on-screen keyboard |
 | Served page in an Android browser on the bottom screen | Yes, on the Thor, in Chrome | done (`ap_panel.py`) | low: stdlib Python, one file | nothing (Chrome is on the device) | DroidDeck's panel covers the browser until the player closes it; after a touch on the page the controller drives Chrome until the player taps the top screen (the Thor can lock its controls to one screen); the player opens the URL once and Chrome keeps the tab |
 | Served page in Desktop mode's Firefox | Yes, on the Thor; the controller stays with the game | done | none on our side | DroidDeck's desktop package, installed once from DroidDeck | KDE + Firefox leave little memory free and cost a few frames (below); Firefox's first run asks the player to accept Mozilla's terms; typing the address once on the on-screen keyboard |
-| Our own WebView app (QudLink pattern) | not built | small: one Activity, an icon, a signed APK | a release asset to sign and keep working across Android versions | a sideloaded APK ("install unknown apps") | sideloading puts players off; with `FLAG_NOT_FOCUSABLE` typing in the text box is not possible, so it needs a focus toggle |
+| Our own WebView app, Droidipelago Companion (`companion/`) | Yes, on the Thor; buttons leave the controller with the game | done: one Activity, built without Gradle | a release asset, signed with the same key every time; keep it working across Android versions | a sideloaded APK ("install unknown apps") | sideloading puts some players off; DroidDeck's panel covers it until closed; typing needs two taps and probably a tap on the top screen afterwards |
 | A launcher-opened window on the bottom screen (X/Wayland) | no documented way | high, depends on DroidDeck internals | breaks when DroidDeck changes | nothing | not supported by DroidDeck; their Companion API (proposal 8) may replace this |
 | Archipelago's own GUI client (Kivy) in Desktop mode | not tried | medium: a second client instance, or moving the headless one | medium | nothing extra | two clients on one slot, or giving up the headless client the launcher relies on |
 | DroidDeck Companion API panel | not built by DroidDeck yet | unknown | unknown | nothing | does not exist yet |
@@ -119,7 +121,9 @@ author on an AYN Thor with DroidDeck.
 - `GET /`: the page. `GET /api/log?from=<offset>`: new lines of `client.log` (ANSI codes and Python noise
   removed, same filter as `ap`), the status line from `status.txt`, and the room page URL from the
   launcher's `== room page:` note. The page polls once a second. A button asks the browser for full screen
-  (browsers only allow that from a tap); Back or Esc leaves it.
+  (browsers only allow that from a tap); Back or Esc leaves it. Inside the companion app the button is
+  hidden, and the text box tells the app (`DroidipelagoCompanion.typing`) when the player starts and stops
+  typing.
 - `POST /api/send` with `{"text": ...}`: writes one line to the client's `client.in` pipe, opened
   non-blocking so a dead client gives an error instead of a hang.
 - Safety: binds `127.0.0.1` only; refuses any `Host` other than `127.0.0.1`/`localhost` (DNS rebinding);
@@ -198,11 +202,31 @@ page's status line stayed at "Starting...".
   client" about a minute after the game started, and the client printed `RequestFailedError: Connection
   closed` before reconnecting. That belongs to workstream 2 (bridge in real play).
 
+### The Droidipelago Companion app
+
+`companion/` (see its README), built by `tools/build-companion.sh` into `dist/DroidipelagoCompanion.apk`
+(17 KB). Installed with adb on the Thor (signed with the debug key) and started on the bottom display:
+
+- Before the game: "Waiting for a Droidipelago game". Once the game was running it showed the page by
+  itself, full screen with no system or browser bars. As with Chrome, DroidDeck's panel covered it until
+  closed with X.
+- The page's `!status` button: sent, answer shown, and Android's focused display stayed the top screen, so
+  the controller stays with the game.
+- Typing: the first touch on the box makes the window able to take the keyboard and the box says "Tap again
+  to type"; the second touch brings up the on-screen keyboard on the bottom screen (Android moves the
+  keyboard only on a touch, and an app cannot move focus between screens itself). `/received` typed and
+  sent reached the client and its answer showed; then the keyboard closed and the window stopped taking
+  focus again. Android's focused display then stayed the bottom screen with no window focused there, so
+  the controller probably needs a tap on the top screen after typing (not yet checked by hand). Only
+  typing has this; the buttons do not.
+- `Play.sh` with the new block wrote `droidipelago-companion.desktop` into the desktop folder (executable)
+  and the application menu when the game started. Not yet tapped on the desktop.
+
 Still open:
 
-- A desktop shortcut so the player need not type the address: `Play.sh` could put an "Archipelago" icon in
-  the desktop that opens Firefox at the page. Not done; it writes into the player's desktop.
-- Whether to mention DroidDeck's Home-button-shortcuts service for the Chrome route, or just tell players to
-  close DroidDeck's panel.
-- Frame rate in real play, and with a heavier game than a PS1 one.
+- By hand on the Thor: the controller after typing in the app, and the desktop icon.
+- A release signing key for the app (kept outside the repo; the same key for every release).
+- Whether to mention DroidDeck's Home-button-shortcuts service, which would let DroidDeck step aside for the
+  app by itself, or just tell players to close DroidDeck's panel.
+- Frame rate of Desktop mode with lighter systems.
 - A rebuilt `Droidipelago.zip` with this in it, then the player guide.
