@@ -78,7 +78,13 @@ docker)
   if command -v cygpath >/dev/null 2>&1; then export MSYS_NO_PATHCONV=1; HM=$(cygpath -m "$H"); DM=$(cygpath -m "$DIST"); fi
   VOL=${APBUILD_VOLUME:-droidipelago-apbuild}
   step "container images (several minutes the first time)"
-  for t in build clean xvfb; do docker build -q --target $t -t droidipelago-$t -f "$HM/build/Dockerfile" "$HM/build" >/dev/null; done
+  # Quiet when it works; on failure show the end of Docker's output, which says which command failed and why.
+  IMGLOG=$(mktemp)
+  for t in build clean xvfb; do
+    docker build --progress=plain --target $t -t droidipelago-$t -f "$HM/build/Dockerfile" "$HM/build" >"$IMGLOG" 2>&1 \
+      || { echo "STOP: building the $t image failed; the end of Docker's output:"; tail -n 80 "$IMGLOG"; rm -f "$IMGLOG"; exit 1; }
+  done
+  rm -f "$IMGLOG"
   docker images --format '{{.Repository}} {{.ID}} {{.CreatedSince}}' | grep '^droidipelago-'
   [ -n "$REF" ] && cp "$REF" "$DIST/ref.zip"
   docker run --rm -v "$HM:/src:ro" -v "$VOL:/apbuild" -v "$DM:/dist" -e APBUILD=/apbuild -e DIST=/dist \
