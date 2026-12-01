@@ -212,7 +212,9 @@ page's status line stayed at "Starting...".
   emulator. A `!` command with no answer within 6 seconds shows "No answer from the room ...". Checked on
   the Thor in the companion app.
 - Then with The Minish Cap (GBA in BizHawk, no bridge) on the same Thor and in the same room: the client
-  joined, the app showed "Connected to the room", and its `!status` button got the room's answer.
+  joined, the app showed "Connected to the room", and its `!status` button got the room's answer. By hand:
+  the buttons (`!help` included) and typing a line with the two-tap keyboard all worked, and the controller
+  stayed with the game while the app's buttons were used.
 
 ### The Droidipelago Companion app
 
@@ -246,8 +248,8 @@ page's status line stayed at "Starting...".
 
 Still open:
 
-- By hand on the Thor: typing in the app after the fix, and the desktop icon. (The controller stays with the
-  game while the app's buttons are used: checked by hand.)
+- By hand on the Thor: the Desktop-mode icon (the app's buttons, typing and the controller were checked by
+  hand with The Minish Cap).
 - A release signing key for the app (kept outside the repo; the same key for every release).
 - Whether to mention DroidDeck's Home-button-shortcuts service, which would let DroidDeck step aside for the
   app by itself, or just tell players to close DroidDeck's panel.
