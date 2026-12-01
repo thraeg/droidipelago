@@ -120,7 +120,9 @@ author on an AYN Thor with DroidDeck.
 
 - `GET /`: the page. `GET /api/log?from=<offset>`: new lines of `client.log` (ANSI codes and Python noise
   removed, same filter as `ap`), the status line from `status.txt`, and the room page URL from the
-  launcher's `== room page:` note. The page polls once a second. A button asks the browser for full screen
+  launcher's `== room page:` note, and whether the client is connected to the room and to the emulator
+  (from the client's log; `status.txt` gives the room part when `ap_status.py` runs). The page polls once a
+  second. A button asks the browser for full screen
   (browsers only allow that from a tap); Back or Esc leaves it. Inside the companion app the button is
   hidden, and the text box tells the app (`DroidipelagoCompanion.typing`) when the player starts and stops
   typing.
@@ -198,9 +200,17 @@ page's status line stayed at "Starting...".
 
   So the desktop with the page open costs a few frames a second and roughly doubles the share of uneven
   frames in this game, and leaves little memory. A heavier game may feel it more.
-- Unrelated to this work, seen in both runs: the bridge logged "RetroArch stopped answering ... dropping the
+- Unrelated to this work, seen in every run: the bridge logged "RetroArch stopped answering ... dropping the
   client" about a minute after the game started, and the client printed `RequestFailedError: Connection
-  closed` before reconnecting. That belongs to workstream 2 (bridge in real play).
+  closed`. In one run the client then never connected to the bridge again ("Awaiting connection to
+  BizHawk before authenticating" for over an hour although the bridge was listening), so it was not
+  logged in to the room and `!status`/`!help` got no answer while `/missing` (answered by the client
+  itself) worked. That belongs to workstream 2 (bridge in real play).
+- From that run, the page now says what is going on: its status line is worked out from the client's log
+  when `ap_status.py` is not there (the Thor's runtime predates it, so the line had stayed at
+  "Starting..."), and adds "waiting for the game to connect" while the client is not connected to the
+  emulator. A `!` command with no answer within 6 seconds shows "No answer from the room ...". Checked on
+  the Thor in the companion app.
 
 ### The Droidipelago Companion app
 

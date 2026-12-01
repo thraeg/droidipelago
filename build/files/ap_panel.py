@@ -87,12 +87,59 @@ def read_log(start: int):
     return clean(data[: end + 1].decode("utf-8", "replace")), start + end + 1
 
 
-def status_line() -> str:
+# What the client's log says about its two connections; the last matching line wins.
+ROOM_UP = ("has joined",)
+ROOM_DOWN = ("Lost connection to the multiworld server", "Connection refused by the server",
+             "no active multiworld server connection", "Failed to connect to the multiworld server")
+GAME_UP = ("Connected to BizHawk",)
+GAME_DOWN = ("Waiting to connect to BizHawk", "Awaiting connection to BizHawk", "Connection closed",
+             "Lost connection to BizHawk")
+STATUS_TAIL = 128 * 1024
+_seen = (-1, None, None)       # (log size, room, game): the log is only read again when it grows
+
+
+def status() -> tuple:
+    """(status line, whether it is a problem). The room part is ap_status.py's line (status.txt) when that
+    helper runs, else read from the client's log; "waiting for the game" is added while the client is not
+    connected to the emulator, because the room only answers ! commands once the client is logged in, and
+    it logs in only with the game connected."""
+    global _seen
+    room = game = None
+    try:
+        size = os.path.getsize(LOG)
+        if size == _seen[0]:
+            room, game = _seen[1], _seen[2]
+            tail = ""
+        else:
+            with open(LOG, "rb") as f:
+                f.seek(max(0, size - STATUS_TAIL))
+                tail = f.read().decode("utf-8", "replace")
+    except OSError:
+        size, tail = -1, ""
+    for line in tail.splitlines():
+        line = ANSI.sub("", line).strip()
+        if line == "Connected" or any(s in line for s in ROOM_UP):
+            room = True
+        elif any(s in line for s in ROOM_DOWN):
+            room = False
+        if any(s in line for s in GAME_UP):
+            game = True
+        elif any(s in line for s in GAME_DOWN):
+            game = False
+    _seen = (size, room, game)
     try:
         with open(STATUS, encoding="utf-8", errors="replace") as f:
-            return f.read().strip()
+            text = f.read().strip()
     except OSError:
-        return ""
+        text = ""
+    if not text:
+        text = {True: "Connected to the room", False: "NOT connected to the room, retrying",
+                None: "Connecting to the room..."}[room]
+    bad = "NOT connected" in text
+    if game is False:
+        text += " - waiting for the game to connect"
+        bad = True
+    return text, bad
 
 
 def send(text: str) -> str:
@@ -148,7 +195,8 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 start = -1
             lines, nxt = read_log(start)
-            return self.json({"lines": lines, "next": nxt, "status": status_line(), "room": room_page})
+            st, bad = status()
+            return self.json({"lines": lines, "next": nxt, "status": st, "bad": bad, "room": room_page})
         self.reply(404, b"not found", "text/plain")
 
     def do_POST(self):
@@ -207,6 +255,9 @@ input { flex: 1; min-width: 0; background: #0d1117; color: var(--text); border: 
 <script>
 const log = document.getElementById('log'), input = document.getElementById('t'), err = document.getElementById('err');
 let from = -1, filter = 'all', stick = true;
+// A line under the log for a few seconds: a send that failed, or a ! command the room did not answer.
+let notice = '', noticeUntil = 0, askedAt = 0;
+function say(text, ms) { notice = text; noticeUntil = Date.now() + (ms || 8000); err.textContent = text; }
 // Follow new lines unless the player has scrolled up to read (kept across the browser being frozen while
 // the handheld sleeps, when a size change would otherwise leave the view stuck above the newest lines).
 log.addEventListener('scroll', () => { stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 30; });
@@ -224,6 +275,7 @@ async function poll() {
     const j = await r.json();
     const end = stick;
     if (j.next < from) log.textContent = '';
+    if (j.lines.length) askedAt = 0;
     for (const l of j.lines) {
       const d = document.createElement('div'); d.textContent = l; d.className = kind(l); show(d); log.append(d);
     }
@@ -231,9 +283,16 @@ async function poll() {
     from = j.next;
     if (end) log.scrollTop = log.scrollHeight;
     const s = document.getElementById('status');
-    s.textContent = j.status || 'Starting...'; s.className = /NOT connected/.test(j.status) ? 'bad' : '';
+    s.textContent = j.status || 'Starting...'; s.className = j.bad ? 'bad' : '';
     const a = document.getElementById('room'); if (j.room) { a.href = j.room; a.hidden = false; }
-    err.textContent = '';
+    // "!" commands go to the room's server; "/" commands are answered by the client itself. The server only
+    // answers once the client is logged in to the room, which needs the game to be connected first.
+    if (askedAt && Date.now() - askedAt > 6000) {
+      askedAt = 0;
+      say('No answer from the room. The client is probably not logged in to the room right now (it waits for ' +
+          'the game to connect first). Try again in a moment.', 20000);
+    }
+    err.textContent = Date.now() < noticeUntil ? notice : '';
   } catch (e) { err.textContent = 'The game has ended or is starting; trying again...'; }
   setTimeout(poll, 1000);
 }
@@ -273,8 +332,12 @@ async function send(text) {
   try {
     const r = await fetch('/api/send', {method: 'POST', headers: {'X-Droidipelago': '1', 'Content-Type':
       'application/json'}, body: JSON.stringify({text})});
-    const j = await r.json(); err.textContent = j.error || ''; return !j.error;
-  } catch (e) { err.textContent = 'Could not reach the game.'; return false; }
+    const j = await r.json();
+    if (j.error) { say(j.error); return false; }
+    noticeUntil = 0; err.textContent = '';
+    if (text.trim().startsWith('!')) askedAt = Date.now();
+    return true;
+  } catch (e) { say('Could not reach the game.'); return false; }
 }
 document.getElementById('f').onsubmit = async e => {
   e.preventDefault(); if (await send(input.value)) { input.value = ''; if (app) input.blur(); }
