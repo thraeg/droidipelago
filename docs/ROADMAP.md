@@ -80,7 +80,8 @@ handheld, and a plan for how the player supplies the game (they own it; nothing 
 Verdicts per kind, what DroidDeck offers (ARM64 Proton, native Linux games under FEX, GOG/Epic/itch stores) and
 the plan for supplying games are in [PC-GAMES.md](PC-GAMES.md). Open-source ports and standalone games that
 Droidipelago can build and ship are the most promising kind. Meritous was built for Debian 11 from source and
-joined a local room on PC with an item received. A handheld test is still to do. Store games with mods run
+joined a room on PC and on the AYN Thor, with an item received (23 fps of its 30; keyboard only, so the pad
+needs a DroidDeck key profile). Left: ship it through the launcher. Store games with mods run
 through DroidDeck's own Steam or stores, not through Droidipelago.
 
 ## 4. Trackers

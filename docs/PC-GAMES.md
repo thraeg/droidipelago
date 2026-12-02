@@ -9,7 +9,7 @@ Droidipelago is an unofficial fan project, not affiliated with or endorsed by Ar
 
 Each claim says how it is known: **read** (DroidDeck's source or docs, a game's setup guide or source),
 **tested on PC** (Windows 11 with WSL, in a Debian 11 chroot like the ones `build/build.sh --chroot`
-makes), or **judgement** (not measured). **Nothing here has been run on a handheld yet.**
+makes), or **judgement** (not measured). The one handheld test (Meritous on the AYN Thor) is described below.
 
 Researched 1 Dec 2026. DroidDeck `main` was at `11af783`, with release notes up to 0.7.11 (the version on
 the AYN Thor).
@@ -18,7 +18,7 @@ the AYN Thor).
 
 | Kind | Games (core, 0.6.8) | Verdict |
 |---|---|---|
-| **A. Open-source port or standalone game that Droidipelago can build** | Meritous; DOOM 1993, DOOM II, Heretic (APDOOM); VVVVVV (V6AP); Faxanadu (Daxanadu); Aquaria (randomizer engine); Super Mario 64 (sm64ex); Jak and Daxter (OpenGOAL); Celeste 64; APQuest | **Most promising for Droidipelago.** The program is open source, so the build can compile it for Debian 11 (or native ARM) and ship it in the payload. The player supplies only their own game data, or nothing at all. Started by `Play.sh` like the emulators. **Meritous was built this way and joined a room on PC.** |
+| **A. Open-source port or standalone game that Droidipelago can build** | Meritous; DOOM 1993, DOOM II, Heretic (APDOOM); VVVVVV (V6AP); Faxanadu (Daxanadu); Aquaria (randomizer engine); Super Mario 64 (sm64ex); Jak and Daxter (OpenGOAL); Celeste 64; APQuest | **Most promising for Droidipelago.** The program is open source, so the build can compile it for Debian 11 (or native ARM) and ship it in the payload. The player supplies only their own game data, or nothing at all. Started by `Play.sh` like the emulators. **Meritous was built this way and joined a room on PC and on the AYN Thor.** |
 | **B. Native Linux game with a mod** | Hollow Knight, Celeste (Open World), Timespinner, Stardew Valley, Terraria, shapez, Factorio, Old School RuneScape | **Feasible through DroidDeck itself, not through Droidipelago.** DroidDeck runs native Linux Steam games under FEX. Most of these mods connect straight to the Archipelago server. The player installs game and mod through DroidDeck's Steam (or GOG/Epic), and Droidipelago's part is the guide and, at most, the text client and tracker beside it. |
 | **C. Windows game with a mod, under Proton** | Proton route in the guide: Sonic Adventure 2 Battle, Subnautica, TUNIC, Dark Souls III, Undertale, Wargroove, Saving Princess, Starcraft 2 (also Celeste 64). Guide silent: A Hat in Time, Blasphemous, Bomb Rush Cyberfunk, DLC Quest, Hylics 2, Inscryption, Lingo, The Messenger, Muse Dash, Noita, Overcooked! 2, Raft, Risk of Rain 2, Satisfactory, A Short Hike, Kingdom Hearts 1 and 2 | **Possible through DroidDeck, game by game.** DroidDeck runs Windows games and any added `.exe` under an ARM64 Proton with FEX. Mod loaders installed by hand (BepInEx with its `winhttp` override, MelonLoader with .NET) fit its per-game settings. Windows-only mod managers and installers are the obstacle. Heavy 3D games are probably too slow (judgement). Droidipelago cannot launch these; its part is the guide. |
 | **D. A separate Windows tool that attaches to the game's process** | The Witness, Dark Souls III (randomizer exe), Kingdom Hearts 2 (memory-reading client), Landstalker, Shivers | **Out of reach for now.** The tool must run in the same Wine prefix as the game, or read another process's memory across the translation layer. Neither has been tried on DroidDeck. |
@@ -45,7 +45,7 @@ From DroidDeck's README, `docs/development/` and release notes, at the commit ab
   games (0.5.0). Games that also have a Windows build stay on Proton by default; **Linux x86 (FEX)** in the
   game's compatibility settings picks the Linux build. Stardew Valley's Linux build is named as working in the
   0.6.0 notes. The x86-64 client's "DroidDeck direct" tool runs Linux games without Steam's container, on
-  DroidDeck's Ubuntu 24.04 root filesystem (`x86-64-steam-client.md`). DroidDeck's bottom-screen research
+  DroidDeck's Ubuntu root filesystem (26.04 on the Thor in December 2026) (`x86-64-steam-client.md`). DroidDeck's bottom-screen research
   (`bottom-screen.md`) lists an AYN Thor dual-screen mod that is a **SMAPI** mod running inside Stardew Valley
   on DroidDeck. That is evidence that a Linux mod loader works there.
 - **Mod loaders and runtimes:** .NET Desktop and .NET Core install from DroidDeck's Windows components;
@@ -67,7 +67,7 @@ it, because they connect to the server themselves.
 
 | Game | Upstream builds | Source and licence (read) | Player supplies | Notes |
 |---|---|---|---|---|
-| **Meritous** | Windows and **Linux** (`meritous-ap` 1.4.2) | [FelicitusNeko/meritous-ap](https://github.com/FelicitusNeko/meritous-ap), GPL-3.0, C with apclientpp | **nothing** | Tested on PC, below. The upstream Linux build needs glibc 2.38 and system SDL2 and OpenSSL 3, so it does not run on Debian 11. Built from source instead |
+| **Meritous** | Windows and **Linux** (`meritous-ap` 1.4.2) | [FelicitusNeko/meritous-ap](https://github.com/FelicitusNeko/meritous-ap), GPL-3.0, C with apclientpp | **nothing** | Tested on PC and the AYN Thor, below. Keyboard only. Its gamepad code is commented out, so a handheld needs DroidDeck's controller profile mapping buttons to keys. The upstream Linux build needs glibc 2.38 and system SDL2 and OpenSSL 3, so it does not run on Debian 11. Built from source instead |
 | DOOM 1993, DOOM II, Heretic | Windows; "LEGACY" Ubuntu 22.04 tarball for 1.2.0 | [Daivuk/apdoom](https://github.com/Daivuk/apdoom), GPL-2.0, C (Crispy DOOM) | `DOOM.WAD`, `DOOM2.WAD`, `HERETIC.WAD` from their copy | Same approach as Meritous. The Ubuntu 22.04 build needs glibc 2.35, so build for Debian 11 |
 | VVVVVV | Windows (`V6AP-win.zip`) | [N00byKing/VVVVVV](https://github.com/N00byKing/VVVVVV) `archipelago` branch; VVVVVV's own source licence (non-commercial, read upstream before shipping) | `data.zip` from their Steam or GOG copy | Builds with CMake and SDL2 on Linux upstream *(judgement: the fork's Linux build is untested)* |
 | Faxanadu | Windows | [Daivuk/Daxanadu](https://github.com/Daivuk/Daxanadu), MIT, C++ | `Faxanadu (U).nes` | Its own NES emulation inside; a Linux build has not been tried *(judgement: small C++ program)* |
@@ -77,7 +77,7 @@ it, because they connect to the server themselves.
 | Celeste 64 | Windows (`Celeste64.exe`) | [PoryGoneDev/Celeste64](https://github.com/PoryGoneDev/Celeste64), C# (.NET); licence not detected on the fork | nothing (free) | Either the guide's route (add the exe in DroidDeck, Proton), or a `linux-x64` .NET build if its licence allows |
 | APQuest | inside Archipelago | Archipelago (MIT) | nothing | Already in the payload; needs a "client-only game" mode in the launcher and controller input (CATALOG.md) |
 
-## Tested: Meritous, joined to a room (tested on PC)
+## Tested: Meritous, joined to a room (tested on PC and on the AYN Thor)
 
 1 Dec 2026, Windows 11, WSL. Built in a copy of the `bullseye` donor chroot. Run in a copy of the `clean`
 Debian 11 chroot with nothing preinstalled; copies were used so other sessions' chroots stayed untouched.
@@ -111,9 +111,31 @@ a virtual X display (Xvfb) with `LD_LIBRARY_PATH` set to its library folder. Key
 - An item sent from the server (`/send Player1 Map`) **arrived**. The game logged
   `#0: Unknown (593004) from out of nowhere`, and 593004 is Meritous's "Map". The game shows the name as
   "Unknown", a cosmetic gap in its name lookup.
-- Not tested: sending a location check by playing, sound (the test used SDL's dummy audio driver), a
-  controller (the readme says "some controllers may be supported"), the screen-off clock jump, and anything on
-  a handheld.
+- Not tested on PC: sending a location check by playing, and sound (the test used SDL's dummy audio
+  driver).
+
+**On the AYN Thor** (2 Dec 2026, DroidDeck 0.7.11, Android 13; tested on a handheld):
+
+- The same build (game folder of 26 MB, without the three Wayland libraries) was copied into a test app beside
+  Droidipelago, `/opt/droiddeck-apps/<name>` with `entry` and `fex on`, and run with DroidDeck's script
+  runner, the way DroidDeck runs `Play.sh`. Its script started `MultiServer.py` from the Droidipelago runtime
+  already unpacked on the device (a solo room on 127.0.0.1), then the game. The test app was removed afterwards.
+- DroidDeck's guest system had every library the game left to the system, including Wayland's. SDL used X11
+  (`SDL_VIDEODRIVER=x11` from the session). The game filled the top screen, scaled from 640x480 and
+  pillarboxed.
+- Keys sent with `droiddeckctl input key ENTER` went through the warning, title and intro. The game then
+  **joined the room** ("Player1 ... playing Meritous has joined. Client(0.6.0)").
+- The room server was restarted with a console; the game **rejoined by itself**. `/send Player1 Map` **arrived
+  in-game**, with the game's own message "A ripple from out of nowhere reveals the labyrinth within the Atlas
+  Dome [TAB]".
+- Frame rate in the first room, from `droiddeckctl pacing` (20 s): **23.3 fps on screen** against the game's
+  own 30 fps target (`frame_len = 33` ms). 78 % of frames were 33 ms apart, the rest 42 or 59 ms. Playable for
+  this game, but not at full speed *(judgement)*.
+- The virtual pad's A button did nothing. The game's `HandleGamepad()` call is commented out in v1.4.2, so
+  the game reads only the keyboard. DroidDeck's controller profiles (0.7.0) can map buttons to keys (arrows,
+  Space, Enter, Tab, C). That was read, not tried.
+- Not tested on the Thor: a location check by playing, whether sound is heard (no audio error was logged),
+  screen-off and resume, and a long session.
 
 **Licence finding:** Debian packages Meritous but strips its music, which came mostly from modarchive.org
 with unclear terms (Debian bug #465532). meritous-ap ships those tracks in `dat/m`. Droidipelago should ship
@@ -140,8 +162,9 @@ Nothing copyrighted ships, as for ROMs today.
 
 ## Next steps
 
-1. **Handheld test of Meritous:** the Debian 11 build under DroidDeck's FEX, started from a script, joined
-   to a room, with a controller and sound. Asked for, not yet done.
+1. **Meritous on the handheld, the rest:** a DroidDeck controller profile that maps the pad to Meritous's
+   keys (or a small patch that turns its gamepad code back on, then sent upstream), a location check by playing,
+   sound, and screen-off and resume.
 2. **Ship kind A in the launcher:** a build step (`build/`) that compiles meritous-ap (and later APDOOM)
    from pinned sources with the two fixes above, a `pcgames/` route in `launch.sh` and `Play.sh`, a game file
    for the slot, and `mknotices.py` entries. Leave the Meritous music out.
