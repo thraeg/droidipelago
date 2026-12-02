@@ -174,7 +174,10 @@ TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
     - During a game DroidDeck puts its own menu on the bottom screen, on top of the app. Close it with
       its X button (top left of the bottom screen) to see the app. If it shows another mode (Terminal,
       for example), press X twice.
-    - Tapping the app's buttons leaves the controller with the game.
+    - Recommended on the AYN Thor: in the Thor's own control panel, lock the controls to the top screen.
+      Then the controller always drives the game, whatever you tap on the bottom screen. (Without it,
+      tapping the app's buttons still leaves the controller with the game, but closing DroidDeck's menu
+      or typing can move it to the bottom screen; tap the game screen once to get it back.)
     - To type: tap the box once (it says "Tap again to type"), tap it again and the keyboard appears.
       Type, then press Send or Enter. Afterwards tap the game screen once to give it the controller back.
     - The top line says whether you are connected. Commands starting with ! (like !hint and !status) are
