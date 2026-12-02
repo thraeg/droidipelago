@@ -101,7 +101,9 @@ What `build.sh` does:
    made-up core-game patch with no ROM, a community patch with no apworld, garbage and empty patch files, a
    damaged apworld, and the four game-file cases. Each must stop with exit code 2, the expected text, a screen
    picture (`dist/messages-norom/`) and logs copied to the player's folder. In Docker the message must also
-   reach a virtual X display, which runs in its own `xvfb` container so its libraries stay out of the clean one.
+   reach a virtual X display, which runs in its own `xvfb` container so its libraries stay out of the clean one;
+   on the WSL path the same display is an Xvfb run in the `bullseye` chroot, so no message pops up on the
+   Windows desktop through WSLg.
 
 `tools/check-private.sh` looks for personal details in the tracked files (`--tracked`) and in the built payload.
 Generic patterns live in the script (home folders with a user name, IPv4 address with port, archipelago.gg
@@ -326,6 +328,11 @@ Games without a patch file get a "game file" instead: a `.txt` in `Droidipelago/
 - A script DroidDeck starts under translation cannot start ARM programs. `Play.sh` therefore runs natively (the
   folder holds an ARM and an x86 busybox, which makes DroidDeck's "auto" mode choose native), starts the ARM SNI,
   then runs `launch.sh` under `droiddeck-fex run --mode on` with `DD_BINFMT` unset.
+- `droiddeck-fex` turns FEX's own logging on (`FEX_SILENTLOG=0`, to stderr) unless it is already set, so every
+  translated program wrote "D Hiding directory entry for /proc FD" and "E Failed to remap /proc/pid/cmdline"
+  lines into its log: 34308 of the 34313 lines of one Minish Cap `launcher.log` on the Thor. `Play.sh` sets
+  `FEX_SILENTLOG=1`, which removes them and nothing else; `FEX_LOG=1` in `settings.conf` keeps them, for
+  looking into a crash under translation.
 - BizHawk sometimes stalls at startup under translation, before its input setup, using no CPU. Seen twice on the
   Thor (the very first launch, and once on 27 Nov). The launcher restarts it if the connector script has not
   loaded within 75 seconds; the restart has been seen to recover it.

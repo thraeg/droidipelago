@@ -137,13 +137,26 @@ chroot)
     mountpoint -q "$C/proc" || mount -t proc proc "$C/proc"
     # rslave: unmounting this copy later must not unmount WSL's own /dev/pts and friends (see AGENTS.md).
     mountpoint -q "$C/dev" || { mount --rbind /dev "$C/dev"; mount --make-rslave "$C/dev"; }
-    mkdir -p "$C/tmp/.X11-unix"; [ -d /tmp/.X11-unix ] && { mountpoint -q "$C/tmp/.X11-unix" || mount --bind /tmp/.X11-unix "$C/tmp/.X11-unix"; }
+    # The messages go to a virtual display: Xvfb run in the donor system (so that the display server's
+    # libraries stay out of the clean one), its socket folder shown to the clean system. WSLg's own display
+    # would pop every message up on the desktop.
+    XS=$C/tmp/.X11-unix; mkdir -p "$XS"
+    mountpoint -q "$XS" && umount "$XS"
+    [ -x "$DONOR/usr/bin/Xvfb" ] || chroot "$DONOR" bash -c 'apt-get install -y -qq --no-install-recommends xvfb' >/dev/null 2>&1 || true
+    mkdir -p "$DONOR/tmp/.X11-unix"; chmod 1777 "$DONOR/tmp/.X11-unix"; rm -f "$DONOR/tmp/.X99-lock" "$DONOR/tmp/.X11-unix/X99"
+    chroot "$DONOR" Xvfb :99 -screen 0 1280x720x24 -nolisten tcp >/dev/null 2>&1 &
+    XPID=$!
+    for _ in $(seq 50); do [ -S "$DONOR/tmp/.X11-unix/X99" ] && break; sleep 0.2; done
+    RD=0
+    if [ -S "$DONOR/tmp/.X11-unix/X99" ]; then mount --bind "$DONOR/tmp/.X11-unix" "$XS"; RD=1
+    else echo "!! no virtual display (Xvfb in $DONOR did not start): messages are checked in the logs only"; fi
     rm -rf "$C/root/norom-src" "$C/root/norom-pics"; cp -r "$DIST/unzipped/Droidipelago" "$C/root/norom-src"
     cp "$H/tools/test-norom.sh" "$C/root/test-norom.sh"
     set +e
-    RD=0; [ -S /tmp/.X11-unix/X0 ] && RD=1       # WSLg's display: then the messages must reach it
-    chroot "$C" env DISPLAY="${DISPLAY:-:0}" REQUIRE_DISPLAY=$RD HOME=/root PATH=/usr/sbin:/usr/bin:/sbin:/bin bash /root/test-norom.sh /root/norom-src /root/norom-pics
+    chroot "$C" env DISPLAY=:99 REQUIRE_DISPLAY=$RD HOME=/root PATH=/usr/sbin:/usr/bin:/sbin:/bin bash /root/test-norom.sh /root/norom-src /root/norom-pics
     RC=$?
+    mountpoint -q "$XS" && umount "$XS"
+    kill "$XPID" 2>/dev/null; wait "$XPID" 2>/dev/null
     set -e
     rm -rf "$DIST/messages-norom"; cp -r "$C/root/norom-pics" "$DIST/messages-norom" 2>/dev/null || true
     [ -n "${SUDO_USER:-}" ] && chown -R "$SUDO_USER:" "$DIST"
