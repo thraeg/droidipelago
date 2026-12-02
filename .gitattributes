@@ -1,3 +1,4 @@
-# Store every file byte for byte: the shell scripts must keep LF line endings to run in WSL and on the
-# handheld, and the player guide keeps CRLF so it reads properly in Windows Notepad.
-* -text
+# Every text file uses LF line endings, on every platform: shell scripts with CR in them fail in bash (in WSL
+# and on the handheld), and Windows Notepad has read LF files properly since Windows 10. Git converts any
+# CRLF to LF on commit and checks files out with LF, whatever core.autocrlf says.
+* text=auto eol=lf

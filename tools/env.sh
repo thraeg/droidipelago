@@ -4,7 +4,14 @@
 _ENVDIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 H=$(dirname "$_ENVDIR")                                   # the project folder
 _ENV_APBUILD=${APBUILD:-}                                 # a value from the environment wins over local.env
-[ -f "$_ENVDIR/local.env" ] && . "$_ENVDIR/local.env"
+# local.env may run commands that fail (looking for a ROM on a drive that is not mounted), so it is read
+# without the caller's strict mode, which is put back afterwards.
+if [ -f "$_ENVDIR/local.env" ]; then
+  _ENVOPTS=$-; _ENVPF=$(shopt -po pipefail); set +euo pipefail    # ($(set +o) would lose -e: a subshell)
+  . "$_ENVDIR/local.env"
+  case $_ENVOPTS in *e*) set -e ;; esac; case $_ENVOPTS in *u*) set -u ;; esac; eval "$_ENVPF"
+  unset _ENVOPTS _ENVPF
+fi
 [ -n "$_ENV_APBUILD" ] && APBUILD=$_ENV_APBUILD
 # The build folder (downloads, staging, payload). Most scripts run as root, so the user's home is taken from
 # sudo when it is not set in local.env or the environment.

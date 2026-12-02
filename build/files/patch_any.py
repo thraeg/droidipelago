@@ -54,7 +54,7 @@ if world is None:
         die(f"!! '{game}' is a community game and none of the .apworld files in Droidipelago/apworlds "
             f"({', '.join(have)}) provides it. Ask whoever generated the multiworld for the exact .apworld file "
             "they used (a different version may not load) and put it in Droidipelago/apworlds.")
-    die(f"!! '{game}' is a community game: put its .apworld file in the Droidipelago/apworlds folder on internal storage, then start this again.")
+    die(f"!! '{game}' is a community game: put its .apworld file in the Droidipelago/apworlds folder, then start this again.")
 group = world.settings
 # Look at the class-level defaults, not the live values: reading a live ROM setting whose file is
 # missing makes Archipelago open a "locate your ROM" dialog and wait.

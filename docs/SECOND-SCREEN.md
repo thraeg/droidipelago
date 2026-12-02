@@ -43,7 +43,7 @@ no plug-in point for another project to add a panel. DroidDeck's research docume
 pages over loopback, marked "not built". When it exists it may be the best home for this; it is worth
 watching.
 
-**Terminal mode.** A shell in the Linux runtime. The `ap` command (installed by `Play.sh`) runs there and
+**Terminal mode.** A shell in the Linux runtime. The `ap` command (installed by `Droidipelago.sh`) runs there and
 gives a text console for the running client. Tested on the Thor's bottom screen during a game: `ap` opens
 the running game's console and shows the client's messages.
 
@@ -266,7 +266,7 @@ page's status line stayed at "Starting...".
   device is low on memory", killed about 15 background apps (Chrome and the keyboard among them), then
   `com.droiddeck.launcher` and its bottom-desktop process with the same reason, which ended the game.
   DroidDeck showed a short note that Android had closed it for lack of memory. The icon was removed from
-  `Play.sh` after this, so players are not led into it.
+  `Droidipelago.sh` after this, so players are not led into it.
 
 Still open:
 

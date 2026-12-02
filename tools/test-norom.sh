@@ -6,15 +6,16 @@
 #
 # Run as root inside a clean Debian 11 x86-64 system (build/clean-setup.sh applied): build/build.sh starts it
 # in the clean container, or in the clean chroot on the WSL path. It installs the folder where DroidDeck would
-# see it (/root/Storage/Droidipelago, linked from /opt/droiddeck-apps/test/files) and starts Play.sh the way
-# DroidDeck does. Each case must stop with exit code 2, show the expected message (and save its picture), and
-# copy the logs to the player's folder. With REQUIRE_DISPLAY=1 the message must also have reached the X
-# display named by DISPLAY. Exit code: the number of failed cases.
+# see it (/root/Storage/Droidipelago, linked from /opt/droiddeck-apps/test/files) and starts Droidipelago.sh
+# the way DroidDeck does. Each case must stop with exit code 2, show the expected message (and save its
+# picture), and copy the logs to the player's folder. The last case first moves the folder somewhere else.
+# With REQUIRE_DISPLAY=1 the message must also have reached the X display named by DISPLAY. Exit code: the
+# number of failed cases.
 set -u
 SRC=${1:?unpacked Droidipelago folder}; PICS=${2:-}; WANT=${3:-all}
 S=/root/Storage/Droidipelago; D=/root/.local/share/archipelago-android; APPDIR=/opt/droiddeck-apps/test/files
 W=/tmp/norom; rm -rf "$W"; mkdir -p "$W"
-[ -f "$SRC/Play.sh" ] || { echo "no Play.sh in $SRC"; exit 99; }
+[ -f "$SRC/Droidipelago.sh" ] || { echo "no Droidipelago.sh in $SRC"; exit 99; }
 if [ "$(readlink -f "$SRC")" != "$S" ]; then rm -rf "$S"; mkdir -p /root/Storage; cp -r "$SRC" "$S"; fi
 rm -rf "$D" /opt/droiddeck-apps; mkdir -p "$(dirname "$APPDIR")"; ln -s "$S" "$APPDIR"
 [ -n "$PICS" ] && mkdir -p "$PICS"
@@ -52,7 +53,7 @@ run() {  # run <letter> <description> <expected text> [patch|-] [rom|-] [apworld
   echo; echo "######## $L. $DESC"
   local START=$(date +%s)
   env -i DISPLAY="${DISPLAY:-}" HOME=/root PATH=/usr/bin:/bin TERM=xterm AP_SELFTEST=300 \
-    bash -c 'cd -P '"$APPDIR"' && timeout '"${TIMEOUT:-300}"' bash ./Play.sh' > "$W/out.txt" 2>&1
+    bash -c 'cd -P '"$APPDIR"' && timeout '"${TIMEOUT:-300}"' bash ./Droidipelago.sh' > "$W/out.txt" 2>&1
   local RC=$? WHY=
   echo "launcher exit=$RC  elapsed=$(( $(date +%s) - START ))s"
   local LOG; LOG=$(ls -t "$D"/*/logs/launcher.log 2>/dev/null | head -1)
@@ -83,6 +84,14 @@ run J "game file names a ROM that is not there" "'mgs1.chd' was not found there"
 run K "game file without a ROM line" "This game file needs a line  ROM=" - - - "$W/K no rom line.txt"
 run L "game file without a SERVER line" "No room address is set for this game" - "$W/dummy.chd" - "$W/L no server.txt"
 run M "game file for an unsupported system" "this system is not supported yet" - "$W/dummy.pce" - "$W/M unsupported.txt"
+
+# The folder may be anywhere (Download, an SD card), not only at the top of internal storage: the patch file
+# must be found in the folder the script is in. /root/Storage stays, without a Droidipelago folder in it.
+case " $WANT " in *" all "*|*" V "*)
+  S2=/media/card/Games/Droidipelago; rm -rf "$(dirname "$S2")"; mkdir -p "$(dirname "$S2")"; mv "$S" "$S2"
+  rm -f "$APPDIR"; ln -s "$S2" "$APPDIR"; S=$S2 ;;
+esac
+run V "folder elsewhere: core-game patch, no ROM" "ROM not found for Super Metroid" "$W/core/P1_Player_xxxxxxxx.apsm"
 
 echo; echo "======== no-ROM failure cases: $PASS passed, $FAIL failed$RESULTS"
 exit "$FAIL"
