@@ -103,6 +103,10 @@ Make good use of the bottom screen on two-screen handhelds (and a usable fallbac
 **Done when:** a written comparison of the options, with one working on a dual-screen handheld and started by
 the launcher.
 
+The comparison and the first route (a page served by the launcher on 127.0.0.1, opened on the bottom screen in a
+browser) are in [SECOND-SCREEN.md](SECOND-SCREEN.md), with the Droidipelago Companion app (`companion/`) that shows it on
+the bottom screen. Tested on the AYN Thor; a release key, a release build and the player guide are left.
+
 ## 6. Reproducible build and CI
 
 The build depends on one machine's WSL setup (`~/apbuild`, chroots under `/opt/apchroot`).

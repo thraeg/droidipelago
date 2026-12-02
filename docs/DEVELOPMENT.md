@@ -301,15 +301,27 @@ controller buttons pressed together, which is why its shortcuts are single butto
 
 ## Second screen (dual-screen handhelds)
 
+The full comparison of routes, the QudLink example and the handheld test plan are in
+[SECOND-SCREEN.md](SECOND-SCREEN.md). In short:
+
 DroidDeck's bottom screen has these modes: DroidDeck menu, keyboard + trackpad, Terminal, Deck controls, custom
-controls, dashboard, and Desktop (KDE Plasma on the bottom screen with its own compositor).
+controls, dashboard, Guides, Mirror, Steam Quick Access, game art (Steam only), and Desktop (KDE Plasma in a
+second guest beside the game, with its own compositor and Firefox). There is no way for another project to add
+a panel, and no documented way for our launcher to open a window on the bottom screen.
 
 - **Works now:** in Terminal mode, type `ap`. It opens a console for the running game's Archipelago client:
   it shows items, hints and chat, and sends what you type (`!hint <item>`, `!status`, chat). The command is
-  installed at each game start as `/usr/local/bin/ap`. Verified from the session's shell; not yet typed on the
-  bottom screen itself.
-- **Possible, not tried:** Desktop mode could host Archipelago's graphical client on the bottom screen. That
-  means running KDE beside the game and pointing the client at the bottom compositor.
+  installed at each game start as `/usr/local/bin/ap`. Tested on the AYN Thor's bottom screen during a game.
+- **Tested on the AYN Thor, not yet in a release:** `ap_panel.py`, started by `launch.sh`, serves a page with
+  the same messages, the room status, a link to the room's trackers and a box for hints and chat on
+  `http://127.0.0.1:38290/`, with a full-screen button. DroidDeck's Linux runtime shares Android's loopback,
+  so an Android app on the handheld can open it. The intended way is the Droidipelago Companion app
+  (`companion/`, built by `tools/build-companion.sh`, shipped as a separate release asset), which leaves the
+  controller with the game except while the player types. Firefox in DroidDeck's bottom-screen Desktop
+  mode also works, but beside a game it ran the Thor out of memory and Android killed DroidDeck, so
+  Droidipelago does not set it up; Chrome works too but takes the controller after each touch.
+  DroidDeck's own panel covers any Android app on the bottom screen until it is closed with X. Details and
+  figures in SECOND-SCREEN.md. `AP_PANEL=0` in `settings.conf` turns the page off.
 - **Not possible without changing the emulators:** moving the emulator's own menu to the bottom screen. In both
   BizHawk and RetroArch the menu is drawn inside the game window.
 - DroidDeck keeps the session open (a black screen) until every process started from the game folder has gone.

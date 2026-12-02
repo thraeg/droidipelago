@@ -21,9 +21,10 @@ to build and tested it on real handhelds. Keep both statements when editing thos
 | `build/build.sh` | The one command: builds the download, checks it and runs the no-ROM tests, in Docker (`build/Dockerfile`) or in WSL chroots. CI (`.github/workflows/build.yml`) runs the same command. |
 | `build/01..05-*.sh` | The build steps `build.sh` runs. `01-download.sh` holds the pinned versions and checksums, `05-runtime.sh` produces the download. `donor-setup.sh` and `clean-setup.sh` set up the two Debian 11 systems. |
 | `build/06..09-*.sh` | Older per-game packaging and the chroot test runners (`09-test-generic.sh` is the one in use). |
-| `build/files/` | Everything that ships: `Play.sh` (entry point, runs natively on ARM), `launch.sh` and `launch-retroarch.sh` (run under x86 translation), helpers (`patch_any.py`, `wake_room.py`, `msgbox.py`, `ap_status.py`, `apmenu.lua`, `hidewin.py`, `ra_import.py`), `patch_ap.py` (patches applied to Archipelago at build time), `README-runtime.txt` (the player guide, shipped as `README.txt`). |
+| `build/files/` | Everything that ships: `Play.sh` (entry point, runs natively on ARM), `launch.sh` and `launch-retroarch.sh` (run under x86 translation), helpers (`patch_any.py`, `wake_room.py`, `msgbox.py`, `ap_status.py`, `ap_panel.py`, `apmenu.lua`, `hidewin.py`, `ra_import.py`), `patch_ap.py` (patches applied to Archipelago at build time), `README-runtime.txt` (the player guide, shipped as `README.txt`). |
 | `build/files/licenses/`, `build/files/mknotices.py`, `build/cores.lock` | Licence texts, the generator for `LICENSES.txt`, and the pinned RetroArch cores. |
 | `bridge/` | `ra_bridge.py` + `systems.py`: speaks BizHawk's connector protocol to the Archipelago client and RetroArch's network commands to the emulator. Has its own README. |
+| `companion/` | The Droidipelago Companion Android app: a WebView of the page `ap_panel.py` serves, for a handheld's second screen. Built by `tools/build-companion.sh`; shipped as a separate release asset, not in the zip. |
 | `tools/` | Test, check and device helpers. `env.sh` is sourced by everything; `dd.sh` drives a handheld over adb; `check-zip.py`, `check-private.sh` and `test-norom.sh` are the checks `build.sh` and CI run. |
 | `dist/` | Git-ignored. Built zip, unpacked copy, test screenshots. |
 
@@ -127,5 +128,8 @@ true; they are different claims.
    disclaimer, the AI disclosure, the payload id and the commit. It never changes an existing release: a tag
    that already has one fails, so do not move tags; make a new one.
 4. If the cores changed, change the `# pinned zips:` line in `cores.lock` to the new release afterwards.
+5. If `companion/` changed: raise `versionCode` in its manifest, build it with `tools/build-companion.sh` signed
+   with the project's release key (never the debug key; CI has no key), and attach it to the release the
+   workflow published: `gh release upload <tag> dist/DroidipelagoCompanion.apk`.
 
 Releases made before the workflow (`v0.1-test`) were uploaded by hand and stay as they are.
