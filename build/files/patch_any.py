@@ -161,8 +161,30 @@ def find_rom(rom_type, tag):
     return rom
 
 
+bases = []
 for i, (group, field, rom_type) in enumerate(targets):
-    setattr(group, field, rom_type(find_rom(rom_type, str(i) if len(targets) > 1 else "")))
+    bases.append(find_rom(rom_type, str(i) if len(targets) > 1 else ""))
+    setattr(group, field, rom_type(bases[-1]))
+
+if game == "Adventure":
+    # Adventure's patch file is not one Archipelago applies itself: its client builds the ROM (see
+    # AdventureClient.patch_and_run_game). The same two steps: the world's base patch, then the per-seed
+    # changes listed in the patch file. The launcher gives the client this ROM (patch_ap.py, patch 7).
+    import bsdiff4                                           # noqa: E402
+    import Utils                                             # noqa: E402
+    from worlds.adventure.Rom import AdventureDeltaPatch     # noqa: E402
+    with open(bases[0], "rb") as fh:
+        base = fh.read()
+    with open(Utils.local_path("data", "adventure_basepatch.bsdiff4"), "rb") as fh:
+        basepatch = fh.read()
+    with zipfile.ZipFile(patch) as z:
+        deltas = AdventureDeltaPatch.read_rom_deltas(z)
+    final = os.path.join(outdir, os.path.splitext(os.path.basename(patch))[0] + ".a26")
+    with open(final, "wb") as fh:
+        fh.write(AdventureDeltaPatch.apply_rom_deltas(bsdiff4.patch(base, basepatch), deltas))
+    shutil.rmtree(work, ignore_errors=True)
+    die(final, 0)
+
 local = os.path.join(work, os.path.basename(patch))
 shutil.copy(patch, local)
 _, result = Patch.create_rom_file(local)

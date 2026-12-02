@@ -5,7 +5,7 @@
    Linux's ephemeral range, so while nothing is listening a connect attempt will sooner or later be given
    the same number as its own source port and "succeed" by connecting to itself. Everything the client sends
    is then echoed back, int("VERSION") raises, and the watcher task dies for good. Seen on slow starts.
-(2-6 are explained where they are applied.)
+(2-7 are explained where they are applied.)
 """
 import pathlib
 import sys
@@ -150,3 +150,72 @@ elif fs.count(old6) == 1:
     print("patch_ap: added MMBN3 checksum guard")
 else:
     sys.exit("patch_ap: MMBN3Client confirm_checksum call no longer matches; review the patch")
+
+# 7. Adventure's client builds the game's ROM itself from the patch file (patch_and_run_game), reading the
+#    base ROM from host.yaml, and then starts an emulator on it. It also takes what it needs to play (which
+#    items are where, the connector's port) from the patch file and the ROM it built, so it still has to be
+#    given the patch file. Here patch_any.py has already built the same ROM and BizHawk is started by the
+#    launcher: with AP_PATCHED_ROM naming that ROM, the client reads it instead of building one, and neither
+#    writes a ROM next to the patch file nor starts an emulator. And on connecting it read every Adventure
+#    setting (as_dict) to look up one, death_link, that the settings do not have; that read also checks the
+#    base ROM setting, which fails when host.yaml names no ROM, and the connection was dropped each time.
+#    It now asks for that one setting only.
+f = root / "AdventureClient.py"
+fs = f.read_text(encoding="utf-8")
+edits7 = [
+    ("""    comp_path = base_name + '.a26'
+    try:
+        base_rom = AdventureDeltaPatch.get_source_data()
+    except Exception as msg:
+        logger.info(msg, extra={'compact_gui': True})
+        ctx.gui_error('Error', msg)
+
+    with open(Utils.local_path("data", "adventure_basepatch.bsdiff4"), "rb") as file:
+        basepatch = bytes(file.read())
+
+    base_patched_rom_data = bsdiff4.patch(base_rom, basepatch)
+""", """    comp_path = base_name + '.a26'
+    ready = os.environ.get("AP_PATCHED_ROM")  # Droidipelago patch_ap.py (7)
+    if not ready:
+        try:
+            base_rom = AdventureDeltaPatch.get_source_data()
+        except Exception as msg:
+            logger.info(msg, extra={'compact_gui': True})
+            ctx.gui_error('Error', msg)
+
+        with open(Utils.local_path("data", "adventure_basepatch.bsdiff4"), "rb") as file:
+            basepatch = bytes(file.read())
+
+        base_patched_rom_data = bsdiff4.patch(base_rom, basepatch)
+"""),
+    ("""    patched_rom_data = AdventureDeltaPatch.apply_rom_deltas(base_patched_rom_data, ctx.rom_deltas)
+""", """    if ready:
+        with open(ready, "rb") as file:
+            patched_rom_data = bytearray(file.read())
+    else:
+        patched_rom_data = AdventureDeltaPatch.apply_rom_deltas(base_patched_rom_data, ctx.rom_deltas)
+"""),
+    ("""    with open(comp_path, "wb") as patched_rom_file:
+        patched_rom_file.write(patched_rom_data)
+
+    async_start(run_game(comp_path))
+""", """    if ready:
+        return
+    with open(comp_path, "wb") as patched_rom_file:
+        patched_rom_file.write(patched_rom_data)
+
+    async_start(run_game(comp_path))
+"""),
+    ("""            if get_settings().adventure_options.as_dict().get("death_link", False):
+""", """            if getattr(get_settings().adventure_options, "death_link", False):
+"""),
+]
+if "patch_ap.py (7)" in fs:
+    print("patch_ap: Adventure ready-ROM switch already present")
+elif all(fs.count(a) == 1 for a, _ in edits7):
+    for a, b in edits7:
+        fs = fs.replace(a, b)
+    f.write_text(fs, encoding="utf-8")
+    print("patch_ap: added Adventure ready-ROM switch")
+else:
+    sys.exit("patch_ap: AdventureClient patch_and_run_game no longer matches; review the patch")

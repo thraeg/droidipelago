@@ -252,6 +252,9 @@ if [ "$CLIENT" = bizhawk ] && [ "$EMU" = bizhawk ]; then
   case "$(echo "${PATCH:-}" | tr 'A-Z' 'a-z')" in
     *.aptloz) CLIENT_CMD=(Zelda1Client.py); CONNECTOR_LUA=connector_tloz.lua ;;
     *.apbn3) CLIENT_CMD=(MMBN3Client.py); CONNECTOR_LUA=connector_mmbn3.lua ;;
+    # Adventure's client reads what it needs from the patch file; AP_PATCHED_ROM stops it building a ROM of
+    # its own and starting an emulator (patch_ap.py, patch 7).
+    *.apadvn) CLIENT_CMD=(AdventureClient.py "$PATCH"); CONNECTOR_LUA=connector_adventure.lua; export AP_PATCHED_ROM="$ROM" ;;
     *.apladx) CLIENT_CMD=(-c 'import sys; from worlds.ladx.LinksAwakeningClient import launch; launch(*sys.argv[1:])')
               CONNECTOR_LUA=connector_ladx_bizhawk.lua ;;
   esac
@@ -403,7 +406,7 @@ if [ ! -f "$CFG" ]; then
   "RunInBackground": true,
   "AcceptBackgroundInput": true,
   "AcceptBackgroundInputControllerOnly": true,
-  "PreferredCores": { "SNES": "BSNESv115+" }
+  "PreferredCores": { "SNES": "BSNESv115+", "A26": "Atari2600Hawk" }
 }
 EOF
 fi
@@ -424,11 +427,16 @@ if isinstance(keys, dict):
 # A double tap on the game picture would otherwise switch BizHawk between full-screen and windowed.
 cfg["DispChromeAllowDoubleClickFullscreen"] = False
 cfg["SkipSuperuserPrivsCheck"] = True
+# BizHawk's default Atari 2600 core, Stella, runs in the "waterbox" sandbox, which cannot load on these
+# handhelds (see docs/DEVELOPMENT.md); its own Atari2600Hawk core can. Adventure is played on it.
+cores = cfg.setdefault("PreferredCores", {})
+if isinstance(cores, dict):
+    cores["A26"] = "Atari2600Hawk"
 json.dump(cfg, open(path, "w", encoding="utf-8"), indent=2)
 PYEOF
 
 # BizHawk writes battery saves and savestates under its own folder; point those at the data folder.
-for sys in GBA Gameboy NES SNES N64 PSX NDS Genesis SMS; do
+for sys in GBA Gameboy NES SNES N64 PSX NDS Genesis SMS A26; do
   mkdir -p "$DATA/bizhawk/$sys"
   # The runtime is shared between games, so the links are re-pointed at this game's data on every start.
   if [ ! -L "$BIZ/$sys" ] && [ -d "$BIZ/$sys" ]; then
