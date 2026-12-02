@@ -49,6 +49,9 @@ export_and_check() {
   rm -rf "$DIST/unzipped"; mkdir -p "$DIST/unzipped"
   python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$DIST/Droidipelago.zip" "$DIST/unzipped"
   DIST=$DIST bash "$H/tools/pack-cores.sh" >/dev/null
+  # PopTracker is GPL and built with changes (04b-poptracker.sh): its source and SDL's go with every release.
+  rm -rf "$DIST/poptracker-sources"; mkdir -p "$DIST/poptracker-sources"
+  grep -v '^#' "$HERE/poptracker.lock" | awk 'NF {print $1}' | while read -r f; do cp "$APBUILD/dl/$f" "$DIST/poptracker-sources/"; done
   ls -la "$DIST/Droidipelago.zip" "$DIST/pinned-cores/pinned-retroarch-cores.tar.gz"; echo "payload id $(cat "$DIST/payload.id")"
   step "check the zip"
   python3 "$H/tools/check-zip.py" "$DIST/Droidipelago.zip" ${REF:+"$REF"}
@@ -67,6 +70,7 @@ here)
   export DONOR=
   step "download (pinned)";   bash "$HERE/01-download.sh"
   step "stage";               bash "$HERE/02-stage.sh"
+  step "PopTracker (pinned)"; bash "$HERE/04b-poptracker.sh"
   step "runtime and zip";     bash "$HERE/05-runtime.sh"
   export_and_check
   ;;
@@ -115,6 +119,7 @@ chroot)
   AS=(); if [ -n "${SUDO_USER:-}" ]; then mkdir -p "$APBUILD"; chown "$SUDO_USER:" "$APBUILD"; AS=(sudo -u "$SUDO_USER" env APBUILD="$APBUILD" PINNED_CORES_URL="$PINNED_CORES_URL"); fi
   step "download (pinned)";   "${AS[@]}" bash "$HERE/01-download.sh"
   step "stage";               "${AS[@]}" bash "$HERE/02-stage.sh"
+  step "PopTracker (pinned)"; bash "$HERE/04b-poptracker.sh"
   step "runtime and zip";     bash "$HERE/05-runtime.sh"
   export_and_check
   if [ "$TEST" = 1 ]; then

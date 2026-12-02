@@ -75,6 +75,17 @@ for name, ver, lic, src, sha in cores:
     add("")
 part("SNI", v["SNI"], "MIT (sni/LICENSE inside the payload)", "https://github.com/alttpo/sni/tree/%s" % v["SNI"],
      "Unchanged official builds.")
+if v.get("POPTRACKER"):
+    part("PopTracker", v["POPTRACKER"], "GPL-3.0 (licenses/PopTracker-LICENSE.txt; fonts and images: PopTracker-assets.txt)",
+         "https://github.com/black-sliver/PopTracker/releases/tag/v%s  (the full-source tarball)" % v["POPTRACKER"],
+         "Built by Droidipelago from that source with three small changes, all made by the script\n"
+         "build/04b-poptracker.sh in Droidipelago's repository (https://github.com/thraeg/droidipelago):\n"
+         "a cast that Debian 11's compiler needs, a longer pause between input checks, and no\n"
+         "check for pack updates.\n"
+         "No PopTracker packs are included; the player adds their own.")
+    part("SDL 2, SDL2_ttf, SDL2_image", v.get("SDL", ""), "zlib licence (licenses/SDL-LICENSE.txt)",
+         "https://github.com/libsdl-org (SDL, SDL_ttf, SDL_image: release tarballs)",
+         "Unchanged; built by Droidipelago for PopTracker.")
 part("Python", v["PYTHON"], "PSF licence (runtime/python/lib/python3.12/LICENSE.txt inside the payload)",
      "https://github.com/astral-sh/python-build-standalone  and  https://www.python.org/downloads/source/",
      "Unchanged python-build-standalone build, with unused parts removed.")
@@ -92,8 +103,10 @@ add("")
 add("GETTING THE SOURCE CODE")
 add("-----------------------")
 add("")
-add("  Every program above is an unchanged build made by its own project (Archipelago is the exception,")
-add("  see above), so the matching source code is the upstream source at the version or commit listed.")
+add("  Every program above is an unchanged build made by its own project (Archipelago and PopTracker are")
+add("  the exceptions, see above), so the matching source code is the upstream source at the version or")
+add("  commit listed. The PopTracker and SDL source tarballs that were built are also attached to each")
+add("  Droidipelago release, next to the download.")
 add("  If one of those addresses stops working and you need the source for a GPL or LGPL part of this")
 add("  download, ask whoever gave you this download; they are required to help you get it.")
 add("")

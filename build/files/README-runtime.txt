@@ -46,6 +46,8 @@ WHERE YOUR FILES GO
     Droidipelago/patches/     <- 1. THE PATCH FILE from your room page. This decides everything.
     Droidipelago/roms/        <- 2. YOUR OWN GAME ROM, the one that patch file is for
     Droidipelago/apworlds/    <- 3. only for community games: that game's .apworld file
+    Droidipelago/trackers/    <- optional: a PopTracker pack for your game (see "A map and item
+                                 tracker" below)
 
   1. The patch file: the source of truth
     The newest patch file in Droidipelago/patches is the game that starts. Nothing else chooses the
@@ -156,8 +158,8 @@ TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
   On a handheld with a second screen (AYN Thor, Retroid Pocket Duo) the Droidipelago Companion app shows
   the Archipelago client on the bottom screen while you play on the top one: items sent and received,
   hints, chat, whether you are connected, and buttons for !hint, !status, /missing, /received and !help,
-  plus a box for typing a hint request or a chat message. "Room and trackers" opens your room's page in
-  your browser.
+  plus a box for typing a hint request or a chat message. "Room page" opens your room's page in
+  your browser. With a PopTracker pack for your game, it also shows that tracker (see below).
 
   Install it once:
     1. On the handheld, download  DroidipelagoCompanion.apk  from the same releases page as
@@ -172,7 +174,10 @@ TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
     - During a game DroidDeck puts its own menu on the bottom screen, on top of the app. Close it with
       its X button (top left of the bottom screen) to see the app. If it shows another mode (Terminal,
       for example), press X twice.
-    - Tapping the app's buttons leaves the controller with the game.
+    - Recommended on the AYN Thor: in the Thor's own control panel, lock the controls to the top screen.
+      Then the controller always drives the game, whatever you tap on the bottom screen. (Without it,
+      tapping the app's buttons still leaves the controller with the game, but closing DroidDeck's menu
+      or typing can move it to the bottom screen; tap the game screen once to get it back.)
     - To type: tap the box once (it says "Tap again to type"), tap it again and the keyboard appears.
       Type, then press Send or Enter. Afterwards tap the game screen once to give it the controller back.
     - The top line says whether you are connected. Commands starting with ! (like !hint and !status) are
@@ -188,6 +193,59 @@ TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
 
   The page the app shows is served by Droidipelago itself while a game runs, only to apps on the same
   handheld. To turn it off, put the line  AP_PANEL=0  in  Droidipelago/settings.conf .
+
+
+A MAP AND ITEM TRACKER (POPTRACKER PACKS)
+-----------------------------------------
+
+  Many setup guides on archipelago.gg recommend PopTracker with a "pack" for the game: a map and item
+  tracker that follows your room by itself. Droidipelago includes PopTracker. The Droidipelago Companion
+  app (see above) gets a "Tracker" button that shows it, already connected to your room and slot. There
+  is nothing to set up in PopTracker itself.
+
+  Getting the pack:
+    - Usually nothing to do: Droidipelago knows where the packs for about 230 games are published (from
+      the setup guides, the Archipelago wiki and the community spreadsheet). When you start a game that has no pack yet, it
+      downloads that game's pack from its author's GitHub page into  Droidipelago/trackers  (the
+      handheld needs internet; some packs are large, so the first start of a game takes a little
+      longer before the tracker appears). Packs are made by their own authors and are not part of
+      Droidipelago. To never download, put  TRACKER_DOWNLOAD=0  in settings.conf.
+    - Or get it yourself: your game's setup guide links it (look for "PopTracker" or "tracker"). On the
+      pack's download page take the .zip of the newest release; if the release offers no .zip of its
+      own, take "Source code (zip)". Put the .zip in  Droidipelago/trackers  as it is; do not unpack it.
+    - You can keep packs for many games there: the one made for the game you start is used. If several
+      are for the same game, the newest file is used, or the one you name with  TRACKER_PACK=  (below).
+      To update a pack, add the new .zip; you can delete the old one.
+
+  Using it:
+    - "Messages" and "Tracker" at the top of the app switch between the client's messages and the
+      tracker. The line under them changes with what you are looking at (the message filters, or the
+      tracker's buttons).
+    - Two views: "PopTracker" (the pack's map and items) and "Room tracker" (your room's own tracker
+      page on archipelago.gg: items and checks for any game, no pack needed, needs internet). Without a
+      pack you get the room tracker.
+    - Tap the tracker as you would click it on a PC: tabs, map spots, items. A tap leaves the pointer
+      where you tapped, so the tracker shows what it shows when the mouse rests there (a map spot's list
+      of checks, for example). Hold a finger on it for a moment for a right click.
+    - Zoom with two fingers, like a photo; then move around with one finger. "Fit" shows all of it
+      again. Not zoomed in, dragging up or down scrolls inside the tracker.
+    - It starts about half a minute after the game, once the game is running.
+    - It updates by itself as you play (the picture every 10 seconds, at once after a tap). It joins
+      the room as a tracker, so the room's other players see "tracking" next to your name. The word at
+      the right of the tracker's line says whether PopTracker is connected to the room ("tracking").
+    - PopTracker's own menu bar (loading packs, saving state, its settings) is left out: Droidipelago
+      does that part. If the tracker ever looks stuck or wrong, press "Restart" to start it afresh.
+
+  Settings (each on its own line in  Droidipelago/settings.conf ):
+      TRACKER=0               no tracker at all
+      TRACKER_DOWNLOAD=0      never download packs; use only the ones you put in Droidipelago/trackers
+      TRACKER_PACK=file.zip   use this pack (a file name in Droidipelago/trackers)
+      TRACKER_VARIANT=name    pick one of the pack's variants (the names are in the pack's
+                              manifest.json); normally the one with Archipelago auto-tracking is used
+      TRACKER_SIZE=1280x760   the tracker's own window size, if a pack looks cramped or cut off
+
+  The tracker runs on the handheld next to the game, which costs a little battery. Only games that run
+  already in Droidipelago can use it: a pack does not make a game playable.
 
 
 OPTIONAL: YOUR OWN RETROARCH SETTINGS (GAMES THAT RUN IN RETROARCH)

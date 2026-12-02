@@ -28,9 +28,10 @@ source or docs), **tested on PC**, or **tested on the AYN Thor** (DroidDeck 0.7.
    player closes that panel, and Chrome takes the controller after each touch on the page until the top
    screen is tapped.
 
-PopTracker is workstream 4. It is a desktop program, so on the bottom screen it can only run in Desktop mode
-(or swapped in on one screen). The room's own web tracker works today from the page's "Room and trackers"
-link, in any browser with internet access.
+PopTracker is workstream 4 ([TRACKERS.md](TRACKERS.md)): it runs in a screen of its own inside the game's
+session and the page shows it in a Tracker tab, so it needs neither Desktop mode nor a window on the bottom
+screen. The room's own web tracker works from the page's "Room page" link, in any browser with
+internet access.
 
 ## What DroidDeck offers (read)
 
