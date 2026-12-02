@@ -241,10 +241,22 @@ if [ "$SERVER" = local ]; then
 fi
 
 # ---- SNES games: SNI sits between the Archipelago client and BizHawk
-CLIENT_PY=BizHawkClient.py
-if [ "$CLIENT" = sni ]; then
-  CLIENT_PY=SNIClient.py
+CLIENT_CMD=(BizHawkClient.py)
+[ "$CLIENT" = sni ] && CLIENT_CMD=(SNIClient.py)
+# A few games played in BizHawk have an Archipelago client of their own rather than BizHawk Client, and talk
+# to it through their own connector script (loaded into BizHawk below). The patch file says which game it is.
+# (The Link's Awakening client's --no-magpie switch is not used: in Archipelago 0.6.8 it makes the client's
+# game loop fail as soon as the game is found, so no item is ever given.)
+CONNECTOR_LUA=
+if [ "$CLIENT" = bizhawk ] && [ "$EMU" = bizhawk ]; then
+  case "$(echo "${PATCH:-}" | tr 'A-Z' 'a-z')" in
+    *.aptloz) CLIENT_CMD=(Zelda1Client.py); CONNECTOR_LUA=connector_tloz.lua ;;
+    *.apbn3) CLIENT_CMD=(MMBN3Client.py); CONNECTOR_LUA=connector_mmbn3.lua ;;
+    *.apladx) CLIENT_CMD=(-c 'import sys; from worlds.ladx.LinksAwakeningClient import launch; launch(*sys.argv[1:])')
+              CONNECTOR_LUA=connector_ladx_bizhawk.lua ;;
+  esac
 fi
+echo "== client: ${CLIENT_CMD[0]/#-c/Links Awakening DX client}${CONNECTOR_LUA:+ with $CONNECTOR_LUA}"
 [ "$CLIENT" = sni ] || drop_sni
 if [ "$CLIENT" = sni ] && [ -n "${AP_SNI_PID:-}" ]; then
   # Droidipelago.sh already started the native (ARM) SNI; just make sure it is stopped with everything else.
@@ -271,7 +283,7 @@ CLIENT_ARGS=(--connect "$SERVER")
   CPID=
   trap 'kill "$CPID" 2>/dev/null; exit 0' TERM INT
   while [ ! -f "$LOGS/.stop" ]; do
-    "$PY" "$CLIENT_PY" "${CLIENT_ARGS[@]}" <&3 >> "$LOGS/client.log" 2>&1 &
+    "$PY" "${CLIENT_CMD[@]}" "${CLIENT_ARGS[@]}" <&3 >> "$LOGS/client.log" 2>&1 &
     CPID=$!
     echo "$CPID" > "$LOGS/client.pid"
     wait "$CPID"
@@ -428,6 +440,7 @@ done
 # BizHawk loads a "session" of scripts: the Archipelago connector, and the controller-driven in-game menu.
 CONNECTOR=$AP/data/lua/connector_bizhawk_generic.lua
 [ "$CLIENT" = sni ] && CONNECTOR=$APP/sni/lua/Connector.lua
+[ -n "$CONNECTOR_LUA" ] && CONNECTOR=$AP/data/lua/$CONNECTOR_LUA
 LUA=$DATA/bizhawk/archipelago.luases
 {
   echo "1 $CONNECTOR"

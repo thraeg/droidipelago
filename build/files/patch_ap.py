@@ -5,7 +5,7 @@
    Linux's ephemeral range, so while nothing is listening a connect attempt will sooner or later be given
    the same number as its own source port and "succeed" by connecting to itself. Everything the client sends
    is then echoed back, int("VERSION") raises, and the watcher task dies for good. Seen on slow starts.
-(2-3 are explained where they are applied; 4 at the end.)
+(2-6 are explained where they are applied.)
 """
 import pathlib
 import sys
@@ -104,3 +104,49 @@ elif old4 in ks:
     print("patch_ap: added game watcher guard")
 else:
     sys.exit("patch_ap: BizHawk _game_watcher no longer matches; review the patch")
+
+# 5. Games with a connector script of their own (The Legend of Zelda, MegaMan Battle Network 3, Adventure,
+#    Ocarina of Time) listen with LuaSocket's socket.bind('localhost', port), which takes the first address
+#    the name resolves to: ::1 on DroidDeck. Their Python clients connect to "localhost" and, while the
+#    emulator is still starting, get two different errors for its two addresses; asyncio raises those as
+#    one plain OSError, which the clients' retry loops do not catch, so the loop that talks to the
+#    emulator ends on its first try. The client then waits for the emulator forever, and the connector,
+#    which waits up to two seconds per frame for the client, slows the game to a few frames a second. Seen
+#    with The Legend of Zelda on the AYN Thor. Using 127.0.0.1 on both sides avoids both problems.
+for name in ("connector_tloz.lua", "connector_mmbn3.lua", "connector_adventure.lua", "connector_oot.lua"):
+    f = root / "data" / "lua" / name
+    fs = f.read_text(encoding="utf-8")
+    if "socket.bind('127.0.0.1'" in fs:
+        print(f"patch_ap: {name} already binds 127.0.0.1")
+    elif fs.count("socket.bind('localhost'") == 1:
+        f.write_text(fs.replace("socket.bind('localhost'", "socket.bind('127.0.0.1'"), encoding="utf-8")
+        print(f"patch_ap: {name} binds 127.0.0.1")
+    else:
+        sys.exit(f"patch_ap: {name} no longer binds 'localhost' once; review the patch")
+for name in ("Zelda1Client.py", "MMBN3Client.py", "AdventureClient.py", "OoTClient.py"):
+    f = root / name
+    fs = f.read_text(encoding="utf-8")
+    n = fs.count('asyncio.open_connection("localhost",')
+    if 'asyncio.open_connection("127.0.0.1",' in fs and not n:
+        print(f"patch_ap: {name} already connects to 127.0.0.1")
+    elif n == 1:
+        f.write_text(fs.replace('asyncio.open_connection("localhost",', 'asyncio.open_connection("127.0.0.1",'), encoding="utf-8")
+        print(f"patch_ap: {name} connects to 127.0.0.1")
+    else:
+        sys.exit(f"patch_ap: {name} no longer connects to \"localhost\" once; review the patch")
+
+# 6. MegaMan Battle Network 3's client checks the base ROM named in host.yaml on every start, even when it is
+#    not given a patch file to apply, and stops with FileNotFoundError when that file is missing. Here the
+#    ROM is patched before the client starts (patch_any.py) and the client is never given a patch file, so
+#    the check is only made when it is.
+f = root / "MMBN3Client.py"
+fs = f.read_text(encoding="utf-8")
+old6 = "        checksum_matches = confirm_checksum()\n"
+new6 = "        checksum_matches = confirm_checksum() if args.patch_file else True  # Droidipelago patch_ap.py (6)\n"
+if "patch_ap.py (6)" in fs:
+    print("patch_ap: MMBN3 checksum guard already present")
+elif fs.count(old6) == 1:
+    f.write_text(fs.replace(old6, new6), encoding="utf-8")
+    print("patch_ap: added MMBN3 checksum guard")
+else:
+    sys.exit("patch_ap: MMBN3Client confirm_checksum call no longer matches; review the patch")

@@ -57,17 +57,29 @@ if world is None:
             f"({', '.join(have)}) provides it. Ask whoever generated the multiworld for the exact .apworld file "
             "they used (a different version may not load) and put it in Droidipelago/apworlds.")
     die(f"!! '{game}' is a community game: put its .apworld file in the Droidipelago/apworlds folder, then start this again.")
-group = world.settings
-# Look at the class-level defaults, not the live values: reading a live ROM setting whose file is
-# missing makes Archipelago open a "locate your ROM" dialog and wait.
-defaults = {n: v for klass in reversed(type(group).__mro__) for n, v in vars(klass).items()
-            if isinstance(v, settings.UserFilePath)}
-if not defaults:
+# Games whose patch is built from other games' ROMs name no ROM setting of their own: SMZ3 combines Super
+# Metroid and A Link to the Past, and reads both from those games' settings.
+OTHER_GAMES_ROMS = {"SMZ3": ("sm_options", "lttp_options")}
+
+
+def rom_settings(group):
+    """(group, field, rom type) of the group's base ROM setting, or None if it has none.
+    Looks at the class-level defaults, not the live values: reading a live ROM setting whose file is
+    missing makes Archipelago open a "locate your ROM" dialog and wait."""
+    defaults = {n: v for klass in reversed(type(group).__mro__) for n, v in vars(klass).items()
+                if isinstance(v, settings.UserFilePath)}
+    if not defaults:
+        return None
+    field = "rom_file" if "rom_file" in defaults else next(iter(defaults))
+    return group, field, type(defaults[field])
+
+
+if game in OTHER_GAMES_ROMS:
+    targets = [rom_settings(getattr(settings.get_settings(), key)) for key in OTHER_GAMES_ROMS[game]]
+else:
+    targets = [rom_settings(world.settings)]
+if None in targets:
     die(f"!! '{game}' has no base ROM setting; it probably needs no patched ROM")
-field = "rom_file" if "rom_file" in defaults else next(iter(defaults))
-rom_type = type(defaults[field])
-accepted = [str(m).lower() for m in getattr(rom_type, "md5s", [])]
-wanted = getattr(rom_type, "description", None) or getattr(rom_type, "copy_to", None) or f"{game} base ROM"
 
 work = os.path.join(outdir, ".patchwork")
 os.makedirs(work, exist_ok=True)
@@ -106,45 +118,51 @@ def candidates():
                 yield os.path.basename(f), (lambda f=f: open(f, "rb").read()), os.path.basename(f)
 
 
-rom = None
-seen = 0
-for label, load, name in candidates():
-    seen += 1
-    try:
-        data = load()
-    except NotImplementedError as exc:       # e.g. "That compression method is not supported" (zstd zips)
-        print(f"skipped {label}: {exc}")
-        unpackable.append(label.split(":", 1)[0])
-        continue
-    except Exception as exc:                 # unreadable or password-protected file: not the ROM
-        print(f"skipped {label}: {exc}")
-        continue
-    found = rom_match.match(data, accepted) if accepted else None
-    if found is None and not accepted and len(sources) == 1 and os.path.isfile(sources[0]):
-        found = ("as is", data, md5_of(data))
-    if found:
-        form, body, digest = found
-        rom = os.path.join(work, "base" + (os.path.splitext(name)[1] or ".rom"))
-        with open(rom, "wb") as fh:
-            fh.write(body)
-        print(f"base rom: {label} ({form})  md5 {digest}")
-        break
-if rom is None:
-    shutil.rmtree(work, ignore_errors=True)
-    where = ", ".join(sources)
-    print(f"looked at {seen} file(s) in: {where}")
-    looked = "The folder is empty." if not seen else f"{seen} file(s) there were checked and none is the right one."
-    if unreadable:
-        looked = (looked if seen else "") + f" {', '.join(unreadable)} could not be opened: the zip file is damaged."
-        looked = looked.strip()
-    if unpackable:
-        looked += (f" {', '.join(dict.fromkeys(unpackable))} could not be unpacked: the zip uses a compression "
-                   "method this cannot read. Unzip it on a computer and put the ROM file itself in Droidipelago/roms.")
-    die(f"!! ROM not found for {game}. Needed in Droidipelago/roms: {wanted}. {looked} It has to be the exact "
-        "version named in the game's setup guide on archipelago.gg: another region or revision, a modified or "
-        f"a damaged file will not do. (Its md5 checksum is {' or '.join(accepted) or 'not known'}.)")
+def find_rom(rom_type, tag):
+    accepted = [str(m).lower() for m in getattr(rom_type, "md5s", [])]
+    wanted = getattr(rom_type, "description", None) or getattr(rom_type, "copy_to", None) or f"{game} base ROM"
+    rom = None
+    seen = 0
+    for label, load, name in candidates():
+        seen += 1
+        try:
+            data = load()
+        except NotImplementedError as exc:       # e.g. "That compression method is not supported" (zstd zips)
+            print(f"skipped {label}: {exc}")
+            unpackable.append(label.split(":", 1)[0])
+            continue
+        except Exception as exc:                 # unreadable or password-protected file: not the ROM
+            print(f"skipped {label}: {exc}")
+            continue
+        found = rom_match.match(data, accepted) if accepted else None
+        if found is None and not accepted and len(sources) == 1 and os.path.isfile(sources[0]):
+            found = ("as is", data, md5_of(data))
+        if found:
+            form, body, digest = found
+            rom = os.path.join(work, "base" + tag + (os.path.splitext(name)[1] or ".rom"))
+            with open(rom, "wb") as fh:
+                fh.write(body)
+            print(f"base rom: {label} ({form})  md5 {digest}")
+            break
+    if rom is None:
+        shutil.rmtree(work, ignore_errors=True)
+        where = ", ".join(sources)
+        print(f"looked at {seen} file(s) in: {where}")
+        looked = "The folder is empty." if not seen else f"{seen} file(s) there were checked and none is the right one."
+        if unreadable:
+            looked = (looked if seen else "") + f" {', '.join(unreadable)} could not be opened: the zip file is damaged."
+            looked = looked.strip()
+        if unpackable:
+            looked += (f" {', '.join(dict.fromkeys(unpackable))} could not be unpacked: the zip uses a compression "
+                       "method this cannot read. Unzip it on a computer and put the ROM file itself in Droidipelago/roms.")
+        die(f"!! ROM not found for {game}. Needed in Droidipelago/roms: {wanted}. {looked} It has to be the exact "
+            "version named in the game's setup guide on archipelago.gg: another region or revision, a modified or "
+            f"a damaged file will not do. (Its md5 checksum is {' or '.join(accepted) or 'not known'}.)")
+    return rom
 
-setattr(group, field, rom_type(rom))
+
+for i, (group, field, rom_type) in enumerate(targets):
+    setattr(group, field, rom_type(find_rom(rom_type, str(i) if len(targets) > 1 else "")))
 local = os.path.join(work, os.path.basename(patch))
 shutil.copy(patch, local)
 _, result = Patch.create_rom_file(local)
