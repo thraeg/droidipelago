@@ -243,6 +243,13 @@ What the launcher does for it:
   (`b_up`), which it silently ignores. A controller SDL does not know gets the usual Linux Xbox-controller
   layout. Buttons are only written while the settings file has none, so remaps made in Snes9x's menus stay;
   `S9X_REMAP=1` in the game's `.conf` writes them again.
+- Snes9x's settings file came back damaged on the Thor after play (2 Dec): sections split into dozens of
+  fragments, and in Kirby's file the "Joypad 5" block gone, its stick lines inside "Joypad 0" (the D-pad lost
+  Up and Right to the stick, Y/X/Start/Select read as Unset), a stray "et" in its place; in Yoshi's, the
+  stick's Up and Right Unset. Snes9x's writer orders entries by line number with a comparison that is not a
+  strict order for ties, a likely cause; not confirmed. `s9x_config.py` now writes the file back with one
+  block per section (the last value of a key wins, as when Snes9x reads it) and writes the buttons again
+  whenever the D-pad and stick are not all four directions each on different axes.
 - Menu bar: Esc behaviour is "leave full screen" (`DefaultESCKeyBehavior = 1`), so leaving full screen (R3)
   always shows the menu bar (File: Save State, Load State, Quit). In Snes9x's "Esc toggles the menu bar" mode,
   going full screen with a game running hides the bar and leaving full screen does not bring it back.

@@ -286,4 +286,7 @@ IF SOMETHING GOES WRONG
   "Background behavior" to "Never" in DroidDeck's session settings.
 
   To update, replace Droidipelago/Play.sh and the Droidipelago/runtime folder with the ones from a
-  newer download. Your roms, patches and saves are not touched.
+  newer download. Your roms, patches and saves are not touched. The tile then uses the new files by
+  itself. Only a tile added from somewhere else than Droidipelago/Play.sh (another folder, or a copy)
+  keeps running its old copy: remove that tile from DroidDeck's Desktop tab and add the launcher again
+  as in step 6 of ONE-TIME SETUP.

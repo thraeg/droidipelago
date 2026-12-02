@@ -21,47 +21,51 @@ audio = (sys.argv[5] if len(sys.argv) > 5 else "") or "pulse"
 
 
 # ---- the file: "[Section]" headers and "Key = Value  # comment" lines
+# Snes9x writes its settings in the order they were first read, repeating a section's header wherever its
+# entries are interleaved with others; the last value of a key wins. The file is read into one block per
+# section here and written back that way, so it stays tidy. A file seen damaged on the handheld (part of a
+# section cut out, a stray fragment of a line left in its place) is noticed, see below.
 def load(path):
-    lines = []
+    secs, damaged, cur = {}, False, ""
     if os.path.exists(path):
         with open(path, encoding="utf-8", errors="replace") as f:
-            lines = f.read().splitlines()
-    return lines
+            for raw in f.read().splitlines():
+                s = raw.strip()
+                if not s or s.startswith(("#", ";")):
+                    continue
+                if s.startswith("[") and s.endswith("]"):
+                    cur = s[1:-1]
+                    secs.setdefault(cur, {})
+                elif "=" in s:
+                    k, v = s.split("=", 1)
+                    secs.setdefault(cur, {})[k.strip()] = v.strip()
+                else:
+                    damaged = True
+    return secs, damaged
 
 
-def find(lines, section, key):
-    cur = None
-    for i, l in enumerate(lines):
-        s = l.strip()
-        if s.startswith("[") and s.endswith("]"):
-            cur = s[1:-1]
-        elif cur == section and "=" in s and not s.startswith(("#", ";")):
-            if s.split("=", 1)[0].strip() == key:
-                return i
-    return None
+def get(secs, section, key):
+    v = secs.get(section, {}).get(key)
+    return None if v is None else v.split(" #", 1)[0].strip()
 
 
-def get(lines, section, key):
-    i = find(lines, section, key)
-    if i is None:
-        return None
-    v = lines[i].split("=", 1)[1]
-    return v.split(" #", 1)[0].strip()
+def put(secs, section, key, value):
+    secs.setdefault(section, {})[key] = value
 
 
-def put(lines, section, key, value):
-    i = find(lines, section, key)
-    if i is not None:
-        lines[i] = "%s = %s" % (key, value)
-        return
-    hdr = "[%s]" % section
-    if hdr not in [l.strip() for l in lines]:
-        lines += ["", hdr]
-    at = [l.strip() for l in lines].index(hdr) + 1
-    lines.insert(at, "%s = %s" % (key, value))
+def save(path, secs):
+    out = []
+    for name, keys in secs.items():
+        if not keys:
+            continue
+        if name:
+            out += ["", "[%s]" % name]
+        out += ["%s = %s" % kv for kv in keys.items()]
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(out).strip("\n") + "\n")
 
 
-lines = load(conf)
+lines, damaged = load(conf)
 first = not lines
 
 put(lines, "Emulator Network Access", "EmulatorNetworkAccessEnabled", "true")
@@ -87,12 +91,19 @@ if first:
 
 
 # ---- controller
+DIRS = ("Up", "Down", "Left", "Right")
+
+
 def has_controller_bindings():
-    for pad in ("Joypad 0", "Joypad 5"):
-        for k in ("A", "B", "Up"):
-            if (get(lines, pad, k) or "").startswith("Joystick"):
-                return True
-    return False
+    """True when the file holds controller buttons in the shape this launcher writes them: the D-pad in "Joypad 0"
+    and the left stick in "Joypad 5", all four directions each, on different axes. On the handheld files came
+    back from Snes9x with some of the stick's directions lost (Up and Right "Unset", or the whole block gone and
+    its lines inside "Joypad 0", where they took two D-pad directions away); then all are written again."""
+    pad0 = [get(lines, "Joypad 0", k) or "" for k in DIRS + ("A", "B")]
+    pad5 = [get(lines, "Joypad 5", k) or "" for k in DIRS]
+    if not all(v.startswith("Joystick") for v in pad0 + pad5):
+        return False
+    return not set(pad0) & set(pad5)
 
 
 # Layout of an Xbox-style controller on Linux, for a controller SDL has no profile for.
@@ -203,7 +214,8 @@ if os.environ.get("S9X_REMAP") == "1" or not has_controller_bindings():
     else:
         print("s9x_config: no controller found; Snes9x keeps its keyboard controls")
 
+if damaged:
+    print("s9x_config: the settings file had damaged lines; they were dropped")
 os.makedirs(os.path.dirname(conf), exist_ok=True)
-with open(conf, "w", encoding="utf-8") as f:
-    f.write("\n".join(lines).strip("\n") + "\n")
+save(conf, lines)
 print("s9x_config: wrote %s" % conf)
