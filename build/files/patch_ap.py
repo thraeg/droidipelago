@@ -5,6 +5,7 @@
    Linux's ephemeral range, so while nothing is listening a connect attempt will sooner or later be given
    the same number as its own source port and "succeed" by connecting to itself. Everything the client sends
    is then echoed back, int("VERSION") raises, and the watcher task dies for good. Seen on slow starts.
+(2-3 are explained where they are applied; 4 at the end.)
 """
 import pathlib
 import sys
@@ -75,3 +76,31 @@ elif old in s:
     print("patch_ap: added self-connect guard")
 else:
     sys.exit("patch_ap: BizHawk connect() no longer matches; review the patch")
+
+# 4. BizHawk client: a lost connection inside a game's own watcher must not end the client's watcher.
+#    _game_watcher catches RequestFailedError around its own requests but calls the game's game_watcher
+#    outside that try. A game that does not catch the error itself (MGS "mgsalad" does not) then lets
+#    "Connection closed" escape, the watcher task ends, and the client never talks to the emulator again
+#    ("Awaiting connection to BizHawk" for good). Seen on the AYN Thor whenever RetroArch stalled for longer
+#    than the bridge waits. With this, the client says "Lost connection" and reconnects, as it does when the
+#    connection drops anywhere else.
+k = root / "worlds" / "_bizhawk" / "context.py"
+ks = k.read_text(encoding="utf-8")
+old4 = """        # Call the handler's game watcher
+        await ctx.client_handler.game_watcher(ctx)
+"""
+new4 = """        # Call the handler's game watcher
+        try:
+            await ctx.client_handler.game_watcher(ctx)
+        except RequestFailedError as exc:  # Droidipelago patch_ap.py (4): reconnect instead of ending
+            logger.info(f"Lost connection to BizHawk: {exc.args[0]}")
+        except NotConnectedError:
+            pass
+"""
+if "patch_ap.py (4)" in ks:
+    print("patch_ap: game watcher guard already present")
+elif old4 in ks:
+    k.write_text(ks.replace(old4, new4), encoding="utf-8")
+    print("patch_ap: added game watcher guard")
+else:
+    sys.exit("patch_ap: BizHawk _game_watcher no longer matches; review the patch")

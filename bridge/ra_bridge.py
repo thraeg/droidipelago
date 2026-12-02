@@ -30,7 +30,10 @@ PORT_FIRST, PORT_COUNT = 43055, 5
 READ_CHUNK = 2048           # bytes per READ_CORE_MEMORY (reply is 3 characters per byte, one datagram)
 WRITE_CHUNK = 600           # RetroArch reads a command into a 2048-byte buffer; 3 characters per byte
 BURST = 32                  # datagrams sent before waiting for their replies
-CLIENT_IDLE = 10.0          # seconds without a request before the client is dropped (the Lua script uses 5)
+RESEND_AFTER = 1.0          # seconds without any reply before unanswered reads are sent again
+SLOW_REPLY = 0.5            # log RetroArch replies slower than this (seconds)
+RA_GONE = 10.0              # seconds of silence (with no client connected) before RetroArch counts as gone
+CLIENT_IDLE = 10.0         # seconds without a request before the client is dropped (the Lua script uses 5)
 
 
 def log(*a):
@@ -55,42 +58,105 @@ class RetroArch(asyncio.DatagramProtocol):
         self.transport: asyncio.DatagramTransport | None = None
         self.replies: asyncio.Queue[bytes] = asyncio.Queue()
         self.lock = asyncio.Lock()
+        self.stray = 0                            # replies that matched no command (late ones, mostly)
+        self.deadline: float | None = None        # when the client's current request must be answered by
+        self.closed_at: float | None = None       # when RetroArch's port last refused a command (it exited)
 
     async def open(self):
         loop = asyncio.get_running_loop()
-        self.transport, _ = await loop.create_datagram_endpoint(lambda: self, local_addr=("127.0.0.1", 0))
+        self.replies = asyncio.Queue()
+        # Connected, so that a closed RetroArch port comes back at once as an error (ICMP port unreachable)
+        # instead of looking like a slow frame.
+        self.transport, _ = await loop.create_datagram_endpoint(lambda: self, remote_addr=self.addr)
+
+    async def reopen(self):
+        """New socket, new source port: replies RetroArch still owes to the old one (it answers each command
+        to the port it came from) can then never be taken for answers to later commands."""
+        if self.transport is not None:
+            self.transport.close()
+        await self.open()
 
     def datagram_received(self, data, addr):
         self.replies.put_nowait(data)
 
-    def error_received(self, exc):  # ICMP port unreachable: RetroArch is not there
-        pass
+    def error_received(self, exc):  # ICMP port unreachable: RetroArch is not there (exited, or not up yet)
+        self.closed_at = time.monotonic()
+        self.replies.put_nowait(None)
 
     def send(self, cmd: str):
-        self.transport.sendto(cmd.encode("latin-1", "replace"), self.addr)
+        self.transport.sendto(cmd.encode("latin-1", "replace"))
+
+    @staticmethod
+    def _key(cmd: str) -> str | None:
+        """What a command's reply starts with: READ_CORE_MEMORY 1f800 4 -> "READ_CORE_MEMORY 1f800 " (the space
+        keeps 1f80 from matching 1f800). None for VERSION, whose reply is just the version number."""
+        return " ".join(cmd.split(" ", 2)[:2]) + " " if " " in cmd else None
 
     async def ask(self, cmds: list[str], timeout: float | None = None) -> list[str]:
-        """Send commands that each produce one reply; return the replies in order."""
-        timeout = timeout or self.timeout
-        out: list[str] = []
+        """Send commands that each produce one reply; return the replies in order. Without an explicit
+        timeout, the wait ends at self.deadline (set per client request), or self.timeout per reply.
+
+        Each reply is paired with the first unanswered command it belongs to, so one missing reply costs
+        only its own command. Reads that are still unanswered after RESEND_AFTER seconds without any reply
+        are sent again (at most twice): seen on the AYN Thor, where now and then part of a burst got no
+        reply at all while RetroArch went on answering everything after it. Writes are never repeated: a
+        write that lands twice can undo what the game did in between (an item handed over twice)."""
+        out: list[str | None] = [None] * len(cmds)
         async with self.lock:
             while not self.replies.empty():       # anything left over from a request that timed out
                 self.replies.get_nowait()
             for i in range(0, len(cmds), BURST):
-                part = cmds[i:i + BURST]
-                for c in part:
-                    self.send(c)
-                for c in part:
-                    want = " ".join(c.split(" ", 2)[:2]) if " " in c else None
+                part = list(range(i, min(i + BURST, len(cmds))))
+                t0 = last = time.monotonic()
+                for k in part:
+                    self.send(cmds[k])
+                pending = part[:]
+                resends = strays = 0
+                while pending:
+                    now = time.monotonic()
+                    if timeout is not None:
+                        end = last + timeout
+                    elif self.deadline is not None:
+                        end = self.deadline
+                    else:
+                        end = last + self.timeout
+                    can_resend = resends < 2 and all(cmds[k].startswith(("READ", "VERSION")) for k in pending)
+                    resend_at = last + RESEND_AFTER if can_resend else end
                     try:
-                        while True:
-                            r = (await asyncio.wait_for(self.replies.get(), timeout)).decode("latin-1")
-                            if want is None or r.startswith(want):
-                                break
+                        r = await asyncio.wait_for(self.replies.get(), max(0.01, min(end, resend_at) - now))
                     except asyncio.TimeoutError:
-                        raise RetroArchGone(f"no reply to {c[:40]!r}") from None
-                    out.append(r)
-        return out
+                        now = time.monotonic()
+                        if now < end - 0.01:
+                            if can_resend and now >= resend_at - 0.01:
+                                resends += 1
+                                log(f"no reply to {len(pending)} of {len(part)} commands after {now - t0:.1f}s "
+                                    f"({strays} stray replies); sending them again")
+                                for k in pending:
+                                    self.send(cmds[k])
+                                last = now
+                            continue
+                        await self.reopen()
+                        raise RetroArchGone(f"no reply to {cmds[pending[0]][:40]!r} after {now - t0:.1f}s "
+                                            f"({len(part) - len(pending)} of {len(part)} in this burst answered, "
+                                            f"{strays} stray replies, {resends} resends)") from None
+                    if r is None:
+                        raise RetroArchGone("RetroArch's command port is closed")
+                    r = r.decode("latin-1")
+                    last = time.monotonic()
+                    for k in pending:
+                        key = self._key(cmds[k])
+                        if r.startswith(key) if key else r[:1].isdigit():
+                            out[k] = r
+                            pending.remove(k)
+                            break
+                    else:
+                        strays += 1; self.stray += 1
+                        if strays <= 2:
+                            log(f"stray reply {r[:50]!r}")
+                dt = time.monotonic() - t0
+                if dt > SLOW_REPLY:
+                    log(f"slow reply: {dt:.2f}s for {len(part)} commands" + (f", {resends} resends" if resends else ""))
+        return out  # type: ignore[return-value]
 
     async def version(self) -> str | None:
         try:
@@ -275,6 +341,7 @@ class Bridge:
         self.message_interval = 0.0
         self.client: asyncio.StreamWriter | None = None
         self.ready = asyncio.Event()
+        self.log_size: int | None = None
 
     @staticmethod
     def _hash(rom: str | None) -> str:
@@ -420,7 +487,11 @@ class Bridge:
                 else:
                     if self.args.debug:
                         log("<<", text[:300])
-                    out = json.dumps(await self.handle(json.loads(text)))
+                    self.ra.deadline = time.monotonic() + self.args.ra_timeout
+                    try:
+                        out = json.dumps(await self.handle(json.loads(text)))
+                    finally:
+                        self.ra.deadline = None
                     if self.args.debug:
                         log(">>", out[:300])
                     writer.write(out.encode("utf-8") + b"\n")
@@ -429,9 +500,11 @@ class Bridge:
             log("client timed out")
         except RetroArchGone as e:
             # Close without answering: BizHawkClient treats that as "lost connection" and reconnects,
-            # exactly as when BizHawk itself goes away.
+            # exactly as when BizHawk itself goes away. The port stays open: RetroArch usually comes back
+            # within seconds (a long emulated frame under x86 translation on a handheld; see README), and
+            # the loop in run() closes it if RetroArch is really gone.
             log(f"RetroArch stopped answering ({e}); dropping the client")
-            self.ready.clear()
+            asyncio.create_task(self.time_stall(time.monotonic()))
         except (ConnectionError, json.JSONDecodeError, UnicodeDecodeError) as e:
             log("client error:", e)
         finally:
@@ -439,11 +512,29 @@ class Bridge:
             writer.close()
             log("client disconnected")
 
-    async def wait_for_retroarch(self):
+    async def time_stall(self, since: float):
+        """Log how long RetroArch stayed silent after a request timed out (for diagnosis only)."""
+        while time.monotonic() - since < 120:
+            if self.ra.closed_at is not None or not self.ready.is_set():
+                return                            # it exited: never probe one that may be loading again
+            if await self.ra.version():
+                log(f"RetroArch answering again {time.monotonic() - since:.1f}s after the timeout")
+                return
+        log("RetroArch still silent 120s after the timeout")
+
+    async def wait_for_retroarch(self, after_exit: bool = False):
         """Hold back until the game is loaded. RetroArch can crash if probed while loading, so with
         --wait-log nothing is sent until its log shows the command port is up. GET_STATUS is never used
-        (it crashes RetroArch 1.22.2)."""
+        (it crashes RetroArch 1.22.2). After RetroArch exited, the log still says "NetCMD" until the
+        launcher starts it again (and empties the log), so first wait for the log to shrink, up to 30 s."""
         a = self.args
+        if a.wait_log and after_exit and self.log_size:
+            log("waiting for RetroArch to be started again")
+            for _ in range(30):
+                size = self._log_size()
+                if size is not None and size < self.log_size:
+                    break
+                await asyncio.sleep(1)
         if a.wait_log:
             log(f"waiting for 'NetCMD' in {a.wait_log}")
             while True:
@@ -477,10 +568,10 @@ class Bridge:
         asyncio.create_task(self.message_pump())
         log(f"system={a.system} core={a.core or systems.SYSTEMS[a.system]['default_core']} RetroArch on UDP {a.ra_port}")
         ports = [a.port] if a.port else range(PORT_FIRST, PORT_FIRST + PORT_COUNT)
+        await self.wait_for_retroarch()
         while True:
             # Like the Lua connector, the port only exists while a game is running: until then
             # BizHawkClient gets "connection refused" and quietly keeps trying.
-            await self.wait_for_retroarch()
             server = None
             for p in ports:
                 try:
@@ -492,15 +583,40 @@ class Bridge:
             if server is None:
                 log("no free port in 43055-43059"); return 2
             self.ready.set()
-            while self.ready.is_set():
-                await asyncio.sleep(2)
-                if self.client is None and await self.ra.version() is None and await self.ra.version() is None:
-                    log("RetroArch is not answering")
-                    self.ready.clear()
+            self.ra.closed_at = None
+            exited = await self.watch_retroarch()
+            self.ready.clear()
             server.close()
             if self.client is not None:
                 self.client.close()
             await asyncio.sleep(2)
+            await self.wait_for_retroarch(after_exit=exited)
+
+    def _log_size(self) -> int | None:
+        try:
+            return os.path.getsize(self.args.wait_log) if self.args.wait_log else None
+        except OSError:
+            return None
+
+    async def watch_retroarch(self) -> bool:
+        """Return once RetroArch is gone: True when its command port closed (it exited), False when it was
+        silent for RA_GONE seconds. A slow frame, even of several seconds, is not "gone"."""
+        silent_since = None
+        while True:
+            await asyncio.sleep(2)
+            if self.ra.closed_at is not None:
+                log("RetroArch's command port closed (RetroArch exited)")
+                return True
+            self.log_size = self._log_size()
+            if self.client is not None or await self.ra.version():
+                silent_since = None
+                continue
+            if self.ra.closed_at is not None:
+                continue
+            silent_since = silent_since or time.monotonic()
+            if time.monotonic() - silent_since >= RA_GONE:
+                log(f"RetroArch has not answered for {RA_GONE:.0f}s")
+                return False
 
 
 def main():
@@ -509,7 +625,9 @@ def main():
     ap.add_argument("--system", help="BizHawk system id: " + ", ".join(systems.SYSTEMS))
     ap.add_argument("--core", help="libretro core name without _libretro.so (selects per-core address tables)")
     ap.add_argument("--ra-port", type=int, default=55355)
-    ap.add_argument("--ra-timeout", type=float, default=1.5, help="seconds to wait for a RetroArch reply")
+    ap.add_argument("--ra-timeout", type=float, default=4.0,
+                    help="seconds RetroArch has to answer everything in one client request; keep it under the "
+                         "client's own 5 s, so a slow frame is waited out instead of ending in a timeout there")
     ap.add_argument("--port", type=int, default=0, help="listen on this TCP port only (default: first free of 43055-43059)")
     ap.add_argument("--wait-log", help="RetroArch log file; send nothing until it contains 'NetCMD'")
     ap.add_argument("--settle", type=float, default=4.0, help="seconds to wait after NetCMD appears")

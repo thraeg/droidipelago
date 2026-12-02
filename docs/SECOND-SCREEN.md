@@ -213,7 +213,8 @@ page's status line stayed at "Starting...".
   closed`. In one run the client then never connected to the bridge again ("Awaiting connection to
   BizHawk before authenticating" for over an hour although the bridge was listening), so it was not
   logged in to the room and `!status`/`!help` got no answer while `/missing` (answered by the client
-  itself) worked. That belongs to workstream 2 (bridge in real play).
+  itself) worked. That belongs to workstream 2 (bridge in real play). Explained and fixed there (2 Dec 2026):
+  `bridge/README.md`, "When RetroArch is slow or a reply goes missing".
 - From that run, the page now says what is going on: its status line is worked out from the client's log
   when `ap_status.py` is not there (the Thor's runtime predates it, so the line had stayed at
   "Starting..."), and adds "waiting for the game to connect" while the client is not connected to the
