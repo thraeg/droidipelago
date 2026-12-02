@@ -1,9 +1,11 @@
 #!/bin/bash
 # Entry point. Add THIS file in DroidDeck (Desktop tab > + > Script).
 #
-# It sits at the top of the Droidipelago folder on internal storage. The game comes from the newest
-# Archipelago patch file in Droidipelago/patches, applied to the player's own ROM from Droidipelago/roms.
-# The emulators and Archipelago client come from Droidipelago/runtime, unpacked on first use.
+# It sits at the top of the Droidipelago folder, which the player may put anywhere DroidDeck can see (the top
+# of internal storage is suggested; Download or an SD card work too). DroidDeck runs it in place, from that
+# folder, so updating this file updates the tile. The game comes from the newest Archipelago patch file in the
+# folder's patches/, applied to the player's own ROM from its roms/. The emulators and Archipelago client come
+# from its runtime/, unpacked on first use.
 # (A folder built for one game with 06-package.sh instead carries its patch file or ROM in game/.)
 #
 # On an ARM handheld DroidDeck runs this script natively when the folder holds no x86-only programs (the
@@ -13,7 +15,7 @@
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 cd "$HERE" || exit 1
 # Archipelago runs optimized, like its official release (also set in launch.sh; here too so that a newer
-# Play.sh fixes an older unpacked runtime): otherwise Utils.deprecate() raises and some community
+# Droidipelago.sh fixes an older unpacked runtime): otherwise Utils.deprecate() raises and some community
 # .apworlds fail to patch.
 export PYTHONOPTIMIZE=1
 RT=${XDG_DATA_HOME:-$HOME/.local/share}/archipelago-android/runtime
@@ -30,7 +32,8 @@ say() {
   return 0
 }
 
-# Where a runtime payload may be: inside this folder (all-in-one package) or on internal storage.
+# Where a runtime payload may be: in this folder's runtime/ (the download), or on internal storage (an older
+# per-game folder, which has none of its own).
 SRC=
 for d in "$HERE" "$HERE/runtime" /root/Storage/Droidipelago/runtime /root/Storage/Download/Droidipelago/runtime \
          /storage/emulated/0/Droidipelago/runtime /sdcard/Droidipelago/runtime; do
@@ -52,7 +55,7 @@ if [ -n "$SRC" ]; then
 fi
 
 if [ ! -f "$RT/launch.sh" ]; then
-  say "Droidipelago's runtime was not found. Copy the whole Droidipelago folder from Droidipelago.zip to the top of internal storage, so that Droidipelago/runtime/payload.tar.gz exists, then start this again."
+  say "Droidipelago's runtime was not found. Unzip Droidipelago.zip again and keep the whole Droidipelago folder together: the runtime folder must sit next to Droidipelago.sh, with payload.tar.gz inside it. Then start this again."
   exit 3
 fi
 

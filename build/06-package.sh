@@ -17,10 +17,10 @@ B=$APBUILD; PL=$B/payload; OUT=$B/package/$NAME
 [ -s "$PL/busybox" ] || { echo "run 05-runtime.sh first"; exit 1; }
 rm -rf "$OUT"; mkdir -p "$OUT/game"
 # busybox unpacks the runtime on first use. Having programs in the folder makes DroidDeck copy it into
-# its own storage, and having an ARM one next to the x86 one makes DroidDeck run Play.sh natively.
+# its own storage, and having an ARM one next to the x86 one makes DroidDeck run Droidipelago.sh natively.
 cp "$PL/busybox" "$PL/busybox-arm64" "$OUT/"
 [ "${FULL:-0}" = 1 ] && cp "$PL/payload.tar.gz" "$PL/payload.id" "$OUT/"
-cp "$HERE/files/Play.sh" "$OUT/Play.sh"
+cp "$HERE/files/Droidipelago.sh" "$OUT/Droidipelago.sh"
 [ -f "$HERE/files/icon.png" ] && cp "$HERE/files/icon.png" "$OUT/icon.png"
 cp "$HERE/files/README.txt" "$OUT/README.txt"
 cp "$ROM" "$OUT/game/"
@@ -37,7 +37,7 @@ SLOT=${SLOT:-}
 GUI=0
 FULLSCREEN=1
 EOF
-chmod +x "$OUT/Play.sh" "$OUT/busybox" "$OUT/busybox-arm64"
+chmod +x "$OUT/Droidipelago.sh" "$OUT/busybox" "$OUT/busybox-arm64"
 ( cd "$B/package" && rm -f "$NAME.zip" && python3 "$HERE/files/mkzip.py" "$NAME.zip" "$NAME" )
 chown -R "$BUILD_USER:$BUILD_GROUP" "$B/package"
 du -sh "$OUT"; ls -la "$B/package/$NAME.zip"

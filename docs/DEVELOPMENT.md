@@ -11,12 +11,13 @@ record below says what was actually run and where; treat anything not listed the
 ## How the download is laid out
 
 `Droidipelago.zip` (built by `build/05-runtime.sh`, copied to the git-ignored `dist/` by `tools/export-dist.sh`) is the same for every player and game. It unzips
-to one `Droidipelago` folder for the top of internal storage:
+to one `Droidipelago` folder, which can go anywhere DroidDeck can see (the top of internal storage is suggested;
+Download and an SD card work too). `launch.sh` takes the player's files from the folder `Droidipelago.sh` is in.
 
 | Folder | What goes in it |
 |---|---|
 | `runtime/` | the shared payload (unpacked on first start) |
-| `Play.sh` | at the top of the folder; the only thing added in DroidDeck (Desktop tab > + > Script). The folder holds no program (ELF) files, so DroidDeck links to it and runs the script in place, natively, instead of copying the folder |
+| `Droidipelago.sh` | at the top of the folder; the only thing added in DroidDeck (Desktop tab > + > Script). The folder holds no program (ELF) files, so DroidDeck links to it and runs the script in place, natively, instead of copying the folder (DroidDeck's `UserApps.planScript`: any ELF file in the first four levels means a copy). The tile is named after the file, hence the name. The tile stores the folder and the file name, so a newer `Droidipelago.sh` in the same folder is used without adding the tile again |
 | `retroarch/` | optional and manual only: if the player puts their own `retroarch.cfg` here, `ra_import.py` takes an allowlist of look-and-feel settings from it. Nothing is searched for elsewhere |
 | `roms/` | the player's own ROMs (matched by checksum, zips fine) |
 | `patches/` | the patch file from the room page; the newest one is the game that starts |
@@ -64,7 +65,7 @@ message. The five that need no ROM or room (nothing added and the four game-file
 Building); `test-failures.sh` keeps the eleven that need your own ROMs and patch files. On the Thor the message was
 seen on screen for the missing-ROM game-file case; closing it by tap was not confirmed there, and the
 screenshot tool only captured DroidDeck's overlay. Not covered: an .apworld that is a valid zip but fails to load, a patch
-made by a newer Archipelago than the bundled one, and the two messages from `Play.sh` before the runtime is
+made by a newer Archipelago than the bundled one, and the two messages from `Droidipelago.sh` before the runtime is
 unpacked (those only show if the device has zenity or xmessage; they are also written to
 `Droidipelago/logs/start-problem.txt`).
 
@@ -94,7 +95,7 @@ What `build.sh` does:
    system with `donor-setup.sh` applied: the `build` image (where the build runs, `DONOR=` empty) or the
    `$APCHROOT/bullseye` chroot (`04-chroot.sh`).
 4. Checks: `tools/check-zip.py` (one `Droidipelago` folder with the expected files and no ELF file outside
-   `runtime/payload.tar.gz`; with `--ref <zip>` the file list and `Play.sh`/`README.txt` against an earlier
+   `runtime/payload.tar.gz`; with `--ref <zip>` the file list and `Droidipelago.sh`/`README.txt` against an earlier
    build), `tools/check-private.sh` (see below), and `tools/test-norom.sh`.
 5. `tools/test-norom.sh` runs the unpacked download in a clean Debian 11 system (`clean-setup.sh`: the `clean`
    image, or the `$APCHROOT/clean` chroot) through ten failure cases that need no ROM or room: nothing added, a
@@ -206,7 +207,7 @@ BizHawk's Linux build has no non-waterbox PS1 or N64 core (the files in `dll/` a
 
 RetroArch (x86-64 AppImage contents, under translation) with the bsnes-mercury core, which is the core
 Archipelago's SNES games require. SNI's x86 builds crash under DroidDeck's translation (it is a Go program), so
-the ARM build is used and started natively by `Play.sh`; everything else still runs under translation.
+the ARM build is used and started natively by `Droidipelago.sh`; everything else still runs under translation.
 59 fps on the Thor.
 
 Kirby's Dream Land 3 (`.apkdl3`) and Yoshi's Island (`.apyi`) are ruled out for RetroArch by their setup
@@ -332,12 +333,12 @@ Games without a patch file get a "game file" instead: a `.txt` in `Droidipelago/
   itself sends no pings (`ping_interval=None`), so if the close never reached the handheld it would sit on a
   dead connection. The launcher's watcher loop notices that far more wall-clock time passed than it waited,
   gives the client one round to reconnect by itself, and otherwise re-sends `/connect`.
-- A script DroidDeck starts under translation cannot start ARM programs. `Play.sh` therefore runs natively (the
+- A script DroidDeck starts under translation cannot start ARM programs. `Droidipelago.sh` therefore runs natively (the
   folder holds an ARM and an x86 busybox, which makes DroidDeck's "auto" mode choose native), starts the ARM SNI,
   then runs `launch.sh` under `droiddeck-fex run --mode on` with `DD_BINFMT` unset.
 - `droiddeck-fex` turns FEX's own logging on (`FEX_SILENTLOG=0`, to stderr) unless it is already set, so every
   translated program wrote "D Hiding directory entry for /proc FD" and "E Failed to remap /proc/pid/cmdline"
-  lines into its log: 34308 of the 34313 lines of one Minish Cap `launcher.log` on the Thor. `Play.sh` sets
+  lines into its log: 34308 of the 34313 lines of one Minish Cap `launcher.log` on the Thor. `Droidipelago.sh` sets
   `FEX_SILENTLOG=1`, which removes them and nothing else; `FEX_LOG=1` in `settings.conf` keeps them, for
   looking into a crash under translation.
 - BizHawk sometimes stalls at startup under translation, before its input setup, using no CPU. Seen twice on the

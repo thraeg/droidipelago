@@ -429,7 +429,7 @@ def main() -> int:
         hint = (f" One is known for this game (github.com/{known[0]['repo']}), but it could not be downloaded."
                 if known and os.environ.get("TRACKER_DOWNLOAD", "1") != "0" else "")
         publish(problem=why + hint + " To see a map tracker here, put the game's PopTracker pack (the .zip from "
-                "the pack's download page) in the Droidipelago/trackers folder on internal storage, then start the "
+                "the pack's download page) in the Droidipelago/trackers folder, then start the "
                 "game again.")
         log(f"tracker: no pack for {game!r} in {dirs} ({count} pack(s) seen)")
         return 0

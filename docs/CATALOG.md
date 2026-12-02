@@ -303,7 +303,7 @@ to run its whole randomizer with Archipelago's placements and write the ROM. The
 
 Feasible route: a small command-line wrapper around `FFMQLib` doing those steps, published by the build as a
 self-contained .NET 9 program. A `linux-x64` build runs under translation next to the rest of the payload; a
-`linux-arm64` NativeAOT build could run natively from `Play.sh`. Either way it lives inside the payload (no ELF
+`linux-arm64` NativeAOT build could run natively from `Droidipelago.sh`. Either way it lives inside the payload (no ELF
 files outside it). The bundled Mono 6.8 cannot run .NET 9 code. `patch_any.py` would call it for `.apmq`, then
 the game starts on the SNI route. Unknowns: size (a trimmed self-contained .NET program is tens of MB), whether
 the library uses anything trimming or NativeAOT breaks (reflection over embedded resources, YamlDotNet), and
@@ -327,7 +327,7 @@ client cannot read it.
 
 **Super Mario 64 (sm64ex).** The game is compiled from source with the player's ROM as input, so the result
 contains Nintendo's assets and cannot ship in the download. It would have to be built on the player's
-handheld. That means a compiler toolchain in the runtime, or a native ARM build step in `Play.sh`. Linux
+handheld. That means a compiler toolchain in the runtime, or a native ARM build step in `Droidipelago.sh`. Linux
 builds are documented (Flatpak launcher or `make`).
 
 **Mega Man 2 and 3.** Instead of a ROM, the patcher accepts `Proteus.exe` from Mega Man Legacy Collection

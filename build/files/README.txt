@@ -19,7 +19,7 @@ One-time setup on the handheld
 
 Add a game (each new game or seed)
   1. Unzip the game folder somewhere on internal storage (for example Download).
-  2. In DroidDeck open "Emulators & apps", choose Add, choose Script, and pick Play.sh in the folder.
+  2. In DroidDeck open "Emulators & apps", choose Add, choose Script, and pick Droidipelago.sh in the folder.
   3. Start it from the library. The very first game on a device takes a minute or two to unpack
      the runtime; after that games start in about 30 seconds.
 

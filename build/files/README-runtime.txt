@@ -95,26 +95,25 @@ ONE-TIME SETUP (about 20 minutes, mostly waiting)
      Steam again; DroidDeck downloads the part that runs PC programs through it.
   3. Android 14 or newer only: in Android's Settings > System > Developer options, turn on
      "Disable child process restrictions".
-  4. Copy this whole "Droidipelago" folder to the top of the handheld's internal storage (next to
-     Download, DCIM, Music ...). Check that this exists:
-         Internal storage/Droidipelago/runtime/payload.tar.gz
-     To unzip Droidipelago.zip on the handheld itself, use Android's own Files app:
+  4. Unzip Droidipelago.zip so the whole "Droidipelago" folder sits on the handheld. The top of
+     internal storage (next to Download, DCIM, Music ...) is the easiest place to find again, but
+     anywhere works, Download or an SD card included, as long as the folder stays together.
+     To unzip it on the handheld itself, use Android's own Files app:
        a. Open Files, go to Download and tap Droidipelago.zip. It opens like a folder, with one
           folder, "Droidipelago", inside.
        b. Press and hold that "Droidipelago" folder, open the three-dot menu (top right) and choose
           "Extract to...".
-       c. It offers Downloads first. Open the menu at the top left, choose your handheld's name (for
-          example "AYN Thor") and press "Extract". Files shows nothing when it is done; it takes
-          under a minute.
+       c. It offers Downloads first; pressing "Extract" there is fine. For the top of internal
+          storage, first open the menu at the top left and choose your handheld's name (for example
+          "AYN Thor"). Files shows nothing when it is done; it takes under a minute.
   5. Put your patch file in Droidipelago/patches and the ROM it is for in Droidipelago/roms (see
      above; plus the .apworld file in Droidipelago/apworlds if it is a community game).
   6. Add the launcher to DroidDeck:
        a. In DroidDeck go to the "Desktop" tab.
        b. Press the "+" button (bottom of the screen, to the right of "Open desktop").
           A window called "Add an app" opens, with "Script" already selected at the top.
-       c. Press "Choose file" and pick:   Internal storage/Droidipelago/Play.sh
-       d. DroidDeck names it "Play". Under "Name" type  Droidipelago  instead (or anything you
-          like), then press "Add".
+       c. Press "Choose file", open the Droidipelago folder and pick  Droidipelago.sh
+       d. Press "Add".
      A tile called "Droidipelago" now appears first under "Emulators & apps" on the Desktop tab.
 
   That is the last time you need the Add screen. For a new game or a new multiworld, just put the new
@@ -296,8 +295,9 @@ IF SOMETHING GOES WRONG
   To keep the game running with the screen off (so it never disconnects, at the cost of battery), set
   "Background behavior" to "Never" in DroidDeck's session settings.
 
-  To update, replace Droidipelago/Play.sh and the Droidipelago/runtime folder with the ones from a
-  newer download. Your roms, patches and saves are not touched. The tile then uses the new files by
-  itself. Only a tile added from somewhere else than Droidipelago/Play.sh (another folder, or a copy)
-  keeps running its old copy: remove that tile from DroidDeck's Desktop tab and add the launcher again
-  as in step 6 of ONE-TIME SETUP.
+  To update, replace Droidipelago.sh and the runtime folder in your Droidipelago folder with the ones
+  from a newer download. Your roms, patches and saves are not touched, and the tile uses the new files
+  by itself. A tile added from Play.sh (versions up to v0.2-test) needs adding again once: remove it
+  from DroidDeck's Desktop tab, delete Play.sh, and add Droidipelago.sh as in step 6 of ONE-TIME SETUP.
+  The tile points at the folder where it was added: after moving the Droidipelago folder, remove the
+  tile and add it again the same way.

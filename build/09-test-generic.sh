@@ -38,7 +38,7 @@ DATA=$C/root/.local/share/archipelago-android/$NAME
 
 START=$(date +%s)
 chroot $C env -i DISPLAY=:0 PULSE_SERVER=unix:/mnt/wslg/PulseServer HOME=/root PATH=/usr/bin:/bin TERM=xterm AP_SELFTEST=$FRAMES ${EXTRA_ENV:-} \
-  bash -c 'cd -P /opt/droiddeck-apps/test/files && timeout '"${TIMEOUT:-240}"' bash ./Play.sh' > /tmp/aptest.out 2>&1
+  bash -c 'cd -P /opt/droiddeck-apps/test/files && timeout '"${TIMEOUT:-240}"' bash ./Droidipelago.sh' > /tmp/aptest.out 2>&1
 echo "launcher exit=$?  elapsed=$(( $(date +%s) - START ))s  name=$NAME"
 tail -6 /tmp/aptest.out
 for f in launcher patch emuhawk retroarch snes9x s9x_config sni bridge client; do echo "---- $f.log"; grep -v "^ALSA\|zilliandomizer\|^  File\|^    \|^Traceback\|UserWarning\|warnings.warn" "$DATA/logs/$f.log" 2>/dev/null | tail -${TAILN:-12}; done

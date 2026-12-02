@@ -42,14 +42,15 @@ and please report what you find.
    again.
 3. **Android 14 or newer only:** in Android's Settings > System > Developer options, turn on "Disable child
    process restrictions".
-4. **Download `Droidipelago.zip`** from the [releases page](../../releases) and unzip it so the `Droidipelago`
-   folder sits at the top of the handheld's internal storage, next to Download and DCIM. On the handheld,
-   Android's own Files app does this:
+4. **Download `Droidipelago.zip`** from the [releases page](../../releases) and unzip it on the handheld. The
+   top of internal storage (next to Download and DCIM) is the easiest place to find again, but anywhere works,
+   Download or an SD card included, as long as the `Droidipelago` folder stays together. Android's own Files
+   app does this:
    1. Open Files, go to Download and tap `Droidipelago.zip`. It opens like a folder, with one folder,
       `Droidipelago`, inside.
    2. Press and hold that `Droidipelago` folder, then open the ⋮ menu (top right) and choose **Extract to…**.
-   3. It offers Downloads first. Open the ☰ menu (top left), choose your handheld's name (for example
-      "AYN Thor"), and press **Extract**.
+   3. It offers Downloads first; pressing **Extract** there is fine. For the top of internal storage, first
+      open the ☰ menu (top left) and choose your handheld's name (for example "AYN Thor").
 
    Files shows nothing when it is done; it takes under a minute. If you unzip on a computer instead, copy the
    whole `Droidipelago` folder across.
@@ -61,9 +62,8 @@ and please report what you find.
    | `Droidipelago/roms/` | Your own ROM for that game. Any file name; a zip is fine. |
    | `Droidipelago/apworlds/` | Only for community games: that game's `.apworld` file. |
 
-6. **Add the launcher to DroidDeck:** on the Desktop tab press "+", keep "Script" selected, press "Choose file"
-   and pick `Droidipelago/Play.sh`. DroidDeck names it "Play"; type `Droidipelago` under "Name" instead, and
-   press "Add".
+6. **Add the launcher to DroidDeck:** on the Desktop tab press "+", keep "Script" selected, press "Choose file",
+   open the `Droidipelago` folder, pick `Droidipelago.sh` and press "Add".
 
 ## Playing
 
@@ -104,10 +104,10 @@ Read `Droidipelago/logs/<game>/launcher.log` first, and include it if you
 
 ## Updating
 
-Replace `Droidipelago/Play.sh` and the `Droidipelago/runtime` folder with the ones from the new download (your
-ROMs, patches and saves stay); the tile uses them by itself. A tile added from anywhere other than
-`Droidipelago/Play.sh` runs DroidDeck's own copy of the script, made when it was added: remove it from the
-Desktop tab and add `Droidipelago/Play.sh` again as in step 6.
+Replace `Droidipelago.sh` and the `runtime` folder in your `Droidipelago` folder with the ones from the new
+download (your ROMs, patches and saves stay); the tile uses them by itself. A tile added from `Play.sh` (versions
+up to v0.2-test) needs adding again once: remove it from the Desktop tab, delete `Play.sh`, and add
+`Droidipelago.sh` as in step 6. The same goes after moving the `Droidipelago` folder somewhere else.
 
 ## Licence and credits
 
