@@ -28,6 +28,14 @@ check("plain ROM", body, want, "as is")
 check("NES ROM with iNES header", ines, want, "without its iNES header")
 check("SNES ROM with copier header", copier, want, "without its 512-byte copier header")
 check("other ROM", body[::-1], want, None)
+# A NES 2.0 dump of a game whose world checksums the file with a plain iNES 1.0 header:
+old = b"NES\x1a\x08\x00\x12\x00" + bytes(8) + body
+nes2 = b"NES\x1a\x08\x00\x12\x08\x00\x00\x70\x07\x00\x00\x00\x01" + body
+got = rom_match.match(nes2, {hashlib.md5(old).hexdigest()})
+if got is None or got[0] != "with a plain iNES header" or got[1] != old:
+    print("FAIL NES 2.0 header rewritten as iNES 1.0", got and got[0]); fails += 1
+else:
+    print("ok   NES 2.0 header rewritten as iNES 1.0")
 # A world whose checksum includes the header gets the file whole:
 got = rom_match.match(ines, {hashlib.md5(ines).hexdigest()})
 if got is None or got[0] != "as is" or got[1] != ines:
