@@ -196,7 +196,8 @@ core aborts at load (`wbx_create_host`, error 12). Confirmed on the AYN Thor wit
 | Game Boy / Color, NES, Master System / Game Gear, Atari, Lynx, WonderSwan | should work (cores are not waterboxed) | not run yet |
 | SNES (BSNES, Snes9x, Faust) | cannot work | **handled by RetroArch instead; run on the Thor** |
 | PS1 (Nymashock) | cannot work | **handled by RetroArch (PCSX-ReARMed) plus the bridge; Metal Gear Solid joined a room on the Thor** |
-| Genesis, Nintendo DS, N64 (Ares) | cannot work | wired to RetroArch plus the bridge (Genesis Plus GX, melonDS DS, Mupen64Plus-Next); memory access checked on PC only, no multiworld run, nothing run on the Thor |
+| N64 (Ares) | cannot work | **handled by RetroArch (Mupen64Plus-Next) plus the bridge; Castlevania 64 joined a room on the Thor, one item each way, 55-60 fps** |
+| Genesis, Nintendo DS | cannot work | wired to RetroArch plus the bridge (Genesis Plus GX, melonDS DS); memory access checked on PC only, no multiworld run, nothing run on the Thor |
 | Saturn | cannot work | no path yet |
 | PSP | cannot work here (core needs a newer C library than Debian 11) | no path yet |
 
@@ -281,8 +282,14 @@ keeps `CLIENT=bizhawk`, sets `EMU=retroarch`, and `launch-retroarch.sh` starts t
 
 Run on the Thor (27 Nov 2026): Metal Gear Solid (community world `mgsalad`, an unpatched disc image) in
 PCSX-ReARMed reached its title screen, the R3 menu opened, the client found the "BizHawk" bridge, ran the
-game's handler and joined the room. RetroArch used about a quarter of one CPU core; frame rate was not
-measured, and no item was sent or received.
+game's handler and joined the room. RetroArch used about a quarter of one CPU core. It then lost the client
+about a minute in; that is explained and fixed (`bridge/README.md`, "When RetroArch is slow or a reply goes
+missing"), and 20 minutes of MGS on the Thor ran with no drop afterwards (2 Dec 2026), 59.9 fps on screen.
+
+Run on the Thor (2 Dec 2026): Castlevania 64 (core world, US 1.0 ROM; the launcher patched it from the room's
+`.apcv64`) in Mupen64Plus-Next: joined the room, a new game started with the handheld's controls, and an item
+another slot sent (Roast beef) reached the game's inventory through the bridge, and an item picked up in the
+game (Roast chicken, Forest of Silence) went out to the room as a check. 55-60 fps on screen.
 
 Games without a patch file get a "game file" instead: a `.txt` in `Droidipelago/patches` with `SLOT=`,
 `SERVER=`, `ROM=` and optionally `ROOM=`. The newest of all patch files and game files is what starts.
@@ -290,8 +297,8 @@ Games without a patch file get a "game file" instead: a `.txt` in `Droidipelago/
 ## Not tested
 
 - A long session with items moving both ways between several players. Checks have been sent from an SNES game;
-  nothing has been sent or received through the bridge (PlayStation, Genesis, DS, N64).
-- Genesis, DS and N64 on a handheld at all, and any BizHawk system other than GBA (Game Boy, NES, Master System
+  through the bridge, one item each way (Castlevania 64 on the Thor); nothing yet in MGS, Genesis or DS.
+- Genesis and DS on a handheld at all, and any BizHawk system other than GBA (Game Boy, NES, Master System
   and Game Gear use cores that should load, but none has been run).
 - Handhelds other than the two above, and Android 14 or newer.
 - Waking a room that archipelago.gg had really paused, end to end.
@@ -307,6 +314,9 @@ Games without a patch file get a "game file" instead: a `.txt` in `Droidipelago/
 - The Archipelago client busy-loops if its input hits end-of-file, so it reads from a named pipe.
 - The client can TCP-connect to itself while waiting for BizHawk (ports 43055-43059 are in the ephemeral
   range) and then stops working: `patch_ap.py` makes it reject that.
+- A game's own watcher that lets "Connection closed" escape (MGS `mgsalad` does) ends the BizHawk client's
+  watcher for good, so after any drop the client never talks to the emulator again: `patch_ap.py` (patch 4)
+  catches it and the client reconnects.
 - The client runs under a restart loop and must be killed explicitly at exit, or it lingers and grabs the
   next game's connector.
 - The solo server writes its save next to the multiworld file, so it runs from a copy in the data folder.

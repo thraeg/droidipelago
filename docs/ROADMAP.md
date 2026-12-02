@@ -61,6 +61,12 @@ The RetroArch bridge (`bridge/`) has joined rooms, but no item has been sent or 
 **Done when:** a full play session through the bridge on a handheld works with no manual fixes, and the
 remaining "Not solved" items in `bridge/README.md` are fixed or written up as known limits.
 
+**Progress (2 Dec 2026):** the MGS drop "about a minute in" is explained and fixed (bridge timeouts and reply
+matching, plus a patch to the Archipelago client so it reconnects; `bridge/README.md`). Castlevania 64 on the
+AYN Thor joined a room, received an item and sent a check through the bridge; frame rate measured for PCSX-ReARMed and
+Mupen64Plus-Next. Non-atomic guarded writes and `LOCK`/`UNLOCK` are written up as known limits. Still open: a
+long session with items both ways, MGS items, disc hashing and multi-disc (`.m3u`) games.
+
 ## 3. PC games: feasibility
 
 A large part of the core list runs on PC: Steam games with mods, games that originally came out on other

@@ -11,14 +11,18 @@ RetroArch network commands. The Archipelago client is unchanged and does not kno
 BizHawkClient.py  --TCP 43055-43059, JSON lines-->  ra_bridge.py  --UDP 55355-->  RetroArch + libretro core
 ```
 
-**Status (27 Nov 2026), PC only (WSL), nothing run on a handheld yet:**
+**Status (2 Dec 2026):**
 
-- GBA comparison case: Yu-Gi-Oh! 2006 in RetroArch + mGBA joined the test room through the bridge.
-- PS1: Metal Gear Solid (community world `mgsalad`) in RetroArch + PCSX-ReARMed joined the same room as
-  the slot that was blocked. No BIOS file was used (the core's built-in one).
-- Genesis, DS and N64: memory reads, writes and guards verified against running cores with `selftest.py`.
-  No Archipelago world was run for them.
-- Nothing was *played*: no location was checked and no item received through the bridge in any game.
+- N64 on the AYN Thor: Castlevania 64 (core world `cv64`, US 1.0 ROM patched by the launcher) in RetroArch +
+  Mupen64Plus-Next joined a multiworld room through the bridge, a new game was started, and an item sent by
+  another slot (Roast beef) arrived in the game's inventory: read, guarded write and the game's own
+  "received" counter all went through the bridge. An item picked up in the game (Roast chicken, at the Forest
+  of Silence practice pillars) went out to the room as a location check: items went both ways. 55-60 frames a second on screen (below).
+- PS1 on the Thor: Metal Gear Solid (community world `mgsalad`, unpatched disc) joins and stays connected;
+  the drop "about a minute in" is explained and fixed (see "When RetroArch is slow or a reply goes missing").
+  No item sent or received in MGS yet.
+- PC (WSL): GBA (Yu-Gi-Oh! 2006, mGBA) and the two games above joined rooms; Genesis and DS memory reads,
+  writes and guards checked against running cores with `selftest.py`, no world run.
 
 | File | What it is |
 |---|---|
@@ -48,9 +52,51 @@ The client connects, sends `VERSION` (answered `1`), then one JSON list of reque
 
 Behaviour copied from the Lua connector: the port is only open while a game is running and readable (before
 that the client gets "connection refused" and keeps trying quietly); one client at a time; after a failed
-`GUARD` every later request in the list gets that guard's response. If RetroArch stops answering, the bridge
-closes the client's connection without replying, which the client reports as "Lost connection to BizHawk" and
-retries, the same as BizHawk closing.
+`GUARD` every later request in the list gets that guard's response. If RetroArch does not answer a request
+within 4 seconds, the bridge closes the client's connection without replying, which the client reports as
+"Lost connection to BizHawk" and retries, the same as BizHawk closing; the port stays open for its next try.
+
+### When RetroArch is slow or a reply goes missing
+
+On the Thor, Metal Gear Solid used to lose the client about a minute in (and once after 3.5 minutes). Logs of
+those runs (bridge timing added for this):
+
+- The bridge had sent a burst of 32 reads; RetroArch answered the first few (3 and 10 of 32) and then nothing,
+  until the bridge gave up (1.5 s, the old limit; then 4 s). In the second case RetroArch answered the very
+  next command at once. Before that, every burst had been answered within half a second.
+- Android's UDP counters (`/proc/net/snmp`) did not move: no datagram was dropped for lack of buffer space,
+  and RetroArch's own socket showed no drops. RetroArch 1.22.2 reads every waiting datagram each frame and
+  answers each one (`command_network_poll`), and its log showed no command errors.
+- Afterwards, 20 minutes of MGS on the same Thor (with the bridge sending to a connected and to an unconnected
+  socket) never once took longer than half a second. On PC, five minutes of the same game never did either.
+
+So the cause is an occasional pause of 1.5 to 4 seconds in which RetroArch does not get to its command port,
+most likely the handheld itself (it was short of memory and 1.3 GB into swap during these runs; the second-
+screen tests, which saw the same drop "in every run", also had little memory left). It could not be caught
+in the act again, so this is the best explanation the logs allow, not a certainty. What made a pause fatal
+was on our side, and is fixed:
+
+1. The bridge gave RetroArch 1.5 s per reply. It now has 4 s for a whole request (`--ra-timeout`), just under
+   the client's own 5 s, so a pause up to about 4 s costs nothing.
+2. One missing reply used to make the bridge throw away every reply after it (replies were matched strictly
+   in order). Each reply is now paired with its own command, and reads still unanswered after a second
+   without any reply are sent again (twice at most; writes are never repeated, since a second write can undo
+   what the game did in between). After a timeout the bridge uses a fresh socket, so late replies cannot be
+   taken for answers to later commands.
+3. The Archipelago client then stopped for good: `_game_watcher` (0.6.8) calls the game's own watcher outside
+   its error handling, and `mgsalad` does not catch `RequestFailedError` itself, so "Connection closed" ended
+   the watcher task and the client never contacted the emulator again ("Awaiting connection to BizHawk").
+   `patch_ap.py` (patch 4) catches it there, so the client reconnects, as it does everywhere else. This also
+   protects any other world that does not catch the error.
+4. The bridge no longer closes its port when a request times out; it does so only when RetroArch's command
+   port is closed (RetroArch exited: the bridge's socket is connected, so this shows at once) or it has been
+   silent for 10 seconds. After RetroArch exited, the bridge waits for the launcher to start it again (the
+   log is emptied) before looking for "NetCMD", so it never probes a RetroArch that is still loading.
+
+Tested: on PC, RetroArch stopped with `SIGSTOP` for 3 s (one slow reply, client stayed connected) and for 8 s
+(client dropped at 4 s, logged "Lost connection", reconnected within the same second, carried on); a fake
+RetroArch that drops one reply in seven, or sends stray replies (all reads came back right); RetroArch
+exiting and starting again. On the Thor: 20 minutes of MGS and the Castlevania 64 session with no drop.
 
 ### RetroArch facts this relies on (checked in the 1.22.2 source, `command.c`)
 
@@ -108,18 +154,37 @@ domains and save RAM, N64 `SRAM`/`EEPROM`/`System Bus`, and save RAM ("SRAM"/"Ca
 ## Not solved
 
 - **Guarded writes are not atomic.** BizHawk checks a guard and writes in the same frame. Here the guard is
-  read in one frame and the write lands in a later one (normally the next). A world that relies on a guard to
-  avoid writing during a screen transition has a one-frame window where it can lose that race.
+  read in one frame and the write lands in a later one (the next, or a few later on a handheld). It cannot be
+  made atomic over RetroArch's command port: a write cannot be made to depend on a read, and pausing
+  RetroArch around it needs a way to ask whether it is paused (`GET_STATUS` crashes). Known limit. For
+  Castlevania 64 it is harmless: its item handover is guarded on "no item waiting, received count unchanged,
+  no text box open", and the game only changes the count after taking an item, which the guard has just
+  seen is not there; at worst the item's text box opens a frame late.
 - **`LOCK`/`UNLOCK` do nothing.** RetroArch has `PAUSE_TOGGLE` but no safe way to ask whether it is paused
-  (`GET_STATUS` crashes). No world in 0.6.8 or `mgsalad` uses lock.
+  (`GET_STATUS` crashes). No world in 0.6.8 (Castlevania 64 included) or `mgsalad` uses lock. Known limit.
 - **No "frame advanced" tie-in.** The Lua connector only answers while frames advance, so a paused BizHawk
   looks disconnected. RetroArch answers while paused or in its menu, so the client stays connected. Probably
   better, but different.
 - Disc games: the hash is not BizHawk's, and multi-disc games (MGS has two) need an `.m3u` and RetroArch's
   disc control; not tried. The world's notes about Psycho Mantis and controller port 2 apply to RetroArch too.
 - N64 ROMs in `.n64`/`.v64` byte order are served as they are in the file; BizHawk shows `.z64` order.
-- The address tables hold only what was probed. Each new world may need a domain added.
-- Nothing has run on the handheld: speed, GL cores under translation, and the on-screen message.
+- The address tables hold only what was probed. Each new world may need a domain added. Castlevania 64 needs
+  only `RDRAM` and `ROM`, both mapped.
+- Item messages: RetroArch's notifications showed on the Thor ("connected to the room", "got Roast beef from
+  ..."), sent by the launcher's `ap_status.py`. Castlevania 64 shows its own text box for a received item.
+
+## Speed on the AYN Thor
+
+Frames that reached the screen, from DroidDeck's `droiddeckctl pacing` (15-30 s each, game full screen, no
+desktop running, 2 Dec 2026). The panel runs at 120 Hz; RetroArch presents at the game's 60 Hz.
+
+| Game, core | Where | Frames a second | Off the usual timing |
+|---|---|---|---|
+| Metal Gear Solid, PCSX-ReARMed | title screen and intro | 59.9 | 2.1 - 2.2 % |
+| Castlevania 64, Mupen64Plus-Next (GL) | intro | 55.5 | 2.0 % |
+| Castlevania 64, Mupen64Plus-Next (GL) | Forest of Silence, playing | 59.9 | 2.1 % |
+
+Genesis Plus GX and melonDS DS have not been run on a handheld.
 
 ## Running the PC test
 
@@ -150,6 +215,10 @@ PROBE=1 ASK="READ_CORE_RAM 0 16;READ_CORE_MEMORY 2000000 16" bash tools/bridge-t
 The room's current port is on its page; `python3 wake_room.py archipelago.gg:1 <patch file name>` (in the
 payload) prints it. Logs land in `~/apbuild/bridge-test/run-<core>/logs` (`bridge.log`, `client.log`,
 `retroarch.log`). A join shows as `Running handler for <game>` then `<slot> ... has joined` in `client.log`.
+
+To make the game under test receive an item without a second player, check a location of a slot nobody plays
+(in a test room of your own; it cannot be undone): from `~/apbuild/bridge-test/archipelago`,
+`../python/bin/python3 <repo>/tools/send-check.py archipelago.gg:<port> <sender slot> "<sender game>" <your slot>`.
 
 By hand, with RetroArch already running a game with `network_cmd_enable = "true"`:
 
