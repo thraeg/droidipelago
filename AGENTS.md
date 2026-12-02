@@ -8,7 +8,7 @@ rules. `README.md` is for players only: keep it about getting set up, and put de
 
 One download, `Droidipelago.zip`, that lets a player run Archipelago multiworld games on an Android handheld
 inside DroidDeck's x86-64 Linux environment. The player adds their own ROM and the patch file from their room;
-`Play.sh` does the rest. It is an unofficial fan project: every public-facing document (README, player guide,
+`Droidipelago.sh` does the rest. It is an unofficial fan project: every public-facing document (README, player guide,
 release notes, `LICENSES.txt`) must say it is not affiliated with or endorsed by Archipelago or DroidDeck.
 The README, player guide and release notes also carry the AI disclosure next to that disclaimer: most of the
 code and documentation was written by an AI coding assistant, under the direction of a human who decided what
@@ -21,7 +21,7 @@ to build and tested it on real handhelds. Keep both statements when editing thos
 | `build/build.sh` | The one command: builds the download, checks it and runs the no-ROM tests, in Docker (`build/Dockerfile`) or in WSL chroots. CI (`.github/workflows/build.yml`) runs the same command. |
 | `build/01..05-*.sh` | The build steps `build.sh` runs. `01-download.sh` holds the pinned versions and checksums, `04b-poptracker.sh` builds PopTracker, its SDL and the Xvfb it draws into (sources pinned in `build/poptracker.lock`; skipped when already built from them), `05-runtime.sh` produces the download. `donor-setup.sh` and `clean-setup.sh` set up the two Debian 11 systems. |
 | `build/06..09-*.sh` | Older per-game packaging and the chroot test runners (`09-test-generic.sh` is the one in use). |
-| `build/files/` | Everything that ships: `Play.sh` (entry point, runs natively on ARM), `launch.sh` and `launch-retroarch.sh` (run under x86 translation), helpers (`patch_any.py`, `wake_room.py`, `msgbox.py`, `ap_status.py`, `ap_panel.py`, `ap_tracker.py` with `tracker_packs.json`, `apmenu.lua`, `hidewin.py`, `ra_import.py`), `patch_ap.py` (patches applied to Archipelago at build time), `README-runtime.txt` (the player guide, shipped as `README.txt`). |
+| `build/files/` | Everything that ships: `Droidipelago.sh` (entry point, runs natively on ARM), `launch.sh` and `launch-retroarch.sh` (run under x86 translation), helpers (`patch_any.py`, `wake_room.py`, `msgbox.py`, `ap_status.py`, `ap_panel.py`, `ap_tracker.py` with `tracker_packs.json`, `apmenu.lua`, `hidewin.py`, `ra_import.py`), `patch_ap.py` (patches applied to Archipelago at build time), `README-runtime.txt` (the player guide, shipped as `README.txt`). |
 | `build/files/licenses/`, `build/files/mknotices.py`, `build/cores.lock` | Licence texts, the generator for `LICENSES.txt`, and the pinned RetroArch cores. |
 | `bridge/` | `ra_bridge.py` + `systems.py`: speaks BizHawk's connector protocol to the Archipelago client and RetroArch's network commands to the emulator. Has its own README. |
 | `companion/` | The Droidipelago Companion Android app: a WebView of the page `ap_panel.py` serves, for a handheld's second screen. Built by `tools/build-companion.sh`; shipped as a separate release asset, not in the zip. |
@@ -43,7 +43,7 @@ bash build/build.sh --ref <earlier Droidipelago.zip>       # also compare the fi
 
 `build.sh` runs `01-download.sh`, `02-stage.sh`, `04b-poptracker.sh`, `04c-snes9x.sh` and `05-runtime.sh` (and `04-chroot.sh` on the WSL path), then
 `tools/check-zip.py` (layout, no ELF files outside the payload), `tools/check-private.sh` (tracked files and
-payload) and `tools/test-norom.sh` (10 failure cases that need no ROM, in a clean Debian 11 system with a
+payload) and `tools/test-norom.sh` (11 failure cases that need no ROM, in a clean Debian 11 system with a
 virtual display). Output: `dist/Droidipelago.zip`, `dist/payload.id`, `dist/unzipped/`,
 `dist/pinned-cores/pinned-retroarch-cores.tar.gz`, `dist/poptracker-sources/` (the GPL source of the PopTracker
 build), `dist/snes9x-sources/` (the snes9x-nwa source it was built from), `dist/messages-norom/`. The steps still run one by one
@@ -91,11 +91,12 @@ true; they are different claims.
   the games that use it.
 - **The `Droidipelago` folder in the zip must contain no program (ELF) files** outside
   `runtime/payload.tar.gz`. With one in it, DroidDeck copies the whole folder, ROMs included, instead of
-  running `Play.sh` in place.
+  running `Droidipelago.sh` in place.
 - **Never send RetroArch the `GET_STATUS` network command**, and do not probe a RetroArch that is still
   loading a game: both crash it. Do not send anything to a game someone is playing without asking them first.
-- **Line endings are stored as they are** (`.gitattributes`: `* -text`). Scripts are LF; the player guide is
-  CRLF on purpose so it reads properly in Windows Notepad. Do not let an editor or git convert them.
+- **Every text file uses LF line endings**, the player guide included (`.gitattributes`: `* text=auto eol=lf`;
+  Notepad has read LF since Windows 10). A CR in a shell script breaks it in bash. Git normalizes commits, and
+  `tools/check-zip.py` fails a download with a CR in any of its text files.
 - **Player-facing text is for non-technical readers.** On a handheld there is no terminal: a failure must end
   in a full-screen message (`stop_early` in `launch.sh`) that says what is wrong and what to do, and anything
   the player must know belongs in `README-runtime.txt`.
@@ -107,7 +108,7 @@ true; they are different claims.
 
 - Under x86 translation on the handheld, `mkdir -p` silently does nothing on Android shared storage (plain
   `mkdir` works), Python prints noise lines on stderr (parse stdout only), and x86 Go programs crash, which is
-  why SNI runs as a native ARM build started by `Play.sh`.
+  why SNI runs as a native ARM build started by `Droidipelago.sh`.
 - Android's `grep` needs `-E` for alternation; `\|` matches nothing.
 - DroidDeck stops every process of a session while the screen is off, so anything timing-related has to cope
   with the wall clock jumping.

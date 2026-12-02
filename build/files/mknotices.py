@@ -125,7 +125,7 @@ add("  text. They are under the MIT licence (licenses/Droidipelago-LICENSE.txt),
 add("  licence covers Droidipelago's own files only, not the other projects' software listed above.")
 add("")
 
-open(out, "w", encoding="utf-8", newline="").write("\r\n".join(t))
+open(out, "w", encoding="utf-8", newline="").write("\n".join(t) + "\n")
 bad = [l for l in t if len(l) > W + 12]
 print("LICENSES.txt: %d lines, %d cores, %d Debian packages%s" % (len(t), len(cores), len(deb),
       "" if not bad else ", %d long lines" % len(bad)))

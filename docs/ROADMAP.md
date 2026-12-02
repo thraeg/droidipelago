@@ -195,7 +195,7 @@ emulators include snes9x-nwa, which SNI talks to over its emulator network proto
 (Skarsnik/snes9x-emunwa) only releases Windows builds, but the GTK frontend builds the network server on Linux.
 
 - Build snes9x-nwa's GTK frontend for the payload (x86-64 against Debian 11, or native ARM started from
-  `Play.sh` like SNI); check its licence terms (Snes9x is non-commercial) and add it to `LICENSES.txt`.
+  `Droidipelago.sh` like SNI); check its licence terms (Snes9x is non-commercial) and add it to `LICENSES.txt`.
 - Check that the native SNI finds it, full screen, controller mapping, save states, and frame rate on a
   handheld (Yoshi's Island uses the Super FX chip).
 - Launcher: send `.apkdl3` and `.apyi` to it. Optionally offer it for other SNES games, if it runs better than

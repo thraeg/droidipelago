@@ -2,7 +2,7 @@
 # Run as root. End-to-end test of a package the way DroidDeck would run it:
 #  - inside a *clean* Debian 11 x86-64 chroot (no Mono, Python or BizHawk libraries installed; Debian 11
 #    is the base of the Steam Linux Runtime that DroidDeck uses for x86 programs),
-#  - as root, from a copy of the package folder, started with "bash ./Play.sh".
+#  - as root, from a copy of the package folder, started with "bash ./Droidipelago.sh".
 # usage: 07-test.sh <package name> [frames to run, default 2400] [command to send to the local server]
 set -uo pipefail
 NAME=${1:?package name}; FRAMES=${2:-2400}; SEND=${3:-}
@@ -35,7 +35,7 @@ DATA=$C/root/.local/share/archipelago-android/$NAME
 
 START=$(date +%s)
 chroot $C env -i DISPLAY=:0 PULSE_SERVER=unix:/mnt/wslg/PulseServer HOME=/root PATH=/usr/bin:/bin TERM=xterm AP_SELFTEST=$FRAMES ${EXTRA_ENV:-} \
-  bash -c 'cd /opt/droiddeck-apps/test/files && timeout '"${TIMEOUT:-240}"' bash ./Play.sh' > /tmp/aptest.out 2>&1 &
+  bash -c 'cd /opt/droiddeck-apps/test/files && timeout '"${TIMEOUT:-240}"' bash ./Droidipelago.sh' > /tmp/aptest.out 2>&1 &
 LP=$!
 if [ -x $T/usr/bin/xdotool ]; then
   sleep ${WINWAIT:-45}

@@ -1,15 +1,22 @@
 #!/bin/bash
 # Starts the Archipelago client, then BizHawk with the ROM and the connector script already loaded.
-# Closing BizHawk stops everything. Called by Play.sh with the package folder as $1.
+# Closing BizHawk stops everything. Called by Droidipelago.sh with the package folder as $1.
 PKG=${1:?package folder}
 APP=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+# The player's folder (patches, roms, settings, logs) is the one Droidipelago.sh is in, wherever the player
+# put it: the top of internal storage, Download, an SD card. Only an older per-game folder (with game/ inside,
+# from 06-package.sh) keeps its settings and logs in Droidipelago at the top of internal storage.
 SHARED=
-for d in /root/Storage /storage/emulated/0 /sdcard "$HOME/Storage"; do
-  if [ -d "$d" ] && [ -w "$d" ]; then SHARED=$d/Droidipelago; break; fi
-done
+if [ ! -d "$PKG/game" ]; then
+  SHARED=$PKG
+else
+  for d in /root/Storage /storage/emulated/0 /sdcard "$HOME/Storage"; do
+    if [ -d "$d" ] && [ -w "$d" ]; then SHARED=$d/Droidipelago; break; fi
+  done
+fi
 
 # ---- which game: a patch file (or ROM) inside the game folder, or else the newest Archipelago patch file
-# the player put in Droidipelago/patches on internal storage. The second form needs nothing built per player.
+# the player put in Droidipelago/patches. The second form needs nothing built per player.
 is_patch() { grep -E '\.ap[a-z0-9]+$' | grep -Ev '\.(apsave|apworld|apk)$'; }
 # A few games are played from the unmodified ROM and have no patch file. For those the player writes a small
 # text file in Droidipelago/patches instead (a "game file") with SLOT=, SERVER= and ROM= lines. The newest
@@ -70,7 +77,7 @@ notify() {
   elif command -v xmessage >/dev/null 2>&1; then xmessage -center "$*" 2>/dev/null; fi
   return 0
 }
-# The native SNI helper that Play.sh keeps waiting is only wanted for SNES games.
+# The native SNI helper that Droidipelago.sh keeps waiting is only wanted for SNES games.
 drop_sni() { [ -n "${AP_SNI_PID:-}" ] && { pkill -P "$AP_SNI_PID" 2>/dev/null; kill "$AP_SNI_PID" 2>/dev/null; }; AP_SNI_PID=; }
 # Copy the logs where a file manager on the device can read them (plain mkdir: see sync_logs below).
 early_logs() {
@@ -119,8 +126,8 @@ elif [ -n "$PATCH" ]; then
       case "$WHY" in
         *"ROM not found"*) WHY="$WHY
 
-Put your own copy of that game in the Droidipelago/roms folder on internal storage (the file name does not matter and a zip is fine), then start this again." ;;
-        "") WHY="The patch file could not be applied. See Droidipelago/logs/$NAME/patch.log on internal storage." ;;
+Put your own copy of that game in the Droidipelago/roms folder (the file name does not matter and a zip is fine), then start this again." ;;
+        "") WHY="The patch file could not be applied. See Droidipelago/logs/$NAME/patch.log." ;;
       esac
       stop_early "$(basename "$PATCH")
 
@@ -138,10 +145,10 @@ if [ -z "$ROM" ] || [ ! -f "$ROM" ]; then
   if [ -d "$PKG/game" ]; then stop_early "No game was found in this folder ($PKG/game)."
   else stop_early "No Archipelago patch file was found.
 
-Download your patch file from the room page (the Download Patch File link next to your name) and put it in the Droidipelago/patches folder on internal storage, then start this again."
+Download your patch file from the room page (the Download Patch File link next to your name) and put it in the Droidipelago/patches folder, then start this again."
   fi
 fi
-[ -n "$SERVER" ] && [ "$SERVER" != auto ] || stop_early "No room address is set for this game. ${GAMEFILE:+Add a line  SERVER=host:port  to $(basename "$GAMEFILE"). Or: }Create the text file Droidipelago/settings.conf on internal storage containing SERVER=host:port (the address shown on the room page)."
+[ -n "$SERVER" ] && [ "$SERVER" != auto ] || stop_early "No room address is set for this game. ${GAMEFILE:+Add a line  SERVER=host:port  to $(basename "$GAMEFILE"). Or: }Create the text file Droidipelago/settings.conf containing SERVER=host:port (the address shown on the room page)."
 case "$(echo "$ROM" | tr 'A-Z' 'a-z')" in
   *.pce|*.32x|*.gdi|*.cso)
     stop_early "$(basename "$ROM"): this system is not supported yet. Working today: Game Boy, Game Boy Color, Game Boy Advance, NES, SNES, Master System, Game Gear and PlayStation; Genesis, DS and N64 are experimental." ;;
@@ -240,7 +247,7 @@ if [ "$CLIENT" = sni ]; then
 fi
 [ "$CLIENT" = sni ] || drop_sni
 if [ "$CLIENT" = sni ] && [ -n "${AP_SNI_PID:-}" ]; then
-  # Play.sh already started the native (ARM) SNI; just make sure it is stopped with everything else.
+  # Droidipelago.sh already started the native (ARM) SNI; just make sure it is stopped with everything else.
   PIDS+=("$AP_SNI_PID")
   echo "== using native SNI (pid $AP_SNI_PID)"
 elif [ "$CLIENT" = sni ]; then
@@ -301,6 +308,7 @@ reconnect() {
 (
   wake_room                                    # a head start for a paused room; harmless for a running one
   SLEPT_AT=0; LAST=$(date +%s)
+  SAY_AFTER=0                                  # say once in launcher.log when a connection appears after this line
   while [ ! -f "$LOGS/.stop" ]; do
     nap 10
     [ -f "$LOGS/.stop" ] && break
@@ -315,10 +323,15 @@ reconnect() {
     BAD=$(grep -n 'Connection refused by the server\|no active multiworld server connection' "$LOGS/client.log" 2>/dev/null | tail -1 | cut -d: -f1)
     if [ -n "$BAD" ] && [ "$BAD" -gt "${OK:-0}" ]; then
       wake_room; nap 5
-      reconnect "the room refused the connection"
-      nap 15
+      # Usually a room archipelago.gg paused and is still starting: not an error yet.
+      reconnect "the room did not answer yet; a paused room takes up to a minute to start"
+      SAY_AFTER=$(wc -l < "$LOGS/client.log"); nap 15
     elif [ "$SLEPT_AT" -gt 0 ] && [ "${OK:-0}" -le "$SLEPT_AT" ]; then
       reconnect "no sign of a new connection since waking"
+      SAY_AFTER=$(wc -l < "$LOGS/client.log")
+    elif [ "$SAY_AFTER" -ge 0 ] && [ "${OK:-0}" -gt "$SAY_AFTER" ]; then
+      echo "== connected to the room ($SERVER)" | tee -a "$LOGS/client.log"
+      SAY_AFTER=-1
     fi
     SLEPT_AT=0
   done

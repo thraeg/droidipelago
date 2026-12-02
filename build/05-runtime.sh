@@ -129,8 +129,9 @@ for f in "$OUT"/runtime/python/bin/*; do
 done
 tar -C "$OUT" --owner=0 --group=0 --numeric-owner -czf "$B/payload/payload.tar.gz" .
 sha256sum "$B/payload/payload.tar.gz" | cut -c1-16 > "$B/payload/payload.id"
-# The one download every player gets: unzip so that the "Droidipelago" folder sits on internal storage.
-# Play.sh sits at the top of it, next to labelled folders for the player's own files. The folder must not
+# The one download every player gets: one "Droidipelago" folder, which the player unzips anywhere on the
+# handheld (the top of internal storage is suggested). Droidipelago.sh sits at the top of it, next to labelled
+# folders for the player's own files; its name is the tile's name in DroidDeck. The folder must not
 # contain any program (ELF) files: DroidDeck would then copy the whole folder, ROMs included, into its own
 # storage instead of running the script where it is.
 Z=$B/payload/zip/Droidipelago; R=$Z/runtime; rm -rf "$B/payload/zip"
@@ -168,6 +169,7 @@ for d in sorted(m.distributions(), key=lambda d: d.metadata["Name"].lower()):
         lic = "; ".join(c.split(" :: ")[-1] for c in md.get_all("Classifier", []) if c.startswith("License")) or "see the package"
     print("%-28s %-14s %s" % (md["Name"], d.version, lic.splitlines()[0]))
 ' > "$L/python-packages.txt"
+find "$L" -type f -name '*.txt' -exec sed -i 's/\r$//' {} +     # some upstream texts have CRLF; the download is LF
 eval "$(grep -E '^(BIZHAWK_VER|AP_VER|SNI_VER|RA_VER)=' "$HERE/01-download.sh")"
 python3 "$HERE/files/mknotices.py" "$Z/LICENSES.txt" "$HERE/cores.lock" "$B/payload/debian-packages.txt" \
   BIZHAWK="$BIZHAWK_VER" AP="$AP_VER" RA="$RA_VER" SNI="$SNI_VER" PYTHON="$("$S/python/bin/python3" -V | cut -d' ' -f2)"   SNES9X="$(cat "$S/snes9x/VERSION")" POPTRACKER="$(cat "$S/poptracker/.version")" SDL="$(cat "$S/poptracker/.sdl-versions")"
@@ -176,13 +178,13 @@ grep -v '^#' "$HERE/cores.lock" | while IFS='|' read -r z want rest; do
   z=$(echo $z); [ -n "$z" ] || continue
   [ "$(sha256sum "$B/dl/$z" | cut -d' ' -f1)" = "$(echo $want)" ] || { echo "STOP: $z differs from cores.lock"; exit 1; }
 done
-cp "$HERE/files/Play.sh" "$Z/Play.sh"
+cp "$HERE/files/Droidipelago.sh" "$Z/Droidipelago.sh"
 echo "Put your own game ROM here: the one your patch file is for. File names do not matter and .zip files are fine. See README.txt in the Droidipelago folder." > "$Z/roms/PUT YOUR GAME ROMS HERE.txt"
 echo "Put the patch file from your Archipelago room page (P3_YourName_....ap...) in this folder. The newest one decides which game starts, and so which ROM must be in the roms folder. See README.txt in the Droidipelago folder." > "$Z/patches/PUT YOUR PATCH FILE HERE.txt"
 echo "Only for community (unofficial) games: put the game's .apworld file in this folder. See README.txt in the Droidipelago folder." > "$Z/apworlds/ONLY FOR COMMUNITY GAMES - APWORLD FILES GO HERE.txt"
 echo "Optional, for a tracker on the companion page: put the PopTracker pack for your game here (the .zip from the pack's download page, as it is). See README.txt in the Droidipelago folder." > "$Z/trackers/OPTIONAL - POPTRACKER PACKS GO HERE.txt"
 echo "Optional, for games that run in RetroArch: put the retroarch.cfg from your Android RetroArch in this folder to carry over its look-and-feel settings. See README.txt in the Droidipelago folder." > "$Z/retroarch/OPTIONAL - YOUR RETROARCH.CFG GOES HERE.txt"
-find "$Z" -type f -exec chmod 644 {} +; chmod 755 "$Z/Play.sh"
+find "$Z" -type f -exec chmod 644 {} +; chmod 755 "$Z/Droidipelago.sh"
 ( cd "$B/payload/zip" && rm -f ../Archipelago-Runtime.zip ../Droidipelago.zip && python3 "$HERE/files/mkzip.py" ../Droidipelago.zip Droidipelago )
 chown -R "$BUILD_USER:$BUILD_GROUP" "$B/payload"
 du -sh "$OUT" "$B/payload/payload.tar.gz"; cat "$B/payload/payload.id"
