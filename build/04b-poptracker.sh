@@ -1,13 +1,16 @@
 #!/bin/bash
-# Run as root, after 04-chroot.sh. Builds PopTracker (the map and item tracker many setup guides recommend)
-# for x86-64 Linux inside the Debian 11 chroot, with the SDL 2 it needs (Debian 11's is too old), and stages
+# Run as root (build.sh runs it before 05-runtime.sh). Builds PopTracker (the map and item tracker many setup
+# guides recommend) for x86-64 Linux in the Debian 11 library donor (DONOR: the chroot of 04-chroot.sh, or
+# empty inside the build container), with the SDL 2 it needs (Debian 11's is too old), and stages
 # the X server it runs in (Xvfb: PopTracker draws into a screen nobody sees, and the companion page shows
 # that screen; see docs/TRACKERS.md).
 # Output: ~/apbuild/stage/poptracker/{poptracker,assets/,lib/,xvfb/} and its source tarballs in ~/apbuild/dl
 # (the GPL needs the source of what is shipped; the release carries those tarballs).
 set -euo pipefail
 . "$(dirname "$0")/../tools/env.sh"
-C=/opt/apchroot/bullseye; B=$APBUILD; OUT=$B/stage/poptracker
+C=$DONOR; B=$APBUILD; OUT=$B/stage/poptracker
+inroot() { if [ -n "$C" ]; then chroot "$C" "$@"; else "$@"; fi; }
+if [ -z "$C" ]; then grep -q '^11' /etc/debian_version 2>/dev/null || { echo "STOP: DONOR is empty but this is not Debian 11"; exit 1; }; fi
 
 # Pinned versions and checksums of the source tarballs.
 PT_VER=0.36.0
@@ -17,6 +20,12 @@ SDL_VER=2.30.9;   SDL_URL=https://github.com/libsdl-org/SDL/releases/download/re
 TTF_VER=2.22.0;   TTF_URL=https://github.com/libsdl-org/SDL_ttf/releases/download/release-$TTF_VER/SDL2_ttf-$TTF_VER.tar.gz
 IMG_VER=2.8.2;    IMG_URL=https://github.com/libsdl-org/SDL_image/releases/download/release-$IMG_VER/SDL2_image-$IMG_VER.tar.gz
 PINS=$(dirname "$0")/poptracker.lock     # "<file> <sha256>" lines
+
+# Nothing to do when the staged build came from these pins and this script (it takes several minutes).
+STAMP=$(cat "$PINS" "$0" | sha256sum | cut -c1-16)
+if [ -x "$OUT/poptracker" ] && [ "$(cat "$OUT/.stamp" 2>/dev/null)" = "$STAMP" ]; then
+  echo "PopTracker $PT_VER: already built from these sources ($OUT)"; exit 0
+fi
 
 mkdir -p "$B/dl"
 for u in "$PT_URL" "$SDL_URL" "$TTF_URL" "$IMG_URL"; do
@@ -28,16 +37,16 @@ for u in "$PT_URL" "$SDL_URL" "$TTF_URL" "$IMG_URL"; do
 done
 chown "$BUILD_USER:" "$B"/dl/*
 
-echo "== build tools and libraries in the chroot"
-chroot "$C" bash -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y -qq build-essential pkg-config python3-pip ninja-build \
+echo "== build tools and libraries in the Debian 11 system"
+inroot bash -c 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq build-essential pkg-config python3-pip ninja-build \
   libssl-dev zlib1g-dev libfreetype6-dev libpng-dev libjpeg62-turbo-dev libx11-dev libxext-dev libxrandr-dev libxi-dev \
   libxcursor-dev libxfixes-dev libxss-dev xvfb x11-xkb-utils xkb-data libxtst6 >/dev/null'
-chroot "$C" bash -c 'command -v meson >/dev/null && meson --version | grep -qE "^(0\.[6-9]|1\.)" || pip3 install -q "meson>=1.2,<1.6"'
+inroot bash -c 'command -v meson >/dev/null && meson --version | grep -qx "1.5.2" || pip3 install -q "meson==1.5.2"'
 
 W=/tmp/ptbuild; P=/opt/ptdeps
 rm -rf "$C$W" "$C$P"; mkdir -p "$C$W"
 for f in "$PT_TAR" "SDL2-$SDL_VER.tar.gz" "SDL2_ttf-$TTF_VER.tar.gz" "SDL2_image-$IMG_VER.tar.gz"; do tar -C "$C$W" -xf "$B/dl/$f"; done
-chroot "$C" bash -euc "
+inroot bash -euc "
 cd $W/SDL2-$SDL_VER
 # X11 only, drawn by SDL's software renderer: no audio, no GL, no Wayland (it only ever runs in Xvfb).
 ./configure -q --prefix=$P --disable-static --disable-audio --disable-video-wayland --disable-video-opengl \
@@ -97,8 +106,8 @@ chmod +x "$OUT/xvfb/bin/xkbcomp"
 mkdir -p "$OUT/xvfb/share" && cp -a "$C/usr/share/X11/xkb" "$OUT/xvfb/share/xkb"
 DEBLIBS=$OUT/debian-files.txt; printf '%s\n' /usr/bin/Xvfb /usr/bin/xkbcomp /usr/share/X11/xkb/rules/evdev /usr/libexec/coreutils/libstdbuf.so > "$DEBLIBS"
 SKIP='^(ld-linux|linux-vdso|libc\.so|libm\.so|libdl\.|libpthread\.|librt\.|libgcc_s|libstdc\+\+|libX11\.|libxcb\.so|libXext\.|libXau\.|libXdmcp\.)'
-{ chroot "$C" ldd /usr/bin/Xvfb; chroot "$C" ldd /usr/bin/xkbcomp; cp "$OUT/poptracker" "$C/tmp/probe"; chroot "$C" env LD_LIBRARY_PATH=$P/lib ldd /tmp/probe
-  for l in "$OUT"/lib/*.so*; do cp "$l" "$C/tmp/probe.so"; chroot "$C" ldd /tmp/probe.so; done
+{ inroot ldd /usr/bin/Xvfb; inroot ldd /usr/bin/xkbcomp; cp "$OUT/poptracker" "$C/tmp/probe"; inroot env LD_LIBRARY_PATH=$P/lib ldd /tmp/probe
+  for l in "$OUT"/lib/*.so*; do cp "$l" "$C/tmp/probe.so"; inroot ldd /tmp/probe.so; done
   echo "x => /usr/lib/x86_64-linux-gnu/libXtst.so.6 (0)"; rm -f "$C/tmp/probe" "$C/tmp/probe.so"; } |
   awk '$2=="=>" && $3 ~ /^\// {print $3}' | sort -u | while read -r lib; do
   base=$(basename "$lib"); [[ $base =~ $SKIP ]] && continue
@@ -106,5 +115,6 @@ SKIP='^(ld-linux|linux-vdso|libc\.so|libm\.so|libdl\.|libpthread\.|librt\.|libgc
   cp -aL "$C$lib" "$OUT/xvfb/lib/$base"; echo "$lib" >> "$DEBLIBS"
 done
 echo "$PT_VER" > "$OUT/.version"; echo "SDL2 $SDL_VER, SDL2_ttf $TTF_VER, SDL2_image $IMG_VER" > "$OUT/.sdl-versions"
+echo "$STAMP" > "$OUT/.stamp"
 chown -R "$BUILD_USER:" "$OUT"
 ls "$OUT" "$OUT/lib" "$OUT/xvfb/lib"; du -sh "$OUT"

@@ -7,7 +7,7 @@
 set -uo pipefail
 PATCH=${1:?patch file or none}; ROM=${2:?rom file or none}; FRAMES=${3:-2400}; shift 3 2>/dev/null || shift $#
 . "$(dirname "$0")/../tools/env.sh"
-C=/opt/apchroot/clean; T=/opt/apchroot/bullseye; B=$APBUILD
+C=$APCHROOT/clean; T=$APCHROOT/bullseye; B=$APBUILD
 [ -x "$C/bin/bash" ] || { echo "run 07-test.sh once first (it creates the clean chroot)"; exit 1; }
 for X in $C $T; do
   mountpoint -q $X/proc || mount -t proc proc $X/proc

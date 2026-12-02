@@ -72,7 +72,9 @@ games without a pack.
 - **Builds:** v0.36.0 (25 Oct 2026) ships an x86-64 AppImage and Ubuntu 22.04 builds for x86-64 and aarch64
   (glibc 2.35, SDL 2.0.18 or newer). Droidipelago's libraries come from Debian 11 (glibc 2.31, SDL 2.0.14), so
   `build/04b-poptracker.sh` builds PopTracker from its source release in the Debian 11 chroot against SDL
-  2.30.9, SDL2_ttf 2.22.0 and SDL2_image 2.8.2 built there too (pinned in `build/poptracker.lock`). Three small
+  2.30.9, SDL2_ttf 2.22.0 and SDL2_image 2.8.2 built there too (pinned in `build/poptracker.lock`). `build.sh` runs it
+  in every mode (Docker, `--chroot`, `--here`) and it skips itself when the staged build already came from the
+  same pins and script; the four source tarballs go to `dist/poptracker-sources/` and onto every release. Three small
   changes to the source, all in the script: a cast GCC 10 needs in two places, a longer nap between
   input checks (8 ms instead of 1 ms) so that an idle PopTracker under translation does not wake a thousand
   times a second, and no pack-update check on load (see "PopTracker's questions" below). It runs under x86 translation like the rest of the runtime; a native ARM build would need

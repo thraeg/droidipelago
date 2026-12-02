@@ -1,0 +1,85 @@
+# Builds Droidipelago.zip with the same command as a local build (build/build.sh --docker), checks it and runs
+# the tests that need no ROM, room or handheld. On a tag starting with "v" it also publishes a new release with
+# the zip and the pinned RetroArch cores. It never changes an existing release.
+#
+# Repository secret (optional, never committed): PRIVATE_PATTERNS, one fixed string per line (user names, room
+# ids, device addresses, players' names) that must not appear in the tracked files or the download. Pull
+# requests from forks do not get it and run the generic checks only.
+name: build
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      # Upstream downloads only (all pinned by checksum, re-checked on every build).
+      - name: Cache downloads
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/apbuild/dl
+          key: dl-${{ hashFiles('build/01-download.sh', 'build/cores.lock') }}
+          restore-keys: dl-
+
+      - name: Build, check and test
+        env:
+          APBUILD_VOLUME: ${{ runner.temp }}/apbuild
+          PRIVATE_PATTERNS: ${{ secrets.PRIVATE_PATTERNS }}
+        run: bash build/build.sh --docker
+
+      - name: Keep the build
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: droidipelago-${{ github.sha }}
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            dist/Droidipelago.zip
+            dist/payload.id
+            dist/pinned-cores/pinned-retroarch-cores.tar.gz
+            dist/poptracker-sources/
+            dist/messages-norom/
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: droidipelago-${{ github.sha }}
+          path: dist
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::A release for $TAG already exists. This workflow never changes an existing release: use a new tag."
+            exit 1
+          fi
+          ID=$(cat dist/payload.id)
+          bash tools/release-notes.sh "$TAG" "$ID" "$GITHUB_SHA" > notes.md
+          PRE=; case "$TAG" in *-*) PRE=--prerelease ;; esac
+          gh release create "$TAG" --verify-tag --title "Droidipelago $TAG" --notes-file notes.md $PRE \
+            dist/Droidipelago.zip dist/pinned-cores/pinned-retroarch-cores.tar.gz dist/poptracker-sources/*

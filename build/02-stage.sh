@@ -1,7 +1,12 @@
 #!/bin/bash
-# Unpacks Python, Archipelago and BizHawk into ~/apbuild/stage and installs Archipelago's Python deps.
+# Unpacks Python, Archipelago and BizHawk into $APBUILD/stage and installs Archipelago's Python deps.
 set -euo pipefail
-B=~/apbuild; S=$B/stage
+HERE=$(cd "$(dirname "$0")" && pwd)
+. "$HERE/../tools/env.sh"
+B=$APBUILD; S=$B/stage
+# The same file modes as a normal user's unpack, also when this runs as root (in the build container): tar
+# would otherwise keep upstream's group-writable modes and owners.
+umask 022; export TAR_OPTIONS="--no-same-permissions --no-same-owner"
 mkdir -p "$S" && cd "$S"
 
 if [ ! -x python/bin/python3 ]; then
@@ -34,9 +39,10 @@ for z in "$B"/dl/core-*.zip; do
 done
 
 PY="$S/python/bin/python3"
-"$PY" -m pip install --no-warn-script-location -q -r archipelago/requirements.txt
-# pkg_resources (dropped from newer setuptools) is still imported by some worlds, Pokemon Emerald among them.
-"$PY" -m pip install --no-warn-script-location -q "setuptools<81"
+# Exact versions from python-constraints.txt. pkg_resources (dropped from setuptools 81) is still imported by
+# some worlds, Pokemon Emerald among them, hence the setuptools line.
+"$PY" -m pip install --no-warn-script-location --disable-pip-version-check -q -c "$HERE/python-constraints.txt" \
+  -r archipelago/requirements.txt "setuptools<81"
 "$PY" -m pip list 2>/dev/null | grep -iE "kivy|websockets|bsdiff|orjson|yaml" || true
 ls bizhawk | head -30
 du -sh python archipelago bizhawk

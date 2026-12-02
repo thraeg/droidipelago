@@ -7,13 +7,11 @@
 set -uo pipefail
 NAME=${1:?package name}; FRAMES=${2:-2400}; SEND=${3:-}
 . "$(dirname "$0")/../tools/env.sh"
-C=/opt/apchroot/clean; T=/opt/apchroot/bullseye; B=$APBUILD; PKG=$B/package/$NAME
+C=$APCHROOT/clean; T=$APCHROOT/bullseye; B=$APBUILD; PKG=$B/package/$NAME
 if [ ! -x "$C/bin/bash" ]; then
   mkdir -p "$C"
   debootstrap --variant=minbase bullseye "$C" http://deb.debian.org/debian >/dev/null
-  chroot "$C" bash -c 'export DEBIAN_FRONTEND=noninteractive; apt-get update -qq; apt-get install -y -qq --no-install-recommends \
-     libx11-6 libxext6 libxrandr2 libxi6 libxcursor1 libxinerama1 libxrender1 libxfixes3 libxss1 libxxf86vm1 libgl1 libegl1 libgl1-mesa-dri \
-     libasound2 libpulse0 libudev1 libdbus-1-3 fontconfig fonts-dejavu-core >/dev/null 2>&1'
+  cp "$(dirname "$0")/clean-setup.sh" "$C/root/clean-setup.sh"; chroot "$C" bash /root/clean-setup.sh
 fi
 for X in $C $T; do
   mountpoint -q $X/proc || mount -t proc proc $X/proc

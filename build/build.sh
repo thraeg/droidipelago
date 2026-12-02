@@ -1,0 +1,149 @@
+#!/bin/bash
+# Builds Droidipelago.zip from a fresh clone with one command, then checks and tests it.
+#
+# usage: bash build/build.sh [--docker | --chroot | --here] [--no-test] [--ref <earlier Droidipelago.zip>]
+#
+#   --docker  (the default when Docker works) builds in a Debian 11 container from build/Dockerfile. Needs only
+#             Docker. Downloads and staging are kept in the Docker volume "droidipelago-apbuild" between runs
+#             (APBUILD_VOLUME= another volume name, or an absolute folder to bind instead).
+#   --chroot  the WSL / Linux path, run with sudo: Debian 11 chroots under $APCHROOT (default /opt/apchroot) and
+#             the build folder $APBUILD (default ~/apbuild of the user running sudo), both made if missing.
+#   --here    inside a Debian 11 x86-64 system with build/donor-setup.sh applied (--docker runs this inside
+#             the container; it builds and checks, the tests are started from outside).
+#   --no-test skip tools/test-norom.sh.   --ref  also compare the file list with an earlier zip.
+#
+# Output in DIST (default dist/): Droidipelago.zip, payload.id, unzipped/Droidipelago,
+# pinned-cores/pinned-retroarch-cores.tar.gz, messages-norom/ (the test cases' screen pictures).
+# Checks: tools/check-zip.py (layout, no programs outside the payload), tools/check-private.sh on the tracked
+# files and on the built payload, tools/test-norom.sh in a clean Debian 11 system. Exit code non-zero on any
+# failure. The pinned inputs are in build/01-download.sh, build/cores.lock and build/python-constraints.txt.
+set -euo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+. "$HERE/../tools/env.sh"
+MODE=; TEST=1; REF=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --docker|--chroot|--here) MODE=${1#--} ;;
+    --no-test) TEST=0 ;;
+    --ref) REF=$(readlink -f "$2"); shift ;;
+    *) echo "unknown option $1 (see the top of build/build.sh)"; exit 2 ;;
+  esac
+  shift
+done
+if [ -z "$MODE" ]; then
+  if docker info >/dev/null 2>&1; then MODE=docker
+  elif [ "$(id -u)" = 0 ]; then MODE=chroot
+  else echo "Docker is not running here. Start it, or on WSL / Linux run: sudo bash build/build.sh --chroot"; exit 2; fi
+fi
+DIST=${DIST:-$H/dist}
+mkdir -p "$DIST"
+step() { echo; echo "######## $*"; }
+
+# Optional: where to take missing pinned RetroArch cores from instead of the address in cores.lock.
+export PINNED_CORES_URL=${PINNED_CORES_URL:-}
+
+# After 05-runtime.sh: copy the download out, unpack a copy for the tests, pack the pinned cores, check.
+export_and_check() {
+  step "output in $DIST"
+  cp "$APBUILD/payload/Droidipelago.zip" "$APBUILD/payload/payload.id" "$DIST/"
+  rm -rf "$DIST/unzipped"; mkdir -p "$DIST/unzipped"
+  python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$DIST/Droidipelago.zip" "$DIST/unzipped"
+  DIST=$DIST bash "$H/tools/pack-cores.sh" >/dev/null
+  # PopTracker is GPL and built with changes (04b-poptracker.sh): its source and SDL's go with every release.
+  rm -rf "$DIST/poptracker-sources"; mkdir -p "$DIST/poptracker-sources"
+  grep -v '^#' "$HERE/poptracker.lock" | awk 'NF {print $1}' | while read -r f; do cp "$APBUILD/dl/$f" "$DIST/poptracker-sources/"; done
+  ls -la "$DIST/Droidipelago.zip" "$DIST/pinned-cores/pinned-retroarch-cores.tar.gz"; echo "payload id $(cat "$DIST/payload.id")"
+  step "check the zip"
+  python3 "$H/tools/check-zip.py" "$DIST/Droidipelago.zip" ${REF:+"$REF"}
+  step "check the payload for personal details"
+  bash "$H/tools/check-private.sh" "$APBUILD/payload/tree" "$APBUILD/payload/zip"
+}
+
+check_tracked() {
+  step "check the tracked files for personal details"
+  if git -C "$H" rev-parse --show-toplevel >/dev/null 2>&1; then bash "$H/tools/check-private.sh" --tracked
+  else echo "WARNING: git cannot read this checkout here (a worktree made on Windows?); run tools/check-private.sh --tracked where it can."; fi
+}
+
+case "$MODE" in
+here)
+  export DONOR=
+  step "download (pinned)";   bash "$HERE/01-download.sh"
+  step "stage";               bash "$HERE/02-stage.sh"
+  step "PopTracker (pinned)"; bash "$HERE/04b-poptracker.sh"
+  step "runtime and zip";     bash "$HERE/05-runtime.sh"
+  export_and_check
+  ;;
+
+docker)
+  check_tracked
+  # Docker on Windows (Git Bash) wants Windows paths and no MSYS path rewriting.
+  HM=$H; DM=$DIST
+  if command -v cygpath >/dev/null 2>&1; then export MSYS_NO_PATHCONV=1; HM=$(cygpath -m "$H"); DM=$(cygpath -m "$DIST"); fi
+  VOL=${APBUILD_VOLUME:-droidipelago-apbuild}
+  step "container images (several minutes the first time)"
+  # Quiet when it works; on failure show the end of Docker's output, which says which command failed and why.
+  IMGLOG=$(mktemp)
+  for t in build clean xvfb; do
+    docker build --progress=plain --target $t -t droidipelago-$t -f "$HM/build/Dockerfile" "$HM/build" >"$IMGLOG" 2>&1 \
+      || { echo "STOP: building the $t image failed; the end of Docker's output:"; tail -n 80 "$IMGLOG"; rm -f "$IMGLOG"; exit 1; }
+  done
+  rm -f "$IMGLOG"
+  docker images --format '{{.Repository}} {{.ID}} {{.CreatedSince}}' | grep '^droidipelago-'
+  [ -n "$REF" ] && cp "$REF" "$DIST/ref.zip"
+  docker run --rm -v "$HM:/src:ro" -v "$VOL:/apbuild" -v "$DM:/dist" -e APBUILD=/apbuild -e DIST=/dist \
+    -e PINNED_CORES_URL -e PRIVATE_PATTERNS droidipelago-build bash /src/build/build.sh --here ${REF:+--ref /dist/ref.zip} || exit 1
+  rm -f "$DIST/ref.zip"
+  if [ "$TEST" = 1 ]; then
+    step "no-ROM failure cases in the clean container"
+    docker rm -f droidipelago-xvfb >/dev/null 2>&1 || true
+    docker run -d --rm --name droidipelago-xvfb -v droidipelago-x11:/tmp/.X11-unix droidipelago-xvfb >/dev/null
+    rm -rf "$DIST/messages-norom"
+    set +e
+    docker run --rm -v "$HM:/src:ro" -v "$DM:/dist" -v droidipelago-x11:/tmp/.X11-unix -e DISPLAY=:0 -e REQUIRE_DISPLAY=1 \
+      droidipelago-clean bash /src/tools/test-norom.sh /dist/unzipped/Droidipelago /dist/messages-norom
+    RC=$?
+    set -e
+    docker stop droidipelago-xvfb >/dev/null 2>&1 || true
+    [ "$RC" = 0 ] || exit 1
+  fi
+  ;;
+
+chroot)
+  [ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 2; }
+  check_tracked
+  DONOR=${DONOR:-$APCHROOT/bullseye}; export DONOR
+  step "Debian 11 library donor ($DONOR)"
+  bash "$HERE/04-chroot.sh"
+  # Download and stage as the user who ran sudo, so the build folder stays theirs.
+  AS=(); if [ -n "${SUDO_USER:-}" ]; then mkdir -p "$APBUILD"; chown "$SUDO_USER:" "$APBUILD"; AS=(sudo -u "$SUDO_USER" env APBUILD="$APBUILD" PINNED_CORES_URL="$PINNED_CORES_URL"); fi
+  step "download (pinned)";   "${AS[@]}" bash "$HERE/01-download.sh"
+  step "stage";               "${AS[@]}" bash "$HERE/02-stage.sh"
+  step "PopTracker (pinned)"; bash "$HERE/04b-poptracker.sh"
+  step "runtime and zip";     bash "$HERE/05-runtime.sh"
+  export_and_check
+  if [ "$TEST" = 1 ]; then
+    step "no-ROM failure cases in the clean chroot"
+    C=$APCHROOT/clean
+    if [ ! -x "$C/bin/bash" ]; then
+      mkdir -p "$C"; debootstrap --variant=minbase bullseye "$C" http://deb.debian.org/debian >/dev/null
+      cp "$HERE/clean-setup.sh" "$C/root/clean-setup.sh"; chroot "$C" bash /root/clean-setup.sh
+    fi
+    mountpoint -q "$C/proc" || mount -t proc proc "$C/proc"
+    # rslave: unmounting this copy later must not unmount WSL's own /dev/pts and friends (see AGENTS.md).
+    mountpoint -q "$C/dev" || { mount --rbind /dev "$C/dev"; mount --make-rslave "$C/dev"; }
+    mkdir -p "$C/tmp/.X11-unix"; [ -d /tmp/.X11-unix ] && { mountpoint -q "$C/tmp/.X11-unix" || mount --bind /tmp/.X11-unix "$C/tmp/.X11-unix"; }
+    rm -rf "$C/root/norom-src" "$C/root/norom-pics"; cp -r "$DIST/unzipped/Droidipelago" "$C/root/norom-src"
+    cp "$H/tools/test-norom.sh" "$C/root/test-norom.sh"
+    set +e
+    RD=0; [ -S /tmp/.X11-unix/X0 ] && RD=1       # WSLg's display: then the messages must reach it
+    chroot "$C" env DISPLAY="${DISPLAY:-:0}" REQUIRE_DISPLAY=$RD HOME=/root PATH=/usr/sbin:/usr/bin:/sbin:/bin bash /root/test-norom.sh /root/norom-src /root/norom-pics
+    RC=$?
+    set -e
+    rm -rf "$DIST/messages-norom"; cp -r "$C/root/norom-pics" "$DIST/messages-norom" 2>/dev/null || true
+    [ -n "${SUDO_USER:-}" ] && chown -R "$SUDO_USER:" "$DIST"
+    [ "$RC" = 0 ] || exit 1
+  fi
+  ;;
+esac
+step "done: $DIST/Droidipelago.zip, payload id $(cat "$DIST/payload.id")"
