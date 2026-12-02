@@ -1,5 +1,5 @@
 {
- "about": "PopTracker packs known to auto-track a game from an Archipelago room, by the game's Archipelago name. ap_tracker.py downloads the first one for a game the player has no pack for (TRACKER_DOWNLOAD=0: never). Sources: the official setup guides (Archipelago 0.6.8, docs/CATALOG.md), the Archipelago wiki's category 'Implementations with PopTracker', and PopTracker's own pack list. Collected 2026-12-01. No pack is included in Droidipelago; this only says where each one is published.",
+ "about": "PopTracker packs known to auto-track a game from an Archipelago room, by the game's Archipelago name. ap_tracker.py downloads the first one for a game the player has no pack for (TRACKER_DOWNLOAD=0: never). Sources: the official setup guides (Archipelago 0.6.8, docs/CATALOG.md), the Archipelago wiki's category 'Implementations with PopTracker', PopTracker's own pack list and the community spreadsheet of Archipelago games (docs.google.com/spreadsheets/d/1iuzDTOAvdoNe8Ne8i461qGNucg5OuEoF-Ikqs8aUQZw). Collected 2026-12-01. No pack is included in Droidipelago; this only says where each one is published.",
  "packs": [
   {
    "game": "A Hat in Time",
@@ -36,11 +36,34 @@
    "core": true
   },
   {
+   "game": "A Short Hike",
+   "repo": "Oshroth/shorthike-archipelago-poptracker",
+   "asset": "shorthike-archipelago-poptracker-1.1.2.zip",
+   "uid": "shorthike_chandler",
+   "source": "sheet",
+   "core": true
+  },
+  {
    "game": "Actraiser",
    "repo": "ShinyNT/actraiser-poptracker",
    "asset": "actraiser-poptracker-1.3.1.zip",
    "uid": "actrpoptrack",
    "source": "wiki",
+   "core": false
+  },
+  {
+   "game": "Adventure",
+   "repo": "ZobeePlays/Adventure-AP-Tracker",
+   "uid": "adventure_ap",
+   "source": "sheet",
+   "core": true
+  },
+  {
+   "game": "Against the Storm",
+   "repo": "Sinnz-ZLC/ATS-poptracker",
+   "asset": "ATS-poptracker-v0.6.0.zip",
+   "uid": "ats_poptracker",
+   "source": "sheet",
    "core": false
   },
   {
@@ -79,6 +102,14 @@
    "core": false
   },
   {
+   "game": "Ape Escape 3",
+   "repo": "SophiaNya/ae3-poptracker-pack",
+   "asset": "AE3Tracker.zip",
+   "uid": "AP3_SPHN",
+   "source": "sheet",
+   "core": false
+  },
+  {
    "game": "APQuest",
    "repo": "palex00/ap-quest-tracker",
    "uid": "apquest_ap",
@@ -103,10 +134,36 @@
    "core": false
   },
   {
+   "game": "Baldur's Gate 3",
+   "repo": "jeditobe1/bg3-ap-tracker",
+   "asset": "bg3-poptracker-0.9.1+release.zip",
+   "uid": "bg3-ap-tracker",
+   "source": "sheet",
+   "license": "MIT",
+   "core": false
+  },
+  {
    "game": "Banjo-Tooie",
    "repo": "Ozone31/banjo-tooie-ap-tracker",
    "uid": "ap_banjotooie",
    "source": "wiki",
+   "license": "MIT",
+   "core": false
+  },
+  {
+   "game": "Battle for Bikini Bottom",
+   "repo": "Cyb3RGER/bfbb_ap_pack",
+   "asset": "bfbb_ap_pack-v1_2_0.zip",
+   "uid": "bfbb_ap_pack",
+   "source": "packlist+sheet",
+   "license": "MIT",
+   "core": false
+  },
+  {
+   "game": "Black Market of Bulletphilia ~ 100th Black Market",
+   "repo": "furret78/hbm-pack",
+   "uid": "hbm_ap",
+   "source": "wiki+sheet",
    "license": "MIT",
    "core": false
   },
@@ -143,6 +200,14 @@
    "core": false
   },
   {
+   "game": "Castlevania - Aria of Sorrow",
+   "repo": "SchwartzGandhi/CVAoSPT",
+   "asset": "CVAoSPT.zip",
+   "uid": "cvaos_pack",
+   "source": "wiki+sheet",
+   "core": false
+  },
+  {
    "game": "Castlevania - Circle of the Moon",
    "repo": "BowserCrusher/Circle-of-the-Moon-AP-Tracker",
    "asset": "Circle-of-the-Moon-AP-Tracker.zip",
@@ -167,6 +232,14 @@
    "core": false
   },
   {
+   "game": "Castlevania: Harmony of Dissonance",
+   "repo": "Armipotent/HarmonyOfDissonancePoptracker",
+   "asset": "HarmonyOfDissonancePoptracker.zip",
+   "uid": "cvhod",
+   "source": "wiki+sheet",
+   "core": false
+  },
+  {
    "game": "Castlevania: Order of Ecclesia",
    "repo": "SchwartzGandhi/CVOoEPT",
    "asset": "CVOoEPT.zip",
@@ -180,6 +253,14 @@
    "asset": "CVPoRPT.zip",
    "uid": "cvpor_pack",
    "source": "wiki",
+   "core": false
+  },
+  {
+   "game": "Cat Quest",
+   "repo": "Apheayenne/Cat_Quest_Poptracker",
+   "asset": "Cat_Quest_Poptracker_v2.0.0.zip",
+   "uid": "cat_quest_pt",
+   "source": "sheet",
    "core": false
   },
   {
@@ -223,6 +304,14 @@
    "core": false
   },
   {
+   "game": "Chibi Robo",
+   "repo": "EverydaySimpleDev/EmoTrackerPacks",
+   "asset": "crpia_randomizer_everydaysimpledev.zip",
+   "uid": "crpia_randomizer_everydaysimpledev",
+   "source": "sheet",
+   "core": false
+  },
+  {
    "game": "Choo-Choo Charles",
    "repo": "Ayden123kitten/Choo-Choo-Charles-PopTracker-Remake",
    "asset": "Choo-Choo-Charles-Tracker.zip",
@@ -231,11 +320,68 @@
    "core": true
   },
   {
+   "game": "Civilization V",
+   "repo": "Sparky5000/Civ5APpoptracker",
+   "uid": "civ5_ap_pop",
+   "source": "wiki+sheet",
+   "core": false
+  },
+  {
+   "game": "Civilization VI",
+   "repo": "Gearwcu/CivVI-poptracker-pack",
+   "asset": "CivVI-poptracker-pack.zip",
+   "uid": "civilization-vi-ap",
+   "source": "sheet",
+   "license": "MIT",
+   "core": true
+  },
+  {
    "game": "Clair Obscur Expedition 33",
    "repo": "Demorck/ClairObscur-Archipelago-Poptracker",
    "asset": "ClairObscurAP_Poptracker.zip",
    "uid": "COE33-Archipelago-Demorck",
    "source": "wiki",
+   "core": false
+  },
+  {
+   "game": "Commander Keen",
+   "repo": "Joxtacy/commander-keen-goodbye-galaxy-ap-tracker",
+   "asset": "keen_goodbye_galaxy_ap_tracker_0.0.11.zip",
+   "uid": "keen_goodbye_galaxy_ap_tracker",
+   "source": "sheet",
+   "core": false
+  },
+  {
+   "game": "Content Warning",
+   "repo": "Jakeodude/cw-poptracker",
+   "asset": "content_warning_poptracker.zip",
+   "uid": "starfox_dino_ap",
+   "source": "sheet",
+   "core": false
+  },
+  {
+   "game": "Control",
+   "repo": "snileaf/Control-poptracker",
+   "asset": "Control-PopTracker.v0.0.2.zip",
+   "uid": "control_ap",
+   "source": "sheet",
+   "license": "MIT",
+   "core": false
+  },
+  {
+   "game": "Crash2",
+   "repo": "EvilGod50/crash2-ap-tracker",
+   "asset": "crash2-ap-tracker.zip",
+   "uid": "crash2-ap-tracker",
+   "source": "sheet",
+   "core": false
+  },
+  {
+   "game": "Custom Robo",
+   "repo": "Swiftmane/Custom_Robo_Tracker",
+   "uid": "custom robo_ap",
+   "source": "sheet",
+   "license": "MIT",
    "core": false
   },
   {
@@ -264,6 +410,14 @@
    "core": false
   },
   {
+   "game": "Deadlock",
+   "repo": "GreenestJ/deadlockipelago-poptracker",
+   "asset": "deadlockipelago-1.1.5-tracker.zip",
+   "uid": "deadlockipelago",
+   "source": "sheet",
+   "core": false
+  },
+  {
    "game": "Devil May Cry 3",
    "repo": "DanielSchaack/DMC3-PopTracker",
    "asset": "DMC3-PopTracker.zip",
@@ -273,10 +427,28 @@
    "core": false
   },
   {
+   "game": "Dicey Dungeons",
+   "repo": "Fylcoast/Dicey-Dungeons-AP-Tracker",
+   "asset": "Dicey-Dungeons-AP-Tracker.zip",
+   "uid": "dicey dungeons_ap",
+   "source": "sheet",
+   "license": "MIT",
+   "core": false
+  },
+  {
    "game": "Diddy Kong Racing",
    "repo": "theUofCWildcat/DKR-Poptracker",
    "uid": "DKR_pack",
    "source": "wiki",
+   "core": false
+  },
+  {
+   "game": "Digimon World",
+   "repo": "ArsonAssassin/DigimonWorldAPTracker",
+   "asset": "digimon_world_tracker.zip",
+   "uid": "digimon_world_tracker",
+   "source": "sheet",
+   "license": "MIT",
    "core": false
   },
   {
@@ -307,6 +479,23 @@
    "core": false
   },
   {
+   "game": "Donkey Kong Country 3",
+   "repo": "PoryGone/DKC3_AP_Tracker",
+   "asset": "donkey_kong_country_3_randomizer_porygone.zip",
+   "uid": "donkey_kong_country_3_randomizer_porygone",
+   "source": "wiki+sheet",
+   "license": "MIT",
+   "core": false
+  },
+  {
+   "game": "Donkey Kong Country Returns",
+   "repo": "MagicMason1000/DKCR-AP-PopTracker-Package",
+   "asset": "dkcr_ap_tracker_v0.4.1.zip",
+   "uid": "dkcr_ap_tracker",
+   "source": "wiki+sheet",
+   "core": false
+  },
+  {
    "game": "Donkey Kong Toluca",
    "repo": "pwkfisher/ap-dktoluca-tracker",
    "asset": "ap-dktoluca-tracker-0.9.7.zip",
@@ -332,6 +521,15 @@
    "core": true
   },
   {
+   "game": "DuckGame",
+   "repo": "blakelmenakle/Duck-Game-Poptracker",
+   "asset": "Duck-Game_Poptracker-v-0-1-2.zip",
+   "uid": "duckgame_ap",
+   "source": "sheet",
+   "license": "MIT",
+   "core": false
+  },
+  {
    "game": "DUSK",
    "repo": "FlapjackRetro/dusk-rando-poptracker",
    "asset": "dusk_ap_tracker_v0.2.5.zip",
@@ -348,11 +546,27 @@
    "core": true
   },
   {
+   "game": "Easy Delivery Co.",
+   "repo": "InkyCodes/Easy-Delivery-co.-AP-Tracker",
+   "uid": "easy delivery co._ap",
+   "source": "sheet",
+   "license": "MIT",
+   "core": false
+  },
+  {
    "game": "Ender Lilies",
    "repo": "lurch9229/ender-lilies-poptracker",
    "uid": "enderlilies_maptracker_lurch9229",
    "source": "wiki",
    "core": false
+  },
+  {
+   "game": "Faxanadu",
+   "repo": "Ehseezed/Faxanadu-Tracker",
+   "asset": "Faxanadu-Tracker.zip",
+   "uid": "faxanadu_tracker",
+   "source": "sheet",
+   "core": true
   },
   {
    "game": "Final Fantasy",
@@ -361,6 +575,15 @@
    "source": "wiki",
    "license": "GPL-3.0",
    "core": true
+  },
+  {
+   "game": "Final Fantasy 12 Open World",
+   "repo": "silasary/ffxii-poptracker",
+   "asset": "ffxii-tracker-0.3.5.zip",
+   "uid": "ffxii_open_world_ap",
+   "source": "wiki+sheet",
+   "license": "MIT",
+   "core": false
   },
   {
    "game": "Final Fantasy Crystal Chronicles",
@@ -392,6 +615,15 @@
    "asset": "FFX.zip",
    "uid": "final_fantasy_X_andrewki",
    "source": "wiki",
+   "core": false
+  },
+  {
+   "game": "Funi Raccoon Game",
+   "repo": "Jeffdev-Archipelago-Implementations/FuniRaccoonPopTracker",
+   "asset": "FuniRaccoonPopTracker.zip",
+   "uid": "funi raccoon game_ap",
+   "source": "wiki+sheet",
+   "license": "MIT",
    "core": false
   },
   {
@@ -443,6 +675,14 @@
    "source": "wiki",
    "license": "GPL-3.0",
    "core": false
+  },
+  {
+   "game": "Heretic",
+   "repo": "Forsaken-angel/heretic-ap-tracker",
+   "uid": "ap_heretic",
+   "source": "sheet",
+   "license": "MIT",
+   "core": true
   },
   {
    "game": "HITMAN World of Assassination",
@@ -540,6 +780,29 @@
    "core": true
   },
   {
+   "game": "Kingdom Hearts Birth by Sleep",
+   "repo": "esutley/Kingdom-Hearts-BBS-AP-Tracker",
+   "uid": "KHBBS_Goblin",
+   "source": "sheet",
+   "core": false
+  },
+  {
+   "game": "Kingdom Hearts Dream Drop Distance",
+   "repo": "jhobz/khddd-ap-tracker",
+   "asset": "khddd-ap-tracker.zip",
+   "uid": "khddd-ap-tracker",
+   "source": "sheet",
+   "core": false
+  },
+  {
+   "game": "Kingdom Hearts III",
+   "repo": "z3xox/kh3-archipelago-poptracker",
+   "asset": "kh3-archipelago-poptracker-v1.0.1.zip",
+   "uid": "kh3_archipelago_tracker",
+   "source": "wiki+sheet",
+   "core": false
+  },
+  {
    "game": "Kirby 64 - The Crystal Shards",
    "repo": "routhken/Kirby64_aptracker",
    "asset": "Kirby64_aptracker.zip",
@@ -553,6 +816,15 @@
    "repo": "RunInAWeek/Kirby-64-Archipelago-Tracker",
    "asset": "Kirby64_AP_v1.1.zip",
    "source": "wiki",
+   "core": false
+  },
+  {
+   "game": "Kirby Air Ride",
+   "repo": "lighting8282/KAR-Poptracker",
+   "asset": "KAR-Poptracker-v0.5.4.zip",
+   "uid": "kirby air ride_ap",
+   "source": "sheet",
+   "license": "MIT",
    "core": false
   },
   {
@@ -583,11 +855,36 @@
    "core": false
   },
   {
+   "game": "Lego Star Wars: The Complete Saga",
+   "repo": "Mysteryem/TCS_AP_PopTracker",
+   "uid": "legostarwarsthecompletesaga_mysteryem_ap",
+   "source": "wiki+sheet",
+   "core": false
+  },
+  {
    "game": "Loonyland",
    "repo": "AutomaticFrenzy/loonyland_archipelago_tracker",
    "asset": "loonyland_archipelago_tracker.zip",
    "uid": "loonyland_archipelago_tracker",
    "source": "wiki",
+   "core": false
+  },
+  {
+   "game": "Lost Kingdoms II",
+   "repo": "culk/lost-kingdoms-2-poptracker-pack",
+   "asset": "lost_kingdoms_2_ap_tracker.zip",
+   "uid": "lost_kingdoms_2_ap",
+   "source": "sheet",
+   "license": "MIT",
+   "core": false
+  },
+  {
+   "game": "Luigi's Mansion",
+   "repo": "DevinLB/Luigis_Mansion_Poptracker",
+   "asset": "lmpt.zip",
+   "uid": "lm_poptracker",
+   "source": "wiki+sheet",
+   "license": "MIT",
    "core": false
   },
   {
@@ -612,6 +909,14 @@
    "asset": "MGTT-1.1.0-Bundle.zip",
    "source": "wiki",
    "license": "MIT",
+   "core": false
+  },
+  {
+   "game": "Mario Kart 64",
+   "repo": "SporyTike/Mario-Kart-64-AP-Tracker",
+   "asset": "Mario-Kart-64-AP-Tracker-v0.9.11.zip",
+   "uid": "ap_MK64",
+   "source": "wiki+sheet",
    "core": false
   },
   {
@@ -646,6 +951,14 @@
    "core": true
   },
   {
+   "game": "Mega Man 3",
+   "repo": "drothe/megaman3-ap-poptracker",
+   "asset": "megaman3-ap-poptracker.zip",
+   "uid": "megaman3_drothe",
+   "source": "sheet",
+   "core": true
+  },
+  {
    "game": "Mega Man 4",
    "repo": "Seatori/MM4-AP-poptracker-pack",
    "uid": "mega_man_4_ap",
@@ -654,11 +967,44 @@
    "core": false
   },
   {
+   "game": "Mega Man X",
+   "repo": "Michpem/megamanx-ap-poptracker",
+   "asset": "megamanx-ap-poptracker.zip",
+   "uid": "megamanx_meridianbc",
+   "source": "wiki+sheet",
+   "core": false
+  },
+  {
    "game": "Mega Man X Command Mission",
    "repo": "Zexbid/commandmission_poptracker",
    "asset": "commandmission_poptracker.zip",
    "uid": "commandmission_pack",
    "source": "wiki",
+   "core": false
+  },
+  {
+   "game": "Mega Man X2",
+   "repo": "Michpem/megamanx2-ap-poptracker",
+   "asset": "megamanx2-ap-poptracker.zip",
+   "uid": "megamanx2_meridianbc",
+   "source": "wiki+sheet",
+   "core": false
+  },
+  {
+   "game": "Mega Man X3",
+   "repo": "Michpem/megamanx3-ap-poptracker",
+   "asset": "megamanx3-ap-poptracker.zip",
+   "uid": "megamanx3_meridianbc",
+   "source": "wiki+sheet",
+   "core": false
+  },
+  {
+   "game": "Mega Man X4",
+   "repo": "l337f00l/mega-man-x4-ap-poptracker",
+   "asset": "mega-man-x4-ap-poptracker_0.1.7.zip",
+   "uid": "mega man x4_ap",
+   "source": "sheet",
+   "license": "MIT",
    "core": false
   },
   {
@@ -697,6 +1043,15 @@
    "core": false
   },
   {
+   "game": "Metroid: Samus Returns",
+   "repo": "LuigiXRules/Metroid-Samus-Returns-Poptracker-Pack",
+   "asset": "samus_returns_pack.zip",
+   "uid": "samus_returns_pack",
+   "source": "sheet",
+   "license": "MIT",
+   "core": false
+  },
+  {
    "game": "Metroid: Zero Mission",
    "repo": "ladybunne/MetroidZeroMission_PopTrackerPack",
    "asset": "MetroidZeroMission_PopTrackerPack.zip",
@@ -731,11 +1086,36 @@
    "core": false
   },
   {
+   "game": "Paper Mario",
+   "repo": "Phantom5800/pmr-emotracker",
+   "asset": "PaperMarioTrackerPhantom.zip",
+   "uid": "pmr_tracker_phantom5800",
+   "source": "sheet",
+   "license": "MIT",
+   "core": false
+  },
+  {
    "game": "Paper Mario: The Thousand-Year Door",
    "repo": "ZobeePlays/TTYD-Randomizer-AP-Tracker",
    "asset": "TTYD-AP-1.1.3.zip",
    "uid": "ttyd_ap",
    "source": "wiki",
+   "core": false
+  },
+  {
+   "game": "Path of Exile",
+   "repo": "stubobis1/PathOfExilePoptracker",
+   "asset": "PathOfExilePoptracker.zip",
+   "uid": "path of exile_ap",
+   "source": "wiki+sheet",
+   "core": false
+  },
+  {
+   "game": "Phantasy Star II",
+   "repo": "lagdotcom/poptracker-phantasy-star-2",
+   "asset": "PhantasyStar2-AP-Tracker-1.0.2.zip",
+   "uid": "phantasy_star_2",
+   "source": "wiki+sheet",
    "core": false
   },
   {
@@ -748,11 +1128,29 @@
    "core": false
   },
   {
+   "game": "Pikmin 2",
+   "repo": "Vinaigre1/Pikmin2-PopTracker",
+   "asset": "Pikmin2-PopTracker.zip",
+   "uid": "ap_pikmin2",
+   "source": "sheet",
+   "license": "MIT",
+   "core": false
+  },
+  {
    "game": "Pizza Tower",
    "repo": "Fairweather-Furry/pt-fair",
    "asset": "pt-fair.zip",
    "uid": "pt_fair",
    "source": "wiki",
+   "core": false
+  },
+  {
+   "game": "Planet Zoo",
+   "repo": "tinkieZo/Planet-Zoo-Poptracker",
+   "asset": "Planet-Zoo-Poptracker.zip",
+   "uid": "planet zoo_ap",
+   "source": "wiki+sheet",
+   "license": "MIT",
    "core": false
   },
   {
@@ -765,6 +1163,23 @@
    "core": false
   },
   {
+   "game": "Pokemon Black and White",
+   "repo": "Radis7Noir/pokemon-bw-ap-tracker",
+   "asset": "pokemon-bw-ap-tracker.zip",
+   "uid": "ap_pokemon_bw",
+   "source": "wiki+sheet",
+   "license": "MIT",
+   "core": false
+  },
+  {
+   "game": "Pokemon Crystal",
+   "repo": "palex00/crystal-ap-tracker",
+   "uid": "ap_crystal_palex00",
+   "source": "wiki+sheet",
+   "license": "MIT",
+   "core": false
+  },
+  {
    "game": "Pokemon Emerald",
    "repo": "seto10987/Archipelago-Emerald-AP-Tracker",
    "uid": "ap_emerald",
@@ -773,10 +1188,26 @@
    "core": true
   },
   {
+   "game": "Pokemon FireRed and LeafGreen",
+   "repo": "vyneras/pokemon-frlg-tracker",
+   "asset": "pokemon-frlg-tracker.zip",
+   "uid": "pokemon_frlg",
+   "source": "wiki+sheet",
+   "core": false
+  },
+  {
    "game": "Pokemon HeartGold and SoulSilver",
    "repo": "PainSeer/HGSS-AP-poptracker-pack",
    "uid": "pokemon_hgss_ap",
    "source": "wiki",
+   "core": false
+  },
+  {
+   "game": "Pokemon Pinball Ruby & Sapphire",
+   "repo": "Kuzurreesh/Pokemon-Pinball-Ruby-Sapphire-Poptracker",
+   "uid": "Pinball_RS",
+   "source": "sheet",
+   "license": "MIT",
    "core": false
   },
   {
@@ -851,11 +1282,29 @@
    "core": false
   },
   {
+   "game": "Rabi-Ribi",
+   "repo": "rajanb/RabiRibiPoptracker",
+   "asset": "RabiRibiPoptracker.zip",
+   "uid": "rabiribi-poptracker-rajanb",
+   "source": "wiki+sheet",
+   "license": "MIT",
+   "core": false
+  },
+  {
    "game": "Raft",
    "repo": "PrimePentad/Raft-AP-Poptracker",
    "uid": "raft randomizer",
    "source": "wiki",
    "core": true
+  },
+  {
+   "game": "Rain World",
+   "repo": "jdmccork/Rain-World-PopTracker",
+   "asset": "Rain-World-PopTracker-0.7.8.zip",
+   "uid": "rain_world_poptracker",
+   "source": "sheet",
+   "license": "NOASSERTION",
+   "core": false
   },
   {
    "game": "Ratchet & Clank 2 - Going Commando",
@@ -866,11 +1315,44 @@
    "core": false
   },
   {
+   "game": "Ratchet & Clank: Size Matters",
+   "repo": "SomeLazyGamer/RaC-5-SM-AP-Poptracker",
+   "asset": "RaC5_Tracker_SLG_1.5.1.zip",
+   "uid": "RaC5_Tracker_SLG",
+   "source": "sheet",
+   "core": false
+  },
+  {
+   "game": "Ratchet and Clank",
+   "repo": "SomeLazyGamer/RaC-AP-Poptracker",
+   "asset": "RaC1_Tracker_SLG_1.2.2.zip",
+   "uid": "RaC1_Tracker_SLG",
+   "source": "wiki+sheet",
+   "core": false
+  },
+  {
+   "game": "Ratchet and Clank 3",
+   "repo": "SomeLazyGamer/RaC-3-UYA-AP-Poptracker",
+   "asset": "RaC3_Tracker_SLG_1.8.3.zip",
+   "uid": "RaC3_Tracker_SLG",
+   "source": "wiki+sheet",
+   "core": false
+  },
+  {
    "game": "Resident Evil 2 Remake",
    "repo": "RopeyRed/RE2R-Poptracker-Pack",
    "asset": "RE2R-Poptracker-Pack.zip",
    "uid": "resident evil 2 remake_ap",
    "source": "wiki",
+   "core": false
+  },
+  {
+   "game": "Resident Evil 3 Remake",
+   "repo": "TheRealSolidusSnake/RE3R_Poptracker",
+   "asset": "RE3R_POPTRACKER.zip",
+   "uid": "resident evil 3 remake_ap",
+   "source": "sheet",
+   "license": "MIT",
    "core": false
   },
   {
@@ -886,6 +1368,14 @@
    "asset": "Ror_tracker_1.3.zip",
    "uid": "risk_ap_tracker",
    "source": "wiki",
+   "core": true
+  },
+  {
+   "game": "Risk of Rain 2",
+   "repo": "Swiftmane/Ror2-AP-tracker",
+   "asset": "Ror2-AP-tracker.zip",
+   "uid": "risk_ap_tracker",
+   "source": "sheet",
    "core": true
   },
   {
@@ -907,11 +1397,29 @@
    "core": true
   },
   {
+   "game": "Schedule I",
+   "repo": "RazgrizEast/schedule-1-poptracker-razgriz",
+   "asset": "schedule_i_poptracker_razgriz_1.3.3.zip",
+   "uid": "schedule_i_poptracker_razgriz",
+   "source": "wiki+sheet",
+   "license": "MIT",
+   "core": false
+  },
+  {
    "game": "Scooby-Doo! Night of 100 Frights",
    "repo": "imklubb/no100f-poptracker",
    "asset": "ap_n100f_1.1.0.zip",
    "uid": "ap_n100f",
    "source": "wiki",
+   "core": false
+  },
+  {
+   "game": "Sekiro: Shadows Die Twice",
+   "repo": "vonTungsten/Sekiro-Poptracker",
+   "asset": "Sekiro-PopTracker-v0.1.0.zip",
+   "uid": "sekiro: shadows die twice_ap",
+   "source": "sheet",
+   "license": "MIT",
    "core": false
   },
   {
@@ -933,6 +1441,23 @@
    "core": true
   },
   {
+   "game": "Simpsons Hit and Run",
+   "repo": "Tommaygun/SHAR-Poptracker",
+   "asset": "SHAR-Poptracker-v0.2.0.zip",
+   "uid": "the simpsons hit and run_ap",
+   "source": "wiki+sheet",
+   "core": false
+  },
+  {
+   "game": "Slay The Princess",
+   "repo": "DannySchultzDev/Slay-The-Princess-PopTracker",
+   "asset": "Slay.The.Princess.Poptracker.zip",
+   "uid": "slay_the_princess",
+   "source": "sheet",
+   "license": "MIT",
+   "core": false
+  },
+  {
    "game": "Sly 2: Band of Thieves",
    "repo": "lastingParadox/Sly2-Poptracker",
    "asset": "Sly2-Poptracker_0.1.6.zip",
@@ -945,6 +1470,15 @@
    "repo": "Slinq17/Sly1-Poptracker",
    "uid": "sly1_ap",
    "source": "wiki",
+   "license": "MIT",
+   "core": false
+  },
+  {
+   "game": "SMW: Spicy Mycena Waffles",
+   "repo": "IsoFrieze/SMW_AP_Tracker",
+   "asset": "WafflesTracker.zip",
+   "uid": "waffles_randomizer",
+   "source": "sheet",
    "license": "MIT",
    "core": false
   },
@@ -976,6 +1510,15 @@
    "core": false
   },
   {
+   "game": "Sonic Battle",
+   "repo": "Happyhappyism/sonic_battle_poptracker",
+   "asset": "sonic_battle.zip",
+   "uid": "sonic battle_ap",
+   "source": "sheet",
+   "license": "MIT",
+   "core": false
+  },
+  {
    "game": "Sonic Colours (DS)",
    "repo": "SilicDev/SonicColoursDS-poptracker",
    "uid": "scds-silicdev",
@@ -1000,11 +1543,37 @@
    "core": false
   },
   {
+   "game": "Spelunker",
+   "repo": "GirambQuamb/spelunker_archipelago_tracker",
+   "asset": "spelunker_archipelago_tracker.v0.2.0.zip",
+   "uid": "spelunker_ap_GirambQuamb",
+   "source": "sheet",
+   "core": false
+  },
+  {
    "game": "Spelunky 2",
    "repo": "Bogdan1000pink/Spelunky-2-Tracker",
    "asset": "Spelunky2_AP_Tracker_4.1.zip",
    "uid": "spelunky2ap",
    "source": "wiki",
+   "license": "MIT",
+   "core": false
+  },
+  {
+   "game": "Spirit Tracks",
+   "repo": "carrotinator/spirit-tracks-poptracker-ap",
+   "asset": "spirit-tracks-poptracker-ap.zip",
+   "uid": "spirit tracks_ap",
+   "source": "sheet",
+   "license": "MIT",
+   "core": false
+  },
+  {
+   "game": "Splasher",
+   "repo": "Ung-W/Splasher-AP-Poptracker",
+   "asset": "Splasher-AP-Poptracker-0.8.0.zip",
+   "uid": "splasher_ap",
+   "source": "wiki+sheet",
    "license": "MIT",
    "core": false
   },
@@ -1057,11 +1626,47 @@
    "core": true
   },
   {
+   "game": "Super Mario 64",
+   "repo": "RaceProUK/SM64EX-APTracker",
+   "asset": "sm64ex_rando_raceprouk.zip",
+   "uid": "sm64ex_rando_raceprouk",
+   "source": "sheet",
+   "license": "MIT",
+   "core": true
+  },
+  {
+   "game": "Super Mario 64",
+   "repo": "RBmans/SM64APMoveRandoPopTracker",
+   "asset": "sm64_moverando_rbm_v1.7.3.zip",
+   "uid": "sm64exmove",
+   "source": "sheet",
+   "license": "MIT",
+   "core": true
+  },
+  {
+   "game": "Super Mario Land 2",
+   "repo": "mobby45/SuperMarioLand2TrackerAP",
+   "asset": "SuperMarioLand2TrackerAP.zip",
+   "uid": "sml2_ap",
+   "source": "sheet",
+   "license": "MIT",
+   "core": true
+  },
+  {
    "game": "Super Mario Sunshine",
    "repo": "LiterallyNoOne1/Sunshine_Pop",
    "asset": "SunshinePoptracker0.5.1.zip",
    "uid": "ap_sunshine",
    "source": "wiki",
+   "license": "MIT",
+   "core": false
+  },
+  {
+   "game": "Super Mario Sunshine",
+   "repo": "UmedMuzl/Sunshine_Pop",
+   "asset": "sms-poptracker.zip",
+   "uid": "ap_sunshine",
+   "source": "sheet",
    "license": "MIT",
    "core": false
   },
@@ -1093,11 +1698,28 @@
    "core": false
   },
   {
+   "game": "Symphony of the Night",
+   "repo": "Michpem/SOTN-AP-MapTracker",
+   "asset": "SOTN-AP-MapTracker.zip",
+   "uid": "sotn_ap_maptracker",
+   "source": "wiki+sheet",
+   "license": "GPL-3.0",
+   "core": false
+  },
+  {
    "game": "Taz Wanted",
    "repo": "imklubb/Taz-Wanted-Poptracker",
    "asset": "Taz-Wanted-Poptracker-1.2.0.zip",
    "uid": "tazwanted_ap",
    "source": "wiki",
+   "core": false
+  },
+  {
+   "game": "The Grinch",
+   "repo": "JAHapner01/Grinch-AP-Tracker",
+   "uid": "the_grinch_ap_jake13snake",
+   "source": "sheet",
+   "license": "MIT",
    "core": false
   },
   {
@@ -1114,6 +1736,15 @@
    "asset": "ooa.zip",
    "uid": "ooa_brooty",
    "source": "wiki+packlist",
+   "license": "MIT",
+   "core": false
+  },
+  {
+   "game": "The Legend of Zelda - Oracle of Seasons",
+   "repo": "OmegaZeron/Oracle-of-Seasons-AP-Poptracker-Pack",
+   "asset": "seasons_ap.zip",
+   "uid": "seasons_ap",
+   "source": "wiki+packlist+sheet",
    "license": "MIT",
    "core": false
   },
@@ -1151,6 +1782,46 @@
    "core": true
   },
   {
+   "game": "ToeJam and Earl",
+   "repo": "graygooglitch/Toejam-and-Earl-AP-Tracker",
+   "asset": "TJE_Tracker_v1.2.1.0.zip",
+   "uid": "tjeap",
+   "source": "sheet",
+   "core": false
+  },
+  {
+   "game": "TOEM: A Photo Adventure",
+   "repo": "culk/toem-poptracker-pack",
+   "asset": "toem_ap_tracker.zip",
+   "uid": "toem_ap",
+   "source": "wiki+sheet",
+   "license": "MIT",
+   "core": false
+  },
+  {
+   "game": "Tomba!",
+   "repo": "T4g1/PopTrackerTomba",
+   "asset": "Tomba.pack.zip",
+   "uid": "ap_tomba",
+   "source": "wiki+sheet",
+   "core": false
+  },
+  {
+   "game": "Touhou Eiyashou ~ Imperishable Night",
+   "repo": "Nepley/in-poptracker",
+   "uid": "ap_in",
+   "source": "sheet",
+   "license": "MIT",
+   "core": false
+  },
+  {
+   "game": "Touhou Koumakyou ~ the Embodiment of Scarlet Devil",
+   "repo": "Nepley/eosd-poptracker",
+   "uid": "ap_eosd",
+   "source": "wiki+sheet",
+   "core": false
+  },
+  {
    "game": "Touhou Youyoumu ~ Perfect Cherry Blossom",
    "repo": "Nepley/pcb-poptracker",
    "uid": "ap_pcb",
@@ -1164,6 +1835,14 @@
    "asset": "toystory2_ap_3.4.1.zip",
    "uid": "toystory2_ap",
    "source": "wiki",
+   "core": false
+  },
+  {
+   "game": "Transformers (2004)",
+   "repo": "walle515/TF04_AP_Poptracker",
+   "asset": "TF04_AP_Poptracker.zip",
+   "uid": "transformers (2004)_ap",
+   "source": "wiki+sheet",
    "core": false
   },
   {
@@ -1194,11 +1873,45 @@
    "core": false
   },
   {
+   "game": "Ty the Tasmanian Tiger",
+   "repo": "FyreDay/Ty1-Poptracker",
+   "asset": "Ty1-Poptracker-v1.0.9.zip",
+   "uid": "ty_the_tasmanian_tiger_ap",
+   "source": "wiki+sheet",
+   "core": false
+  },
+  {
    "game": "ULTRAKILL",
    "repo": "BowserCrusher/UltrakillPoptracker",
    "asset": "UltrakillPoptracker.zip",
    "uid": "uk",
    "source": "wiki",
+   "core": false
+  },
+  {
+   "game": "Undertale",
+   "repo": "Pikachu979/Undertale-Poptracker",
+   "asset": "Undertale-Poptracker-0.0.2.zip",
+   "uid": "undertale_ap",
+   "source": "sheet",
+   "core": true
+  },
+  {
+   "game": "Unfair Flips",
+   "repo": "lighting8282/Unfair-Flips-PopTracker",
+   "asset": "Unfair-Flips-PopTracker-v0.0.4.zip",
+   "uid": "unfair_flips_ap",
+   "source": "sheet",
+   "license": "MIT",
+   "core": false
+  },
+  {
+   "game": "Vision Soft Reset",
+   "repo": "kumquat-ir/vsr-tracker",
+   "asset": "vsr-tracker-1.0.1.zip",
+   "uid": "vision soft reset ap",
+   "source": "wiki+sheet",
+   "license": "MIT",
    "core": false
   },
   {
@@ -1208,6 +1921,14 @@
    "uid": "vvvvvv_ap_JBarrows",
    "source": "wiki",
    "core": true
+  },
+  {
+   "game": "Wario Land",
+   "repo": "randomcodegen/wl_ap_tracker",
+   "asset": "wl_ap_tracker_1.2.0.zip",
+   "uid": "warioland_ap",
+   "source": "sheet",
+   "core": false
   },
   {
    "game": "Wario Land 3",
@@ -1233,6 +1954,14 @@
    "core": false
   },
   {
+   "game": "YOHANE THE PARHELION -BLAZE in the DEEPBLUE-",
+   "repo": "SeanCass/YohaneTheParhelion-BlazeInTheDeepblue-Poptracker",
+   "uid": "yohane the parhelion -blaze in the deepblue-_ap",
+   "source": "wiki+sheet",
+   "license": "MIT",
+   "core": false
+  },
+  {
    "game": "Yooka-Laylee",
    "repo": "RisingPhoenix64/Yooka-Laylee-AP-tracker",
    "asset": "Yooka-Laylee-AP-tracker.zip",
@@ -1249,6 +1978,30 @@
    "source": "wiki",
    "license": "MIT",
    "core": false
+  },
+  {
+   "game": "Yu-Gi-Oh! 2006",
+   "repo": "Rensen3/poptracker-ygo06",
+   "asset": "ygo06.-.poptracker.zip",
+   "uid": "yg06_pack",
+   "source": "sheet",
+   "core": true
+  },
+  {
+   "game": "Zelda II: The Adventure of Link",
+   "repo": "palex00/zelda-2-ap-tracker",
+   "uid": "zelda_2_ap",
+   "source": "wiki+sheet",
+   "license": "MIT",
+   "core": false
+  },
+  {
+   "game": "Zillion",
+   "repo": "Br00ty/zillion_brooty",
+   "asset": "zillion_brooty.zip",
+   "uid": "zillion_brooty",
+   "source": "sheet",
+   "core": true
   }
  ]
 }

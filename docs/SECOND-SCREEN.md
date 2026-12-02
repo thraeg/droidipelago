@@ -30,7 +30,7 @@ source or docs), **tested on PC**, or **tested on the AYN Thor** (DroidDeck 0.7.
 
 PopTracker is workstream 4 ([TRACKERS.md](TRACKERS.md)): it runs in a screen of its own inside the game's
 session and the page shows it in a Tracker tab, so it needs neither Desktop mode nor a window on the bottom
-screen. The room's own web tracker works from the page's "Room and trackers" link, in any browser with
+screen. The room's own web tracker works from the page's "Room page" link, in any browser with
 internet access.
 
 ## What DroidDeck offers (read)

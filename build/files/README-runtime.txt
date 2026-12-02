@@ -158,7 +158,7 @@ TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
   On a handheld with a second screen (AYN Thor, Retroid Pocket Duo) the Droidipelago Companion app shows
   the Archipelago client on the bottom screen while you play on the top one: items sent and received,
   hints, chat, whether you are connected, and buttons for !hint, !status, /missing, /received and !help,
-  plus a box for typing a hint request or a chat message. "Room and trackers" opens your room's page in
+  plus a box for typing a hint request or a chat message. "Room page" opens your room's page in
   your browser. With a PopTracker pack for your game, it also shows that tracker (see below).
 
   Install it once:
@@ -204,8 +204,8 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
   is nothing to set up in PopTracker itself.
 
   Getting the pack:
-    - Usually nothing to do: Droidipelago knows where the packs for about 150 games are published (from
-      the setup guides and the Archipelago wiki). When you start a game that has no pack yet, it
+    - Usually nothing to do: Droidipelago knows where the packs for about 230 games are published (from
+      the setup guides, the Archipelago wiki and the community spreadsheet). When you start a game that has no pack yet, it
       downloads that game's pack from its author's GitHub page into  Droidipelago/trackers  (the
       handheld needs internet; some packs are large, so the first start of a game takes a little
       longer before the tracker appears). Packs are made by their own authors and are not part of
@@ -218,7 +218,9 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
       To update a pack, add the new .zip; you can delete the old one.
 
   Using it:
-    - Press "Tracker" at the top of the app; press it again to go back to the messages.
+    - "Messages" and "Tracker" at the top of the app switch between the client's messages and the
+      tracker. The line under them changes with what you are looking at (the message filters, or the
+      tracker's buttons).
     - Two views: "PopTracker" (the pack's map and items) and "Room tracker" (your room's own tracker
       page on archipelago.gg: items and checks for any game, no pack needed, needs internet). Without a
       pack you get the room tracker.
@@ -227,8 +229,12 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
       of checks, for example). Hold a finger on it for a moment for a right click.
     - Zoom with two fingers, like a photo; then move around with one finger. "Fit" shows all of it
       again. Not zoomed in, dragging up or down scrolls inside the tracker.
+    - It starts about half a minute after the game, once the game is running.
     - It updates by itself as you play (the picture every 10 seconds, at once after a tap). It joins
-      the room as a tracker, so the room's other players see "tracking" next to your name.
+      the room as a tracker, so the room's other players see "tracking" next to your name. The word at
+      the right of the tracker's line says whether PopTracker is connected to the room ("tracking").
+    - PopTracker's own menu bar (loading packs, saving state, its settings) is left out: Droidipelago
+      does that part. If the tracker ever looks stuck or wrong, press "Restart" to start it afresh.
 
   Settings (each on its own line in  Droidipelago/settings.conf ):
       TRACKER=0               no tracker at all

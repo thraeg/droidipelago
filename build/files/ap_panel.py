@@ -161,7 +161,8 @@ def tracker_state() -> dict:
     t = ap_tracker.info(LOGS)
     out = {k: t[k] for k in ("slot", "game", "problem", "busy") if t.get(k)}
     if t.get("display") and not t.get("problem"):
-        out.update(width=t.get("width"), height=t.get("height"), pack=t.get("pack", ""))
+        out.update(width=t.get("width"), height=int(t.get("height", 0)) - int(t.get("top", 0)),
+                   pack=t.get("pack", ""), ap=bool(t.get("ap")))
     return out
 
 
@@ -233,7 +234,8 @@ class Handler(BaseHTTPRequestHandler):
                 pass
             try:
                 have = query[5:] if query.startswith("have=") else ""
-                crc, bmp = ap_tracker.frame(t["fb"], int(t.get("width", 0)), int(t.get("height", 0)), have)
+                crc, bmp = ap_tracker.frame(t["fb"], int(t.get("width", 0)), int(t.get("height", 0)), have,
+                                            int(t.get("top", 0)))
             except (OSError, ValueError, IndexError):
                 return self.reply(503, b"tracker screen not ready", "text/plain")
             if bmp is None:
@@ -254,7 +256,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed_host() or self.headers.get(HEADER) != "1":
             return self.reply(403, b"forbidden", "text/plain")
-        if self.path not in ("/api/send", "/api/tracker/input"):
+        if self.path not in ("/api/send", "/api/tracker/input", "/api/tracker/restart"):
             return self.reply(404, b"not found", "text/plain")
         try:
             n = min(int(self.headers.get("Content-Length", "0")), 4096)
@@ -262,13 +264,19 @@ class Handler(BaseHTTPRequestHandler):
             text = body.get("text", "")
         except (ValueError, AttributeError):
             return self.json({"error": "bad request"}, 400)
+        if self.path == "/api/tracker/restart":
+            if not (ap_tracker and ap_tracker.info(LOGS).get("display")):
+                return self.json({"error": "the tracker is not running"})
+            open(os.path.join(LOGS, "tracker.restart"), "w").close()
+            return self.json({"ok": True})
         if self.path == "/api/tracker/input":
             t = ap_tracker.info(LOGS) if ap_tracker else {}
             if not t.get("display"):
                 return self.json({"error": "the tracker is not running"})
             try:
                 x = max(0, min(int(body["x"]), int(t["width"]) - 1))
-                y = max(0, min(int(body["y"]), int(t["height"]) - 1))
+                top = int(t.get("top", 0))           # PopTracker's own menu bar is not shown and cannot be tapped
+                y = max(0, min(int(body["y"]), int(t["height"]) - top - 1)) + top
                 button = int(body.get("button", 1))
             except (KeyError, ValueError, TypeError):
                 return self.json({"error": "bad request"}, 400)
@@ -291,15 +299,26 @@ PAGE = r"""<!doctype html>
 html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text);
              font: 16px/1.35 system-ui, sans-serif; }
 body { display: flex; flex-direction: column; }
+/* One line that stays the same whatever is shown below it; each view has its own bar under it. */
 header { display: flex; gap: 8px; align-items: center; padding: 6px 10px; background: var(--panel);
-         flex-wrap: wrap; }
-#status { flex: 1; min-width: 10em; font-weight: 600; }
+         flex-wrap: nowrap; white-space: nowrap; }
+#status { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 #status.bad { color: var(--bad); }
-header a { color: var(--accent); }
+header a { color: var(--accent); flex: none; }
+.seg { display: flex; flex: none; }
+.seg button { background: #2d333b; color: var(--text); border: 1px solid #444c56; padding: 6px 10px; font: inherit; }
+.seg button:first-child { border-radius: 6px 0 0 6px; } .seg button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+.seg button.on { background: var(--accent); color: #000; }
+.bar { display: flex; gap: 4px; padding: 4px 10px; align-items: center; flex-wrap: nowrap; white-space: nowrap;
+       overflow: hidden; }
+.bar button { background: #2d333b; color: var(--text); border: 1px solid #444c56; border-radius: 6px;
+              padding: 4px 10px; font: inherit; font-size: 14px; }
+.bar button.on { background: var(--accent); color: #000; }
+.bar span { color: var(--dim); font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+#tconn { margin-left: auto; } #tconn.up { color: var(--item); } #tconn.down { color: var(--bad); }
 nav { display: flex; gap: 4px; }
-nav button, form button, .quick button, #fs { background: #2d333b; color: var(--text); border: 1px solid #444c56;
+form button, .quick button, #fs { background: #2d333b; color: var(--text); border: 1px solid #444c56;
          border-radius: 6px; padding: 6px 10px; font: inherit; }
-nav button.on { background: var(--accent); color: #000; }
 #log { flex: 1; overflow-y: auto; padding: 6px 10px; font-family: ui-monospace, monospace; font-size: 14px;
        white-space: pre-wrap; word-break: break-word; }
 #log div { padding: 1px 0; }
@@ -309,29 +328,24 @@ form { display: flex; gap: 6px; padding: 6px 10px 8px; }
 input { flex: 1; min-width: 0; background: #0d1117; color: var(--text); border: 1px solid #444c56;
         border-radius: 6px; padding: 8px; font: inherit; }
 #err { color: var(--bad); padding: 0 10px; min-height: 0; }
-#tb { background: #2d333b; color: var(--text); border: 1px solid #444c56; border-radius: 6px; padding: 6px 10px;
-      font: inherit; }
-#tb.on { background: var(--accent); color: #000; }
 #tv { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-#tbar { display: flex; gap: 4px; padding: 4px 10px; align-items: center; }
-#tbar button { background: #2d333b; color: var(--text); border: 1px solid #444c56; border-radius: 6px;
-               padding: 4px 10px; font: inherit; font-size: 14px; }
-#tbar button.on { background: var(--accent); color: #000; }
-#tbar span { color: var(--dim); font-size: 13px; margin-left: auto; }
 #tbox { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: none; }
 #ti { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; user-select: none;
       -webkit-user-select: none; max-width: none; }
 #tweb { flex: 1; min-height: 0; border: 0; background: #fff; width: 100%; }
 #tmsg { padding: 12px; color: var(--dim); max-width: 36em; }
-body.tracker #log, body.tracker .quick, body.tracker #f, body.tracker nav { display: none; }
+body.tracker #log, body.tracker .quick, body.tracker #f, body.tracker #cbar { display: none; }
 body:not(.tracker) #tv { display: none; }
 </style></head><body>
 <header><span id="status">Waiting for the game...</span><a id="room" target="_blank" rel="noopener" hidden>Room
- and trackers</a><nav><button data-f="all" class="on">All</button><button data-f="item">Items</button><button
- data-f="hint">Hints</button></nav><button id="tb" hidden>Tracker</button><button id="fs" title="Full screen" hidden>&#x26F6;</button></header>
+ page</a><span class="seg" id="views" hidden><button id="vmsg" class="on">Messages</button><button
+ id="tb">Tracker</button></span><button id="fs" title="Full screen" hidden>&#x26F6;</button></header>
+<div class="bar" id="cbar"><nav><button data-f="all" class="on">All</button><button data-f="item">Items</button><button
+ data-f="hint">Hints</button></nav></div>
 <div id="log"></div>
-<div id="tv"><div id="tbar"><button id="vpt">PopTracker</button><button id="vweb">Room tracker</button><button
- id="fit" hidden>Fit</button><span id="thint"></span></div><div id="tmsg">Starting the tracker...</div><div
+<div id="tv"><div class="bar" id="tbar"><button id="vpt">PopTracker</button><button id="vweb">Room tracker</button><button
+ id="fit" hidden>Fit</button><button id="trst" title="Start PopTracker again" hidden>Restart</button><span
+ id="thint"></span><span id="tconn"></span></div><div id="tmsg">Starting the tracker...</div><div
  id="tbox"><img id="ti" alt="" draggable="false" hidden></div><iframe id="tweb" title="Room tracker" hidden></iframe></div>
 <div id="err"></div>
 <div class="quick"><button data-q="!hint ">!hint</button><button data-q="!status">!status</button><button
@@ -442,25 +456,30 @@ document.getElementById('f').onsubmit = async e => {
 //   pack: items and checks, no map. Needs internet; loaded once, the site's page keeps itself up to date.
 const tb = document.getElementById('tb'), ti = document.getElementById('ti'), tmsg = document.getElementById('tmsg'),
       tbox = document.getElementById('tbox'), tweb = document.getElementById('tweb'), fitb = document.getElementById('fit'),
-      vpt = document.getElementById('vpt'), vweb = document.getElementById('vweb'), thint = document.getElementById('thint');
+      vpt = document.getElementById('vpt'), vweb = document.getElementById('vweb'), thint = document.getElementById('thint'),
+      views = document.getElementById('views'), vmsg = document.getElementById('vmsg'),
+      trst = document.getElementById('trst'), tconn = document.getElementById('tconn');
 let tinfo = {}, frameAt = '', fastUntil = 0, frameTimer = 0, fetching = false, roomPage = '', mode = '', webAt = 0;
 let z = 1, tx = 0, ty = 0;                // zoom (1 = whole window fits) and where the picture sits
 function tracker(t) {
   tinfo = t; roomPage = document.getElementById('room').href || '';
   const web = /^https:\/\/[^/]+\/room\/[^/?#]+/.test(roomPage);
-  tb.hidden = !(t.width || t.problem || (t.slot && web));
+  views.hidden = !(t.width || t.problem || (t.slot && web));
   vpt.hidden = !t.width && !t.busy; vweb.hidden = !web;
   if (!mode || (mode === 'pt' && vpt.hidden) || (mode === 'web' && vweb.hidden)) mode = t.width || t.busy ? 'pt' : 'web';
   show();
-  if (tb.hidden && document.body.classList.contains('tracker')) view(false);
+  if (views.hidden && document.body.classList.contains('tracker')) view(false);
 }
 function show() {
   const on = document.body.classList.contains('tracker');
   vpt.classList.toggle('on', mode === 'pt'); vweb.classList.toggle('on', mode === 'web');
   const pt = mode === 'pt' && tinfo.width;
   tbox.hidden = !pt; ti.hidden = !pt; tweb.hidden = mode !== 'web';
-  fitb.hidden = !pt || z <= 1.01;
-  thint.textContent = pt ? 'two fingers: zoom' : '';
+  fitb.hidden = !pt || z <= 1.01; trst.hidden = !pt;
+  thint.textContent = pt && z <= 1.01 ? 'two fingers: zoom' : '';
+  // PopTracker's own connection light is in its menu bar, which is not shown (ap_tracker.py, MENU_BAR).
+  tconn.textContent = pt ? (tinfo.ap ? 'tracking' : 'not connected') : '';
+  tconn.className = pt ? (tinfo.ap ? 'up' : 'down') : '';
   tmsg.textContent = mode === 'web' ? (tinfo.problem && !tinfo.busy ? tinfo.problem : '') :
                      (tinfo.problem || (tinfo.width ? '' : 'Starting the tracker...'));
   tmsg.hidden = !tmsg.textContent;
@@ -489,11 +508,19 @@ function keepFocus() {
   })();
 }
 function view(on) {
-  document.body.classList.toggle('tracker', on); tb.classList.toggle('on', on);
-  if (on) { show(); soon(); } else log.scrollTop = log.scrollHeight;
+  document.body.classList.toggle('tracker', on); tb.classList.toggle('on', on); vmsg.classList.toggle('on', !on);
+  if (on) { show(); requestAnimationFrame(place); soon(); } else log.scrollTop = log.scrollHeight;   // (sized while hidden: fit again)
 }
-tb.onclick = () => view(!document.body.classList.contains('tracker'));
-vpt.onclick = () => { mode = 'pt'; show(); soon(); };
+tb.onclick = () => view(true);
+vmsg.onclick = () => view(false);
+trst.onclick = async () => {
+  try {
+    const r = await fetch('/api/tracker/restart', {method: 'POST', headers: {'X-Droidipelago': '1'}, body: '{}'});
+    const j = await r.json(); say(j.error || 'Starting PopTracker again; it takes a few seconds.', 6000);
+  } catch (e) { say('Could not reach the tracker.'); }
+  z = 1; setTimeout(soon, 4000);
+};
+vpt.onclick = () => { mode = 'pt'; show(); requestAnimationFrame(place); soon(); };
 vweb.onclick = () => { mode = 'web'; show(); };
 fitb.onclick = () => { z = 1; place(); };
 // Look again now and keep looking quickly for three seconds (the tab was opened, or the player tapped).
@@ -519,13 +546,14 @@ async function frames() {
 // The picture's size on screen: fit * z, kept inside the box (centred where it is smaller than the box).
 function fit() { return Math.min(tbox.clientWidth / (ti.naturalWidth || 1), tbox.clientHeight / (ti.naturalHeight || 1)); }
 function place() {
-  if (!ti.naturalWidth) return;
+  if (!ti.naturalWidth || !tbox.clientHeight) return;      // not shown: done when it is
   z = Math.min(Math.max(z, 1), 8);
   const s = fit() * z, w = ti.naturalWidth * s, h = ti.naturalHeight * s, bw = tbox.clientWidth, bh = tbox.clientHeight;
   tx = w <= bw ? (bw - w) / 2 : Math.min(0, Math.max(bw - w, tx));
   ty = h <= bh ? (bh - h) / 2 : Math.min(0, Math.max(bh - h, ty));
   ti.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + s + ')';
   fitb.hidden = mode !== 'pt' || z <= 1.01;
+  thint.textContent = mode === 'pt' && z <= 1.01 ? 'two fingers: zoom' : '';
 }
 addEventListener('resize', place);
 function at(e) {

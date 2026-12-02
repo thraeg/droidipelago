@@ -75,6 +75,8 @@ cp -aL "$C$P"/lib/libSDL2-2.0.so.0 "$C$P"/lib/libSDL2_ttf-2.0.so.0 "$C$P"/lib/li
 # Xvfb and xkbcomp from Debian 11, with the libraries they and PopTracker need that a desktop-less system may
 # lack. The C library, C++ runtime and core X client libraries are left to the system, as for everything else.
 cp -aL "$C/usr/bin/Xvfb" "$C/usr/bin/xkbcomp" "$OUT/xvfb/bin/"
+# coreutils' stdbuf helper: preloaded into PopTracker so that its log is written line by line (ap_tracker.py).
+cp -aL "$C/usr/libexec/coreutils/libstdbuf.so" "$OUT/xvfb/lib/"
 # Xvfb runs the keymap compiler as /usr/bin/xkbcomp (built in, no option changes it), which a handheld's
 # Linux may not have. Make that "bin/xkbcomp", relative to the folder ap_tracker.py starts Xvfb in.
 python3 - "$OUT/xvfb/bin/Xvfb" <<'PYEOF'
@@ -93,7 +95,7 @@ exec "$d/bin/xkbcomp.bin" -I"$d/share/xkb" "$@"
 SHEOF
 chmod +x "$OUT/xvfb/bin/xkbcomp"
 mkdir -p "$OUT/xvfb/share" && cp -a "$C/usr/share/X11/xkb" "$OUT/xvfb/share/xkb"
-DEBLIBS=$OUT/debian-files.txt; printf '%s\n' /usr/bin/Xvfb /usr/bin/xkbcomp /usr/share/X11/xkb/rules/evdev > "$DEBLIBS"
+DEBLIBS=$OUT/debian-files.txt; printf '%s\n' /usr/bin/Xvfb /usr/bin/xkbcomp /usr/share/X11/xkb/rules/evdev /usr/libexec/coreutils/libstdbuf.so > "$DEBLIBS"
 SKIP='^(ld-linux|linux-vdso|libc\.so|libm\.so|libdl\.|libpthread\.|librt\.|libgcc_s|libstdc\+\+|libX11\.|libxcb\.so|libXext\.|libXau\.|libXdmcp\.)'
 { chroot "$C" ldd /usr/bin/Xvfb; chroot "$C" ldd /usr/bin/xkbcomp; cp "$OUT/poptracker" "$C/tmp/probe"; chroot "$C" env LD_LIBRARY_PATH=$P/lib ldd /tmp/probe
   for l in "$OUT"/lib/*.so*; do cp "$l" "$C/tmp/probe.so"; chroot "$C" ldd /tmp/probe.so; done

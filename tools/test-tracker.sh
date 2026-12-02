@@ -35,7 +35,7 @@ SRV=$!; sleep 6
 touch $L/client.log
 sleep 100000 >/dev/null 2>&1 & HOLD=$!          # stands in for the launcher: the helpers stop when it is gone
 $PY $T/app/ap_panel.py $L $HOLD > $L/panel.log 2>&1 &
-$PY $T/app/ap_tracker.py $L $HOLD --server localhost:38281 ${PATCHF:+--patch "$PATCHF"} ${SLOT:+--slot "$SLOT"} --packs $T/trackers > $L/tracker.log 2>&1 &
+TRACKER_DELAY=0 $PY $T/app/ap_tracker.py $L $HOLD --server localhost:38281 ${PATCHF:+--patch "$PATCHF"} ${SLOT:+--slot "$SLOT"} --packs $T/trackers > $L/tracker.log 2>&1 &
 TR=$!
 for i in $(seq 40); do [ -s $L/tracker.json ] && grep -q display $L/tracker.json && break; sleep 1; done
 cat $L/tracker.log $L/tracker.json; echo

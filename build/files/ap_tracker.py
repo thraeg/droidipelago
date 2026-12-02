@@ -42,6 +42,13 @@ XVFB = os.path.join(PT, "xvfb")
 TALL, WIDE = "800x920", "1280x760"
 SCREEN = (1600, 1600)
 MOVED = re.compile(r"^== the room's address is now (\S+)")      # launch.sh, after waking the room
+# PopTracker's own menu bar, the top 32 pixels of its window (src/ui/defaulttrackerwindow.cpp): Load Pack (a
+# chooser over the whole window that only knows packs installed in PopTracker's own folders, with no way back
+# on a touch screen), state import and export (file dialogs nobody can answer here), pack settings, and the
+# auto-trackers' on/off switches. None of it is for the player here: the page leaves it out of the picture,
+# no tap reaches it, and the page shows the room connection itself (from PopTracker's log, below).
+MENU_BAR = 32
+AP_STATE = re.compile(r"^APClient: Server (connected|disconnected)")
 RESIZED = re.compile(r"^Resizing\.\.\. \((\d+),(\d+)\)")
 
 
@@ -254,9 +261,9 @@ def info(logs: str) -> dict:
         return {}
 
 
-def frame(fb: str, width: int, height: int, have: str = ""):
+def frame(fb: str, width: int, height: int, have: str = "", top: int = 0):
     """(checksum, BMP bytes) of the top-left width x height of the X screen that Xvfb keeps in the XWD file fb
-    (PopTracker's window sits there), or (checksum, None) when the checksum is still `have`. BMP because the
+    (PopTracker's window sits there), without its first `top` rows (PopTracker's menu bar, MENU_BAR), or (checksum, None) when the checksum is still `have`. BMP because the
     pixels can go out as they are (32-bit BGRX, top-down), with no encoding work for Python under x86
     translation; the checksum runs over the screen's rows in place, so an unchanged picture costs little."""
     with open(fb, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
@@ -264,8 +271,8 @@ def frame(fb: str, width: int, height: int, have: str = ""):
         size, sw, sh, bpp, stride, ncolors = head[0], head[4], head[5], head[11], head[12], head[19]
         if bpp != 32:
             raise ValueError(f"screen is {bpp}-bit")
-        width, height = max(1, min(width, sw)), max(1, min(height, sh))
-        start, row = size + 12 * ncolors, width * 4
+        width, height = max(1, min(width, sw)), max(1, min(height, sh) - top)
+        start, row = size + 12 * ncolors + top * stride, width * 4
         with memoryview(data) as view:
             crc = str(zlib.adler32(view[start:start + stride * height]) ^ (width << 16 | height))
         if crc == have:
@@ -323,6 +330,31 @@ def _click(display, x, y, button, move_only) -> str:
 
 
 # ---- running Xvfb and PopTracker ------------------------------------------------------------------------------
+
+EMULATOR_UP = ("== BizHawk up after", "Attached to ra://", "Connected to BizHawk")
+
+
+def wait_for_emulator(logs: str, alive, limit: float = 90, settle: float = 20):
+    """Until the launcher's or the client's log says the emulator is up (at most `limit` seconds), then
+    `settle` seconds more. TRACKER_DELAY=0 in the environment skips it (tools/test-tracker.sh has no game)."""
+    if os.environ.get("TRACKER_DELAY") == "0":
+        return
+    end = time.time() + limit
+    while alive() and time.time() < end:
+        text = ""
+        for name in ("launcher.log", "client.log"):
+            try:
+                with open(os.path.join(logs, name), "rb") as f:
+                    text += f.read().decode("utf-8", "replace")
+            except OSError:
+                pass
+        if any(m in text for m in EMULATOR_UP):
+            break
+        time.sleep(2)
+    end = time.time() + settle
+    while alive() and time.time() < end:
+        time.sleep(1)
+
 
 def free_display() -> int:
     for n in range(90, 100):
@@ -450,6 +482,12 @@ def main() -> int:
     fbdir = os.path.join(home, "screen")
     os.makedirs(fbdir, exist_ok=True)
 
+    # Start PopTracker only once the game's emulator is up and has settled: twice on an AYN Thor, BizHawk
+    # crashed under translation about 10 s after starting while PopTracker was loading a large pack next
+    # to it. Not proven to be the cause, but waiting costs nothing.
+    publish(problem="The tracker starts once the game is running...", busy=True)
+    wait_for_emulator(logs, alive)
+
     xvfb = pt = None
     restarts = 0
     keep = False                 # leave a problem in tracker.json for the page when giving up
@@ -521,10 +559,17 @@ def main() -> int:
                 answers = os.path.join(home, "answers.txt")
                 with open(answers, "w") as f:
                     f.write("n\n" * 2000)
-                pt = subprocess.Popen(cmd, cwd=PT, env=dict(env, DISPLAY=display), stdin=open(answers),
+                # Into a file, C's stdio would hold PopTracker's output back in a buffer, and the lines read below
+                # (window size, room connection) would arrive late or not at all: coreutils' stdbuf helper
+                # makes it write line by line, the way `stdbuf -oL` does.
+                penv = dict(env, DISPLAY=display)
+                stdbuf = os.path.join(XVFB, "lib", "libstdbuf.so")
+                if os.path.exists(stdbuf):
+                    penv.update(LD_PRELOAD=stdbuf, _STDBUF_O="L")
+                pt = subprocess.Popen(cmd, cwd=PT, env=penv, stdin=open(answers),
                                       stdout=open(ptlog, "a"), stderr=subprocess.STDOUT)
                 state = dict(display=display, fb=os.path.join(fbdir, "Xvfb_screen0"), width=w, height=h, pack=name,
-                             game=game, pid=pt.pid)
+                             game=game, pid=pt.pid, top=MENU_BAR, ap=False)
                 publish(**state)
                 open(seen, "a").close()
                 os.utime(seen, None)
@@ -541,6 +586,23 @@ def main() -> int:
                     if m and (int(m.group(1)), int(m.group(2))) != (state["width"], state["height"]):
                         state.update(width=int(m.group(1)), height=int(m.group(2)))
                         publish(**state)
+                    m = AP_STATE.match(line)
+                    if m and state["ap"] != (m.group(1) == "connected"):
+                        state["ap"] = m.group(1) == "connected"
+                        publish(**state)
+            # The page's "Restart" button (logs/tracker.restart): start PopTracker afresh, out of any state the
+            # player cannot get out of by tapping.
+            want_restart = os.path.join(logs, "tracker.restart")
+            if os.path.exists(want_restart):
+                os.remove(want_restart)
+                log("tracker: restart asked for on the page")
+                pt.send_signal(signal.SIGCONT)
+                pt.terminate()
+                try:
+                    pt.wait(5)
+                except subprocess.TimeoutExpired:
+                    pt.kill()
+                restarts -= 1
             # The room can come back on another port after archipelago.gg paused it: follow the launcher's note.
             try:
                 csize = os.path.getsize(client_log)

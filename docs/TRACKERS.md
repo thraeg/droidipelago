@@ -120,6 +120,9 @@ ap_panel.py ◄── companion page: GET /api/tracker/frame  (BMP of PopTracker
   with the launcher. Optional `TRACKER_IDLE=<seconds>` freezes PopTracker while nobody has fetched its
   picture for that long (it rejoins the room when looked at again; off by default because every rejoin
   is announced to the room).
+- The page has one fixed top line: room status (cut short with "..." when long), "Room page", and a
+  Messages / Tracker switch. Under it, a bar for the view shown: the message filters (All, Items, Hints)
+  or the tracker's (PopTracker, Room tracker, Fit, Restart, its connection).
 - The page's Tracker tab has two views: **PopTracker** (the picture) and **Room tracker**, the room's own
   per-slot page from the website the room is on, in a frame. For that the page asks the site's
   `/api/room_status/<room>` (allowed from any origin) for the tracker id and the slot's number, from the
@@ -140,6 +143,21 @@ ap_panel.py ◄── companion page: GET /api/tracker/frame  (BMP of PopTracker
   nothing. The same safety rules as the rest of the page apply: loopback
   only, Host checked, the `X-Droidipelago` header required, coordinates clamped to the window, only
   buttons 1, 3, 4 and 5.
+- **PopTracker's menu bar is not shown and cannot be tapped.** Its top 32 pixels
+  (`src/ui/defaulttrackerwindow.cpp`) hold Load Pack, Reload, state import and export, the broadcast view,
+  pack settings and the auto-trackers' switches. On the Thor a player tapped Load Pack. It opens a chooser
+  over the whole window that lists only packs installed in PopTracker's own folders (not ours, so the game's
+  pack was not even in its "Recents"), with no way back on a touch screen. The page server now cuts those
+  rows from the picture and adds them to every tap's height, so no tap lands there. The menu bar also
+  held PopTracker's green/red "AP" light. Instead, `ap_tracker.py` reads "APClient: Server connected /
+  disconnected" from PopTracker's log, and the page shows "tracking" or "not connected" in its tracker
+  bar. For that, PopTracker's output must reach the log line by line. Into a file, C's stdio buffers it
+  (the connected line could stay unwritten), so PopTracker runs with coreutils' `libstdbuf.so` preloaded
+  and `_STDBUF_O=L` (what `stdbuf -oL` does; the library is bundled from Debian 11). A pseudo-terminal
+  would also do, but the test chroot has none, and the handheld's environment was not checked.
+- **Restart:** a button in the tracker bar (`POST /api/tracker/restart`, same header rules) asks
+  `ap_tracker.py` to start PopTracker afresh, for any state a tap cannot undo. PopTracker can ignore
+  SIGTERM when stuck (seen on the Thor in that chooser), so it gets SIGKILL after five seconds.
 - PopTracker's questions: it looks for pack updates on every load and, for a pack whose update address
   is not on GitHub (the Minish Cap pack's is its author's own site), first asks on the console whether it
   may, which blocked it here (PC). The build removes that check (it could only print "update available"
@@ -161,13 +179,16 @@ ap_panel.py ◄── companion page: GET /api/tracker/frame  (BMP of PopTracker
   picks one regardless. Only for a game file that names no game is "the only pack in the folder" used;
   otherwise a pack for another game is never used (on the Thor, before this rule, Minish Cap got the
   Super Metroid pack).
-- **Known packs, downloaded when missing:** `build/files/tracker_packs.json` lists 152 packs for 149 games
-  (46 core games), with the GitHub repository and release asset of each. It was collected on 2026-12-01
+- **Known packs, downloaded when missing:** `build/files/tracker_packs.json` lists 242 packs for 232 games
+  (55 core games), with the GitHub repository and release asset of each. It was collected on 2026-12-01
   from the official setup guides (Archipelago 0.6.8, see CATALOG.md), the Archipelago wiki's category
-  "Implementations with PopTracker" (238 pages) and PopTracker's own pack list. Kept: entries whose game
-  name was checked against the world's own `game =` string, with an Archipelago variant and a GitHub
-  release. Left out: 80 community games whose exact name could not be checked, 6 packs without
-  Archipelago auto-tracking, 2 without releases and 2 not on GitHub; the guide's `palex00/rb_tracker` is
+  "Implementations with PopTracker" (238 pages), PopTracker's own pack list, and the community
+  spreadsheet of Archipelago games (899 rows, 230 tracker links; it added 60 packs the other sources lack
+  and let 30 more game names be checked). Kept: entries whose game name was checked against the world's
+  own `game =` string (or its manifest), with an Archipelago variant and a GitHub release. Left out: about
+  50 community games whose exact name could not be checked, about 10 packs without Archipelago
+  auto-tracking or not checked for it, a few without releases or not on GitHub, and the sheet's links that
+  are not PopTracker packs (Discord posts, web trackers, a Java program); the guide's `palex00/rb_tracker` is
   archived and replaced by its successor `palex00/rby-ap-tracker`. When the started game has no pack in the
   folder, `ap_tracker.py` asks GitHub for the latest release of the first known pack (the guide's first),
   downloads its zip (or the source zip when the release has none; at most 300 MB) into
@@ -259,14 +280,30 @@ and runtime payload `6ece7217f1dc240d` plus the two fixes below as hand-copied f
 - Not checked on the device: pinch and drag (adb only sends single touches). Checked on PC with simulated
   two-finger events in a browser: zoom to 4.3 times around the fingers, moving the zoomed picture, Fit.
 
-Not tested: pinch-to-zoom with real fingers, a room with a password, `TRACKER_IDLE`, long press and
+Third round on the Thor (same game and room; the player tried the page by hand):
+
+- Pinch-to-zoom and moving the zoomed picture worked with real fingers (the player's report).
+- A tap on PopTracker's Load Pack button opened its pack chooser with no way back; fixed by hiding and
+  blocking PopTracker's menu bar (above). PopTracker was restarted without ending the game, by sending it
+  SIGKILL inside the session (SIGTERM did nothing in that state). Then, on payload `1b46b9a148e0eeac`: no
+  menu bar in the picture, "tracking" in the bar, the Restart button, and one top line in both views.
+- The picture was cut off at the bottom when it had been sized while the tab was hidden; it now fits
+  again whenever the view is shown (checked on the Thor).
+- BizHawk crashed under translation (Mono SIGSEGV, exit 134) about 10 s after it came up, a second time,
+  both times while PopTracker was loading the 26 MB Minish Cap pack next to it. `ap_tracker.py` now
+  starts PopTracker only once the launcher or client reports the emulator up ("BizHawk up after",
+  SNI's "Attached to ra://", 90 s at most) and 20 s more; the page says "The tracker starts once the
+  game is running" meanwhile. Three starts in a row after that, the first right after the runtime was
+  unpacked, all ran normally with the tracker connected. Not enough runs to call the cause found.
+
+Not tested: a room with a password, a room with a password, `TRACKER_IDLE`, long press and
 drag on the touch screen, packs other than Emerald, Circle of the Moon and Super Metroid.
 
 ## Left to do
 
 - **Turning the SNES auto-tracker off cleanly** instead of pointing it at a dead port (a PopTracker option
   or a small build change), which would also stop the once-a-second retries.
-- **The 80 community games left out of `tracker_packs.json`** for want of a checked game name: check each
+- **The community games left out of `tracker_packs.json`** (about 50) for want of a checked game name: check each
   world's `game =` string and add them. Also a way to refresh the list without a new release.
 - **Regions instead of zoom:** PopTracker layouts are trees of docks, tabs and groups, and a pack's
   `layouts/*.json` would let the page offer "items" / "map" buttons that zoom to one part. Packs name
