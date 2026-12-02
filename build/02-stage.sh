@@ -43,6 +43,10 @@ PY="$S/python/bin/python3"
 # some worlds, Pokemon Emerald among them, hence the setuptools line.
 "$PY" -m pip install --no-warn-script-location --disable-pip-version-check -q -c "$HERE/python-constraints.txt" \
   -r archipelago/requirements.txt "setuptools<81"
+# Secret of Evermore's and Zillion's randomizers (pinned in 01-download.sh). zilliandomizer's only dependency,
+# typing-extensions, is already installed above; --no-build-isolation builds it with that setuptools.
+"$PY" -m pip install --no-warn-script-location --disable-pip-version-check -q --no-deps --no-build-isolation   "$B"/dl/pyevermizer-*.whl "$B/dl/zilliandomizer.zip"
+"$PY" -c "import pyevermizer, zilliandomizer; print('randomizers: pyevermizer', pyevermizer.__version__ if hasattr(pyevermizer, '__version__') else '', 'zilliandomizer ok')"
 "$PY" -m pip list 2>/dev/null | grep -iE "kivy|websockets|bsdiff|orjson|yaml" || true
 ls bizhawk | head -30
 du -sh python archipelago bizhawk

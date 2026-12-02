@@ -37,6 +37,14 @@ fetch archipelago-src.tar.gz 2e957e6cd466d311a3db05f71d4a7525c71858ddfe0eebb7465
 fetch python.tar.gz 6774c7f49ee21c1723f7ac91961a5bf9f3ee3ae6e4d82ff58bd358958b546461 \
   "https://github.com/astral-sh/python-build-standalone/releases/download/$PBS_REL/cpython-$PBS_PY%2B$PBS_REL-x86_64-unknown-linux-gnu-install_only.tar.gz"
 
+# Randomizer libraries that two core games need and Archipelago installs only on demand: Secret of Evermore
+# (pyevermizer, a small compiled wheel) and Zillion (zilliandomizer, pure Python, at the commit Archipelago
+# 0.6.8's Zillion world names). 02-stage.sh installs them; without them those worlds do not load.
+PYEVERMIZER_WHL=pyevermizer-0.50.1-cp312-cp312-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl
+ZILLIANDOMIZER_COMMIT=96d9a20f8278cee64bb4db859fbd874e0f332d36
+fetch "$PYEVERMIZER_WHL" 569b98352fc6e1fae85a8c2ee3f2e61276762bc158ac5b7e07a476ee0f9e2617   "https://files.pythonhosted.org/packages/38/97/09ead143c1da930a6aa2d7d718d22dd66a17fbed9fc7ed85a3f7c645f0ae/$PYEVERMIZER_WHL"
+fetch zilliandomizer.zip 622fd834fede48198b38eb5d01585f68fdf96967e5152e986db4dc42864b5e93   "https://github.com/beauxq/zilliandomizer/archive/$ZILLIANDOMIZER_COMMIT.zip"
+
 # SNI (for SNES games): the manylinux build needs only the C library.
 fetch sni.tar.xz 9554bb60ab2d0c370d770d1db2ffa4fa517c4ec72ece15b563172f9dabd76514 \
   "https://github.com/alttpo/sni/releases/download/$SNI_VER/sni-$SNI_VER-manylinux_2_28-amd64.tar.xz"

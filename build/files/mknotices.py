@@ -55,7 +55,11 @@ part("Archipelago", v["AP"], "MIT; some games' files carry their own licence (ke
      "https://github.com/ArchipelagoMW/Archipelago/tree/%s" % v["AP"],
      "Changed: a few small patches so it runs unattended on a handheld (the changes are the\n"
      "build script build/files/patch_ap.py of the Droidipelago project).\n"
-     "Its Python packages are listed in licenses/python-packages.txt.")
+     "Its Python packages are listed in licenses/python-packages.txt. Two of them carry copyleft\n"
+     "licences: pyevermizer 0.50.1 (LGPL-3.0; https://github.com/black-sliver/pyevermizer, tag\n"
+     "v0.50.1), the Secret of Evermore randomizer, and zilliandomizer (AGPL-3.0;\n"
+     "https://github.com/beauxq/zilliandomizer at commit 96d9a20f8278cee64bb4db859fbd874e0f332d36),\n"
+     "the Zillion randomizer. Both are unchanged; their licence texts are inside the payload with them.")
 part("BizHawk", v["BIZHAWK"], "MIT for the BizHawk team's own work; each emulator core inside it has its own\n"
      "               licence (GPL, MPL, non-commercial and others). See licenses/BizHawk-LICENSE.txt,\n"
      "               in which the BizHawk team describes the mix themselves.",
