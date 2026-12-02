@@ -301,6 +301,7 @@ reconnect() {
 (
   wake_room                                    # a head start for a paused room; harmless for a running one
   SLEPT_AT=0; LAST=$(date +%s)
+  SAY_AFTER=0                                  # say once in launcher.log when a connection appears after this line
   while [ ! -f "$LOGS/.stop" ]; do
     nap 10
     [ -f "$LOGS/.stop" ] && break
@@ -315,10 +316,15 @@ reconnect() {
     BAD=$(grep -n 'Connection refused by the server\|no active multiworld server connection' "$LOGS/client.log" 2>/dev/null | tail -1 | cut -d: -f1)
     if [ -n "$BAD" ] && [ "$BAD" -gt "${OK:-0}" ]; then
       wake_room; nap 5
-      reconnect "the room refused the connection"
-      nap 15
+      # Usually a room archipelago.gg paused and is still starting: not an error yet.
+      reconnect "the room did not answer yet; a paused room takes up to a minute to start"
+      SAY_AFTER=$(wc -l < "$LOGS/client.log"); nap 15
     elif [ "$SLEPT_AT" -gt 0 ] && [ "${OK:-0}" -le "$SLEPT_AT" ]; then
       reconnect "no sign of a new connection since waking"
+      SAY_AFTER=$(wc -l < "$LOGS/client.log")
+    elif [ "$SAY_AFTER" -ge 0 ] && [ "${OK:-0}" -gt "$SAY_AFTER" ]; then
+      echo "== connected to the room ($SERVER)" | tee -a "$LOGS/client.log"
+      SAY_AFTER=-1
     fi
     SLEPT_AT=0
   done

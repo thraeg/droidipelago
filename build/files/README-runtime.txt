@@ -98,14 +98,23 @@ ONE-TIME SETUP (about 20 minutes, mostly waiting)
   4. Copy this whole "Droidipelago" folder to the top of the handheld's internal storage (next to
      Download, DCIM, Music ...). Check that this exists:
          Internal storage/Droidipelago/runtime/payload.tar.gz
+     To unzip Droidipelago.zip on the handheld itself, use Android's own Files app:
+       a. Open Files, go to Download and tap Droidipelago.zip. It opens like a folder, with one
+          folder, "Droidipelago", inside.
+       b. Press and hold that "Droidipelago" folder, open the three-dot menu (top right) and choose
+          "Extract to...".
+       c. It offers Downloads first. Open the menu at the top left, choose your handheld's name (for
+          example "AYN Thor") and press "Extract". Files shows nothing when it is done; it takes
+          under a minute.
   5. Put your patch file in Droidipelago/patches and the ROM it is for in Droidipelago/roms (see
      above; plus the .apworld file in Droidipelago/apworlds if it is a community game).
   6. Add the launcher to DroidDeck:
        a. In DroidDeck go to the "Desktop" tab.
-       b. Press the "+" button (bottom of the screen, to the right of "Install & open desktop").
+       b. Press the "+" button (bottom of the screen, to the right of "Open desktop").
           A window called "Add an app" opens, with "Script" already selected at the top.
        c. Press "Choose file" and pick:   Internal storage/Droidipelago/Play.sh
-       d. Under "Name" type  Droidipelago  (or anything you like), then press "Add".
+       d. DroidDeck names it "Play". Under "Name" type  Droidipelago  instead (or anything you
+          like), then press "Add".
      A tile called "Droidipelago" now appears first under "Emulators & apps" on the Desktop tab.
 
   That is the last time you need the Add screen. For a new game or a new multiworld, just put the new
@@ -169,8 +178,10 @@ TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
   Install it once:
     1. On the handheld, download  DroidipelagoCompanion.apk  from the same releases page as
        Droidipelago.zip.
+       Chrome warns that the file "might be harmful", as it does for any app from outside the Play
+       Store: press "Download anyway".
     2. Open the downloaded file. If Android asks, allow installing apps from your browser or file
-       manager, then press "Install".
+       manager. Android then warns about unknown apps: press "Continue", then "Install".
 
   Using it:
     - Open "Droidipelago Companion" on the bottom screen, the same way you open any app there. You can

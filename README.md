@@ -43,7 +43,16 @@ and please report what you find.
 3. **Android 14 or newer only:** in Android's Settings > System > Developer options, turn on "Disable child
    process restrictions".
 4. **Download `Droidipelago.zip`** from the [releases page](../../releases) and unzip it so the `Droidipelago`
-   folder sits at the top of the handheld's internal storage, next to Download and DCIM.
+   folder sits at the top of the handheld's internal storage, next to Download and DCIM. On the handheld,
+   Android's own Files app does this:
+   1. Open Files, go to Download and tap `Droidipelago.zip`. It opens like a folder, with one folder,
+      `Droidipelago`, inside.
+   2. Press and hold that `Droidipelago` folder, then open the ⋮ menu (top right) and choose **Extract to…**.
+   3. It offers Downloads first. Open the ☰ menu (top left), choose your handheld's name (for example
+      "AYN Thor"), and press **Extract**.
+
+   Files shows nothing when it is done; it takes under a minute. If you unzip on a computer instead, copy the
+   whole `Droidipelago` folder across.
 5. **Add your files:**
 
    | Folder | What goes in it |
@@ -53,7 +62,8 @@ and please report what you find.
    | `Droidipelago/apworlds/` | Only for community games: that game's `.apworld` file. |
 
 6. **Add the launcher to DroidDeck:** on the Desktop tab press "+", keep "Script" selected, press "Choose file"
-   and pick `Droidipelago/Play.sh`, name it, and press "Add".
+   and pick `Droidipelago/Play.sh`. DroidDeck names it "Play"; type `Droidipelago` under "Name" instead, and
+   press "Add".
 
 ## Playing
 
@@ -78,6 +88,9 @@ On an AYN Thor or another handheld with a second screen, the **Droidipelago Comp
 Archipelago client on the bottom screen while you play on the top one: items, hints, chat and the connection,
 with buttons for the common commands and a box for typing hints and chat. Download `DroidipelagoCompanion.apk`
 from the [releases page](../../releases) on the handheld and install it, then open it on the bottom screen.
+Chrome warns that the file "might be harmful", as it does for any app from outside the Play Store: press
+"Download anyway". Opening the downloaded file then shows Android's own warning about unknown apps: press
+"Continue", then "Install".
 It waits for a game and connects by itself. During a game, close DroidDeck's own bottom-screen menu with its X
 to see it. `README.txt` explains typing and the controller.
 
