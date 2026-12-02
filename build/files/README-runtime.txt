@@ -136,6 +136,11 @@ PLAYING
       Move with the D-pad, choose with A, go back with B. On Save state and Load state, press left or
       right to pick one of nine slots.
 
+  Kirby's Dream Land 3 and Yoshi's Island run in a different emulator (Snes9x), so their menu is
+  different: clicking the right stick (R3) leaves full screen and shows a menu bar at the top, which
+  you use by touching the screen. File has Save State, Load State (ten slots each) and Quit. Click
+  the right stick again to go back to full screen. L3 pauses as usual.
+
   The room connection looks after itself:
     - archipelago.gg pauses a room nobody has used for two hours. Droidipelago opens the room's web
       page for you, which wakes it, and connects once it is up (give it up to a minute). This needs a
@@ -281,4 +286,7 @@ IF SOMETHING GOES WRONG
   "Background behavior" to "Never" in DroidDeck's session settings.
 
   To update, replace Droidipelago/Play.sh and the Droidipelago/runtime folder with the ones from a
-  newer download. Your roms, patches and saves are not touched.
+  newer download. Your roms, patches and saves are not touched. The tile then uses the new files by
+  itself. Only a tile added from somewhere else than Droidipelago/Play.sh (another folder, or a copy)
+  keeps running its old copy: remove that tile from DroidDeck's Desktop tab and add the launcher again
+  as in step 6 of ONE-TIME SETUP.

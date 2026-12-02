@@ -89,6 +89,13 @@ app then gets a **Tracker** button showing PopTracker (included), already follow
 Read `Droidipelago/logs/<game>/launcher.log` first, and include it if you
 [open an issue](../../issues). Common causes are covered at the end of `README.txt`.
 
+## Updating
+
+Replace `Droidipelago/Play.sh` and the `Droidipelago/runtime` folder with the ones from the new download (your
+ROMs, patches and saves stay); the tile uses them by itself. A tile added from anywhere other than
+`Droidipelago/Play.sh` runs DroidDeck's own copy of the script, made when it was added: remove it from the
+Desktop tab and add `Droidipelago/Play.sh` again as in step 6.
+
 ## Licence and credits
 
 Droidipelago's own scripts are under the [MIT licence](LICENSE). The download also passes on other projects'

@@ -86,12 +86,24 @@ cp -a "$OUT"/runtime/lib/libmono-native* "$OUT"/runtime/lib/libMono* "$OUT"/runt
 ( cd "$OUT/runtime/lib" && ln -sf libgdiplus.so.0 libgdiplus.so; [ -e liblua5.4.so.0 ] && ln -sf liblua5.4.so.0 liblua5.4.so; true )
 echo "bundled: $(ls "$OUT/runtime/lib" | tr '\n' ' ')"
 
+echo "== snes9x-nwa"
+# Built by 04c-snes9x.sh, with GTK 3 and its helpers in snes9x/lib; those that runtime/lib already has (the
+# same Debian 11 files) are dropped, and found there through the launcher's library path.
+[ -x "$S/snes9x/snes9x-gtk" ] || { echo "STOP: run build/04c-snes9x.sh first"; exit 1; }
+cp -a "$S/snes9x" "$OUT/snes9x"
+rm -rf "$OUT"/snes9x/{debian-files.txt,licenses,.stamp}
+for l in "$OUT"/snes9x/lib/*; do [ -e "$OUT/runtime/lib/$(basename "$l")" ] && rm -f "$l"; done
+cat "$S/snes9x/debian-files.txt" >> "$DEBLIBS"
+echo "snes9x bundled: $(ls "$OUT/snes9x/lib" | wc -l) libraries, $(du -sh "$OUT/snes9x" | cut -f1)"
+
 cp "$HERE/files/launch.sh" "$OUT/launch.sh"
 cp "$HERE/files/hidewin.py" "$OUT/hidewin.py"
 cp "$HERE/files/apmenu.lua" "$OUT/apmenu.lua"
 cp "$HERE/files/ap-console.sh" "$OUT/ap-console.sh"; chmod +x "$OUT/ap-console.sh"
 cp "$HERE/files/patch_any.py" "$OUT/patch_any.py"
 cp "$HERE/files/launch-retroarch.sh" "$OUT/launch-retroarch.sh"
+cp "$HERE/files/launch-snes9x.sh" "$OUT/launch-snes9x.sh"
+cp "$HERE/files/s9x_config.py" "$OUT/s9x_config.py"
 cp "$HERE/files/ra_import.py" "$OUT/ra_import.py"
 cp "$HERE/files/wake_room.py" "$OUT/wake_room.py"
 cp "$HERE/files/ap_status.py" "$OUT/ap_status.py"
@@ -132,6 +144,7 @@ cp "$HERE"/files/licenses/*.txt "$L/"
 cp "$S/retroarch/usr/share/doc/retroarch/COPYING" "$L/RetroArch-COPYING.txt"
 cp "$S/archipelago/LICENSE" "$L/Archipelago-LICENSE.txt"
 cp "$S/sni/LICENSE" "$L/SNI-LICENSE.txt"
+cp "$S"/snes9x/licenses/*.txt "$L/"
 cp "$HERE/../LICENSE" "$L/Droidipelago-LICENSE.txt"      # Droidipelago's own scripts
 cp "$S/python/lib/python3.12/LICENSE.txt" "$L/Python-LICENSE.txt"
 cp "$S/poptracker/LICENSE" "$L/PopTracker-LICENSE.txt"
@@ -157,7 +170,7 @@ for d in sorted(m.distributions(), key=lambda d: d.metadata["Name"].lower()):
 ' > "$L/python-packages.txt"
 eval "$(grep -E '^(BIZHAWK_VER|AP_VER|SNI_VER|RA_VER)=' "$HERE/01-download.sh")"
 python3 "$HERE/files/mknotices.py" "$Z/LICENSES.txt" "$HERE/cores.lock" "$B/payload/debian-packages.txt" \
-  BIZHAWK="$BIZHAWK_VER" AP="$AP_VER" RA="$RA_VER" SNI="$SNI_VER" PYTHON="$("$S/python/bin/python3" -V | cut -d' ' -f2)"   POPTRACKER="$(cat "$S/poptracker/.version")" SDL="$(cat "$S/poptracker/.sdl-versions")"
+  BIZHAWK="$BIZHAWK_VER" AP="$AP_VER" RA="$RA_VER" SNI="$SNI_VER" PYTHON="$("$S/python/bin/python3" -V | cut -d' ' -f2)"   SNES9X="$(cat "$S/snes9x/VERSION")" POPTRACKER="$(cat "$S/poptracker/.version")" SDL="$(cat "$S/poptracker/.sdl-versions")"
 # The pinned cores must be the ones actually staged.
 grep -v '^#' "$HERE/cores.lock" | while IFS='|' read -r z want rest; do
   z=$(echo $z); [ -n "$z" ] || continue

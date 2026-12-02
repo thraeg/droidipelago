@@ -41,12 +41,12 @@ sudo bash build/build.sh --chroot                          # the same in WSL / L
 bash build/build.sh --ref <earlier Droidipelago.zip>       # also compare the file list with an earlier build
 ```
 
-`build.sh` runs `01-download.sh`, `02-stage.sh`, `04b-poptracker.sh` and `05-runtime.sh` (and `04-chroot.sh` on the WSL path), then
+`build.sh` runs `01-download.sh`, `02-stage.sh`, `04b-poptracker.sh`, `04c-snes9x.sh` and `05-runtime.sh` (and `04-chroot.sh` on the WSL path), then
 `tools/check-zip.py` (layout, no ELF files outside the payload), `tools/check-private.sh` (tracked files and
 payload) and `tools/test-norom.sh` (10 failure cases that need no ROM, in a clean Debian 11 system with a
 virtual display). Output: `dist/Droidipelago.zip`, `dist/payload.id`, `dist/unzipped/`,
 `dist/pinned-cores/pinned-retroarch-cores.tar.gz`, `dist/poptracker-sources/` (the GPL source of the PopTracker
-build), `dist/messages-norom/`. The steps still run one by one
+build), `dist/snes9x-sources/` (the snes9x-nwa source it was built from), `dist/messages-norom/`. The steps still run one by one
 (`sudo bash build/05-runtime.sh` after a launcher change, then `tools/export-dist.sh`).
 
 Every input is pinned: versions and sha256 in `01-download.sh`, cores in `cores.lock` (missing ones come from
@@ -59,6 +59,7 @@ Tests that need a room, ROMs or a handheld stay manual:
 ```
 sudo bash tools/test-failures.sh [letters]                 # 11 failure cases with your own ROMs and patches
 sudo bash tools/test-sleep.sh                              # start a real game, suspend it, check it rejoins
+sudo bash tools/test-snes9x.sh                             # KDL3 + Yoshi's Island through snes9x-nwa, solo seed
 sudo bash build/09-test-generic.sh <patch> <rom> [frames] [apworld ...]
 CHECKS=40 sudo bash tools/test-tracker.sh <pack zip | none>   # PopTracker on the page, local room, no emulator
 ```
@@ -126,8 +127,8 @@ true; they are different claims.
 2. Commit and push, then push a new tag starting with `v` on that commit (`-` in it, as in `v0.2-test`, marks a
    pre-release).
 3. The workflow builds from the tag, runs the checks and tests, and publishes the release with `Droidipelago.zip`,
-   `pinned-retroarch-cores.tar.gz` and the PopTracker and SDL source tarballs (PopTracker is GPL and built with
-   changes, so its source goes with it). Its notes (`tools/release-notes.sh`) carry the unofficial-project
+   `pinned-retroarch-cores.tar.gz` and the PopTracker, SDL and snes9x-nwa source tarballs (PopTracker is GPL and
+   built with changes, and snes9x-nwa has LGPL and GPL parts compiled in, so their source goes with them). Its notes (`tools/release-notes.sh`) carry the unofficial-project
    disclaimer, the AI disclosure, the payload id and the commit. It never changes an existing release: a tag
    that already has one fails, so do not move tags; make a new one.
 4. If the cores changed, change the `# pinned zips:` line in `cores.lock` to the new release afterwards.

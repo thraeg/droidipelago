@@ -71,7 +71,7 @@ FEXRUN=/usr/local/bin/droiddeck-fex
 # is started here, natively, and the launcher is told not to start its own.
 SNES=0
 for f in "$HERE"/game/*; do
-  case "$(echo "$f" | tr 'A-Z' 'a-z')" in *.sfc|*.smc|*.apsm|*.aplttp|*.apsmz3) SNES=1 ;; esac
+  case "$(echo "$f" | tr 'A-Z' 'a-z')" in *.sfc|*.smc|*.apsm|*.aplttp|*.apsmz3|*.apkdl3|*.apyi) SNES=1 ;; esac
 done
 grep -qs '^CLIENT=sni' "$HERE/ap.conf" && SNES=1
 # A generic folder (no game/ inside) learns the game only in the launcher, which stops SNI if it is not needed.
@@ -80,7 +80,8 @@ if [ "$SNES" = 1 ]; then
   if [ -x "$RT/sni/sni-arm64" ]; then
     export AP_SNI_LOG=/tmp/ap-sni-$$.log
     # SNI must not probe the emulator while it is still loading the game (that can crash RetroArch), so it
-    # waits here until the launcher creates the "go" file, or two minutes at most.
+    # waits here until the launcher creates the "go" file, or two minutes at most. It finds RetroArch on its
+    # command port and snes9x-nwa on its network-access port by itself.
     export AP_SNI_GO=/tmp/ap-sni-go-$$; rm -f "$AP_SNI_GO"
     # The Archipelago client starts the SNI it finds in archipelago/SNI when none answers yet. That is the
     # x86 build: under translation it works for a few minutes and then dies, and while it runs this one
@@ -104,4 +105,10 @@ fi
 # DroidDeck sets DD_BINFMT for natively started scripts so that x86 programs they start are translated
 # one by one. The launcher runs wholly under translation instead, so that mechanism is switched off.
 unset DD_BINFMT
+# FEX's own log lines ("D Hiding directory entry for /proc FD", "E Failed to remap /proc/pid/cmdline ...")
+# otherwise go to the stderr of every translated program, and made up nearly all of launcher.log and the
+# emulators' logs. droiddeck-fex keeps a FEX_SILENTLOG that is already set. FEX_LOG=1 in settings.conf keeps
+# them, for looking into a crash under translation. (DroidDeck runs a copy of this script from its own folder,
+# so settings.conf is looked for next to the runtime too.)
+grep -qs '^FEX_LOG=1' "$HERE/settings.conf" "${SRC%/runtime}/settings.conf" || export FEX_SILENTLOG=${FEX_SILENTLOG:-1}
 exec "$FEXRUN" run --mode on -- /bin/bash "$RT/launch.sh" "$HERE"

@@ -24,11 +24,11 @@ Droidipelago is an unofficial fan project, not affiliated with or endorsed by Ar
 
 | Status | Count | Games |
 |---|---|---|
-| Works (joined a real room on a handheld) | 2 | Yu-Gi-Oh! 2006 (GBA), Super Metroid (SNES) |
+| Works (joined a real room on a handheld) | 4 | Yu-Gi-Oh! 2006 (GBA), Super Metroid (SNES), Kirby's Dream Land 3 and Yoshi's Island (SNES, through snes9x-nwa) |
 | Should work: same path as a tested game | 8 | GBA through BizHawk: Circle of the Moon, Mario & Luigi, Pokemon Emerald. SNES through RetroArch, bsnes-mercury and SNI: A Link to the Past, Super Mario World, SMZ3, Lufia II, EarthBound |
 | Should work: the launcher handles it, but the system or route has not been run | 7 | Game Boy and NES through BizHawk: Pokemon Red/Blue, Super Mario Land 2, Mega Man 2, Mega Man 3, Final Fantasy. Final Fantasy Mystic Quest (ROM made on the FFMQR website, brought with a game file). Castlevania 64 (N64 through the bridge) |
 | Should work in the handheld's own browser (no Droidipelago needed) | 4 | Yacht Dice, Paint, Bumper Stickers (itch.io web build), ChecksFinder (itch.io web build) |
-| Needs work: emulated or Archipelago-client games | 12 | Adventure, The Legend of Zelda, MegaMan Battle Network 3, Ocarina of Time (BizHawk with own connectors); Link's Awakening DX, Zillion, Gauntlet Legends (own client over RetroArch); Kirby's Dream Land 3, Yoshi's Island (RetroArch not supported); Secret of Evermore (browser client); The Wind Waker (Dolphin); APQuest (game inside a Kivy client) |
+| Needs work: emulated or Archipelago-client games | 10 | Adventure, The Legend of Zelda, MegaMan Battle Network 3, Ocarina of Time (BizHawk with own connectors); Link's Awakening DX, Zillion, Gauntlet Legends (own client over RetroArch); Secret of Evermore (browser client); The Wind Waker (Dolphin); APQuest (game inside a Kivy client) |
 | Needs work: ports and standalone games | 10 | DOOM 1993, DOOM II, Heretic, VVVVVV, Super Mario 64, Meritous, Faxanadu (build from source); Aquaria (Linux build exists); Jak and Daxter (OpenGOAL); Celeste 64 (Windows build, Proton) |
 | Needs work: PC games (workstream 3) | 34 | All PC games except the two below |
 | Out of reach | 4 | Civilization VI and Choo-Choo Charles (guides say Windows only), Landstalker and Shivers (Windows-only client that attaches to another program's memory) |
@@ -109,7 +109,7 @@ next release. After that it is a community world.
 | Hylics 2 | [`hylics2`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/hylics2/docs/setup_en.md) | PC: Steam or itch.io (Windows steps only) | ArchipelagoHylics2, BepInEx 5 32-bit | console `/connect` | none named | **Needs work (PC)**: Windows, guide silent on Linux |
 | Inscryption | [`inscryption`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/inscryption/docs/setup_en.md) | PC: Steam | ArchipelagoMod, BepInEx (r2modman / Thunderstore) | back up save | none named | **Needs work (PC)**: guide silent on Linux |
 | Jak and Daxter | [`jakanddaxter`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/jakanddaxter/docs/setup_en.md) | Port: OpenGOAL + ArchipelaGOAL mod; Windows and Linux | Jak and Daxter Client (launcher) drives the compiler and the game | PS2 disc data; compiler window open; local ports 8181/8112; xterm on Linux | in-game item/move trackers | **Needs work (port)**: Linux build exists; heavy, three processes, player's disc data |
-| Kirby's Dream Land 3 | [`kdl3`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/kdl3/docs/setup_en.md) | SNES: snes9x-nwa, snes9x-rr, BizHawk (BSNES), bsnes-plus-nwa, FXPak Pro. **"RetroArch is currently incompatible"** | SNI | `.apkdl3`; USA or J ROM | none named | **Needs work**: Droidipelago's SNES route is RetroArch. Needs another SNI emulator (snes9x-nwa or bsnes-plus-nwa built for Linux) |
+| Kirby's Dream Land 3 | [`kdl3`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/kdl3/docs/setup_en.md) | SNES: snes9x-nwa, snes9x-rr, BizHawk (BSNES), bsnes-plus-nwa, FXPak Pro. **"RetroArch is currently incompatible"** | SNI | `.apkdl3`; USA or J ROM | none named | **Works**: runs in snes9x-nwa (built for the payload); joined a real room on the AYN Thor through SNI, 60 fps (DEVELOPMENT.md, "SNES") |
 | Kingdom Hearts | [`kh1`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/kh1/docs/kh1_en.md) | PC: HD 1.5+2.5 ReMIX, Epic or Steam | KH1 Client + OpenKH Mods Manager (Panacea, Lua backend) | KH1FM randomizer `mod_generator.exe` per seed | none named | **Needs work (PC)**: all Windows tooling; heavy |
 | Kingdom Hearts 2 | [`kh2`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/kh2/docs/setup_en.md) | PC: HD 1.5+2.5 ReMIX, pinned Epic/Steam builds | KH2 Client (reads game memory) + OpenKH mods | several OpenKH mods listed | PT [kh2-ap-tracker](https://github.com/palex00/kh2-ap-tracker/releases/latest/) | **Needs work (PC)**: Windows tooling, memory-reading client; heavy |
 | Link's Awakening DX | [`ladx`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/ladx/docs/setup_en.md) | GBC: RetroArch 1.10.3+ with SameBoy, or BizHawk 2.8+ | Links Awakening DX client (launcher), RA netcmd or `connector_ladx_bizhawk.lua` | `.apladx`; USA/Europe 1.0 ROM | Magpie tracker from the client's "Open Tracker" button | **Needs work**: either route needs the launcher to start this client (and SameBoy, not in the download, for RetroArch). GBC in BizHawk is not waterboxed |
@@ -157,7 +157,7 @@ next release. After that it is a community world.
 | Wargroove | [`wargroove`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/wargroove/docs/wargroove_en.md) | PC: Steam + Double Trouble DLC, Windows and Linux (Proton) | Wargroove Client installs the mod files | `root_directory` in host.yaml | none named | **Needs work (PC)**: Proton route documented |
 | The Witness | [`witness`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/witness/docs/setup_en.md) | PC: 64-bit Windows | separate Witness randomizer exe attaches to the running game | | PT [witness_archipelago_tracker](https://github.com/NewSoupVi/witness_archipelago_tracker/releases) | **Needs work (PC)**: Windows; the attaching client would need the same Wine prefix |
 | Yacht Dice | [`yachtdice`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/yachtdice/docs/setup_en.md) | Standalone: [web game](https://yacht-dice-ap.netlify.app/) | built into the page | none | none named | **Should work (browser)** |
-| Yoshi's Island | [`yoshisisland`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/yoshisisland/docs/setup_en.md) | SNES: snes9x-rr, BizHawk (BSNES), snes9x-nwa. **"RetroArch and FXPakPro are not currently supported"** | SNI | `.apyi`; English 1.0 ROM | none named | **Needs work**: as Kirby's Dream Land 3 |
+| Yoshi's Island | [`yoshisisland`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/yoshisisland/docs/setup_en.md) | SNES: snes9x-rr, BizHawk (BSNES), snes9x-nwa. **"RetroArch and FXPakPro are not currently supported"** | SNI | `.apyi`; English 1.0 ROM | none named | **Works**: as Kirby's Dream Land 3; Super FX levels at 60 fps on the AYN Thor |
 | Yu-Gi-Oh! 2006 | [`yugioh06`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/yugioh06/docs/setup_en.md) | GBA, BizHawk 2.7+ | BH generic | US or EU ROM; `.apygo06` | none named | **Works**: joined a real room on the AYN Thor (DEVELOPMENT.md, "What was tested") |
 | Zillion | [`zillion`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/zillion/docs/setup_en.md) | Master System, RetroArch 1.10.3+ with SMS Plus GX or Genesis Plus GX | Zillion Client (launcher) over RA netcmd | `Zillion (UE) [!].sms`; `.apzl`; Linux supported | in-client map (`/map`) | **Needs work (small)**: Genesis Plus GX is already in the download; the launcher must send `.sms` + Zillion patches to RetroArch and start Zillion Client |
 
@@ -275,13 +275,12 @@ OoTClient does not use. The options are to teach the bridge OoT's connector prot
 table it already has, or to wait for upstream to move OoT to BizHawk Client. Either way it is a large job.
 
 **Kirby's Dream Land 3 and Yoshi's Island (SNES).** Both guides rule out RetroArch, which is how Droidipelago
-plays every SNES game. The launcher would still send their `.sfc` to RetroArch, and the game would fail at
-connect. Until another route exists, the launcher should stop with a clear message for `.apkdl3` and `.apyi`.
-The supported emulators that could run on Linux are snes9x-nwa and bsnes-plus-nwa (through SNI's emulator
-network protocol). Neither is bundled, and BizHawk's SNES cores are waterboxed. snes9x-nwa
-([Skarsnik/snes9x-emunwa](https://github.com/Skarsnik/snes9x-emunwa), Snes9x 1.63 with an SA-1 fix, Dec 2024)
-only publishes a Windows build, but its GTK frontend compiles the network-access server in
-(`gtk/CMakeLists.txt`), so a Linux build, x86-64 or native ARM, looks possible. Roadmap workstream 13.
+plays every other SNES game. They go to snes9x-nwa instead
+([Skarsnik/snes9x-emunwa](https://github.com/Skarsnik/snes9x-emunwa), tag `1.63-sa1`), which Droidipelago
+builds from source for the payload because only Windows builds are published; SNI reaches it over its emulator
+network protocol. On the AYN Thor (2 Dec 2026) both joined a real room that way at 60 fps, Yoshi's Island's
+Super FX levels included, with the controller, save states and sleep/resume working. Not yet checked: an item
+sent or received. Details in DEVELOPMENT.md ("SNES"). The Yoshi's Island world checks for the US 1.0 ROM; Rev 1 is refused.
 
 **Final Fantasy.** Not patched locally: the ROM is made on finalfantasyrandomizer.com. The player brings the
 ready ROM and a game file (`SLOT=`, `SERVER=`, `ROM=`), which the launcher already supports.

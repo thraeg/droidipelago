@@ -1,7 +1,7 @@
 """Writes LICENSES.txt, the third-party notice shipped at the top of the Droidipelago folder.
 
 usage: mknotices.py <out file> <cores.lock> <debian packages file> KEY=VALUE...
-  KEY=VALUE: BIZHAWK, AP, RA, SNI, PYTHON versions.
+  KEY=VALUE: BIZHAWK, AP, RA, SNI, PYTHON versions; SNES9X is "<tag> <commit>".
   debian packages file: lines "package version" for everything copied out of the Debian build root.
 """
 import sys
@@ -29,8 +29,8 @@ add("This folder contains other people's software, passed on unchanged except wh
 add("keeps its own licence. The full licence texts are in the \"licenses\" folder next to this file, and")
 add("more are inside runtime/payload.tar.gz next to the programs they belong to.")
 add("")
-add("THIS DOWNLOAD IS FREE AND MUST STAY FREE. Some parts (Genesis Plus GX, and several of the emulator")
-add("cores inside BizHawk such as Snes9x) may only be passed on non-commercially. Do not sell this")
+add("THIS DOWNLOAD IS FREE AND MUST STAY FREE. Some parts (Genesis Plus GX, snes9x-nwa, and several of the")
+add("emulator cores inside BizHawk such as Snes9x) may only be passed on non-commercially. Do not sell this")
 add("folder or include it in anything that is sold.")
 add("")
 add("No games, ROMs, BIOS files or community .apworld files are included.")
@@ -75,6 +75,16 @@ for name, ver, lic, src, sha in cores:
     add("")
 part("SNI", v["SNI"], "MIT (sni/LICENSE inside the payload)", "https://github.com/alttpo/sni/tree/%s" % v["SNI"],
      "Unchanged official builds.")
+s9x_tag, s9x_commit = v["SNES9X"].split()
+part("snes9x-nwa (Snes9x with emulator network access)", s9x_tag,
+     "Snes9x licence: free for non-commercial use only (licenses/Snes9x-LICENSE.txt). Parts\n"
+     "               compiled into it under their own terms: JMA and the NTSC filter (LGPL), the xBRZ\n"
+     "               filter (GPL-3.0, with permission for Snes9x), fmt and Dear ImGui (MIT); their texts\n"
+     "               are licenses/Snes9x-*.txt.",
+     "https://github.com/Skarsnik/snes9x-emunwa/tree/%s" % s9x_commit,
+     "Built by Droidipelago from that commit (tag %s), unchanged, for x86-64 Linux, with its\n"
+     "optional Vulkan, Wayland, XVideo, PortAudio, OSS and debugger parts switched off\n"
+     "(build/04c-snes9x.sh). GTK 3 and the other libraries it needs are from Debian, listed below." % s9x_tag)
 if v.get("POPTRACKER"):
     part("PopTracker", v["POPTRACKER"], "GPL-3.0 (licenses/PopTracker-LICENSE.txt; fonts and images: PopTracker-assets.txt)",
          "https://github.com/black-sliver/PopTracker/releases/tag/v%s  (the full-source tarball)" % v["POPTRACKER"],
@@ -103,10 +113,10 @@ add("")
 add("GETTING THE SOURCE CODE")
 add("-----------------------")
 add("")
-add("  Every program above is an unchanged build made by its own project (Archipelago and PopTracker are")
-add("  the exceptions, see above), so the matching source code is the upstream source at the version or")
-add("  commit listed. The PopTracker and SDL source tarballs that were built are also attached to each")
-add("  Droidipelago release, next to the download.")
+add("  Every program above is an unchanged build made by its own project (Archipelago, PopTracker and")
+add("  snes9x-nwa are the exceptions, see above), so the matching source code is the upstream source at")
+add("  the version or commit listed. The PopTracker, SDL and snes9x-nwa source tarballs that were built")
+add("  are also attached to each Droidipelago release, next to the download.")
 add("  If one of those addresses stops working and you need the source for a GPL or LGPL part of this")
 add("  download, ask whoever gave you this download; they are required to help you get it.")
 add("")
