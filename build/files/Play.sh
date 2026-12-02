@@ -105,4 +105,10 @@ fi
 # DroidDeck sets DD_BINFMT for natively started scripts so that x86 programs they start are translated
 # one by one. The launcher runs wholly under translation instead, so that mechanism is switched off.
 unset DD_BINFMT
+# FEX's own log lines ("D Hiding directory entry for /proc FD", "E Failed to remap /proc/pid/cmdline ...")
+# otherwise go to the stderr of every translated program, and made up nearly all of launcher.log and the
+# emulators' logs. droiddeck-fex keeps a FEX_SILENTLOG that is already set. FEX_LOG=1 in settings.conf keeps
+# them, for looking into a crash under translation. (DroidDeck runs a copy of this script from its own folder,
+# so settings.conf is looked for next to the runtime too.)
+grep -qs '^FEX_LOG=1' "$HERE/settings.conf" "${SRC%/runtime}/settings.conf" || export FEX_SILENTLOG=${FEX_SILENTLOG:-1}
 exec "$FEXRUN" run --mode on -- /bin/bash "$RT/launch.sh" "$HERE"
