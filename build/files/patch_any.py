@@ -17,7 +17,9 @@ import shutil
 import sys
 import zipfile
 
-patch = os.path.abspath(sys.argv[1])
+import rom_match                              # next to this file
+
+patch =os.path.abspath(sys.argv[1])
 sources = list(dict.fromkeys(os.path.realpath(p) for p in sys.argv[2].split(os.pathsep) if p))   # the same folder may be named twice
 outdir = os.path.abspath(sys.argv[3]) if len(sys.argv) > 3 else os.path.dirname(patch)
 sys.argv = sys.argv[:1]                      # Archipelago modules parse argv on import
@@ -112,12 +114,15 @@ for label, load, name in candidates():
     except Exception as exc:                 # unreadable or password-protected file: not the ROM
         print(f"skipped {label}: {exc}")
         continue
-    digest = md5_of(data)
-    if (accepted and digest in accepted) or (not accepted and len(sources) == 1 and os.path.isfile(sources[0])):
+    found = rom_match.match(data, accepted) if accepted else None
+    if found is None and not accepted and len(sources) == 1 and os.path.isfile(sources[0]):
+        found = ("as is", data, md5_of(data))
+    if found:
+        form, body, digest = found
         rom = os.path.join(work, "base" + (os.path.splitext(name)[1] or ".rom"))
         with open(rom, "wb") as fh:
-            fh.write(data)
-        print(f"base rom: {label}  md5 {digest}")
+            fh.write(body)
+        print(f"base rom: {label} ({form})  md5 {digest}")
         break
 if rom is None:
     shutil.rmtree(work, ignore_errors=True)
