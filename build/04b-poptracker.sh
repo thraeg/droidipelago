@@ -35,7 +35,7 @@ for u in "$PT_URL" "$SDL_URL" "$TTF_URL" "$IMG_URL"; do
   have=$(sha256sum "$f" | cut -d' ' -f1)
   [ "$want" = "$have" ] || { echo "STOP: $(basename "$u") is $have, poptracker.lock says ${want:-nothing}"; exit 1; }
 done
-chown "$BUILD_USER:" "$B"/dl/*
+chown "$BUILD_USER:$BUILD_GROUP" "$B"/dl/*
 
 echo "== build tools and libraries in the Debian 11 system"
 inroot bash -c 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq build-essential pkg-config python3-pip ninja-build \
@@ -116,5 +116,5 @@ SKIP='^(ld-linux|linux-vdso|libc\.so|libm\.so|libdl\.|libpthread\.|librt\.|libgc
 done
 echo "$PT_VER" > "$OUT/.version"; echo "SDL2 $SDL_VER, SDL2_ttf $TTF_VER, SDL2_image $IMG_VER" > "$OUT/.sdl-versions"
 echo "$STAMP" > "$OUT/.stamp"
-chown -R "$BUILD_USER:" "$OUT"
+chown -R "$BUILD_USER:$BUILD_GROUP" "$OUT"
 ls "$OUT" "$OUT/lib" "$OUT/xvfb/lib"; du -sh "$OUT"
