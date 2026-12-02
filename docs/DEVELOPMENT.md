@@ -184,6 +184,72 @@ On an Odin 2 Portal: a from-scratch install and Add > Script, then ActRaiser (SN
 joined a room, sent its backlog of checks and new ones, and kept SNI and the room connection across the
 handheld sleeping.
 
+## Core games on a handheld
+
+On 2 Dec 2026 every game on Archipelago 0.6.8's core list that runs on a system Droidipelago supports was given
+the same three checks on the AYN Thor, in three multiworld rooms on archipelago.gg (5 to 9 games each, default
+options): the launcher patches the ROM from the room's patch file, the game starts and its client joins the room,
+and an item arrives that another slot sends (a script connected as a slot nobody was playing and reported one
+of that slot's checks holding an item for the game).
+"ok" in the item column means it was seen in the game; "client got it" means the client logged it and wrote it
+to the game, but nothing on screen showed it. fps is what `ctl pacing` reported while the game ran.
+
+| Game | System | Emulator / core and client | Patch | Launch and join | Item received | fps | Notes |
+|---|---|---|---|---|---|---|---|
+| Castlevania: Circle of the Moon | GBA | BizHawk (mGBA) + BizHawk Client | ok | ok | ok (MP Max Up) | 59.7 | |
+| Pokemon Emerald | GBA | BizHawk (mGBA) + BizHawk Client | ok | ok | ok (Rare Candy, in-game message) | 59.6 | |
+| Mario & Luigi: Superstar Saga | GBA | BizHawk (mGBA) + BizHawk Client | ok | ok | ok (Hoo Bean, in the items menu) | 59.7 | no popup for received items |
+| Yu-Gi-Oh! 2006 | GBA | BizHawk (mGBA) + BizHawk Client | ok | ok | client got it (5000DP) | 59.6 | a new game opens in the deck editor; not left with remote pad taps |
+| MegaMan Battle Network 3 | GBA | BizHawk (mGBA) + MMBN3 Client | ok | ok after fixes | client got it (RegUP2) | 59.7 | not seen during the story intro |
+| Pokemon Red and Blue | Game Boy | BizHawk (Gambatte) + BizHawk Client | ok | ok | ok (Silph Scope, in the bag) | 59.7 | |
+| Super Mario Land 2 | Game Boy | BizHawk (Gambatte) + BizHawk Client | ok | ok | client got it (zone unlock) | 59.8 | that item shows nothing on screen |
+| Link's Awakening DX | Game Boy Color | BizHawk (Gambatte) + Links Awakening DX client | ok | ok after fixes | client got it (Seashell) | 59.7 | the opening scene stopped taking remote pad input |
+| Mega Man 2 | NES | BizHawk (NesHawk) + BizHawk Client | ok | ok | ok (Bubble Man on stage select) | 57.8 | |
+| Mega Man 3 | NES | BizHawk (NesHawk) + BizHawk Client | ok after a fix | ok | ok (Magnet Man Access Codes) | 59.8 | a ROM with its iNES header was refused before 69cea8c |
+| The Legend of Zelda | NES | BizHawk (NesHawk) + Zelda 1 Client | ok | ok after fixes | ok (Small Key, keys 0 to 1) | 57.8 | needs the PRG0 ROM |
+| Adventure | Atari 2600 | BizHawk (Atari2600Hawk) + Adventure Client | ok after a fix | ok after fixes | ok (Magnet, appeared in the castle) | 59.9 | the room page offers no `.apadvn`; see below |
+| Super Metroid | SNES | RetroArch (bsnes-mercury) + SNI | ok | ok | ok (Missile, in-game message) | 59.9 | |
+| A Link to the Past | SNES | RetroArch (bsnes-mercury) + SNI | ok | ok | ok (Boss Heart Container, 3 to 4 hearts) | 57.9 | needs the Japan 1.0 ROM |
+| SMZ3 | SNES | RetroArch (bsnes-mercury) + SNI | ok after a fix | ok | ok (20 Rupees, in-game message) | 57.7 | built from Super Metroid and ALttP Japan 1.0 |
+| Super Mario World | SNES | RetroArch (bsnes-mercury) + SNI | ok | ok | ok (Red Switch Palace) | 59.9 | |
+| EarthBound | SNES | RetroArch (bsnes-mercury) + SNI | ok | ok | ok (Progressive Poo PSI) | 57.9 | |
+| Lufia II Ancient Cave | SNES | RetroArch (bsnes-mercury) + SNI | ok | ok | ok (Agony helm, in the inventory) | 53.5 | measured in a menu |
+| Kirby's Dream Land 3 | SNES | snes9x-nwa + SNI | ok | ok | client got it (Eject Ability) | 60.0 | that item shows nothing on screen |
+| Yoshi's Island | SNES | snes9x-nwa + SNI | ok | ok | client got it (Ice Melon) | 57.9 | a pause-menu item; menu not opened |
+| Castlevania 64 | N64 | RetroArch (Mupen64Plus-Next) + bridge + BizHawk Client | ok | ok | ok (Red jewel, jewels 0 to 5) | 60.0 | |
+
+Fixes made for this sweep, all in `launch.sh`, `patch_any.py` and `patch_ap.py`:
+
+- **Games with their own client.** The launcher picks the client by the patch file's type: `.aptloz` runs the
+  Zelda 1 Client, `.apbn3` the MMBN3 Client, `.apadvn` the Adventure Client and `.apladx` the Links Awakening DX
+  client, each with its own connector script in BizHawk instead of BizHawk Client's. The LADX client's
+  `--no-magpie` switch is not used: in 0.6.8 it crashes the client's game loop at start.
+- **IPv4 for own connectors.** Their Lua scripts bind `localhost`, which on DroidDeck is `::1`, and their clients
+  connect to `localhost`; the first refused attempt raised an error the clients' retry loops do not catch, so the
+  client never reached the emulator (TLoZ also ran at 5-7 fps while its script waited). `patch_ap.py` (5) makes
+  both sides use `127.0.0.1`.
+- **MMBN3** looked for its base ROM in `host.yaml` at start and restarted forever without it: `patch_ap.py` (6).
+- **SMZ3** needs two base ROMs; `patch_any.py` now finds both in `roms/`.
+- **Adventure**: Archipelago has no patch handler for `.apadvn` (its client builds the ROM), so `patch_any.py`
+  builds it the same way. BizHawk's default Atari 2600 core, Stella, is waterboxed and crashes, so the launcher
+  makes Atari2600Hawk the preferred core. The Adventure Client reads that ready ROM instead of asking for the
+  base ROM in a file chooser, and no longer looks up a `death_link` setting that dropped the connection
+  (`patch_ap.py` (7)). The room page does not offer `.apadvn` files ("Game download not supported"); take the
+  player's file from the room host's generated zip. That file has no server address, so put `SERVER=` in the
+  game's `.conf`.
+
+Core games not run, and why:
+
+| Game | System | Why not |
+|---|---|---|
+| Final Fantasy | NES | the ROM and yaml are made on finalfantasyrandomizer.com (C#/Blazor, too large to bundle); no ROM made yet. It needs no Archipelago patch, so it is a game file (`.txt`) on a tested route |
+| Final Fantasy Mystic Quest | SNES | the ROM is made from the `.apmq` on ap.ffmqrando.net; not made yet. SNES + SNI route as tested above |
+| Secret of Evermore | SNES | its client is a web page (ap-soeclient) talking to SNI; no launcher route. The randomizer is now bundled, so its world loads |
+| Zillion | Master System | its client talks to RetroArch's network commands; the launcher runs Master System only in BizHawk. The randomizer is now bundled, so its world loads |
+| Gauntlet Legends | N64 | its own client over RetroArch network commands; the launcher starts the bridge for N64 instead |
+| Ocarina of Time | N64 | its own BizHawk connector; BizHawk's N64 core is waterboxed and the bridge speaks only BizHawk Client's protocol |
+| The Wind Waker | GameCube | no GameCube emulator in the download |
+
 ## Which systems can work on a handheld
 
 BizHawk runs many of its cores inside "waterbox", a sandbox that maps memory at a fixed address near 3.8 TB.
@@ -192,8 +258,9 @@ core aborts at load (`wbx_create_host`, error 12). Confirmed on the AYN Thor wit
 
 | System | In BizHawk on Android | Status |
 |---|---|---|
-| GBA (mGBA) | works | run on the Thor |
-| Game Boy / Color, NES, Master System / Game Gear, Atari, Lynx, WonderSwan | should work (cores are not waterboxed) | not run yet |
+| GBA (mGBA), Game Boy / Color (Gambatte), NES (NesHawk) | works | run on the Thor, 57-60 fps ([Core games on a handheld](#core-games-on-a-handheld)) |
+| Atari 2600 | works with Atari2600Hawk; the default core, Stella, is waterboxed | the launcher selects Atari2600Hawk; Adventure run on the Thor, 59.9 fps |
+| Master System / Game Gear, Lynx, WonderSwan | should work (cores are not waterboxed) | not run yet |
 | SNES (BSNES, Snes9x, Faust) | cannot work | **handled by RetroArch instead; run on the Thor** |
 | PS1 (Nymashock) | cannot work | **handled by RetroArch (PCSX-ReARMed) plus the bridge; Metal Gear Solid joined a room on the Thor** |
 | N64 (Ares) | cannot work | **handled by RetroArch (Mupen64Plus-Next) plus the bridge; Castlevania 64 joined a room on the Thor, one item each way, 55-60 fps** |
@@ -298,8 +365,8 @@ Games without a patch file get a "game file" instead: a `.txt` in `Droidipelago/
 
 - A long session with items moving both ways between several players. Checks have been sent from an SNES game;
   through the bridge, one item each way (Castlevania 64 on the Thor); nothing yet in MGS, Genesis or DS.
-- Genesis and DS on a handheld at all, and any BizHawk system other than GBA (Game Boy, NES, Master System
-  and Game Gear use cores that should load, but none has been run).
+- Genesis and DS on a handheld at all, and Master System and Game Gear (cores that should load in BizHawk).
+- The core games listed as not run under [Core games on a handheld](#core-games-on-a-handheld).
 - Handhelds other than the two above, and Android 14 or newer.
 - Waking a room that archipelago.gg had really paused, end to end.
 - The very first launch on the Thor hung for 14 minutes before BizHawk's input setup. The launcher now restarts
@@ -351,6 +418,10 @@ Games without a patch file get a "game file" instead: a `.txt` in `Droidipelago/
   lines into its log: 34308 of the 34313 lines of one Minish Cap `launcher.log` on the Thor. `Droidipelago.sh` sets
   `FEX_SILENTLOG=1`, which removes them and nothing else; `FEX_LOG=1` in `settings.conf` keeps them, for
   looking into a crash under translation.
+- BizHawk's default Atari 2600 core, Stella, is a waterbox core: the launcher sets Atari2600Hawk as the
+  preferred A26 core in BizHawk's config on every start.
+- Connector scripts that bind `localhost` get `::1` on DroidDeck; `patch_ap.py` (5) makes the games with their own
+  connector and client use `127.0.0.1` on both sides.
 - BizHawk sometimes stalls at startup under translation, before its input setup, using no CPU. Seen twice on the
   Thor (the very first launch, and once on 27 Nov). The launcher restarts it if the connector script has not
   loaded within 75 seconds; the restart has been seen to recover it.

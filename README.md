@@ -19,9 +19,13 @@ You bring your own ROM and the patch file from your room. No games, ROMs or BIOS
 
 | | Systems |
 |---|---|
-| Played on a handheld | Game Boy Advance, SNES, PlayStation |
-| Should work, not yet tried | Game Boy, Game Boy Color, NES, Master System, Game Gear |
-| Experimental | Genesis / Mega Drive, Nintendo DS, Nintendo 64 (may be slow) |
+| Played on a handheld | Game Boy, Game Boy Color, Game Boy Advance, NES, SNES, Nintendo 64, PlayStation, Atari 2600 |
+| Should work, not yet tried | Master System, Game Gear |
+| Experimental | Genesis / Mega Drive, Nintendo DS |
+
+Each of the 21 games listed in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#core-games-on-a-handheld) has been patched, started
+and connected to a real room on an AYN Thor, and was sent an item there. Other games on the same systems
+usually work the same way.
 
 Tested on an AYN Thor and an Odin 2 Portal, both on Android 13. These are early test builds: expect rough edges,
 and please report what you find.
