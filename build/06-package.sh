@@ -39,5 +39,5 @@ FULLSCREEN=1
 EOF
 chmod +x "$OUT/Play.sh" "$OUT/busybox" "$OUT/busybox-arm64"
 ( cd "$B/package" && rm -f "$NAME.zip" && python3 "$HERE/files/mkzip.py" "$NAME.zip" "$NAME" )
-chown -R "$BUILD_USER:" "$B/package"
+chown -R "$BUILD_USER:$BUILD_GROUP" "$B/package"
 du -sh "$OUT"; ls -la "$B/package/$NAME.zip"

@@ -159,5 +159,5 @@ echo "Only for community (unofficial) games: put the game's .apworld file in thi
 echo "Optional, for games that run in RetroArch: put the retroarch.cfg from your Android RetroArch in this folder to carry over its look-and-feel settings. See README.txt in the Droidipelago folder." > "$Z/retroarch/OPTIONAL - YOUR RETROARCH.CFG GOES HERE.txt"
 find "$Z" -type f -exec chmod 644 {} +; chmod 755 "$Z/Play.sh"
 ( cd "$B/payload/zip" && rm -f ../Archipelago-Runtime.zip ../Droidipelago.zip && python3 "$HERE/files/mkzip.py" ../Droidipelago.zip Droidipelago )
-chown -R "$BUILD_USER:" "$B/payload"
+chown -R "$BUILD_USER:$BUILD_GROUP" "$B/payload"
 du -sh "$OUT" "$B/payload/payload.tar.gz"; cat "$B/payload/payload.id"
