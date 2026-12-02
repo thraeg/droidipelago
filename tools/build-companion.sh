@@ -59,7 +59,11 @@ else
   fi
   echo "== signing with the debug key (testing only)"
 fi
-"$(x apksigner)" sign --ks "$KS" --ks-pass "pass:$PASS" --ks-key-alias "$ALIAS" \
+# The password goes through the environment: on Windows apksigner is a .bat, and cmd mangles & ! % ^ and
+# friends in its arguments. In tools/local.env, put a password with such characters in single quotes.
+export DROIDIPELAGO_KS_PASS=$PASS
+"$(x apksigner)" sign --ks "$KS" --ks-pass env:DROIDIPELAGO_KS_PASS --ks-key-alias "$ALIAS" \
   --out dist/DroidipelagoCompanion.apk "$W/aligned.apk"
+unset DROIDIPELAGO_KS_PASS
 "$(x apksigner)" verify dist/DroidipelagoCompanion.apk
 ls -l dist/DroidipelagoCompanion.apk
