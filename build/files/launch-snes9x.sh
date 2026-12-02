@@ -3,7 +3,7 @@
 # one of the emulators they support. SNI talks to it over its "emulator network access" server, which listens
 # on port 48879 (0xBEEF), the first port SNI looks at (SNI tries the next nine too, which Snes9x moves to if
 # that port is still held by a game that has just closed). Other SNES games can use it too with
-# SNES_EMULATOR=snes9x in Droidipelago/settings.conf. Built from source by build/04b-snes9x.sh.
+# SNES_EMULATOR=snes9x in Droidipelago/settings.conf. Built from source by build/04c-snes9x.sh.
 SX=$APP/snes9x
 SDATA=$DATA/snes9x
 [ -x "$SX/snes9x-gtk" ] || stop_early "The snes9x-nwa emulator is missing from the runtime. Replace the Droidipelago/runtime folder with the one from the newest download."

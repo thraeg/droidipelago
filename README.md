@@ -72,6 +72,18 @@ room.
 `README.txt` inside the download is the full guide: games that have no patch file, rooms with a password,
 carrying over RetroArch settings, the second screen on two-screen handhelds, and where the logs are.
 
+## Two-screen handhelds
+
+On an AYN Thor or another handheld with a second screen, the **Droidipelago Companion** app shows the
+Archipelago client on the bottom screen while you play on the top one: items, hints, chat and the connection,
+with buttons for the common commands and a box for typing hints and chat. Download `DroidipelagoCompanion.apk`
+from the [releases page](../../releases) on the handheld and install it, then open it on the bottom screen.
+It waits for a game and connects by itself. During a game, close DroidDeck's own bottom-screen menu with its X
+to see it. `README.txt` explains typing and the controller.
+
+If your game's setup guide recommends a PopTracker pack, put the pack's `.zip` in `Droidipelago/trackers`: the
+app then gets a **Tracker** button showing PopTracker (included), already following your room and slot.
+
 ## If something goes wrong
 
 Read `Droidipelago/logs/<game>/launcher.log` first, and include it if you

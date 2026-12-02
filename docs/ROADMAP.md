@@ -90,6 +90,16 @@ Many setup guides recommend a tracker: PopTracker with a game's pack, a web trac
 **Done when:** a core game with a PopTracker pack shows a live tracker on the handheld with no setup beyond
 dropping in the pack, and the player guide says how.
 
+Comparison and route in [TRACKERS.md](TRACKERS.md): PopTracker (built for the runtime by
+`build/04b-poptracker.sh`) runs in an Xvfb screen of its own inside the game's session, joins the game's room
+and slot from the command line, and the companion page shows it in a Tracker tab where taps are clicks. The
+player drops the pack's zip into `Droidipelago/trackers`; the player guide says how. Tested on PC with Pokemon
+Emerald (auto-tracking 60 checks from a local room) and Circle of the Moon through the whole launcher, and on
+the AYN Thor with Super Metroid in a real room: live on the bottom screen in the companion app, taps work, no
+clear cost to the game's frame rate. Since then: the room's own web tracker as a second view, pinch-to-zoom,
+several packs in one folder, and a list of 242 known packs that the handheld downloads when a game has none
+(tested on the Thor with The Minish Cap).
+
 ## 5. Second screen
 
 Make good use of the bottom screen on two-screen handhelds (and a usable fallback on one-screen ones).
@@ -102,6 +112,10 @@ Make good use of the bottom screen on two-screen handhelds (and a usable fallbac
 
 **Done when:** a written comparison of the options, with one working on a dual-screen handheld and started by
 the launcher.
+
+The comparison and the first route (a page served by the launcher on 127.0.0.1, opened on the bottom screen in a
+browser) are in [SECOND-SCREEN.md](SECOND-SCREEN.md), with the Droidipelago Companion app (`companion/`) that shows it on
+the bottom screen. Tested on the AYN Thor; a release key, a release build and the player guide are left.
 
 ## 6. Reproducible build and CI
 
@@ -181,7 +195,7 @@ emulators include snes9x-nwa, which SNI talks to over its emulator network proto
 - Launcher: send `.apkdl3` and `.apyi` to it. Optionally offer it for other SNES games, if it runs better than
   RetroArch under translation.
 
-Status (1 Dec 2026): built from tag `1.63-sa1` by `build/04b-snes9x.sh` and packed into the payload; the
+Status (1 Dec 2026): built from tag `1.63-sa1` by `build/04c-snes9x.sh` and packed into the payload; the
 launcher sends `.apkdl3` and `.apyi` to it (`SNES_EMULATOR=snes9x` for other SNES games). Both games joined a
 solo room on PC (`tools/test-snes9x.sh`). The handheld checks above are what is left.
 

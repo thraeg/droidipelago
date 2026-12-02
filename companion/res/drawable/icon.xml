@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A rounded tile with a speech bubble: the client's messages. Drawn for Droidipelago. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#1A2026"
+        android:pathData="M24,8h60a16,16 0,0 1,16 16v60a16,16 0,0 1,-16 16h-60a16,16 0,0 1,-16 -16v-60a16,16 0,0 1,16 -16z" />
+    <path android:fillColor="#58A6FF"
+        android:pathData="M30,28h48a8,8 0,0 1,8 8v26a8,8 0,0 1,-8 8h-26l-14,12v-12h-8a8,8 0,0 1,-8 -8v-26a8,8 0,0 1,8 -8z" />
+    <path android:fillColor="#101418"
+        android:pathData="M34,40h40v5h-40z M34,52h28v5h-28z" />
+</vector>

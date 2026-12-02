@@ -75,7 +75,7 @@ put(lines, "Behavior", "PauseEmulationWhenFocusLost", "false")
 put(lines, "Behavior", "DefaultESCKeyBehavior", "0")          # Esc shows and hides the menu bar
 put(lines, "Behavior", "PreventScreensaver", "true")
 put(lines, "Emulation", "SaveSRAMEveryNSeconds", "10")
-# Sound driver by position in this build's list (ALSA, PulseAudio, SDL: see 04b-snes9x.sh).
+# Sound driver by position in this build's list (ALSA, PulseAudio, SDL: see 04c-snes9x.sh).
 put(lines, "Sound", "Driver", str({"alsa": 0, "pulse": 1, "sdl": 2}.get(audio, 1)))
 if first:
     put(lines, "Display", "HardwareAcceleration", "opengl")

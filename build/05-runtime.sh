@@ -5,7 +5,11 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$(dirname "$0")/../tools/env.sh"
-C=/opt/apchroot/bullseye; B=$APBUILD; S=$B/stage; OUT=$B/payload/tree
+# C: the Debian 11 library donor, a chroot (WSL path) or, when DONOR is empty, this system (build container).
+C=$DONOR; B=$APBUILD; S=$B/stage; OUT=$B/payload/tree
+inroot() { if [ -n "$C" ]; then chroot "$C" "$@"; else "$@"; fi; }
+if [ -n "$C" ]; then [ -x "$C/usr/bin/mono-sgen" ] || { echo "STOP: no Mono in $C: run build/04-chroot.sh first"; exit 1; }
+else grep -q '^11' /etc/debian_version 2>/dev/null && [ -x /usr/bin/mono-sgen ] || { echo "STOP: DONOR is empty but this is not Debian 11 with build/donor-setup.sh applied"; exit 1; }; fi
 rm -rf "$B/payload"; mkdir -p "$OUT"/{runtime/lib,runtime/mono/bin,runtime/mono/lib/mono,runtime/mono/etc}
 DEBLIBS=$B/payload/debian-files.txt; : > "$DEBLIBS"     # every file copied out of the Debian build root (for the licence notices)
 
@@ -13,11 +17,13 @@ echo "== BizHawk"
 cp -a "$S"/bizhawk/*/ "$OUT/bizhawk"
 V=$(ls "$S/bizhawk" | head -1); V=${V#BizHawk-}; echo "${V%%-*}" > "$OUT/bizhawk/.version"
 rm -rf "$OUT"/bizhawk/config.ini "$OUT"/bizhawk/EmuHawkMono_last*.txt "$OUT"/bizhawk/dll/*.pdb "$OUT"/bizhawk/GBA/State "$OUT"/bizhawk/GBA/SaveRAM
+mkdir -p "$OUT/bizhawk/GBA"     # empty; every build tested on a handheld had it (from running BizHawk in staging)
 
 echo "== Archipelago"
 cp -a "$S/archipelago" "$OUT/archipelago"
 rm -rf "$OUT"/archipelago/{.github,test,docs,WebHostLib,deploy,typings,logs} "$OUT"/archipelago/host.yaml "$OUT"/archipelago/*.gba
 rm -f "$OUT"/archipelago/custom_worlds/*.apworld      # community worlds travel with each game folder
+mkdir -p "$OUT/archipelago/custom_worlds"               # kept empty, as in every build tested on a handheld
 find "$OUT/archipelago" -name __pycache__ -prune -exec rm -rf {} +
 
 echo "== SNI"
@@ -26,8 +32,8 @@ mkdir -p "$OUT/sni" && cp -a "$S"/sni/sni "$S"/sni/sni-arm64 "$S"/sni/lua "$S"/s
 echo "== RetroArch"
 cp -a "$S/retroarch" "$OUT/retroarch"
 # Libraries RetroArch links against that its AppImage leaves to the system (JACK audio and friends).
-[ -e "$C/usr/lib/x86_64-linux-gnu/libjack.so.0" ] || chroot "$C" bash -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libjack-jackd2-0 >/dev/null 2>&1'
-{ echo /usr/lib/x86_64-linux-gnu/libjack.so.0; chroot "$C" ldd /usr/lib/x86_64-linux-gnu/libjack.so.0 | awk '$3 ~ /^\// {print $3}';   for l in libffi.so.7 libgpg-error.so.0; do chroot "$C" sh -c "ls /usr/lib/x86_64-linux-gnu/$l /lib/x86_64-linux-gnu/$l 2>/dev/null | head -1"; done; } |
+[ -e "$C/usr/lib/x86_64-linux-gnu/libjack.so.0" ] || inroot bash -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libjack-jackd2-0 >/dev/null 2>&1'
+{ echo /usr/lib/x86_64-linux-gnu/libjack.so.0; inroot ldd /usr/lib/x86_64-linux-gnu/libjack.so.0 | awk '$3 ~ /^\// {print $3}';   for l in libffi.so.7 libgpg-error.so.0; do inroot sh -c "ls /usr/lib/x86_64-linux-gnu/$l /lib/x86_64-linux-gnu/$l 2>/dev/null | head -1"; done; } |
 while read -r lib; do
   base=$(basename "$lib")
   case "$base" in libc.so*|libm.so*|libdl.*|libpthread.*|librt.*|libstdc++*|libgcc_s*|ld-linux*) continue ;; esac
@@ -41,6 +47,13 @@ rm -rf "$P"/lib/python3.12/{test,idlelib,tkinter,ensurepip,turtledemo} "$P"/lib/
 rm -rf "$P"/lib/python3.12/site-packages/{pip,Cython,cython*,pyximport}
 find "$P" -name __pycache__ -prune -exec rm -rf {} +
 strip --strip-unneeded "$P"/lib/libpython3.12.so.1.0 "$P"/bin/python3.12 2>/dev/null || true
+
+echo "== PopTracker"
+# Built by 04b-poptracker.sh: PopTracker, its SDL, and the Xvfb screen it draws into (docs/TRACKERS.md).
+[ -x "$S/poptracker/poptracker" ] || { echo "STOP: run build/04b-poptracker.sh first"; exit 1; }
+cp -a "$S/poptracker" "$OUT/poptracker"
+rm -f "$OUT"/poptracker/{debian-files.txt,LICENSE,asset-licenses.txt,CREDITS.md,SDL-LICENSE.txt,.stamp}
+cat "$S/poptracker/debian-files.txt" >> "$DEBLIBS"
 
 echo "== Mono"
 cp -aL "$C/usr/bin/mono-sgen" "$OUT/runtime/mono/bin/mono"
@@ -57,9 +70,9 @@ ROOTS=("$C/usr/bin/mono-sgen" "$C"/usr/lib/libmono-native.so* "$C"/usr/lib/libMo
 for r in "${ROOTS[@]}"; do [ -e "$r" ] && { echo "${r#$C}" >> "$DEBLIBS"; case "$r" in *mono-sgen) ;; *) cp -aL "$r" "$OUT/runtime/lib/";; esac; }; done
 echo /usr/lib/mono/4.5/mscorlib.dll >> "$DEBLIBS"; echo /etc/mono/config >> "$DEBLIBS"
 {
-  for r in "${ROOTS[@]}"; do [ -e "$r" ] && chroot "$C" ldd "${r#$C}" 2>/dev/null; done
+  for r in "${ROOTS[@]}"; do [ -e "$r" ] && inroot ldd "${r#$C}" 2>/dev/null; done
   for so in "$OUT"/bizhawk/dll/*.so; do
-    cp "$so" "$C/tmp/probe.so"; chroot "$C" ldd /tmp/probe.so 2>/dev/null || true
+    cp "$so" "$C/tmp/probe.so"; inroot ldd /tmp/probe.so 2>/dev/null || true
   done
   rm -f "$C/tmp/probe.so"
 } | awk '$2=="=>" && $3 ~ /^\// {print $3}' | sort -u | while read -r lib; do
@@ -74,39 +87,14 @@ cp -a "$OUT"/runtime/lib/libmono-native* "$OUT"/runtime/lib/libMono* "$OUT"/runt
 echo "bundled: $(ls "$OUT/runtime/lib" | tr '\n' ' ')"
 
 echo "== snes9x-nwa"
-# Built by 04b-snes9x.sh. GTK 3 and its helpers come along in snes9x/lib (unless runtime/lib already has the
-# same file). Unlike for Mono, the smaller X11 extension and the Wayland client libraries (which GTK and SDL
-# link to even when running on X11) are bundled too: only libX11 and libxcb are
-# left to the system, with the C library, the GPU stack, audio servers and dbus.
-[ -x "$S/snes9x/snes9x-gtk" ] || { echo "STOP: $S/snes9x/snes9x-gtk is missing; run build/04b-snes9x.sh first"; exit 1; }
-SX=$OUT/snes9x; mkdir -p "$SX/lib" "$SX/pixbuf" "$SX/schemas"
-cp -a "$S/snes9x/snes9x-gtk" "$S/snes9x/LICENSE" "$S/snes9x/cheats.bml" "$S/snes9x/VERSION" "$SX/"
-SX_SKIP='^(ld-linux|linux-vdso|libc\.so|libm\.so|libdl\.|libpthread\.|librt\.|libresolv\.|libnsl\.|libnss_|libutil\.|libgcc_s|libstdc\+\+|libGL|libEGL|libGLX|libOpenGL|libdrm|libgbm|libvulkan|libX11\.|libX11-xcb|libxcb\.so|libXau\.|libXdmcp\.|libasound|libpulse|libdbus|libsystemd|libudev)'
-PB=/usr/lib/x86_64-linux-gnu/gdk-pixbuf-2.0/2.10.0
-cp "$S/snes9x/snes9x-gtk" "$C/tmp/probe-s9x"
-{ chroot "$C" ldd /tmp/probe-s9x; chroot "$C" ldd "$PB/loaders/libpixbufloader-png.so"; } | awk '$2=="=>" && $3 ~ /^\// {print $3}' | sort -u |
-while read -r lib; do
-  base=$(basename "$lib")
-  [[ $base =~ $SX_SKIP ]] && continue
-  [ -e "$OUT/runtime/lib/$base" ] && continue
-  cp -aL "$C$lib" "$SX/lib/$base"; echo "$lib" >> "$DEBLIBS"
-done
-rm -f "$C/tmp/probe-s9x"
-# GTK stops with "could not load image-missing" when it cannot read a PNG, so the PNG loader and a loader list
-# go along; the launcher rewrites the list's path to wherever the runtime is unpacked.
-cp -L "$C$PB/loaders/libpixbufloader-png.so" "$SX/pixbuf/"; echo "$PB/loaders/libpixbufloader-png.so" >> "$DEBLIBS"
-chroot "$C" /usr/lib/x86_64-linux-gnu/gdk-pixbuf-2.0/gdk-pixbuf-query-loaders "$PB/loaders/libpixbufloader-png.so" |
-  sed "s|$PB/loaders|@PIXBUF@|" > "$SX/pixbuf/loaders.cache.in"
-# The loader is only chosen once GIO recognises the data as a PNG, which takes the shared MIME database.
-[ -f "$C/usr/share/mime/mime.cache" ] || chroot "$C" bash -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y -qq shared-mime-info >/dev/null 2>&1'
-mkdir -p "$SX/share/mime"; cp "$C/usr/share/mime/mime.cache" "$SX/share/mime/"; echo /usr/share/mime/packages/freedesktop.org.xml >> "$DEBLIBS"
-# GTK's settings schemas, without which its file and colour choosers abort.
-rm -rf "$C/tmp/s9x-schemas"; mkdir -p "$C/tmp/s9x-schemas"
-cp "$C"/usr/share/glib-2.0/schemas/org.gtk.Settings.*.gschema.xml "$C/tmp/s9x-schemas/"
-chroot "$C" glib-compile-schemas /tmp/s9x-schemas && cp "$C/tmp/s9x-schemas/gschemas.compiled" "$SX/schemas/"
-rm -rf "$C/tmp/s9x-schemas"
-echo "/usr/share/glib-2.0/schemas/org.gtk.Settings.FileChooser.gschema.xml" >> "$DEBLIBS"
-echo "snes9x bundled: $(ls "$SX/lib" | wc -l) libraries, $(du -sh "$SX" | cut -f1)"
+# Built by 04c-snes9x.sh, with GTK 3 and its helpers in snes9x/lib; those that runtime/lib already has (the
+# same Debian 11 files) are dropped, and found there through the launcher's library path.
+[ -x "$S/snes9x/snes9x-gtk" ] || { echo "STOP: run build/04c-snes9x.sh first"; exit 1; }
+cp -a "$S/snes9x" "$OUT/snes9x"
+rm -rf "$OUT"/snes9x/{debian-files.txt,licenses,.stamp}
+for l in "$OUT"/snes9x/lib/*; do [ -e "$OUT/runtime/lib/$(basename "$l")" ] && rm -f "$l"; done
+cat "$S/snes9x/debian-files.txt" >> "$DEBLIBS"
+echo "snes9x bundled: $(ls "$OUT/snes9x/lib" | wc -l) libraries, $(du -sh "$OUT/snes9x" | cut -f1)"
 
 cp "$HERE/files/launch.sh" "$OUT/launch.sh"
 cp "$HERE/files/hidewin.py" "$OUT/hidewin.py"
@@ -119,13 +107,17 @@ cp "$HERE/files/s9x_config.py" "$OUT/s9x_config.py"
 cp "$HERE/files/ra_import.py" "$OUT/ra_import.py"
 cp "$HERE/files/wake_room.py" "$OUT/wake_room.py"
 cp "$HERE/files/ap_status.py" "$OUT/ap_status.py"
+cp "$HERE/files/ap_panel.py" "$OUT/ap_panel.py"
+cp "$HERE/files/ap_tracker.py" "$HERE/files/tracker_packs.json" "$OUT/"
 cp "$HERE/files/msgbox.py" "$OUT/msgbox.py"
 mkdir -p "$OUT/bridge" && cp "$HERE/../bridge/ra_bridge.py" "$HERE/../bridge/systems.py" "$OUT/bridge/"
+# The same file modes whatever the checkout gave (git stores these as 644; a Windows drive shows 755).
+chmod 644 "$OUT"/*.py "$OUT"/*.lua "$OUT"/bridge/*.py; chmod 755 "$OUT"/*.sh
 "$S/python/bin/python3" "$HERE/files/patch_ap.py" "$OUT/archipelago"
 ln -sfn ../sni "$OUT/archipelago/SNI"       # where the SNES client looks for SNI by default
 
 echo "== static unpacker"
-[ -x "$C/bin/busybox" ] && chroot "$C" busybox 2>/dev/null | grep -q . || chroot "$C" bash -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y -qq busybox-static >/dev/null 2>&1'
+[ -x "$C/bin/busybox" ] && inroot busybox 2>/dev/null | grep -q . || inroot bash -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y -qq busybox-static >/dev/null 2>&1'
 cp -L "$C/bin/busybox" "$B/payload/busybox"
 cp "$S/busybox-arm64" "$B/payload/busybox-arm64"
 file "$B/payload/busybox" | cut -c1-120
@@ -142,7 +134,7 @@ sha256sum "$B/payload/payload.tar.gz" | cut -c1-16 > "$B/payload/payload.id"
 # contain any program (ELF) files: DroidDeck would then copy the whole folder, ROMs included, into its own
 # storage instead of running the script where it is.
 Z=$B/payload/zip/Droidipelago; R=$Z/runtime; rm -rf "$B/payload/zip"
-mkdir -p "$R" "$Z/roms" "$Z/patches" "$Z/apworlds" "$Z/retroarch"
+mkdir -p "$R" "$Z/roms" "$Z/patches" "$Z/apworlds" "$Z/retroarch" "$Z/trackers"
 cp "$B/payload/payload.tar.gz" "$B/payload/payload.id" "$R/"
 cp "$HERE/files/README-runtime.txt" "$Z/README.txt"
 
@@ -155,12 +147,15 @@ cp "$S/sni/LICENSE" "$L/SNI-LICENSE.txt"
 cp "$S"/snes9x/licenses/*.txt "$L/"
 cp "$HERE/../LICENSE" "$L/Droidipelago-LICENSE.txt"      # Droidipelago's own scripts
 cp "$S/python/lib/python3.12/LICENSE.txt" "$L/Python-LICENSE.txt"
+cp "$S/poptracker/LICENSE" "$L/PopTracker-LICENSE.txt"
+cp "$S/poptracker/asset-licenses.txt" "$L/PopTracker-assets.txt"
+cp "$S/poptracker/SDL-LICENSE.txt" "$L/SDL-LICENSE.txt"
 : > "$B/payload/debian-packages.txt"
 sort -u "$DEBLIBS" | while read -r f; do
-  chroot "$C" dpkg -S "$f" 2>/dev/null || chroot "$C" dpkg -S "*/$(basename "$f")" 2>/dev/null | head -1 || echo "licences: no Debian package found for $f" >&2
+  inroot dpkg -S "$f" 2>/dev/null || inroot dpkg -S "*/$(basename "$f")" 2>/dev/null | head -1 || echo "licences: no Debian package found for $f" >&2
 done | cut -d: -f1 | tr ',' '\n' | tr -d ' ' | sort -u | while read -r p; do
   [ -n "$p" ] || continue
-  chroot "$C" dpkg-query -W -f='${Package} ${Version}\n' "$p" >> "$B/payload/debian-packages.txt"
+  inroot dpkg-query -W -f='${Package} ${Version}\n' "$p" >> "$B/payload/debian-packages.txt"
   cp "$C/usr/share/doc/$p/copyright" "$L/debian/$p.txt"
 done
 "$S/python/bin/python3" -c '
@@ -175,7 +170,7 @@ for d in sorted(m.distributions(), key=lambda d: d.metadata["Name"].lower()):
 ' > "$L/python-packages.txt"
 eval "$(grep -E '^(BIZHAWK_VER|AP_VER|SNI_VER|RA_VER)=' "$HERE/01-download.sh")"
 python3 "$HERE/files/mknotices.py" "$Z/LICENSES.txt" "$HERE/cores.lock" "$B/payload/debian-packages.txt" \
-  BIZHAWK="$BIZHAWK_VER" AP="$AP_VER" RA="$RA_VER" SNI="$SNI_VER" SNES9X="$(cat "$S/snes9x/VERSION")" PYTHON="$("$S/python/bin/python3" -V | cut -d' ' -f2)"
+  BIZHAWK="$BIZHAWK_VER" AP="$AP_VER" RA="$RA_VER" SNI="$SNI_VER" PYTHON="$("$S/python/bin/python3" -V | cut -d' ' -f2)"   SNES9X="$(cat "$S/snes9x/VERSION")" POPTRACKER="$(cat "$S/poptracker/.version")" SDL="$(cat "$S/poptracker/.sdl-versions")"
 # The pinned cores must be the ones actually staged.
 grep -v '^#' "$HERE/cores.lock" | while IFS='|' read -r z want rest; do
   z=$(echo $z); [ -n "$z" ] || continue
@@ -185,7 +180,9 @@ cp "$HERE/files/Play.sh" "$Z/Play.sh"
 echo "Put your own game ROM here: the one your patch file is for. File names do not matter and .zip files are fine. See README.txt in the Droidipelago folder." > "$Z/roms/PUT YOUR GAME ROMS HERE.txt"
 echo "Put the patch file from your Archipelago room page (P3_YourName_....ap...) in this folder. The newest one decides which game starts, and so which ROM must be in the roms folder. See README.txt in the Droidipelago folder." > "$Z/patches/PUT YOUR PATCH FILE HERE.txt"
 echo "Only for community (unofficial) games: put the game's .apworld file in this folder. See README.txt in the Droidipelago folder." > "$Z/apworlds/ONLY FOR COMMUNITY GAMES - APWORLD FILES GO HERE.txt"
+echo "Optional, for a tracker on the companion page: put the PopTracker pack for your game here (the .zip from the pack's download page, as it is). See README.txt in the Droidipelago folder." > "$Z/trackers/OPTIONAL - POPTRACKER PACKS GO HERE.txt"
 echo "Optional, for games that run in RetroArch: put the retroarch.cfg from your Android RetroArch in this folder to carry over its look-and-feel settings. See README.txt in the Droidipelago folder." > "$Z/retroarch/OPTIONAL - YOUR RETROARCH.CFG GOES HERE.txt"
+find "$Z" -type f -exec chmod 644 {} +; chmod 755 "$Z/Play.sh"
 ( cd "$B/payload/zip" && rm -f ../Archipelago-Runtime.zip ../Droidipelago.zip && python3 "$HERE/files/mkzip.py" ../Droidipelago.zip Droidipelago )
-chown -R "$BUILD_USER:" "$B/payload"
+chown -R "$BUILD_USER:$BUILD_GROUP" "$B/payload"
 du -sh "$OUT" "$B/payload/payload.tar.gz"; cat "$B/payload/payload.id"
