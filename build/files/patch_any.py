@@ -79,6 +79,7 @@ def md5_of(data):
 
 
 unreadable = []
+unpackable = []                              # zips packed with a method this Python cannot unpack (zstd, ...)
 
 
 def candidates():
@@ -111,6 +112,10 @@ for label, load, name in candidates():
     seen += 1
     try:
         data = load()
+    except NotImplementedError as exc:       # e.g. "That compression method is not supported" (zstd zips)
+        print(f"skipped {label}: {exc}")
+        unpackable.append(label.split(":", 1)[0])
+        continue
     except Exception as exc:                 # unreadable or password-protected file: not the ROM
         print(f"skipped {label}: {exc}")
         continue
@@ -132,6 +137,9 @@ if rom is None:
     if unreadable:
         looked = (looked if seen else "") + f" {', '.join(unreadable)} could not be opened: the zip file is damaged."
         looked = looked.strip()
+    if unpackable:
+        looked += (f" {', '.join(dict.fromkeys(unpackable))} could not be unpacked: the zip uses a compression "
+                   "method this cannot read. Unzip it on a computer and put the ROM file itself in Droidipelago/roms.")
     die(f"!! ROM not found for {game}. Needed in Droidipelago/roms: {wanted}. {looked} It has to be the exact "
         "version named in the game's setup guide on archipelago.gg: another region or revision, a modified or "
         f"a damaged file will not do. (Its md5 checksum is {' or '.join(accepted) or 'not known'}.)")
