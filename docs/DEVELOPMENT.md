@@ -226,27 +226,40 @@ What the launcher does for it:
   (`snes9x/share/mime/mime.cache`), which a bare Debian has neither of. GTK's settings schemas go along too.
 - GTK and SDL link the Wayland client libraries even when running on X11, so those are bundled; of X11 only
   libX11 and libxcb are left to the system.
-- Snes9x prints "NetworkAccess started on port N" through buffered output, so the line only reaches its log
-  when it exits. SNI's start is gated on Snes9x's listening socket instead, read from `/proc` (nothing
-  connects to the emulator while it loads).
+- Snes9x's output is buffered, so its log would only fill in when it exits. coreutils' stdbuf helper
+  (`snes9x/lib/libstdbuf.so`) is preloaded to make it line-buffered; SNI's start is gated on the
+  "NetworkAccess started on port N" line (nothing connects to the emulator while it loads), and the log shows
+  the controller Snes9x opened ("Joystick 1, ...").
 - Snes9x does its whole shutdown inside its SIGTERM handler, which is not signal-safe and hung in about one
   run in four on PC. Quitting from its menu uses the normal path; anything that stops it by signal follows
   up with SIGKILL after ten seconds.
 - Controller: Snes9x's GTK version reads raw SDL joystick numbers, which differ between controllers.
   `s9x_config.py` looks the controller up in SDL's own database (through the SDL library Snes9x uses) and
   writes the buttons in SNES positions, the D-pad and the left stick (Snes9x's "Joypad 5" is a second set of
-  bindings for player 1), L3 to pause and R3 to leave full screen, which shows Snes9x's menu bar (Quit, save
-  and load state). A controller SDL does not know gets the usual Linux Xbox-controller layout. Buttons are
-  only written while the settings file has none, so remaps made in Snes9x's menus stay; `S9X_REMAP=1` in the
-  game's `.conf` writes them again.
+  bindings for player 1), L3 to pause and R3 to toggle full screen. The settings file's keys are Snes9x's
+  own binding names (`Up`, `A`, `GTK_pause`: `b_links` in `gtk_control.cpp`), not its dialog's widget names
+  (`b_up`), which it silently ignores. A controller SDL does not know gets the usual Linux Xbox-controller
+  layout. Buttons are only written while the settings file has none, so remaps made in Snes9x's menus stay;
+  `S9X_REMAP=1` in the game's `.conf` writes them again.
+- Menu bar: Esc behaviour is "leave full screen" (`DefaultESCKeyBehavior = 1`), so leaving full screen (R3)
+  always shows the menu bar (File: Save State, Load State, Quit). In Snes9x's "Esc toggles the menu bar" mode,
+  going full screen with a game running hides the bar and leaving full screen does not bring it back.
 - Battery saves are written every 10 seconds (`SaveSRAMEveryNSeconds`), as DroidDeck can end the session at
   any time. Sound goes through PulseAudio; `SNES9X_AUDIO=alsa` or `=sdl` in the game's `.conf` changes that.
 
-Tested on PC only (1 Dec 2026, `tools/test-snes9x.sh`): in the clean chroot, a solo seed with one Kirby's
-Dream Land 3 and one Yoshi's Island slot, served on the PC. Both patched from the player's ROM, started in
+Tested on PC (1 Dec 2026, `tools/test-snes9x.sh`): in the clean chroot, a solo seed with one Kirby's Dream
+Land 3 and one Yoshi's Island slot, served on the PC. Both patched from the player's ROM, started in
 snes9x-nwa, reported `state:running` with the patched game over NWA, and both clients joined the room through
-SNI. Not yet run on a handheld: frame rate (Yoshi's Island uses the Super FX chip), the controller mapping,
-save states, sleep/resume, and the native SNI finding it there. No item was sent or received.
+SNI.
+
+Tested on the AYN Thor (1-2 Dec 2026), a real archipelago.gg room with one Kirby's Dream Land 3 and one Yoshi's
+Island slot: both patched from the player's ROM (Yoshi's Island US 1.0), started full screen in snes9x-nwa, the
+native SNI attached to `emunwa://127.0.0.1:48879` within seconds and the clients joined the room. 59.5-59.9
+fps on screen in both, including Yoshi's Island levels (Super FX), with Snes9x's main thread at about a fifth
+of one core. Controller (D-pad, buttons, Start), L3 pause, R3 menu bar, save and load state from the File menu
+(touch or keys), Quit (Snes9x exits normally and the session ends), and its settings kept on quit. Sleep for
+about two minutes with KDL3 running: Snes9x survived, the launcher woke the room and the client rejoined, and
+the controller still worked. Not checked: an item sent or received in either game.
 
 ### The other blocked systems
 
@@ -319,10 +332,10 @@ Games without a patch file get a "game file" instead: a `.txt` in `Droidipelago/
 
 ## Controls and menus on the handheld
 
-| | SNES games (RetroArch) | Other games (BizHawk) | KDL3, Yoshi's Island (snes9x-nwa, not yet tried on a handheld) |
+| | SNES games (RetroArch) | Other games (BizHawk) | KDL3, Yoshi's Island (snes9x-nwa) |
 |---|---|---|---|
 | Open the menu | click the right stick (R3) | click the right stick (R3) | click the right stick (R3): leaves full screen and shows the menu bar |
-| Use the menu | controller | controller: D-pad or left stick, A chooses, B goes back | touch screen (GTK menu bar); R3 again returns to full screen |
+| Use the menu | controller | controller: D-pad or left stick, A chooses, B goes back | touch screen (File: Save State, Load State, Quit); R3 again returns to full screen |
 | Pause and unpause | from the menu | click the left stick (L3) | click the left stick (L3) |
 
 For BizHawk games the menu is the launcher's own (`apmenu.lua`), drawn over the paused game by a Lua script

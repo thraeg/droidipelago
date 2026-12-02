@@ -195,9 +195,12 @@ emulators include snes9x-nwa, which SNI talks to over its emulator network proto
 - Launcher: send `.apkdl3` and `.apyi` to it. Optionally offer it for other SNES games, if it runs better than
   RetroArch under translation.
 
-Status (1 Dec 2026): built from tag `1.63-sa1` by `build/04c-snes9x.sh` and packed into the payload; the
+Status (2 Dec 2026): built from tag `1.63-sa1` by `build/04c-snes9x.sh` and packed into the payload; the
 launcher sends `.apkdl3` and `.apyi` to it (`SNES_EMULATOR=snes9x` for other SNES games). Both games joined a
-solo room on PC (`tools/test-snes9x.sh`). The handheld checks above are what is left.
+solo room on PC (`tools/test-snes9x.sh`) and a real archipelago.gg room on the AYN Thor through the native SNI,
+at 60 fps (Yoshi's Island's Super FX levels included), with the controller, save states, Quit and
+sleep/resume working. Left: an item sent or received in either game, and trying other SNES games with
+`SNES_EMULATOR=snes9x`.
 
 **Done when:** Yoshi's Island or Kirby's Dream Land 3 joins a room on a handheld through it.
 

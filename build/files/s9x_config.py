@@ -72,7 +72,9 @@ for key, sub in (("SRAMDirectory", "saves"), ("SaveStateDirectory", "states"), (
     os.makedirs(os.path.join(data, sub), exist_ok=True)
     put(lines, "Files", key, os.path.join(data, sub))
 put(lines, "Behavior", "PauseEmulationWhenFocusLost", "false")
-put(lines, "Behavior", "DefaultESCKeyBehavior", "0")          # Esc shows and hides the menu bar
+# Esc (and R3) leaves full screen, which always brings the menu bar back. In Snes9x's "Esc toggles the menu
+# bar" mode (0), going full screen with a game running hides the bar and leaving full screen does not show it.
+put(lines, "Behavior", "DefaultESCKeyBehavior", "1")
 put(lines, "Behavior", "PreventScreensaver", "true")
 put(lines, "Emulation", "SaveSRAMEveryNSeconds", "10")
 # Sound driver by position in this build's list (ALSA, PulseAudio, SDL: see 04c-snes9x.sh).
@@ -87,7 +89,7 @@ if first:
 # ---- controller
 def has_controller_bindings():
     for pad in ("Joypad 0", "Joypad 5"):
-        for k in ("b_a", "b_b", "b_up"):
+        for k in ("A", "B", "Up"):
             if (get(lines, pad, k) or "").startswith("Joystick"):
                 return True
     return False
@@ -170,12 +172,13 @@ def bindings(joy, axes, b):
         kind, i, _ = b.get(axis_name, (None, None, None))
         return "Joystick %d Axis %d %s 50%%" % (dev, i, sign) if kind == "axis" else None
 
-    pad = {"b_up": btn("dpup"), "b_down": btn("dpdown"), "b_left": btn("dpleft"), "b_right": btn("dpright"),
-           "b_b": btn("a"), "b_a": btn("b"), "b_y": btn("x"), "b_x": btn("y"),
-           "b_l": btn("leftshoulder"), "b_r": btn("rightshoulder"), "b_start": btn("start"), "b_select": btn("back")}
-    pad2 = {"b_up": stick("lefty", "-"), "b_down": stick("lefty", "+"),
-            "b_left": stick("leftx", "-"), "b_right": stick("leftx", "+")}
-    keys = {"b_pause": btn("leftstick"), "b_fullscreen": btn("rightstick")}
+    # Keys are Snes9x's own names for each binding (gtk_control.cpp, b_links), not its dialog's widget names.
+    pad = {"Up": btn("dpup"), "Down": btn("dpdown"), "Left": btn("dpleft"), "Right": btn("dpright"),
+           "B": btn("a"), "A": btn("b"), "Y": btn("x"), "X": btn("y"),
+           "L": btn("leftshoulder"), "R": btn("rightshoulder"), "Start": btn("start"), "Select": btn("back")}
+    pad2 = {"Up": stick("lefty", "-"), "Down": stick("lefty", "+"),
+            "Left": stick("leftx", "-"), "Right": stick("leftx", "+")}
+    keys = {"GTK_pause": btn("leftstick"), "GTK_fullscreen": btn("rightstick")}
     return pad, pad2, keys
 
 

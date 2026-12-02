@@ -136,6 +136,11 @@ PLAYING
       Move with the D-pad, choose with A, go back with B. On Save state and Load state, press left or
       right to pick one of nine slots.
 
+  Kirby's Dream Land 3 and Yoshi's Island run in a different emulator (Snes9x), so their menu is
+  different: clicking the right stick (R3) leaves full screen and shows a menu bar at the top, which
+  you use by touching the screen. File has Save State, Load State (ten slots each) and Quit. Click
+  the right stick again to go back to full screen. L3 pauses as usual.
+
   The room connection looks after itself:
     - archipelago.gg pauses a room nobody has used for two hours. Droidipelago opens the room's web
       page for you, which wakes it, and connects once it is up (give it up to a minute). This needs a

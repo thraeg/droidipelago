@@ -78,6 +78,9 @@ done
 # GTK stops with "could not load image-missing" when it cannot read a PNG, so the PNG loader and a loader list
 # go along; the launcher rewrites the list's path to wherever the runtime is unpacked. The loader is only
 # chosen once GIO recognises the data as a PNG, which takes the shared MIME database.
+# coreutils' stdbuf helper, preloaded so that Snes9x writes its output line by line (launch-snes9x.sh reads
+# its network-access port and controller lines from it while it runs).
+cp -L "$C/usr/libexec/coreutils/libstdbuf.so" "$OUT/lib/"
 cp -L "$C$PB/loaders/libpixbufloader-png.so" "$OUT/pixbuf/"
 inroot /usr/lib/x86_64-linux-gnu/gdk-pixbuf-2.0/gdk-pixbuf-query-loaders "$PB/loaders/libpixbufloader-png.so" |
   sed "s|$PB/loaders|@PIXBUF@|" > "$OUT/pixbuf/loaders.cache.in"

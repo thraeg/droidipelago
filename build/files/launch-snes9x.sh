@@ -23,30 +23,12 @@ LD_LIBRARY_PATH="$S9X_LIBS" "$PY" "$APP/s9x_config.py" "$SDATA/config/snes9x/sne
   "$SX/lib/libSDL2-2.0.so.0" "${SNES9X_AUDIO:-}" > "$LOGS/s9x_config.log" 2>&1
 grep '^s9x_config:' "$LOGS/s9x_config.log"
 
-# The port Snes9x's network-access server listens on, read from the system's socket table (Snes9x's own
-# "started on port" line only reaches its log when it exits, because its output is buffered). Normally 48879;
-# Snes9x takes the next one while a game that has just closed still holds it. Nothing connects to the
-# emulator to find out, so it is not disturbed while it loads.
-nwa_port() {
-  "$PY" - "$1" <<'PYEOF' 2>/dev/null
-import os, sys
-pid = sys.argv[1]
-try:
-    mine = {os.readlink("/proc/%s/fd/%s" % (pid, fd)) for fd in os.listdir("/proc/%s/fd" % pid)}
-except OSError:
-    sys.exit()
-for table in ("/proc/net/tcp", "/proc/net/tcp6"):
-    try:
-        rows = open(table).read().splitlines()[1:]
-    except OSError:
-        continue
-    for row in rows:
-        f = row.split()
-        port = int(f[1].rsplit(":", 1)[1], 16)
-        if f[3] == "0A" and 48879 <= port <= 48888 and "socket:[%s]" % f[9] in mine:
-            print(port); sys.exit()
-PYEOF
-}
+# The port Snes9x's network-access server listens on, from its own "NetworkAccess started on port N" line.
+# Normally 48879; Snes9x takes the next one while a game that has just closed still holds it. Its output is
+# made line-buffered (coreutils' stdbuf helper, preloaded), or the line would only reach the log at exit.
+# Nothing connects to the emulator to find out, so it is not disturbed while it loads.
+nwa_port() { grep -a -m1 -o 'NetworkAccess started on port [0-9]*' "$LOGS/snes9x.log" 2>/dev/null | grep -o '[0-9]*$'; }
+S9X_PRELOAD=; [ -f "$SX/lib/libstdbuf.so" ] && S9X_PRELOAD=$SX/lib/libstdbuf.so
 
 if [ -n "${AP_SELFTEST:-}" ]; then
   # Self-test: after N frames' worth of time, ask the emulator over its network-access port what it is running
@@ -54,7 +36,7 @@ if [ -n "${AP_SELFTEST:-}" ]; then
   (
     nap $(( AP_SELFTEST / 60 ))
     P=$(cat "$SDATA/snes9x.pid" 2>/dev/null)
-    "$PY" - "$(nwa_port "$P")" <<'PYEOF'
+    "$PY" - "$(nwa_port)" <<'PYEOF'
 import socket, sys
 s = socket.create_connection(("127.0.0.1", int(sys.argv[1] or 48879)), timeout=5)
 for cmd in (b"EMULATION_STATUS", b"GAME_INFO"):
@@ -76,12 +58,12 @@ cd "$SDATA" || exit 1
 ATTEMPT=0
 while :; do
   ATTEMPT=$((ATTEMPT + 1)); STARTED=$(date +%s)
-  LD_LIBRARY_PATH="$S9X_LIBS" "$SX/snes9x-gtk" "$ROM" > "$LOGS/snes9x.log" 2>&1 &
+  LD_LIBRARY_PATH="$S9X_LIBS" LD_PRELOAD="$S9X_PRELOAD" _STDBUF_O=L "$SX/snes9x-gtk" "$ROM" > "$LOGS/snes9x.log" 2>&1 &
   EMUPID=$!; echo "$EMUPID" > "$SDATA/snes9x.pid"
   # Let SNI start only once Snes9x has loaded the game and its network-access server is listening.
   (
     n=0; PORT=
-    until [ -n "$PORT" ] || [ "$n" -ge 90 ] || ! kill -0 "$EMUPID" 2>/dev/null; do sleep 1; n=$((n + 1)); PORT=$(nwa_port "$EMUPID"); done
+    until [ -n "$PORT" ] || [ "$n" -ge 90 ] || ! kill -0 "$EMUPID" 2>/dev/null; do sleep 1; n=$((n + 1)); PORT=$(nwa_port); done
     if [ -n "$PORT" ]; then echo "== snes9x-nwa network access on port $PORT after ${n}s"
     else echo "== snes9x-nwa network access not seen after ${n}s"; fi
     sleep 2
