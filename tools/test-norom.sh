@@ -1,0 +1,88 @@
+#!/bin/bash
+# The launcher's "something is missing or broken" cases that need no ROM, no patch file from a real room and
+# no handheld, so they can run anywhere, CI included. The cases that need those are in tools/test-failures.sh.
+#
+# usage: test-norom.sh <unpacked Droidipelago folder> [folder for the screen pictures] [case letters]
+#
+# Run as root inside a clean Debian 11 x86-64 system (build/clean-setup.sh applied): build/build.sh starts it
+# in the clean container, or in the clean chroot on the WSL path. It installs the folder where DroidDeck would
+# see it (/root/Storage/Droidipelago, linked from /opt/droiddeck-apps/test/files) and starts Play.sh the way
+# DroidDeck does. Each case must stop with exit code 2, show the expected message (and save its picture), and
+# copy the logs to the player's folder. With REQUIRE_DISPLAY=1 the message must also have reached the X
+# display named by DISPLAY. Exit code: the number of failed cases.
+set -u
+SRC=${1:?unpacked Droidipelago folder}; PICS=${2:-}; WANT=${3:-all}
+S=/root/Storage/Droidipelago; D=/root/.local/share/archipelago-android; APPDIR=/opt/droiddeck-apps/test/files
+W=/tmp/norom; rm -rf "$W"; mkdir -p "$W"
+[ -f "$SRC/Play.sh" ] || { echo "no Play.sh in $SRC"; exit 99; }
+if [ "$(readlink -f "$SRC")" != "$S" ]; then rm -rf "$S"; mkdir -p /root/Storage; cp -r "$SRC" "$S"; fi
+rm -rf "$D" /opt/droiddeck-apps; mkdir -p "$(dirname "$APPDIR")"; ln -s "$S" "$APPDIR"
+[ -n "$PICS" ] && mkdir -p "$PICS"
+PY=$D/runtime/runtime/python/bin/python3   # exists once the first case has unpacked the runtime
+
+# Made-up inputs: no real room, player or game data in any of them.
+printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nROM=mgs1.chd\n' > "$W/J missing rom.txt"
+printf 'SLOT=Player\nSERVER=archipelago.gg:12345\n' > "$W/K no rom line.txt"
+printf 'SLOT=Player\nROM=dummy.chd\n' > "$W/L no server.txt"
+printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nROM=dummy.pce\n' > "$W/M unsupported.txt"
+echo dummy > "$W/dummy.chd"; echo dummy > "$W/dummy.pce"
+mkdir "$W/garbage" "$W/empty" "$W/badworld" "$W/core" "$W/community"
+head -c 30000 /dev/urandom > "$W/garbage/P1_Player_xxxxxxxx.apsm"
+: > "$W/empty/P1_Player_xxxxxxxx.apsm"
+head -c 40000 /dev/urandom > "$W/badworld/tmc.apworld"
+# A patch file that reads as a real one (only its archipelago.json), for a core game and a community game.
+mkpatch() {  # mkpatch <file> <game>
+  "$PY" -c 'import json, sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "w") as z:
+    z.writestr("archipelago.json", json.dumps({"game": sys.argv[2], "player_name": "Player", "player": 1,
+                                               "server": "archipelago.gg:12345", "compatible_version": 5, "version": 6}))' "$1" "$2"
+}
+
+PASS=0; FAIL=0; RESULTS=
+run() {  # run <letter> <description> <expected text> [patch|-] [rom|-] [apworld|-] [game file|-]
+  local L=$1 DESC=$2 EXPECT=$3 P=${4:--} R=${5:--} A=${6:--} G=${7:--}
+  case " $WANT " in *" all "*|*" $L "*) ;; *) return ;; esac
+  rm -rf "$S"/patches/* "$S"/roms/* "$S"/apworlds/* "$S"/logs "$S"/settings.conf 2>/dev/null
+  find "$D" -mindepth 1 -maxdepth 1 ! -name runtime -exec rm -rf {} + 2>/dev/null
+  rm -f "$D"/runtime/archipelago/custom_worlds/*.apworld 2>/dev/null
+  [ "$P" != - ] && cp "$P" "$S/patches/"
+  [ "$R" != - ] && cp "$R" "$S/roms/"
+  [ "$A" != - ] && cp "$A" "$S/apworlds/"
+  [ "$G" != - ] && { cp "$G" "$S/patches/"; touch "$S/patches/$(basename "$G")"; }
+  echo; echo "######## $L. $DESC"
+  local START=$(date +%s)
+  env -i DISPLAY="${DISPLAY:-}" HOME=/root PATH=/usr/bin:/bin TERM=xterm AP_SELFTEST=300 \
+    bash -c 'cd -P '"$APPDIR"' && timeout '"${TIMEOUT:-300}"' bash ./Play.sh' > "$W/out.txt" 2>&1
+  local RC=$? WHY=
+  echo "launcher exit=$RC  elapsed=$(( $(date +%s) - START ))s"
+  local LOG; LOG=$(ls -t "$D"/*/logs/launcher.log 2>/dev/null | head -1)
+  local MSG=; [ -n "$LOG" ] && MSG=$(sed -n '/^!! /,$p' "$LOG")
+  if [ -n "$MSG" ]; then echo "$MSG" | grep -v '^msgbox' | cut -c1-300; else tail -8 "$W/out.txt"; fi
+  [ "$RC" = 2 ] || WHY="$WHY exit code $RC, expected 2;"
+  echo "$MSG" | grep -qF -- "$EXPECT" || WHY="$WHY message lacks '$EXPECT';"
+  local PNG; PNG=$(dirname "${LOG:-/x/y}")/message.png
+  if [ -f "$PNG" ]; then [ -n "$PICS" ] && cp "$PNG" "$PICS/$L.png"; else WHY="$WHY no screen picture;"; fi
+  if [ "${REQUIRE_DISPLAY:-0}" = 1 ]; then grep -q '^msgbox: .*display open' "$LOG" 2>/dev/null || WHY="$WHY message not shown on the display;"; fi
+  ls "$S"/logs/*/launcher.log >/dev/null 2>&1 || WHY="$WHY logs not copied to the player's folder;"
+  if [ -z "$WHY" ]; then PASS=$((PASS + 1)); RESULTS="$RESULTS
+  ok    $L. $DESC"
+  else FAIL=$((FAIL + 1)); RESULTS="$RESULTS
+  FAIL  $L. $DESC:$WHY"; fi
+}
+
+run A "nothing added at all" "No Archipelago patch file was found"
+[ -x "$PY" ] || { echo "the runtime was not unpacked; stopping"; exit 99; }
+mkpatch "$W/core/P1_Player_xxxxxxxx.apsm" "Super Metroid"
+mkpatch "$W/community/P1_Player_xxxxxxxx.aptmc" "The Minish Cap"
+run Q "core-game patch, no ROM at all" "ROM not found for Super Metroid" "$W/core/P1_Player_xxxxxxxx.apsm"
+run R "community patch, no apworld" "is a community game" "$W/community/P1_Player_xxxxxxxx.aptmc"
+run S "patch file is garbage, no ROM" "This patch file is damaged or incomplete (30000 bytes)" "$W/garbage/P1_Player_xxxxxxxx.apsm"
+run T "patch file is empty (0 bytes), no ROM" "This patch file is damaged or incomplete (0 bytes)" "$W/empty/P1_Player_xxxxxxxx.apsm"
+run U "damaged apworld file" "This .apworld file in Droidipelago/apworlds is damaged" "$W/community/P1_Player_xxxxxxxx.aptmc" - "$W/badworld/tmc.apworld"
+run J "game file names a ROM that is not there" "'mgs1.chd' was not found there" - - - "$W/J missing rom.txt"
+run K "game file without a ROM line" "This game file needs a line  ROM=" - - - "$W/K no rom line.txt"
+run L "game file without a SERVER line" "No room address is set for this game" - "$W/dummy.chd" - "$W/L no server.txt"
+run M "game file for an unsupported system" "this system is not supported yet" - "$W/dummy.pce" - "$W/M unsupported.txt"
+
+echo; echo "======== no-ROM failure cases: $PASS passed, $FAIL failed$RESULTS"
+exit "$FAIL"

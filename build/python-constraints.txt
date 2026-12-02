@@ -1,0 +1,35 @@
+# Exact versions of Archipelago's Python dependencies, as installed for the first test build (v0.1-test).
+# 02-stage.sh installs Archipelago's requirements.txt with these as constraints, so a rebuild gets the same
+# packages. KivyMD is pinned to a commit by Archipelago's requirements.txt itself. To move on: install without
+# this file, test, then replace the lines below with "pip freeze" (minus pip and the kivymd line).
+asyncgui==0.6.3
+asynckivy==0.6.4
+bsdiff4==1.2.6
+certifi==2026.2.25
+charset-normalizer==3.5.3
+colorama==0.4.6
+cymem==2.0.13
+Cython==3.2.4
+docutils==0.23
+filetype==1.2.0
+idna==3.20
+jellyfish==1.2.1
+Jinja2==3.1.6
+Kivy==2.3.1
+Kivy-Garden==0.1.5
+MarkupSafe==3.0.4
+materialyoucolor==3.1.0
+orjson==3.11.7
+pathspec==1.0.4
+pillow==13.0.0
+platformdirs==4.10.1
+Pygments==2.21.0
+Pymem==1.14.0
+pyshortcuts==1.9.7
+PyYAML==6.0.3
+requests==2.34.2
+schema==0.7.8
+setuptools==80.10.2
+typing_extensions==4.15.0
+urllib3==2.8.0
+websockets==13.1
