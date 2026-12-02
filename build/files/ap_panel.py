@@ -144,13 +144,37 @@ def status() -> tuple:
     except OSError:
         text = ""
     if not text:
-        text = {True: "Connected to the room", False: "NOT connected to the room, retrying",
-                None: "Connecting to the room..."}[room]
+        text = {True: "connected to the room", False: "NOT connected to the room, retrying",
+                None: "connecting to the room"}[room]
     bad = "NOT connected" in text
-    if game is False:
-        text += " - waiting for the game to connect"
-        bad = True
+    text = short(text)
+    if game is False and not bad:
+        text, bad = "Waiting for the game", True
     return text, bad
+
+
+PORT = re.compile(r"\(([^()\s]*?)(:\d+)\)")
+CHECKS = re.compile(r", (\d+) checks? sent after reconnecting")
+OFFLINE = re.compile(r"NOT connected to the room for (\d+ min)")
+
+
+def short(line: str) -> str:
+    """The page's one-line status from ap_status.py's longer line (which RetroArch also shows as a
+    notification, so it stays as it is): "connected to the room (archipelago.gg:12345)" -> "Connected (:12345)".
+    The full lines are in the log the page shows."""
+    m = PORT.search(line)
+    port = f" ({m.group(2)})" if m else ""
+    if line.startswith("connected"):
+        c = CHECKS.search(line)
+        return "Connected" + port + (f", {c.group(1)} sent" if c else "")
+    if line.startswith("connecting"):
+        return "Connecting" + port + "..."
+    if line.startswith("waiting for the Archipelago client"):
+        return "Starting..."
+    if line.startswith("NOT connected"):
+        o = OFFLINE.search(line)
+        return f"Offline {o.group(1)}, retrying" if o else "Offline, retrying"
+    return line[:1].upper() + line[1:]
 
 
 def tracker_state() -> dict:
