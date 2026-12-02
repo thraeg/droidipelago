@@ -77,6 +77,12 @@ the biggest step up in coverage, and the least explored.
 **Done when:** a written verdict per kind (`docs/PC-GAMES.md`), at least one PC game played in a room on a
 handheld, and a plan for how the player supplies the game (they own it; nothing copyrighted ships).
 
+Verdicts per kind, what DroidDeck offers (ARM64 Proton, native Linux games under FEX, GOG/Epic/itch stores) and
+the plan for supplying games are in [PC-GAMES.md](PC-GAMES.md). Open-source ports and standalone games that
+Droidipelago can build and ship are the most promising kind. Meritous was built for Debian 11 from source and
+joined a local room on PC with an item received. A handheld test is still to do. Store games with mods run
+through DroidDeck's own Steam or stores, not through Droidipelago.
+
 ## 4. Trackers
 
 Many setup guides recommend a tracker: PopTracker with a game's pack, a web tracker, or a game-specific one.

@@ -29,7 +29,7 @@ Droidipelago is an unofficial fan project, not affiliated with or endorsed by Ar
 | Should work: the launcher handles it, but the system or route has not been run | 7 | Game Boy and NES through BizHawk: Pokemon Red/Blue, Super Mario Land 2, Mega Man 2, Mega Man 3, Final Fantasy. Final Fantasy Mystic Quest (ROM made on the FFMQR website, brought with a game file). Castlevania 64 (N64 through the bridge) |
 | Should work in the handheld's own browser (no Droidipelago needed) | 4 | Yacht Dice, Paint, Bumper Stickers (itch.io web build), ChecksFinder (itch.io web build) |
 | Needs work: emulated or Archipelago-client games | 12 | Adventure, The Legend of Zelda, MegaMan Battle Network 3, Ocarina of Time (BizHawk with own connectors); Link's Awakening DX, Zillion, Gauntlet Legends (own client over RetroArch); Kirby's Dream Land 3, Yoshi's Island (RetroArch not supported); Secret of Evermore (browser client); The Wind Waker (Dolphin); APQuest (game inside a Kivy client) |
-| Needs work: ports and standalone games | 10 | DOOM 1993, DOOM II, Heretic, VVVVVV, Super Mario 64, Meritous, Faxanadu (build from source); Aquaria (Linux build exists); Jak and Daxter (OpenGOAL); Celeste 64 (Windows build, Proton) |
+| Needs work: ports and standalone games | 10 | DOOM 1993, DOOM II, Heretic, VVVVVV, Super Mario 64, Faxanadu (build from source); Meritous (built for Debian 11, joined a room on PC); Aquaria (Linux build exists); Jak and Daxter (OpenGOAL); Celeste 64 (Windows build, Proton) |
 | Needs work: PC games (workstream 3) | 34 | All PC games except the two below |
 | Out of reach | 4 | Civilization VI and Choo-Choo Charles (guides say Windows only), Landstalker and Shivers (Windows-only client that attaches to another program's memory) |
 
@@ -117,7 +117,7 @@ next release. After that it is a community world.
 | Lingo | [`lingo`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/lingo/docs/setup_en.md) | PC: Steam | randomizer via Steam Workshop or manual download | none | [Lingo AP Tracker](https://code.fourisland.com/lingo-ap-tracker/about/CHANGELOG.md) | **Needs work (PC)**: guide silent on Linux |
 | Lufia II Ancient Cave | [`lufia2ac`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/lufia2ac/docs/setup_en.md) | SNES: snes9x-rr, BizHawk (BSNES), RetroArch 1.10.3+ bsnes-mercury, FXPak Pro | SNI | `.apl2ac`; USA ROM | none named | **Should work**: as Super Metroid |
 | Super Mario Land 2 | [`marioland2`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/marioland2/docs/setup_en.md) | Game Boy, BizHawk 2.9.1 recommended | BH generic | v1.0 ROM; `.apsml2` | none named | **Should work, untested**: Game Boy in BizHawk not yet run |
-| Meritous | [`meritous`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/meritous/docs/setup_en.md) | Standalone: meritous-ap exe | built in; edit `meritous-ap.json` | keyboard | none named | **Needs work (port)**: Windows exe; open-source SDL, would need a Linux build *(not in guide)* |
+| Meritous | [`meritous`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/meritous/docs/setup_en.md) | Standalone: meritous-ap exe | built in; edit `meritous-ap.json` | keyboard | none named | **Needs work (port), joined a room on PC**: the upstream Linux build needs glibc 2.38; built from source for Debian 11 and joined a local room on PC, item received ([PC-GAMES.md](PC-GAMES.md)). Not yet on a handheld or in the launcher |
 | The Messenger | [`messenger`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/messenger/docs/setup_en.md) | PC: Steam mentioned | AP mod on Courier mod loader; launcher component installs and starts it | | PT [TheMessengerTrackPack](https://github.com/alwaysintreble/TheMessengerTrackPack) | **Needs work (PC)**: guide silent on Linux |
 | Mario & Luigi: Superstar Saga | [`mlss`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/mlss/docs/setup_en.md) | GBA, BizHawk (2.9.1 recommended) | BH generic | US ROM; `.apmlss` | PT [MLSS-PopTracker](https://github.com/seto10987/MLSS-PopTracker/releases) | **Should work**: GBA in BizHawk works |
 | Mega Man 2 | [`mm2`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/mm2/docs/setup_en.md) | NES, BizHawk 2.7+ | BH generic | English ROM *or* `Proteus.exe` from Mega Man Legacy Collection (Steam); `.apmm2` | none named | **Should work, untested**: NES in BizHawk not yet run |
@@ -163,7 +163,7 @@ next release. After that it is a community world.
 
 ## PC games by kind
 
-Input for workstream 3. "Guide" means the game's setup guide says so; "*(not in guide)*" is general knowledge
+Input for workstream 3; its verdicts per kind and the first test are in [PC-GAMES.md](PC-GAMES.md). "Guide" means the game's setup guide says so; "*(not in guide)*" is general knowledge
 to check.
 
 | Kind | Games |
