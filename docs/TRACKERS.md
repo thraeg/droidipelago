@@ -83,6 +83,14 @@ games without a pack.
   emulator connector; the "broadcast view" is a second window; state export is a manual file dialog. A WASM
   build is "not supported at the moment" (Makefile) and issue #378 (web/mobile build) is open. No web renderer
   of PopTracker or EmoTracker packs was found.
+- **Only the room feeds it.** A pack for a SNES game also reads the game's memory through SNI when it finds
+  one (its "SNES" auto-tracker), and SNI then probes RetroArch. On the Thor with Super Metroid, SNI logged a
+  client named PopTracker reading through RetroArch, and RetroArch crashed seven seconds after it started,
+  twice, ending the game. `ap_tracker.py` therefore sets PopTracker's `usb2snes` address to
+  `ws://127.0.0.1:9`, where nothing listens (an address with a port replaces PopTracker's defaults, read in
+  `src/core/autotracker.h`). PopTracker retries that address once a second, which only adds lines to
+  `poptracker.log`. Its emulator-connector server (port 43884, on all interfaces) starts only for N64 packs
+  or packs flagged `luaconnector`; none of the packs above is.
 - **No questions at start:** first-run Yes/No dialogs (update checks, EmoTracker packs) are skipped by
   writing `check_for_updates` and `add_emo_packs` into its `PopTracker.json` beforehand. It still asks
   GitHub's pack list whether the pack has an update (one HTTPS request at start; nothing is installed).
@@ -108,22 +116,25 @@ ap_panel.py ◄── companion page: GET /api/tracker/frame  (BMP of PopTracker
   `Droidipelago/trackers` (or the game folder's `trackers`) whose `manifest.json` names the game in the
   patch file, or the only pack there is. The slot comes from the patch file (or `SLOT=`), the server and
   password from the launcher. It writes PopTracker's settings so no first-run question appears, with
-  software rendering and 10 frames a second. It restarts PopTracker if it exits (five times at most), restarts
+  software rendering and 3 frames a second, and with PopTracker's SNES connection pointed at a dead
+  loopback port (below). It restarts PopTracker if it exits (five times at most), restarts
   it on the new address when the launcher notes "the room's address is now ...", and stops it and Xvfb
   with the launcher. Optional `TRACKER_IDLE=<seconds>` freezes PopTracker while nobody has fetched its
   picture for that long (it rejoins the room when looked at again; off by default because every rejoin
   is announced to the room).
 - The screen reaches the page without any X client: Xvfb keeps its framebuffer in a file (`-fbdir`), and
   the page server sends the window's rows as an uncompressed BMP (no encoding work for Python under
-  translation; about 3 MB over loopback, only when the picture changed). The page asks every 0.7 s, every
-  0.15 s for two seconds after a tap.
+  translation; about 3 MB over loopback, only when the picture changed). The page asks every 10 s, every
+  0.2 s for three seconds after a tap or after the tab is opened.
 - Taps go back through XTest (`libXtst`, bundled). A tap is a left click where it lands and leaves the
   pointer there, so PopTracker shows its hover pop-ups (a map spot's checks). A long press is a right
   click, a vertical drag turns the wheel. The same safety rules as the rest of the page apply: loopback
   only, Host checked, the `X-Droidipelago` header required, coordinates clamped to the window, only
   buttons 1, 3, 4 and 5.
 - Xvfb, `xkbcomp` and the libraries they and PopTracker need come from Debian 11 (`poptracker/xvfb/`).
-  Xvfb runs `/usr/bin/xkbcomp` by a path built into it; the build changes that string to `bin/xkbcomp`
+  Xvfb starts with GLX off (`-extension GLX`): with it, Xvfb loads Mesa, which under translation goes
+  through Vulkan, for nothing (on the Thor that took Xvfb from 72 MB to 43 MB). If Xvfb fails to start,
+  `ap_tracker.py` tries again (four times). Xvfb runs `/usr/bin/xkbcomp` by a path built into it; the build changes that string to `bin/xkbcomp`
   (Xvfb runs in its own folder), and a two-line wrapper gives xkbcomp the keyboard data's include path.
   The runtime grows by 38 MB unpacked.
 
@@ -148,19 +159,55 @@ On PC (WSL2, the clean Debian 11 chroot), 2026-12-01:
   PopTracker, Xvfb and the X lock files were gone and `tracker.json` was removed.
 - The room moving: a "the room's address is now ..." note added to `client.log` made `ap_tracker.py` restart
   PopTracker on the new address, and it joined the room again.
-- CPU: PopTracker idle at 10 frames a second used about 3% of one PC core (x86-64, native). Not measured
-  under translation.
+- CPU: PopTracker idle at 10 frames a second used about 3% of one PC core (x86-64, native).
 - Packs were downloaded for testing only; none is in the repository or the download.
 
-Not tested: anything on a handheld (speed and memory under FEX next to a game, the picture in the
-companion app, taps on a touch screen), a room with a password, `TRACKER_IDLE`, packs other than Emerald
-and Circle of the Moon.
+On the AYN Thor (Android 13, DroidDeck 0.7.11), 2026-12-01, with Super Metroid (core; RetroArch with
+bsnes-mercury and the ARM SNI) in the test room on archipelago.gg, and Cyb3RGER's
+[sm_ap_tracker](https://github.com/Cyb3RGER/sm_ap_tracker) 0.1.1.1 (MIT, in PopTracker's own pack list; the
+Super Metroid guide names no pack) in `Droidipelago/trackers`:
+
+- The first start crashed RetroArch through PopTracker's SNES auto-tracker (above). Of the two starts
+  after that fix, the first worked (PopTracker joined the room for the slot from the patch file,
+  "APClient: Server connected", and SNI saw no PopTracker); in the second Xvfb failed on the keymap
+  ("libddexec: cannot open /lib/ld-linux-aarch64.so.1" when it ran xkbcomp), and the page showed no
+  Tracker button at all, because the problem note was deleted on exit (fixed: it stays). After GLX was
+  turned off and retries added, the game was started 13 more times with the tracker on (hand-copied
+  files, then the rebuilt payload `26799e627c4d282a`). In every start checked (three through the page's
+  API, two by looking at the app) the tracker was up and had joined the room, with no Xvfb retry.
+- In the Droidipelago Companion app on the bottom screen: the Tracker button, PopTracker's whole window
+  (1280x760 for this pack, scaled to the 1240-pixel-wide screen; small but legible), "AP" green and
+  "SNES" red in PopTracker's bar. A finger tap on PopTracker's Brinstar tab switched the map within 1.5 s,
+  and the top screen kept focus (Android's focused window there stayed DroidDeck's game).
+- Cost under translation, with the tab open: PopTracker about 8-9% of one core (7.9% at 3 frames a
+  second, 8.6-9.3% at 10, so its redraw rate is not most of it), its memory 96 MB; Xvfb 0.5% and 43 MB;
+  the page server 0.3-0.5% after the change below (8% before it); RetroArch 46-54%. About 3.2 GB of
+  memory stayed available.
+- The page server first checked the picture every 0.7 s by reading and checksumming 3.9 MB, about 46 ms
+  each time under translation. It now checksums the rows in place and builds a picture only when it
+  changed, and the page asks every 10 s (fast for three seconds after a tap or opening the tab).
+- Frame rate of the game (`droiddeckctl pacing`, 20 s samples, each start measured at the same moments,
+  100 and 120 s after starting, on the title and demo screens):
+
+  | Setup | Samples | Range | Average |
+  |---|---|---|---|
+  | `TRACKER=0` | 6 | 50.0 - 60.0 | 56.1 |
+  | tracker running, tab closed | 11 | 50.1 - 60.0 | 57.0 |
+  | tracker running, tab open | 10 | 50.2 - 56.9 | 54.0 |
+
+  The game alone already moves between 50 and 60 at the same moments of different starts (it drops whole
+  frames in steps: 60, 56.7, 53.3, 50). With the tab open the samples sit about 3 fps lower on average,
+  but inside that range; no clear cost was found, and none from having the tracker running unseen.
+
+Not tested: a GBA game with a tracker on the handheld, a room with a password, `TRACKER_IDLE`, long press and
+drag on the touch screen, packs other than Emerald, Circle of the Moon and Super Metroid.
 
 ## Left to do
 
-- **On the AYN Thor:** CPU and memory next to a GBA and a SNES game, and whether the picture is readable at
-  the bottom screen's size. If PopTracker under translation is too heavy, `fps_limit` can go lower, or
-  `TRACKER_IDLE` can be turned on.
+- **Readability of wide packs:** a 1280x760 window on the 1240-pixel bottom screen makes item icons small.
+  Pinch-to-zoom on the picture would help.
+- **Turning the SNES auto-tracker off cleanly** instead of pointing it at a dead port (a PopTracker option
+  or a small build change), which would also stop the once-a-second retries.
 - **The room's web tracker as a second view** for games without a pack: the page knows the room page;
   `/api/room_status/<room>` gives the tracker id and slot number, so the per-player tracker can be framed
   with no typing. Needs internet; no map.

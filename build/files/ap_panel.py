@@ -233,10 +233,11 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:
                 pass
             try:
-                crc, bmp = ap_tracker.frame(t["fb"], int(t.get("width", 0)), int(t.get("height", 0)))
+                have = query[5:] if query.startswith("have=") else ""
+                crc, bmp = ap_tracker.frame(t["fb"], int(t.get("width", 0)), int(t.get("height", 0)), have)
             except (OSError, ValueError, IndexError):
                 return self.reply(503, b"tracker screen not ready", "text/plain")
-            if query == f"have={crc}":
+            if bmp is None:
                 self.send_response(204)
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
@@ -429,7 +430,7 @@ document.getElementById('f').onsubmit = async e => {
 // pointer stays there, so PopTracker shows what it shows on hover), a long press a right click, and a drag
 // up or down turns the mouse wheel.
 const tb = document.getElementById('tb'), ti = document.getElementById('ti'), tmsg = document.getElementById('tmsg');
-let tinfo = {}, frameAt = '', fastUntil = 0;
+let tinfo = {}, frameAt = '', fastUntil = 0, frameTimer = 0, fetching = false;
 function tracker(t) {
   tinfo = t; tb.hidden = !(t.width || t.problem);
   ti.hidden = !t.width;
@@ -438,10 +439,13 @@ function tracker(t) {
 }
 function view(on) {
   document.body.classList.toggle('tracker', on); tb.classList.toggle('on', on);
-  if (on) { fastUntil = Date.now() + 2000; } else log.scrollTop = log.scrollHeight;
+  if (on) soon(); else log.scrollTop = log.scrollHeight;
 }
 tb.onclick = () => view(!document.body.classList.contains('tracker'));
+// Look again now and keep looking quickly for three seconds (the tab was opened, or the player tapped).
+function soon() { fastUntil = Date.now() + 3000; if (!fetching) { clearTimeout(frameTimer); frames(); } }
 async function frames() {
+  fetching = true;
   if (document.body.classList.contains('tracker') && tinfo.width && !document.hidden) {
     try {
       const r = await fetch('/api/tracker/frame?have=' + frameAt);
@@ -453,7 +457,10 @@ async function frames() {
       }
     } catch (e) {}
   }
-  setTimeout(frames, Date.now() < fastUntil ? 150 : 700);
+  // Every 10 s while nobody touches it (a tracker does not need more, and the game must not pay for it),
+  // every 0.2 s for three seconds after a tap or after opening the tab.
+  fetching = false;
+  frameTimer = setTimeout(frames, Date.now() < fastUntil ? 200 : 10000);
 }
 function at(e) {
   const r = ti.getBoundingClientRect();
@@ -461,12 +468,12 @@ function at(e) {
           y: Math.round((e.clientY - r.top) * ti.naturalHeight / r.height)};
 }
 async function press(p, button, move) {
-  fastUntil = Date.now() + 2000;
   try {
     const r = await fetch('/api/tracker/input', {method: 'POST', headers: {'X-Droidipelago': '1',
       'Content-Type': 'application/json'}, body: JSON.stringify({x: p.x, y: p.y, button, move: !!move})});
     const j = await r.json(); if (j.error) say(j.error);
   } catch (e) { say('Could not reach the tracker.'); }
+  soon();
 }
 let touch = null;
 ti.addEventListener('contextmenu', e => e.preventDefault());

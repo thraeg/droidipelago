@@ -94,9 +94,10 @@ Comparison and route in [TRACKERS.md](TRACKERS.md): PopTracker (built for the ru
 `build/04b-poptracker.sh`) runs in an Xvfb screen of its own inside the game's session, joins the game's room
 and slot from the command line, and the companion page shows it in a Tracker tab where taps are clicks. The
 player drops the pack's zip into `Droidipelago/trackers`; the player guide says how. Tested on PC with Pokemon
-Emerald (auto-tracking 60 checks from a local room) and, through the whole launcher, with Circle of the Moon
-in BizHawk. Left: the same on a handheld (speed under translation, memory next to a game), and the room's
-own web tracker as a second tab for games without a pack.
+Emerald (auto-tracking 60 checks from a local room) and Circle of the Moon through the whole launcher, and on
+the AYN Thor with Super Metroid in a real room: live on the bottom screen in the companion app, taps work, no
+clear cost to the game's frame rate. Left: the room's own web tracker as a second tab for games without a
+pack, zooming the picture for wide packs.
 
 ## 5. Second screen
 

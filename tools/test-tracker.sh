@@ -4,9 +4,9 @@
 # and tools/apsay.py standing in for the game by sending location checks.
 # usage: [CHECKS=<n>] sudo bash tools/test-tracker.sh <pack zip or folder> [game yaml]   (after 04b-poptracker.sh)
 # Leaves everything running (the page at http://127.0.0.1:38290/); stop it with: pkill -f /tmp/trk/
-set -euo pipefail
 HERE=$(cd "$(dirname "$0")/.." && pwd)
-. "$HERE/tools/env.sh"
+. "$HERE/tools/env.sh"            # (before strict mode: a machine's local.env may run commands that fail)
+set -euo pipefail
 PACK=$(readlink -f "${1:?PopTracker pack zip or folder}")
 S=$APBUILD/stage; PY=$S/python/bin/python3; C=/opt/apchroot/clean
 T=/tmp/trk; W=$C$T

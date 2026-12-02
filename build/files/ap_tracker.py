@@ -158,10 +158,11 @@ def info(logs: str) -> dict:
         return {}
 
 
-def frame(fb: str, width: int, height: int):
-    """(crc, BMP bytes) of the top-left width x height of the X screen that Xvfb keeps in the XWD file fb
-    (PopTracker's window sits there). BMP because the pixels can go out as they are (32-bit BGRX, top-down),
-    with no encoding work for Python under x86 translation."""
+def frame(fb: str, width: int, height: int, have: str = ""):
+    """(checksum, BMP bytes) of the top-left width x height of the X screen that Xvfb keeps in the XWD file fb
+    (PopTracker's window sits there), or (checksum, None) when the checksum is still `have`. BMP because the
+    pixels can go out as they are (32-bit BGRX, top-down), with no encoding work for Python under x86
+    translation; the checksum runs over the screen's rows in place, so an unchanged picture costs little."""
     with open(fb, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
         head = [int.from_bytes(data[i:i + 4], "big") for i in range(0, 100, 4)]
         size, sw, sh, bpp, stride, ncolors = head[0], head[4], head[5], head[11], head[12], head[19]
@@ -169,8 +170,11 @@ def frame(fb: str, width: int, height: int):
             raise ValueError(f"screen is {bpp}-bit")
         width, height = max(1, min(width, sw)), max(1, min(height, sh))
         start, row = size + 12 * ncolors, width * 4
+        with memoryview(data) as view:
+            crc = str(zlib.adler32(view[start:start + stride * height]) ^ (width << 16 | height))
+        if crc == have:
+            return crc, None
         pixels = b"".join(data[start + y * stride:start + y * stride + row] for y in range(height))
-    crc = zlib.crc32(pixels) ^ (width << 16 | height)
     bmp = (b"BM" + (54 + len(pixels)).to_bytes(4, "little") + b"\0\0\0\0" + (54).to_bytes(4, "little") +
            (40).to_bytes(4, "little") + width.to_bytes(4, "little") + (-height).to_bytes(4, "little", signed=True) +
            (1).to_bytes(2, "little") + (32).to_bytes(2, "little") + bytes(4) + len(pixels).to_bytes(4, "little") +
@@ -306,9 +310,13 @@ def main() -> int:
     conf.update({
         "check_for_updates": False, "add_emo_packs": False, "do_not_track": True,  # no first-run questions
         "software_renderer": True, "vsync": False,           # no GPU in Xvfb
-        "fps_limit": 10, "software_fps_limit": 10,           # it redraws every frame: keep that cheap
+        "fps_limit": 3, "software_fps_limit": 3,             # it redraws every frame: keep that cheap
         "window": {"pos": [0, 0], "size": [w, h], "always_on_top": False},
         "show_always_on_top_button": False,
+        # Only the room may feed the tracker. A pack for a SNES game also reads the game's memory through
+        # SNI when it finds one, and SNI then probes RetroArch, which can crash it (seen on an AYN Thor with
+        # Super Metroid). An address with a port replaces PopTracker's default ones; nothing listens here.
+        "usb2snes": "ws://127.0.0.1:9",
     })
     with open(conf_file, "w", encoding="utf-8") as f:
         json.dump(conf, f, indent=1)
@@ -323,8 +331,10 @@ def main() -> int:
 
     xvfb = pt = None
     restarts = 0
+    keep = False                 # leave a problem in tracker.json for the page when giving up
     ptlog = os.path.join(logs, "poptracker.log")
     open(ptlog, "w").close()
+    open(os.path.join(logs, "xvfb.log"), "w").close()
     seen = os.path.join(logs, "tracker.seen")       # touched by the page each time it fetches the screen
     try:
         idle = int(os.environ.get("TRACKER_IDLE") or 0)
@@ -345,17 +355,27 @@ def main() -> int:
                     publish(problem="No free X display for the tracker.")
                     return 1
                 display = f":{n}"
-                xvfb = subprocess.Popen([os.path.join(XVFB, "bin", "Xvfb"), display, "-screen", "0",
-                                         f"{max(w, SCREEN[0])}x{max(h, SCREEN[1])}x24", "-fbdir", fbdir,
-                                         "-nolisten", "tcp", "-xkbdir", os.path.join(XVFB, "share", "xkb"), "-noreset"],
-                                        cwd=XVFB, env=env, stdin=subprocess.DEVNULL,
-                                        stdout=open(os.path.join(logs, "xvfb.log"), "w"), stderr=subprocess.STDOUT)
-                for _ in range(60):
-                    if os.path.exists(f"/tmp/.X11-unix/X{n}") or xvfb.poll() is not None:
+                # No GLX: PopTracker draws in software, and with GLX Xvfb loads Mesa (under translation, through
+                # Vulkan) for nothing. Xvfb starts the keymap compiler through a shell, which DroidDeck's
+                # translation has been seen to fail now and then (AYN Thor): try a few times.
+                for attempt in range(1, 5):
+                    xvfb = subprocess.Popen([os.path.join(XVFB, "bin", "Xvfb"), display, "-screen", "0",
+                                             f"{max(w, SCREEN[0])}x{max(h, SCREEN[1])}x24", "-fbdir", fbdir,
+                                             "-nolisten", "tcp", "-extension", "GLX",
+                                             "-xkbdir", os.path.join(XVFB, "share", "xkb"), "-noreset"],
+                                            cwd=XVFB, env=env, stdin=subprocess.DEVNULL,
+                                            stdout=open(os.path.join(logs, "xvfb.log"), "a"), stderr=subprocess.STDOUT)
+                    for _ in range(60):
+                        if os.path.exists(f"/tmp/.X11-unix/X{n}") or xvfb.poll() is not None:
+                            break
+                        time.sleep(0.5)
+                    if xvfb.poll() is None or not alive():
                         break
-                    time.sleep(0.5)
+                    log(f"tracker: Xvfb exited ({xvfb.returncode}), attempt {attempt}")
+                    time.sleep(2)
                 if xvfb.poll() is not None:
                     publish(problem="The tracker's screen (Xvfb) did not start. See xvfb.log in the game's logs.")
+                    keep = True
                     return 1
                 if pt and pt.poll() is None:
                     pt.terminate()
@@ -366,6 +386,7 @@ def main() -> int:
                     log(f"tracker: PopTracker exited ({pt.returncode}), restart {restarts}")
                     if restarts > 5:
                         publish(problem="PopTracker keeps stopping with this pack. See poptracker.log in the game's logs.")
+                        keep = True
                         return 1
                     time.sleep(3)
                 cmd = [os.path.join(PT, "poptracker"), "--ap-host", server, "--ap-slot", slot]
@@ -441,7 +462,7 @@ def main() -> int:
             except subprocess.TimeoutExpired:
                 p.kill()
         try:
-            os.remove(out)
+            keep or os.remove(out)
         except OSError:
             pass
     return 0
