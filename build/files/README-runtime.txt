@@ -196,29 +196,41 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
 -----------------------------------------
 
   Many setup guides on archipelago.gg recommend PopTracker with a "pack" for the game: a map and item
-  tracker that follows your room by itself. Droidipelago includes PopTracker. If you put your game's pack
-  in  Droidipelago/trackers , the Droidipelago Companion app (see above) gets a "Tracker" button that shows
-  it, already connected to your room and slot. There is nothing to set up in PopTracker itself.
+  tracker that follows your room by itself. Droidipelago includes PopTracker. The Droidipelago Companion
+  app (see above) gets a "Tracker" button that shows it, already connected to your room and slot. There
+  is nothing to set up in PopTracker itself.
 
   Getting the pack:
-    - Your game's setup guide links it (look for "PopTracker" or "tracker"). On the pack's download page
-      take the .zip of the newest release. If the release offers no .zip of its own, take "Source code
-      (zip)". Put the .zip in  Droidipelago/trackers  as it is; do not unpack it.
-    - You can keep packs for several games there: the one made for the game you start is used.
-    - Packs are made by their own authors and are not part of Droidipelago.
+    - Usually nothing to do: Droidipelago knows where the packs for about 150 games are published (from
+      the setup guides and the Archipelago wiki). When you start a game that has no pack yet, it
+      downloads that game's pack from its author's GitHub page into  Droidipelago/trackers  (the
+      handheld needs internet; some packs are large, so the first start of a game takes a little
+      longer before the tracker appears). Packs are made by their own authors and are not part of
+      Droidipelago. To never download, put  TRACKER_DOWNLOAD=0  in settings.conf.
+    - Or get it yourself: your game's setup guide links it (look for "PopTracker" or "tracker"). On the
+      pack's download page take the .zip of the newest release; if the release offers no .zip of its
+      own, take "Source code (zip)". Put the .zip in  Droidipelago/trackers  as it is; do not unpack it.
+    - You can keep packs for many games there: the one made for the game you start is used. If several
+      are for the same game, the newest file is used, or the one you name with  TRACKER_PACK=  (below).
+      To update a pack, add the new .zip; you can delete the old one.
 
   Using it:
     - Press "Tracker" at the top of the app; press it again to go back to the messages.
+    - Two views: "PopTracker" (the pack's map and items) and "Room tracker" (your room's own tracker
+      page on archipelago.gg: items and checks for any game, no pack needed, needs internet). Without a
+      pack you get the room tracker.
     - Tap the tracker as you would click it on a PC: tabs, map spots, items. A tap leaves the pointer
       where you tapped, so the tracker shows what it shows when the mouse rests there (a map spot's list
-      of checks, for example).
-    - Hold a finger on it for a moment for a right click; drag up or down to scroll.
-    - It updates by itself as you play: items you receive and checks you make appear within a second or
-      two. It joins the room as a tracker, so the room's other players see "tracking" next to your name.
-    - Without a pack, the Tracker page says where to put one.
+      of checks, for example). Hold a finger on it for a moment for a right click.
+    - Zoom with two fingers, like a photo; then move around with one finger. "Fit" shows all of it
+      again. Not zoomed in, dragging up or down scrolls inside the tracker.
+    - It updates by itself as you play (the picture every 10 seconds, at once after a tap). It joins
+      the room as a tracker, so the room's other players see "tracking" next to your name.
 
   Settings (each on its own line in  Droidipelago/settings.conf ):
       TRACKER=0               no tracker at all
+      TRACKER_DOWNLOAD=0      never download packs; use only the ones you put in Droidipelago/trackers
+      TRACKER_PACK=file.zip   use this pack (a file name in Droidipelago/trackers)
       TRACKER_VARIANT=name    pick one of the pack's variants (the names are in the pack's
                               manifest.json); normally the one with Archipelago auto-tracking is used
       TRACKER_SIZE=1280x760   the tracker's own window size, if a pack looks cramped or cut off

@@ -72,10 +72,10 @@ games without a pack.
 - **Builds:** v0.36.0 (25 Oct 2026) ships an x86-64 AppImage and Ubuntu 22.04 builds for x86-64 and aarch64
   (glibc 2.35, SDL 2.0.18 or newer). Droidipelago's libraries come from Debian 11 (glibc 2.31, SDL 2.0.14), so
   `build/04b-poptracker.sh` builds PopTracker from its source release in the Debian 11 chroot against SDL
-  2.30.9, SDL2_ttf 2.22.0 and SDL2_image 2.8.2 built there too (pinned in `build/poptracker.lock`). Two small
-  changes to the source, both in the script: a cast GCC 10 needs in two places, and a longer nap between
+  2.30.9, SDL2_ttf 2.22.0 and SDL2_image 2.8.2 built there too (pinned in `build/poptracker.lock`). Three small
+  changes to the source, all in the script: a cast GCC 10 needs in two places, a longer nap between
   input checks (8 ms instead of 1 ms) so that an idle PopTracker under translation does not wake a thousand
-  times a second. It runs under x86 translation like the rest of the runtime; a native ARM build would need
+  times a second, and no pack-update check on load (see "PopTracker's questions" below). It runs under x86 translation like the rest of the runtime; a native ARM build would need
   an arm64 library set the build does not have.
 - **No GPU needed:** its renderer is SDL's own; with `software_renderer` on it draws in software (read in
   `src/uilib/ui.cpp`).
@@ -112,31 +112,72 @@ ap_panel.py ◄── companion page: GET /api/tracker/frame  (BMP of PopTracker
                                 POST /api/tracker/input (x, y, button) ──► XTest click on that display
 ```
 
-- `ap_tracker.py` (started by `launch.sh` unless `TRACKER=0` or `AP_PANEL=0`): picks the pack in
-  `Droidipelago/trackers` (or the game folder's `trackers`) whose `manifest.json` names the game in the
-  patch file, or the only pack there is. The slot comes from the patch file (or `SLOT=`), the server and
-  password from the launcher. It writes PopTracker's settings so no first-run question appears, with
+- `ap_tracker.py` (started by `launch.sh` unless `TRACKER=0` or `AP_PANEL=0`) chooses the pack (next
+  section). The slot comes from the patch file (or `SLOT=`), the server and password from the launcher. It writes PopTracker's settings so no first-run question appears, with
   software rendering and 3 frames a second, and with PopTracker's SNES connection pointed at a dead
   loopback port (below). It restarts PopTracker if it exits (five times at most), restarts
   it on the new address when the launcher notes "the room's address is now ...", and stops it and Xvfb
   with the launcher. Optional `TRACKER_IDLE=<seconds>` freezes PopTracker while nobody has fetched its
   picture for that long (it rejoins the room when looked at again; off by default because every rejoin
   is announced to the room).
+- The page's Tracker tab has two views: **PopTracker** (the picture) and **Room tracker**, the room's own
+  per-slot page from the website the room is on, in a frame. For that the page asks the site's
+  `/api/room_status/<room>` (allowed from any origin) for the tracker id and the slot's number, from the
+  room page the launcher already opens and the slot `ap_tracker.py` reports; it loads once and the site's
+  page refreshes itself. It needs internet and works only for rooms on a website, not for a local
+  server. Without a pack the tab opens on it. The site's page puts the cursor in its search box when it
+  loads; in the companion app that brought up the keyboard and could take the controller from the game
+  (seen on the Thor), so the page takes focus back from the frame for five seconds after it loads.
 - The screen reaches the page without any X client: Xvfb keeps its framebuffer in a file (`-fbdir`), and
   the page server sends the window's rows as an uncompressed BMP (no encoding work for Python under
   translation; about 3 MB over loopback, only when the picture changed). The page asks every 10 s, every
   0.2 s for three seconds after a tap or after the tab is opened.
 - Taps go back through XTest (`libXtst`, bundled). A tap is a left click where it lands and leaves the
   pointer there, so PopTracker shows its hover pop-ups (a map spot's checks). A long press is a right
-  click, a vertical drag turns the wheel. The same safety rules as the rest of the page apply: loopback
+  click. Two fingers zoom the picture (up to 8 times, around the point between them) and move it; zoomed
+  in, one finger moves it, otherwise a vertical drag turns the wheel. "Fit" shows the whole window again.
+  The zoom is done by the page on the picture it already has, so it costs PopTracker and the game
+  nothing. The same safety rules as the rest of the page apply: loopback
   only, Host checked, the `X-Droidipelago` header required, coordinates clamped to the window, only
   buttons 1, 3, 4 and 5.
+- PopTracker's questions: it looks for pack updates on every load and, for a pack whose update address
+  is not on GitHub (the Minish Cap pack's is its author's own site), first asks on the console whether it
+  may, which blocked it here (PC). The build removes that check (it could only print "update available"
+  here), and `ap_tracker.py` gives PopTracker an input of "n" answers so that no other question can block it.
 - Xvfb, `xkbcomp` and the libraries they and PopTracker need come from Debian 11 (`poptracker/xvfb/`).
   Xvfb starts with GLX off (`-extension GLX`): with it, Xvfb loads Mesa, which under translation goes
   through Vulkan, for nothing (on the Thor that took Xvfb from 72 MB to 43 MB). If Xvfb fails to start,
   `ap_tracker.py` tries again (four times). Xvfb runs `/usr/bin/xkbcomp` by a path built into it; the build changes that string to `bin/xkbcomp`
   (Xvfb runs in its own folder), and a two-line wrapper gives xkbcomp the keyboard data's include path.
   The runtime grows by 38 MB unpacked.
+
+## Choosing and getting the pack
+
+- **Several packs in the folder:** the one for the game being started is used. A pack is for a game when
+  its manifest's `game_name` matches the game's Archipelago name, ignoring words pack authors add
+  ("Randomizer", "Tracker", "AP", "Map", "The": "Minish Cap Randomizer" matches "The Minish Cap",
+  "VARIA Randomizer (Super Metroid)" matches "Super Metroid"), or when its `package_uid` is a known pack
+  for the game. Several for one game: the newest file, as with patch files. `TRACKER_PACK=<file name>`
+  picks one regardless. Only for a game file that names no game is "the only pack in the folder" used;
+  otherwise a pack for another game is never used (on the Thor, before this rule, Minish Cap got the
+  Super Metroid pack).
+- **Known packs, downloaded when missing:** `build/files/tracker_packs.json` lists 152 packs for 149 games
+  (46 core games), with the GitHub repository and release asset of each. It was collected on 2026-12-01
+  from the official setup guides (Archipelago 0.6.8, see CATALOG.md), the Archipelago wiki's category
+  "Implementations with PopTracker" (238 pages) and PopTracker's own pack list. Kept: entries whose game
+  name was checked against the world's own `game =` string, with an Archipelago variant and a GitHub
+  release. Left out: 80 community games whose exact name could not be checked, 6 packs without
+  Archipelago auto-tracking, 2 without releases and 2 not on GitHub; the guide's `palex00/rb_tracker` is
+  archived and replaced by its successor `palex00/rby-ap-tracker`. When the started game has no pack in the
+  folder, `ap_tracker.py` asks GitHub for the latest release of the first known pack (the guide's first),
+  downloads its zip (or the source zip when the release has none; at most 300 MB) into
+  `Droidipelago/trackers` as `<owner>_<repo>-<tag>.zip`, checks it is a PopTracker pack, and uses it. The
+  page says it is downloading meanwhile. `TRACKER_DOWNLOAD=0` turns this off. Nothing is bundled: the
+  player's handheld fetches the author's own release, as the player would by hand. Requests carry only a
+  generic `User-Agent: Droidipelago`. The bundled Python has no certificates of its own, so it uses
+  `certifi` from Archipelago's packages, as `wake_room.py` does.
+- Packs are not updated once there: add a newer zip (the newest file wins) or delete the old one to
+  have it downloaded again.
 
 ## Tested
 
@@ -199,17 +240,36 @@ Super Metroid guide names no pack) in `Droidipelago/trackers`:
   frames in steps: 60, 56.7, 53.3, 50). With the tab open the samples sit about 3 fps lower on average,
   but inside that range; no clear cost was found, and none from having the tracker running unseen.
 
-Not tested: a GBA game with a tracker on the handheld, a room with a password, `TRACKER_IDLE`, long press and
+Second round on the Thor, 2026-12-01, with The Minish Cap (community game, GBA in BizHawk) in the same room
+and runtime payload `6ece7217f1dc240d` plus the two fixes below as hand-copied files:
+
+- Only the Super Metroid pack was in `Droidipelago/trackers`. The first start gave Minish Cap that pack
+  (the old "only pack" rule; fixed). After the fix, the Thor downloaded deoxis9001's Minish Cap pack
+  (stable 1.0.0.50, MIT, 26 MB) from its GitHub release into `Droidipelago/trackers` and used its
+  "[AP] ... Vertical" variant in an 800x920 window, 12 s after the game was started; PopTracker joined the
+  room for the slot ("Server connected") and asked nothing.
+- That start ended with BizHawk crashing inside Mono under translation ("NoExec instruction in entry
+  block", SIGSEGV, exit 134) 10 s after it came up, while the download and PopTracker's pack load ran next
+  to it. The next start, with the pack already there, ran normally. The launcher does not restart
+  BizHawk after it has come up. Whether the extra load at that moment played a part is not known; BizHawk
+  startup failures under translation were seen before the tracker existed (DEVELOPMENT.md).
+- In the companion app: the Minish Cap map and inventory live, with this player's items and checked spots.
+  "Room tracker" showed the slot's page on archipelago.gg; the first time the site's search box brought up
+  the keyboard (fixed in the page, then checked: no keyboard).
+- Not checked on the device: pinch and drag (adb only sends single touches). Checked on PC with simulated
+  two-finger events in a browser: zoom to 4.3 times around the fingers, moving the zoomed picture, Fit.
+
+Not tested: pinch-to-zoom with real fingers, a room with a password, `TRACKER_IDLE`, long press and
 drag on the touch screen, packs other than Emerald, Circle of the Moon and Super Metroid.
 
 ## Left to do
 
-- **Readability of wide packs:** a 1280x760 window on the 1240-pixel bottom screen makes item icons small.
-  Pinch-to-zoom on the picture would help.
 - **Turning the SNES auto-tracker off cleanly** instead of pointing it at a dead port (a PopTracker option
   or a small build change), which would also stop the once-a-second retries.
-- **The room's web tracker as a second view** for games without a pack: the page knows the room page;
-  `/api/room_status/<room>` gives the tracker id and slot number, so the per-player tracker can be framed
-  with no typing. Needs internet; no map.
+- **The 80 community games left out of `tracker_packs.json`** for want of a checked game name: check each
+  world's `game =` string and add them. Also a way to refresh the list without a new release.
+- **Regions instead of zoom:** PopTracker layouts are trees of docks, tabs and groups, and a pack's
+  `layouts/*.json` would let the page offer "items" / "map" buttons that zoom to one part. Packs name
+  and nest them differently, so this needs per-pack hints; zoom works for all of them.
 - **Universal Tracker** for games with no pack (a list of what is in logic), supplied by the player.
 - A native ARM build of PopTracker would save the translation cost; it needs arm64 libraries in the build.

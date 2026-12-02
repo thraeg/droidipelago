@@ -2,18 +2,18 @@
 # PC test of the tracker on the companion page (ap_tracker.py + ap_panel.py), with no emulator: a solo
 # Pokemon Emerald multiworld hosted on this machine, PopTracker in its Xvfb screen auto-tracking that slot,
 # and tools/apsay.py standing in for the game by sending location checks.
-# usage: [CHECKS=<n>] sudo bash tools/test-tracker.sh <pack zip or folder> [game yaml]   (after 04b-poptracker.sh)
+# usage: [CHECKS=<n>] sudo bash tools/test-tracker.sh <pack zip or folder | none> [game yaml]   (after 04b-poptracker.sh)
 # Leaves everything running (the page at http://127.0.0.1:38290/); stop it with: pkill -f /tmp/trk/
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 . "$HERE/tools/env.sh"            # (before strict mode: a machine's local.env may run commands that fail)
 set -euo pipefail
-PACK=$(readlink -f "${1:?PopTracker pack zip or folder}")
+PACK=${1:?PopTracker pack zip or folder, or none (then the known pack is downloaded)}; [ "$PACK" = none ] || PACK=$(readlink -f "$PACK")
 S=$APBUILD/stage; PY=$S/python/bin/python3; C=/opt/apchroot/clean
 T=/tmp/trk; W=$C$T
 rm -rf "$W"; mkdir -p "$W/app" "$W/data/logs" "$W/players" "$W/out" "$W/trackers"
 if [ -n "${2:-}" ]; then cp "$2" "$W/players/"; else
   printf 'name: TrackerTest\ngame: Pokemon Emerald\nPokemon Emerald: {}\n' > "$W/players/p.yaml"; fi
-cp -a "$PACK" "$W/trackers/"
+[ "$PACK" = none ] || cp -a "$PACK" "$W/trackers/"
 
 echo "== generate"
 ( cd "$S/archipelago" && SKIP_REQUIREMENTS_UPDATE=1 "$PY" Generate.py --player_files_path "$W/players" --outputpath "$W/out" 2>&1 | tail -3 )
@@ -24,7 +24,7 @@ echo "== the runtime's pieces, as 05-runtime.sh lays them out"
 cp -a "$S/python" "$W/app/runtime-python"; mkdir -p "$W/app/runtime"; mv "$W/app/runtime-python" "$W/app/runtime/python"
 cp -a "$S/archipelago" "$W/app/archipelago"
 cp -a "$S/poptracker" "$W/app/poptracker"
-cp "$HERE"/build/files/{ap_tracker.py,ap_panel.py} "$HERE/tools/apsay.py" "$W/app/"
+cp "$HERE"/build/files/{ap_tracker.py,ap_panel.py,tracker_packs.json} "$HERE/tools/apsay.py" "$W/app/"
 chroot "$C" bash -c 'dpkg -s libx11-6 >/dev/null 2>&1 || DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libx11-6 >/dev/null'
 
 cat > "$W/run.sh" <<'EOF'

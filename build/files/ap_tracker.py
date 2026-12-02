@@ -9,8 +9,8 @@ bottom screen (docs/SECOND-SCREEN.md), so it runs in a virtual X server (Xvfb) o
 page (ap_panel.py) shows that screen as a picture and passes taps back as mouse clicks. See docs/TRACKERS.md.
 
 The player supplies the pack, as with community .apworld files: a .zip (or an unzipped folder) in
-Droidipelago/trackers. The pack whose manifest names this game is used; if none names it and there is only
-one pack, that one. The variant with Archipelago auto-tracking is chosen when the pack has one. PopTracker
+Droidipelago/trackers (see choose_pack). With none for this game, a known pack for it (tracker_packs.json) is
+downloaded into that folder. The variant with Archipelago auto-tracking is chosen when the pack has one. PopTracker
 joins the same room and slot as the game's client (as a tracker: it sends nothing), so there is no typing.
 
 What the page needs is written to <logs dir>/tracker.json: the X display, the screen's file (Xvfb -fbdir
@@ -87,7 +87,29 @@ def read_pack(path: str):
     return None
 
 
-def choose_pack(dirs, game: str):
+KNOWN = os.path.join(APP, "tracker_packs.json")
+# Words pack authors add to a game's name ("Minish Cap Randomizer" for Archipelago's "The Minish Cap").
+EXTRA_WORDS = re.compile(r"\b(the|randomi[sz]er|rando|archipelago|ap|auto|map|items?|tracker|pack|poptracker)\b")
+
+
+def game_key(name: str) -> str:
+    name = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]", "", EXTRA_WORDS.sub(" ", name))
+
+
+def known_packs(game: str) -> list:
+    """Packs known to track this game from an Archipelago room (tracker_packs.json, from the official setup
+    guides, the Archipelago wiki and PopTracker's own pack list), the guides' first."""
+    try:
+        with open(KNOWN, encoding="utf-8") as f:
+            packs = json.load(f)["packs"]
+    except (OSError, ValueError, KeyError):
+        return []
+    mine = [p for p in packs if p.get("game") == game]
+    return sorted(mine, key=lambda p: ("guide" not in p.get("source", ""), "packlist" not in p.get("source", "")))
+
+
+def list_packs(dirs) -> list:
     packs = []
     for d in dirs:
         try:
@@ -101,14 +123,87 @@ def choose_pack(dirs, game: str):
             m = read_pack(p)
             if isinstance(m, dict) and m.get("package_uid"):
                 packs.append((p, m))
-    g = norm(game)
-    named = [pm for pm in packs if g and norm(pm[1].get("game_name", "")) and
-             (norm(pm[1].get("game_name", "")) in g or g in norm(pm[1].get("game_name", "")))]
+    return packs
+
+
+def choose_pack(dirs, game: str):
+    """The pack for this game among those in the folders: one whose manifest names the game (allowing for
+    words like "Randomizer" or "Tracker") or whose id is a known pack for it. Several: the newest file (as
+    with patch files). TRACKER_PACK=<file name> in settings.conf picks one regardless. When the game is not
+    known (a game file without a patch), the only pack there is. Returns ((path, manifest) or None, how many packs there are)."""
+    packs = list_packs(dirs)
+    g = game_key(game)
+    uids = {k.get("uid") for k in known_packs(game) if k.get("uid")}
+    def names_game(m):
+        n = game_key(m.get("game_name", ""))
+        return m.get("package_uid") in uids or (g and n and (n in g or g in n))
+    named = [pm for pm in packs if names_game(pm[1])]
+    want = (os.environ.get("TRACKER_PACK") or "").strip().lower()
+    if want:
+        pick = [pm for pm in packs if os.path.basename(pm[0]).lower() in (want, want + ".zip")]
+        if pick:
+            return pick[0], len(packs)
     if named:
-        return named[-1], len(packs)
-    if len(packs) == 1 and not named:
+        return max(named, key=lambda pm: os.path.getmtime(pm[0])), len(packs)
+    if len(packs) == 1 and not g:                 # a game file names no game: the only pack there is
         return packs[0], 1
     return None, len(packs)
+
+
+def download_pack(entry: dict, dest: str, say) -> str:
+    """Best effort: fetch the latest release of a known pack from GitHub into the player's trackers folder,
+    the way a player would by hand (the zip the release offers, else its source zip). Returns the path or
+    "" (and why, through say)."""
+    import urllib.request
+    repo = entry.get("repo", "")
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
+        return ""
+    head = {"User-Agent": "Droidipelago", "Accept": "application/vnd.github+json"}
+    try:                                        # the bundled Python has no certificates of its own (as wake_room.py)
+        import certifi
+        import ssl
+        context = ssl.create_default_context(cafile=certifi.where())
+    except Exception:
+        context = None
+    try:
+        with urllib.request.urlopen(urllib.request.Request(f"https://api.github.com/repos/{repo}/releases/latest",
+                                                           headers=head), timeout=20, context=context) as r:
+            rel = json.load(r)
+        zips = [a for a in rel.get("assets", []) if a.get("name", "").lower().endswith(".zip")]
+        pick = [a for a in zips if a.get("name") == entry.get("asset")] or zips
+        url = pick[0]["browser_download_url"] if pick else rel.get("zipball_url")
+        tag = re.sub(r"[^\w.-]", "_", rel.get("tag_name") or "latest")
+        if not url:
+            say(f"{repo}: its latest release has nothing to download")
+            return ""
+        name = f"{repo.replace('/', '_')}-{tag}.zip"
+        part = os.path.join(dest, "." + name + ".part")
+        size = 0
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Droidipelago"}),
+                                    timeout=60, context=context) as r, open(part, "wb") as f:
+            while True:
+                chunk = r.read(1 << 16)
+                if not chunk:
+                    break
+                size += len(chunk)
+                if size > 300 << 20:
+                    raise OSError("bigger than 300 MB")
+                f.write(chunk)
+        m = read_pack(part)
+        if not (isinstance(m, dict) and m.get("package_uid")):
+            os.remove(part)
+            say(f"{repo}: the download is not a PopTracker pack")
+            return ""
+        final = os.path.join(dest, name)
+        os.replace(part, final)
+        return final
+    except Exception as e:                          # no network, GitHub's limit, a full disk ...
+        say(f"{repo}: {e}")
+        try:
+            os.remove(part)
+        except (OSError, UnboundLocalError):
+            pass
+        return ""
 
 
 def choose_variant(manifest: dict) -> str:
@@ -125,10 +220,11 @@ def choose_variant(manifest: dict) -> str:
     return (tall or ap)[0]
 
 
-def has_tall_layout(path: str, variant: str) -> bool:
+def has_tall_layout(path: str, variant: str, manifest: dict = None) -> bool:
     """Whether the pack lays itself out for a window taller than wide: a "vertical" variant, or a
     "tracker_vertical" layout (PopTracker uses that one when the window is taller than wide)."""
-    if "vertical" in variant.lower():
+    label = str(((manifest or {}).get("variants") or {}).get(variant, {}).get("display_name", ""))
+    if "vertical" in (variant + " " + label).lower():
         return True
     try:
         if os.path.isdir(path):
@@ -250,10 +346,12 @@ def main() -> int:
     out = os.path.join(logs, "tracker.json")
     stop = os.path.join(logs, ".stop")
 
+    base = {}                    # in every note: the game and slot (the page's room-tracker view needs the slot)
+
     def publish(**kw):
         tmp = out + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(kw, f)
+            json.dump(dict(base, **kw), f)
         os.replace(tmp, out)
 
     def alive() -> bool:
@@ -273,18 +371,41 @@ def main() -> int:
     slot = opt.get("--slot") or meta.get("player_name", "")
     server = opt.get("--server", "")
     dirs = opt["--packs"]
+    base.update(game=game, slot=slot)
     found, count = choose_pack(dirs, game)
+    # No pack for this game: fetch a known one (TRACKER_DOWNLOAD=0 in settings.conf: never). It goes into the
+    # player's own trackers folder, as if they had downloaded it, and is used from then on.
+    known = known_packs(game) if game else []
+    if not found and known and os.environ.get("TRACKER_DOWNLOAD", "1") != "0":
+        dest = dirs[-1] if dirs else ""
+        if dest and not os.path.isdir(dest):
+            try:
+                os.mkdir(dest)               # (plain mkdir: see AGENTS.md about shared storage)
+            except OSError:
+                pass
+        for entry in known:
+            publish(problem=f"Downloading the PopTracker pack for {game} from github.com/{entry['repo']} ...",
+                    busy=True)
+            log(f"tracker: downloading {entry['repo']} into {dest}")
+            got = download_pack(entry, dest, lambda m: log(f"tracker: download failed: {m}"))
+            if got:
+                log(f"tracker: downloaded {os.path.basename(got)}")
+                break
+        found, count = choose_pack(dirs, game)
     if not found:
         why = (f"No PopTracker pack names {game or 'this game'}." if count else "No PopTracker pack was found.")
-        publish(problem=why + " To see a tracker here, put the game's PopTracker pack (the .zip from the pack's "
-                "download page) in the Droidipelago/trackers folder on internal storage, then start the game again.")
+        hint = (f" One is known for this game (github.com/{known[0]['repo']}), but it could not be downloaded."
+                if known and os.environ.get("TRACKER_DOWNLOAD", "1") != "0" else "")
+        publish(problem=why + hint + " To see a map tracker here, put the game's PopTracker pack (the .zip from "
+                "the pack's download page) in the Droidipelago/trackers folder on internal storage, then start the "
+                "game again.")
         log(f"tracker: no pack for {game!r} in {dirs} ({count} pack(s) seen)")
         return 0
     path, manifest = found
     variant = choose_variant(manifest)
     name = manifest.get("name") or os.path.basename(path)
     log(f"tracker: game={game!r} pack={os.path.basename(path)} uid={manifest.get('package_uid')} variant={variant!r}"
-        f" tall={has_tall_layout(path, variant)}")
+        f" tall={has_tall_layout(path, variant, manifest)}")
     if not os.access(os.path.join(PT, "poptracker"), os.X_OK):
         publish(problem="This Droidipelago runtime has no PopTracker in it.")
         return 1
@@ -296,7 +417,7 @@ def main() -> int:
     home = os.path.join(os.path.dirname(logs), "tracker")
     conf_dir = os.path.join(home, "config", "PopTracker")
     os.makedirs(conf_dir, exist_ok=True)
-    size = os.environ.get("TRACKER_SIZE") or (TALL if has_tall_layout(path, variant) else WIDE)
+    size = os.environ.get("TRACKER_SIZE") or (TALL if has_tall_layout(path, variant, manifest) else WIDE)
     try:
         w, h = (min(max(int(v), 200), 1600) for v in size.lower().split("x"))
     except ValueError:
@@ -395,7 +516,12 @@ def main() -> int:
                 if variant:
                     cmd += ["--pack-variant", variant]
                 cmd.append(path)
-                pt = subprocess.Popen(cmd, cwd=PT, env=dict(env, DISPLAY=display), stdin=subprocess.DEVNULL,
+                # Without a dialog program PopTracker asks its questions on the console, where nobody can answer.
+                # Every question gets "no" (the build already removes the one known to come up).
+                answers = os.path.join(home, "answers.txt")
+                with open(answers, "w") as f:
+                    f.write("n\n" * 2000)
+                pt = subprocess.Popen(cmd, cwd=PT, env=dict(env, DISPLAY=display), stdin=open(answers),
                                       stdout=open(ptlog, "a"), stderr=subprocess.STDOUT)
                 state = dict(display=display, fb=os.path.join(fbdir, "Xvfb_screen0"), width=w, height=h, pack=name,
                              game=game, pid=pt.pid)

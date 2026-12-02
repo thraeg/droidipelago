@@ -341,6 +341,7 @@ if [ "${AP_PANEL:-1}" != 0 ] && [ "${TRACKER:-1}" != 0 ] && [ -x "$APP/poptracke
   [ -n "$PASSWORD" ] && TRACKER_ARGS+=(--password "$PASSWORD")
   [ -n "$PATCH" ] && TRACKER_ARGS+=(--patch "$PATCH")
   TRACKER_SIZE=${TRACKER_SIZE:-} TRACKER_VARIANT=${TRACKER_VARIANT:-} TRACKER_IDLE=${TRACKER_IDLE:-} \
+  TRACKER_PACK=${TRACKER_PACK:-} TRACKER_DOWNLOAD=${TRACKER_DOWNLOAD:-1} \
     "$PY" "$APP/ap_tracker.py" "$LOGS" $$ "${TRACKER_ARGS[@]}" > "$LOGS/tracker.log" 2>&1 &
   PIDS+=($!)
 fi

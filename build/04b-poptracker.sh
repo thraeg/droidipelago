@@ -55,6 +55,11 @@ sed -i 's/(std::stringstream{}/static_cast<std::stringstream\&>(std::stringstrea
 # Between frames PopTracker waits for input in 1 ms naps; under x86 translation those thousand wake-ups a
 # second cost more than drawing. 8 ms naps still answer a tap within a frame.
 grep -q 'SDL_Delay(1); // let the kernel' src/uilib/ui.cpp && sed -i 's|SDL_Delay(1); // let the kernel|SDL_Delay(8); // let the kernel|' src/uilib/ui.cpp
+# On every pack load PopTracker looks for a newer version of the pack, and for a pack whose update address is
+# not on GitHub it first asks whether it may (a console question here, with no one to answer it). Nothing
+# here can install an update anyway: skip the check.
+grep -q '    _packManager->checkForUpdate(_pack, \[\]' src/poptracker.cpp &&
+  sed -i 's|    _packManager->checkForUpdate(_pack, \[\]|    if (false) _packManager->checkForUpdate(_pack, []|' src/poptracker.cpp
 LDFLAGS='-Wl,-rpath,\$ORIGIN/lib' meson setup -Dbuildtype=release -Dauto-lto=false -Dwerror=false build >/dev/null
 meson compile -C build poptracker
 "

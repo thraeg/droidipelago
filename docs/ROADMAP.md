@@ -96,8 +96,9 @@ and slot from the command line, and the companion page shows it in a Tracker tab
 player drops the pack's zip into `Droidipelago/trackers`; the player guide says how. Tested on PC with Pokemon
 Emerald (auto-tracking 60 checks from a local room) and Circle of the Moon through the whole launcher, and on
 the AYN Thor with Super Metroid in a real room: live on the bottom screen in the companion app, taps work, no
-clear cost to the game's frame rate. Left: the room's own web tracker as a second tab for games without a
-pack, zooming the picture for wide packs.
+clear cost to the game's frame rate. Since then: the room's own web tracker as a second view, pinch-to-zoom,
+several packs in one folder, and a list of 152 known packs that the handheld downloads when a game has none
+(tested on the Thor with The Minish Cap).
 
 ## 5. Second screen
 
