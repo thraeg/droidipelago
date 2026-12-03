@@ -263,6 +263,22 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
   already in Droidipelago can use it: a pack does not make a game playable.
 
 
+OPTIONAL: DROIDDECK CONTROLLER PROFILES
+---------------------------------------
+
+  You do not need these for the games Droidipelago runs today: their buttons are already set up, and
+  the emulators keep their own button settings for each game.
+
+  DroidDeck can turn controller buttons into keyboard keys (or a mouse, or its on-screen keyboard).
+  That helps with a game that only understands a keyboard, or for typing.
+    - To make one: DroidDeck's Setup > Controller, "+ New profile", then "Physical controller", and
+      give each button the key it should press. Buttons you leave alone stay normal controller buttons.
+    - To use it: during a game, swipe in from the right edge to open the session menu and choose it
+      under "Profile".
+    - It stays chosen for every game you start afterwards, Droidipelago or Steam, until you choose
+      "Auto" there again. Set it back when you are done, or the next game may lose buttons.
+
+
 OPTIONAL: YOUR OWN RETROARCH SETTINGS (GAMES THAT RUN IN RETROARCH)
 -------------------------------------------------------------------
 
