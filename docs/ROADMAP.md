@@ -2,29 +2,33 @@
 
 Where Droidipelago could go after the first test build (`v0.1-test`). Each workstream below is sized to be
 picked up on its own, by a person or a coding agent, in a separate branch. It says what "done" looks like and
-what it depends on. `docs/DEVELOPMENT.md` records what has actually been tested; this file is plans only.
+what it depends on. `docs/DEVELOPMENT.md` records what has actually been tested; this file is plans plus a
+short status per workstream.
 
 **Guiding priority: Archipelago's core game list first.** The games archipelago.gg supports out of the box are
 what most groups play. Community (unofficial) worlds stay welcome, but many are unstable even on a PC, so they
 are not a reason to take on a system or feature unless a core game needs it too.
 
-## Order and dependencies
+## Order, dependencies and status
 
-| # | Workstream | Needs a handheld? | Depends on |
-|---|---|---|---|
-| 1 | Core catalog sweep | no | - |
-| 2 | Bridge in real play | yes | - |
-| 3 | PC games: feasibility | partly | 1 |
-| 4 | Trackers (PopTracker and game-specific) | partly | 1 |
-| 5 | Second screen | yes | 4 helps |
-| 6 | Reproducible build and CI | no | - |
-| 7 | Core-game systems sweep | yes | 1 |
-| 8 | Upstream version tracking | no | 6 helps |
-| 9 | Smaller, layered updates | partly | 6 |
-| 10 | In-game quality of life | yes | - |
-| 11 | More handhelds and first-run polish | yes | - |
-| 12 | Licences and project health | no | - |
-| 13 | Standalone Snes9x (NWA) for SNES games RetroArch can't run | partly | - |
+Status as of 3 Dec 2026, with `v0.3-test`. "In a release" means a player can get it from a published download.
+
+| # | Workstream | Needs a handheld? | Depends on | Status |
+|---|---|---|---|---|
+| 1 | Core catalog sweep | no | - | **Done** ([CATALOG.md](CATALOG.md)) |
+| 2 | Bridge in real play | yes | - | **In progress**: MGS drop fixed, Castlevania 64 played; in `v0.3-test` |
+| 3 | PC games: feasibility | partly | 1 | **In progress**: verdicts written, Meritous played in a room on a handheld; not merged |
+| 4 | Trackers (PopTracker and game-specific) | partly | 1 | **Done**, in `v0.2-test` |
+| 5 | Second screen | yes | 4 helps | **Done**, in `v0.2-test` (companion app attached to the release) |
+| 6 | Reproducible build and CI | no | - | **Done**: releases are built and published by the workflow |
+| 7 | Core-game systems sweep | yes | 1 | **Done**, in `v0.3-test`: 26 of 27 core games ([COMPATIBILITY.md](COMPATIBILITY.md)) |
+| 8 | Upstream version tracking | no | 6 helps | **In progress**, together with 9 |
+| 9 | Smaller, layered updates | partly | 6 | **In progress**, together with 8 |
+| 10 | In-game quality of life | yes | - | Not started (the companion page covers hints and chat in a game) |
+| 11 | More handhelds and first-run polish | yes | - | **In progress**: first-run polish in `v0.3-test`; no new handhelds yet |
+| 12 | Licences and project health | no | - | Not started |
+| 13 | Standalone Snes9x (NWA) for SNES games RetroArch can't run | partly | - | **Done**, in `v0.2-test`; items received in both games in `v0.3-test` testing |
+| 14 | More consoles and emulator tuning | yes | 7 | Not started |
 
 ## 1. Core catalog sweep
 
@@ -132,7 +136,8 @@ the launcher.
 
 The comparison and the first route (a page served by the launcher on 127.0.0.1, opened on the bottom screen in a
 browser) are in [SECOND-SCREEN.md](SECOND-SCREEN.md), with the Droidipelago Companion app (`companion/`) that shows it on
-the bottom screen. Tested on the AYN Thor; a release key, a release build and the player guide are left.
+the bottom screen. Tested on the AYN Thor. Done: the app, signed with the project's release key, is attached to
+each release since `v0.2-test`, and the README and player guide say how to install it.
 
 ## 6. Reproducible build and CI
 
@@ -145,6 +150,10 @@ The build depends on one machine's WSL setup (`~/apbuild`, chroots under `/opt/a
 
 **Done when:** a fresh clone produces a matching `Droidipelago.zip` with one command, and a tag builds and
 publishes a release with no manual steps.
+
+Done: `build/build.sh` builds in Docker or in WSL chroots, and `.github/workflows/build.yml` builds every push
+and pull request and publishes a release for a `v` tag (first used for `v0.2-test`). The companion app is still
+built and attached by hand, because CI has no signing key.
 
 ## 7. Core-game systems sweep
 
@@ -194,6 +203,10 @@ handheld.
 - Hints and a recent-items log in the BizHawk menu (`apmenu.lua`); something similar for RetroArch games.
 - Entering a room password without editing a file.
 - Choosing between several patch files instead of always the newest.
+- Build some of these into the Droidipelago Companion app (`companion/`) for when no game is running: setting
+  up or switching rooms (address, slot, password), choosing the patch file to play, and the room's hints and
+  item history, so the player does not have to edit `settings.conf` or file names. Today the app only shows
+  the page `ap_panel.py` serves while a game runs.
 
 ## 11. More handhelds and first-run polish
 
@@ -202,6 +215,11 @@ handheld.
 - First start: progress text instead of a black screen during the unpack, a check that DroidDeck's x86
   translation and the Steam runtime are fully installed (with a message explaining the "FEX not installed"
   case), and the occasional BizHawk stall at start.
+
+Done so far (in `v0.3-test`, after a fresh `v0.2-test` install on the AYN Thor): the script is
+`Droidipelago.sh`, so DroidDeck names the tile itself; the folder can live anywhere, an SD card included;
+clearer unzip and companion-install steps in the guides; and the log says when a paused room connects. Still
+open: everything listed above.
 
 ## 12. Licences and project health
 
@@ -227,10 +245,30 @@ Status (2 Dec 2026): built from tag `1.63-sa1` by `build/04c-snes9x.sh` and pack
 launcher sends `.apkdl3` and `.apyi` to it (`SNES_EMULATOR=snes9x` for other SNES games). Both games joined a
 solo room on PC (`tools/test-snes9x.sh`) and a real archipelago.gg room on the AYN Thor through the native SNI,
 at 60 fps (Yoshi's Island's Super FX levels included), with the controller, save states, Quit and
-sleep/resume working. Left: an item sent or received in either game, and trying other SNES games with
-`SNES_EMULATOR=snes9x`.
+sleep/resume working. In the core-game sweep (7) both games received an item from another slot. Trying other
+SNES games with `SNES_EMULATOR=snes9x` moved to 14.
 
 **Done when:** Yoshi's Island or Kirby's Dream Land 3 joins a room on a handheld through it.
+
+## 14. More consoles and emulator tuning
+
+Follow-ups from the core-game sweep (7), for systems and games beyond the core list's needs.
+
+- **Master System and Genesis:** check that games on them work as expected (Zillion is the only one run so far).
+  Pick test games from the community game list (the Archipelago community's spreadsheet of unofficial worlds),
+  preferring stable worlds with a clear setup guide. Possibly DS as well, though DroidDeck has no way yet to show
+  both of its screens.
+- **GameCube and PS2:** measure performance on a handheld for a couple of games each (in RetroArch or a
+  standalone emulator under translation), to decide whether they are worth pursuing in this form. Nothing ships
+  until that verdict.
+- **Gauntlet Legends:** find RetroArch or Mupen64Plus-Next settings that fix its audio crackle and choppy
+  play (it measured 57.7 fps).
+- **SNES games under 60 fps in RetroArch** (Lufia II at 53.5; A Link to the Past, SMZ3, EarthBound, Mystic
+  Quest at about 58): compare them in snes9x-nwa (`SNES_EMULATOR=snes9x`), and send them there by default if it
+  runs them better.
+
+**Done when:** each point has a written result in `COMPATIBILITY.md` or `DEVELOPMENT.md` (with frame rates), and
+any setting or emulator change that helps is in the launcher.
 
 ## Smaller items
 
