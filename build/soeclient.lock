@@ -1,0 +1,6 @@
+# Source tarballs build/04d-soeclient.sh builds Secret of Evermore's client from: <file> <sha256>
+# GitHub's archives of black-sliver/ap-soeclient at its v0.6.0 commit, and of the two git submodules it
+# names at that commit (asio, websocketpp, nlohmann json and valijson are kept in ap-soeclient itself).
+ap-soeclient-9bba4e1ce9fc10500813e9570329daf1dffdf606.tar.gz e64c072bba01245acb80e8865f8149ac62a5c590fc62c57444365fe4d9e66d89
+apclientpp-a5b7b96b6bfbdc7f2831796a4e126bcc09c35da1.tar.gz f9092fb97cc24f8a208061ce7350857e9322beb110aababb3f8488441fc5461e
+wswrap-47438193ec50427ee28aadf294ba57baefd9f3f1.tar.gz 708a8b88b6db3c5581d63ff3c571f9877e392b1947a0ee285817cbd79482a1c5

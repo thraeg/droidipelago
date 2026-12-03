@@ -151,7 +151,7 @@ fi
 [ -n "$SERVER" ] && [ "$SERVER" != auto ] || stop_early "No room address is set for this game. ${GAMEFILE:+Add a line  SERVER=host:port  to $(basename "$GAMEFILE"). Or: }Create the text file Droidipelago/settings.conf containing SERVER=host:port (the address shown on the room page)."
 case "$(echo "$ROM" | tr 'A-Z' 'a-z')" in
   *.pce|*.32x|*.gdi|*.cso)
-    stop_early "$(basename "$ROM"): this system is not supported yet. Working today: Game Boy, Game Boy Color, Game Boy Advance, NES, SNES, Master System, Game Gear and PlayStation; Genesis, DS and N64 are experimental." ;;
+    stop_early "$(basename "$ROM"): this system is not supported yet. Working today: Game Boy, Game Boy Color, Game Boy Advance, NES, SNES, Nintendo 64, PlayStation, Atari 2600 and Master System; Game Gear should work; Genesis and DS are experimental." ;;
 esac
 # Systems BizHawk cannot run on Android (its cores for them need the "waterbox" sandbox) are played in
 # RetroArch, with a bridge program standing in for BizHawk towards the Archipelago client (bridge/).
@@ -161,6 +161,12 @@ case "$(echo "$ROM" | tr 'A-Z' 'a-z')" in
   *.md|*.gen|*.smd) BRIDGE_CORE=genesis_plus_gx ;;
   *.nds) BRIDGE_CORE=melondsds ;;
   *.z64|*.n64|*.v64) BRIDGE_CORE=mupen64plus_next ;;
+esac
+# Two games have their own Archipelago client that reads and writes RetroArch's memory itself, with no bridge:
+# Zillion (Master System, in Genesis Plus GX) and Gauntlet Legends (N64, in Mupen64Plus-Next).
+case "$(echo "${PATCH:-}" | tr 'A-Z' 'a-z')" in
+  *.apzl) [ -n "$CLIENT" ] || CLIENT=zillion; BRIDGE_CORE=genesis_plus_gx ;;
+  *.apgl) [ -n "$CLIENT" ] || CLIENT=gl ;;
 esac
 # Which Archipelago client the game uses: SNES games go through SNI, everything else here is BizHawk Client.
 if [ -z "$CLIENT" ]; then
@@ -181,6 +187,7 @@ if [ -z "$EMU" ]; then
     esac
   fi
   [ "$CLIENT" = bizhawk ] && [ -n "$BRIDGE_CORE" ] && EMU=retroarch
+  case "$CLIENT" in zillion|gl) EMU=retroarch ;; esac
 fi
 [ "$EMU" = retroarch ] && [ "$NEEDS_SNES9X" = 1 ] && echo "!! $(basename "$PATCH"): this game's guide says it does not work in RetroArch (SNES_EMULATOR=retroarch is set)"
 BRIDGE=0; [ "$CLIENT" = bizhawk ] && [ "$EMU" = retroarch ] && BRIDGE=1
@@ -241,10 +248,40 @@ if [ "$SERVER" = local ]; then
 fi
 
 # ---- SNES games: SNI sits between the Archipelago client and BizHawk
-CLIENT_PY=BizHawkClient.py
-if [ "$CLIENT" = sni ]; then
-  CLIENT_PY=SNIClient.py
+CLIENT_CMD=(BizHawkClient.py); CLIENT_NAME=
+[ "$CLIENT" = sni ] && CLIENT_CMD=(SNIClient.py)
+# Secret of Evermore has no client in Archipelago: its own, ap-soeclient (built by 04d-soeclient.sh), talks to
+# SNI like SNIClient does. It is a program rather than a Python script, and takes the room address as a
+# "/connect" command on its input instead of an option.
+CLIENT_EXE=
+case "$(echo "${PATCH:-}" | tr 'A-Z' 'a-z')" in
+  *.apsoe) [ "$CLIENT" = sni ] && { CLIENT_EXE=$APP/soeclient/soeclient; CLIENT_NAME="Secret of Evermore client (ap-soeclient)"; } ;;
+esac
+[ "$CLIENT" = zillion ] && CLIENT_CMD=(ZillionClient.py)
+# The Gauntlet Legends client's status check is changed to one RetroArch survives (patch_ap.py, patch 8).
+if [ "$CLIENT" = gl ]; then
+  # (Run this way it has no log of its own until one is set up, as the Archipelago launcher would.)
+  CLIENT_CMD=(-c 'import sys, Utils; Utils.init_logging("GauntletLegendsClient", exception_logger="Client")
+from worlds.gl.GauntletLegendsClient import launch; launch(*sys.argv[1:])')
+  CLIENT_NAME="Gauntlet Legends client"
 fi
+# A few games played in BizHawk have an Archipelago client of their own rather than BizHawk Client, and talk
+# to it through their own connector script (loaded into BizHawk below). The patch file says which game it is.
+# (The Link's Awakening client's --no-magpie switch is not used: in Archipelago 0.6.8 it makes the client's
+# game loop fail as soon as the game is found, so no item is ever given.)
+CONNECTOR_LUA=
+if [ "$CLIENT" = bizhawk ] && [ "$EMU" = bizhawk ]; then
+  case "$(echo "${PATCH:-}" | tr 'A-Z' 'a-z')" in
+    *.aptloz) CLIENT_CMD=(Zelda1Client.py); CONNECTOR_LUA=connector_tloz.lua ;;
+    *.apbn3) CLIENT_CMD=(MMBN3Client.py); CONNECTOR_LUA=connector_mmbn3.lua ;;
+    # Adventure's client reads what it needs from the patch file; AP_PATCHED_ROM stops it building a ROM of
+    # its own and starting an emulator (patch_ap.py, patch 7).
+    *.apadvn) CLIENT_CMD=(AdventureClient.py "$PATCH"); CONNECTOR_LUA=connector_adventure.lua; export AP_PATCHED_ROM="$ROM" ;;
+    *.apladx) CLIENT_CMD=(-c 'import sys; from worlds.ladx.LinksAwakeningClient import launch; launch(*sys.argv[1:])')
+              CONNECTOR_LUA=connector_ladx_bizhawk.lua; CLIENT_NAME="Links Awakening DX client" ;;
+  esac
+fi
+echo "== client: ${CLIENT_NAME:-${CLIENT_CMD[0]}}${CONNECTOR_LUA:+ with $CONNECTOR_LUA}"
 [ "$CLIENT" = sni ] || drop_sni
 if [ "$CLIENT" = sni ] && [ -n "${AP_SNI_PID:-}" ]; then
   # Droidipelago.sh already started the native (ARM) SNI; just make sure it is stopped with everything else.
@@ -262,17 +299,50 @@ CLIENT_ARGS=(--connect "$SERVER")
 [ -n "$PASSWORD" ] && CLIENT_ARGS+=(--password "$PASSWORD")
 # Games whose ROM is not patched cannot tell the client who they are, so the slot name is passed in
 # (read by the bundled client through AP_SLOT, see patch_ap.py).
+# The Gauntlet Legends client asks for its slot name; the patch file has it.
+if [ -z "$SLOT" ] && [ "$CLIENT" = gl ] && [ -n "${PATCH:-}" ]; then
+  SLOT=$("$PY" -c 'import json, sys, zipfile; print(json.loads(zipfile.ZipFile(sys.argv[1]).read("archipelago.json"))["player_name"])' "$PATCH" 2>/dev/null)
+fi
 [ -n "$SLOT" ] && export AP_SLOT="$SLOT"
 [ "$GUI" = 1 ] || CLIENT_ARGS+=(--nogui)
 # No window may appear over the game: file choosers in the bundled client are disabled (see patch_ap.py).
 [ "$GUI" = 1 ] || export AP_HEADLESS=1
+# Clients that talk to RetroArch themselves start once it has loaded the game: RetroArch can crash if its
+# command port is used while it is still loading (launch-retroarch.sh creates ra.ready).
+rm -f "$LOGS/ra.ready"
+RA_WAIT=0; case "$CLIENT" in zillion|gl) RA_WAIT=1 ;; esac
+# ap-soeclient keeps its id for the room ("uuid") and reads the certificates for secure rooms from the folder it
+# runs in; those certificates are the ones the bundled Python uses.
+if [ -n "$CLIENT_EXE" ]; then
+  mkdir -p "$DATA/soeclient"
+  ln -sf "$APP/runtime/python/lib/python3.12/site-packages/certifi/cacert.pem" "$DATA/soeclient/cacert.pem"
+fi
 (
   cd "$AP" || exit
   CPID=
   trap 'kill "$CPID" 2>/dev/null; exit 0' TERM INT
+  if [ "$RA_WAIT" = 1 ]; then
+    until [ -f "$LOGS/ra.ready" ] || [ -f "$LOGS/.stop" ]; do sleep 1; done
+  fi
   while [ ! -f "$LOGS/.stop" ]; do
-    "$PY" "$CLIENT_PY" "${CLIENT_ARGS[@]}" <&3 >> "$LOGS/client.log" 2>&1 &
-    CPID=$!
+    if [ -n "$CLIENT_EXE" ]; then
+      # (Line by line: written to a file, its output would otherwise reach the log only in large blocks. The
+      # helper is coreutils' stdbuf library, which comes with snes9x-nwa.)
+      ( cd "$DATA/soeclient" && LD_PRELOAD=$APP/snes9x/lib/libstdbuf.so _STDBUF_O=L exec "$CLIENT_EXE" ) <&3 >> "$LOGS/client.log" 2>&1 &
+      CPID=$!
+      echo "/connect $SERVER" >&3
+      # It asks for the room password, when there is one, after connecting; it reads it as the next line.
+      if [ -n "$PASSWORD" ]; then
+        ( asked=$(grep -c '^Enter Password' "$LOGS/client.log")
+          while kill -0 "$CPID" 2>/dev/null; do
+            sleep 2; n=$(grep -c '^Enter Password' "$LOGS/client.log")
+            [ "$n" -gt "$asked" ] && { asked=$n; echo "$PASSWORD" >&3; }
+          done ) &
+      fi
+    else
+      "$PY" "${CLIENT_CMD[@]}" "${CLIENT_ARGS[@]}" <&3 >> "$LOGS/client.log" 2>&1 &
+      CPID=$!
+    fi
     echo "$CPID" > "$LOGS/client.pid"
     wait "$CPID"
     [ -f "$LOGS/.stop" ] || { echo "== client exited, restarting" >> "$LOGS/client.log"; sleep 2; }
@@ -391,7 +461,7 @@ if [ ! -f "$CFG" ]; then
   "RunInBackground": true,
   "AcceptBackgroundInput": true,
   "AcceptBackgroundInputControllerOnly": true,
-  "PreferredCores": { "SNES": "BSNESv115+" }
+  "PreferredCores": { "SNES": "BSNESv115+", "A26": "Atari2600Hawk" }
 }
 EOF
 fi
@@ -412,11 +482,16 @@ if isinstance(keys, dict):
 # A double tap on the game picture would otherwise switch BizHawk between full-screen and windowed.
 cfg["DispChromeAllowDoubleClickFullscreen"] = False
 cfg["SkipSuperuserPrivsCheck"] = True
+# BizHawk's default Atari 2600 core, Stella, runs in the "waterbox" sandbox, which cannot load on these
+# handhelds (see docs/DEVELOPMENT.md); its own Atari2600Hawk core can. Adventure is played on it.
+cores = cfg.setdefault("PreferredCores", {})
+if isinstance(cores, dict):
+    cores["A26"] = "Atari2600Hawk"
 json.dump(cfg, open(path, "w", encoding="utf-8"), indent=2)
 PYEOF
 
 # BizHawk writes battery saves and savestates under its own folder; point those at the data folder.
-for sys in GBA Gameboy NES SNES N64 PSX NDS Genesis SMS; do
+for sys in GBA Gameboy NES SNES N64 PSX NDS Genesis SMS A26; do
   mkdir -p "$DATA/bizhawk/$sys"
   # The runtime is shared between games, so the links are re-pointed at this game's data on every start.
   if [ ! -L "$BIZ/$sys" ] && [ -d "$BIZ/$sys" ]; then
@@ -428,6 +503,7 @@ done
 # BizHawk loads a "session" of scripts: the Archipelago connector, and the controller-driven in-game menu.
 CONNECTOR=$AP/data/lua/connector_bizhawk_generic.lua
 [ "$CLIENT" = sni ] && CONNECTOR=$APP/sni/lua/Connector.lua
+[ -n "$CONNECTOR_LUA" ] && CONNECTOR=$AP/data/lua/$CONNECTOR_LUA
 LUA=$DATA/bizhawk/archipelago.luases
 {
   echo "1 $CONNECTOR"

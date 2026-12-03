@@ -41,7 +41,7 @@ sudo bash build/build.sh --chroot                          # the same in WSL / L
 bash build/build.sh --ref <earlier Droidipelago.zip>       # also compare the file list with an earlier build
 ```
 
-`build.sh` runs `01-download.sh`, `02-stage.sh`, `04b-poptracker.sh`, `04c-snes9x.sh` and `05-runtime.sh` (and `04-chroot.sh` on the WSL path), then
+`build.sh` runs `01-download.sh`, `02-stage.sh`, `04b-poptracker.sh`, `04c-snes9x.sh`, `04d-soeclient.sh` and `05-runtime.sh` (and `04-chroot.sh` on the WSL path), then
 `tools/check-zip.py` (layout, no ELF files outside the payload), `tools/check-private.sh` (tracked files and
 payload) and `tools/test-norom.sh` (11 failure cases that need no ROM, in a clean Debian 11 system with a
 virtual display). Output: `dist/Droidipelago.zip`, `dist/payload.id`, `dist/unzipped/`,

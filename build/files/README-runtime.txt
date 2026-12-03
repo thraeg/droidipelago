@@ -33,11 +33,15 @@ WHAT THIS IS
   Follow your game's setup guide there up to the point where it says to open the patch file on a PC.
   From that point on, this folder takes over.
 
-  Played on a handheld:   Game Boy Advance, SNES, PlayStation.
-  Should work, untried:   Game Boy, Game Boy Color, NES, Master System, Game Gear.
-  Experimental:           Genesis / Mega Drive, Nintendo DS, Nintendo 64 (wired up, not yet tried
-                          with a real multiworld on a handheld; N64 and DS may be slow).
+  Played on a handheld:   Game Boy, Game Boy Color, Game Boy Advance, NES, SNES, Nintendo 64
+                          (Castlevania 64, Gauntlet Legends), PlayStation, Atari 2600
+                          (Adventure), Master System (Zillion).
+  Should work, untried:   Game Gear.
+  Experimental:           Genesis / Mega Drive, Nintendo DS (wired up, not yet tried with a real
+                          multiworld on a handheld; DS may be slow).
   Not yet:        other systems.
+  Each game played so far, and what it needs (a particular ROM version, say), is listed at
+      https://github.com/thraeg/droidipelago/blob/main/docs/COMPATIBILITY.md
 
 
 WHERE YOUR FILES GO

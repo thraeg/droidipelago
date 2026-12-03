@@ -1,0 +1,67 @@
+# Game compatibility
+
+Which Archipelago games have been played with Droidipelago on a handheld, and what each one needs.
+
+**What "works" means here.** Each game below passed the same three checks on an AYN Thor (Android 13) with
+Droidipelago and Archipelago 0.6.8, in multiworld rooms on archipelago.gg (2 Dec 2026, default game options):
+
+1. Droidipelago made the game from the player's own ROM and the patch file from the room.
+2. The game started and joined the room.
+3. An item that another player's slot sent arrived.
+
+"Seen in the game" means the item showed up on screen (a message, the menu, the HUD). "Client got it" means
+Droidipelago's connection to the room received the item and passed it to the game, but nothing on screen showed
+it during the test: some items show nothing, and some were only reachable after more play than the test did.
+fps is the frame rate measured while the game ran.
+
+Other games on the same systems usually work the same way, but have not been tried. Every Archipelago game,
+tried or not, is listed with its status in [CATALOG.md](CATALOG.md).
+
+## Core games: 26 of 27 work
+
+These are the games that come with Archipelago itself (no `.apworld` file needed) and run on a system
+Droidipelago supports.
+
+| Game | System | Runs in | Item from another slot | fps | Notes |
+|---|---|---|---|---|---|
+| Castlevania: Circle of the Moon | GBA | BizHawk (mGBA) + BizHawk Client | seen in the game: MP Max Up | 59.7 |  |
+| Pokemon Emerald | GBA | BizHawk (mGBA) + BizHawk Client | seen in the game: Rare Candy, in-game message | 59.6 |  |
+| Mario & Luigi: Superstar Saga | GBA | BizHawk (mGBA) + BizHawk Client | seen in the game: Hoo Bean, in the items menu | 59.7 | received items show no popup |
+| Yu-Gi-Oh! 2006 | GBA | BizHawk (mGBA) + BizHawk Client | client got it: 5000DP | 59.6 | a new game opens in the deck editor |
+| MegaMan Battle Network 3 | GBA | BizHawk (mGBA) + MMBN3 Client | client got it: RegUP2 | 59.7 |  |
+| Pokemon Red and Blue | Game Boy | BizHawk (Gambatte) + BizHawk Client | seen in the game: Silph Scope, in the bag | 59.7 |  |
+| Super Mario Land 2 | Game Boy | BizHawk (Gambatte) + BizHawk Client | client got it: zone unlock | 59.8 | zone unlocks show nothing on screen |
+| Link's Awakening DX | Game Boy Color | BizHawk (Gambatte) + Links Awakening DX client | client got it: Seashell | 59.7 |  |
+| Mega Man 2 | NES | BizHawk (NesHawk) + BizHawk Client | seen in the game: Bubble Man on stage select | 57.8 |  |
+| Final Fantasy | NES | BizHawk (NesHawk) + BizHawk Client | seen in the game: Slab, in the Item menu of a new game | 57.9 | make the ROM and your yaml on [finalfantasyrandomizer.com](https://finalfantasyrandomizer.com/), then play it with a game file (`SLOT=`, `ROM=`); the ROM carries your slot name |
+| Mega Man 3 | NES | BizHawk (NesHawk) + BizHawk Client | seen in the game: Magnet Man Access Codes | 59.8 |  |
+| The Legend of Zelda | NES | BizHawk (NesHawk) + Zelda 1 Client | seen in the game: Small Key, keys 0 to 1 | 57.8 | needs the PRG0 ROM |
+| Adventure | Atari 2600 | BizHawk (Atari2600Hawk) + Adventure Client | seen in the game: Magnet, appeared in the castle | 59.9 | the room page offers no `.apadvn`: take yours from the room host's generated zip, and put `SERVER=` in the game's `.conf` (that file has no room address) |
+| Super Metroid | SNES | RetroArch (bsnes-mercury) + SNI | seen in the game: Missile, in-game message | 59.9 |  |
+| A Link to the Past | SNES | RetroArch (bsnes-mercury) + SNI | seen in the game: Boss Heart Container, 3 to 4 hearts | 57.9 | needs the Japan 1.0 ROM |
+| SMZ3 | SNES | RetroArch (bsnes-mercury) + SNI | seen in the game: 20 Rupees, in-game message | 57.7 | needs two ROMs in `roms/`: Super Metroid and A Link to the Past Japan 1.0 |
+| Super Mario World | SNES | RetroArch (bsnes-mercury) + SNI | seen in the game: Red Switch Palace | 59.9 |  |
+| EarthBound | SNES | RetroArch (bsnes-mercury) + SNI | seen in the game: Progressive Poo PSI | 57.9 |  |
+| Final Fantasy Mystic Quest | SNES | RetroArch (bsnes-mercury) + SNI | seen in the game: Cure book, in the Spell menu of a new game | 57.8 | make the ROM from your `.apmq` on [ap.ffmqrando.net](https://ap.ffmqrando.net/Archipelago), then play it with a game file |
+| Secret of Evermore | SNES | RetroArch (bsnes-mercury) + SNI + ap-soeclient | client got it: Call beads; no in-game message, ring menu not opened | 59.9 | needs the USA ROM |
+| Lufia II Ancient Cave | SNES | RetroArch (bsnes-mercury) + SNI | seen in the game: Agony helm, in the inventory | 53.5 | fps measured in a menu |
+| Kirby's Dream Land 3 | SNES | snes9x-nwa + SNI | client got it: Eject Ability | 60.0 | some items show nothing on screen |
+| Yoshi's Island | SNES | snes9x-nwa + SNI | client got it: Ice Melon | 57.9 | needs the US 1.0 ROM (Rev 1 is refused) |
+| Castlevania 64 | N64 | RetroArch (Mupen64Plus-Next) + bridge | seen in the game: Red jewel, jewels 0 to 5 | 60.0 |  |
+| Gauntlet Legends | N64 | RetroArch (Mupen64Plus-Next) + Gauntlet Legends client | seen in the game: Key, 1 key on the HUD of a new game | 57.7 |  |
+| Zillion | Master System | RetroArch (Genesis Plus GX) + Zillion Client | client got it: Bread | 60.0 |  |
+
+"Runs in" is chosen by Droidipelago from the patch file; nothing needs setting. SNES games other than the two in
+snes9x-nwa run in RetroArch, and SNI connects them to the room.
+
+## Not working yet
+
+| Game | System | Why |
+|---|---|---|
+| Ocarina of Time | N64 | on hold: its Archipelago connection is a script written for BizHawk's N64 emulator, which cannot run on these handhelds. The reasons and the ways it could be done are in [DEVELOPMENT.md](DEVELOPMENT.md#core-games-on-a-handheld). |
+| The Wind Waker | GameCube | GameCube is not supported (no GameCube emulator in the download) |
+
+## Community games
+
+Games added with an `.apworld` file have not been swept like this. Those tried so far are noted in
+[DEVELOPMENT.md](DEVELOPMENT.md#what-was-tested).
