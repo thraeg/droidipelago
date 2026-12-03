@@ -5,7 +5,7 @@
    Linux's ephemeral range, so while nothing is listening a connect attempt will sooner or later be given
    the same number as its own source port and "succeed" by connecting to itself. Everything the client sends
    is then echoed back, int("VERSION") raises, and the watcher task dies for good. Seen on slow starts.
-(2-7 are explained where they are applied.)
+(2-9 are explained where they are applied.)
 """
 import pathlib
 import sys
@@ -219,3 +219,43 @@ elif all(fs.count(a) == 1 for a, _ in edits7):
     print("patch_ap: added Adventure ready-ROM switch")
 else:
     sys.exit("patch_ap: AdventureClient patch_and_run_game no longer matches; review the patch")
+
+# 8. The Gauntlet Legends client asks RetroArch for its state with the GET_STATUS network command, which
+#    crashes RetroArch 1.22.2 (on PC too). It only wants to know whether a game is loaded, and the launcher
+#    starts it after RetroArch has loaded the game, so it asks for VERSION instead, which RetroArch answers
+#    safely; the reply has no "CONTENTLESS" in it, so the client takes the game as loaded.
+f = root / "worlds" / "gl" / "GauntletLegendsClient.py"
+fs = f.read_text(encoding="utf-8")
+old8 = '        message = "GET_STATUS"\n'
+new8 = '        message = "VERSION"  # Droidipelago patch_ap.py (8): GET_STATUS crashes RetroArch\n'
+if "patch_ap.py (8)" in fs:
+    print("patch_ap: Gauntlet Legends status check already changed")
+elif fs.count(old8) == 1 and fs.count("GET_STATUS") == 1:
+    f.write_text(fs.replace(old8, new8), encoding="utf-8")
+    print("patch_ap: Gauntlet Legends client asks RetroArch for VERSION, not GET_STATUS")
+else:
+    sys.exit("patch_ap: GauntletLegendsClient GET_STATUS use no longer matches; review the patch")
+
+# 9. The Zillion client, given a room address (--connect), starts connecting at once. When it then finds the
+#    game in RetroArch it disconnects and connects again as that game's slot, and the disconnect waits for
+#    the first connection to end. If that first connection is still being set up (archipelago.gg is tried
+#    over ws:// before wss://), the client has nothing to close yet, the connection then comes up and stays
+#    up, and the wait never ends: the client sits at "waiting for connection to game..." for good. Seen on
+#    the AYN Thor and on PC. Here it does not connect at start: it connects, with the same address, once it
+#    has read the slot name from the game, as it does anyway.
+f = root / "worlds" / "zillion" / "client.py"
+fs = f.read_text(encoding="utf-8")
+old9 = '''    ctx = ZillionContext(args.connect, args.password)
+    if ctx.server_task is None:
+        ctx.server_task = asyncio.create_task(server_loop(ctx), name="ServerLoop")
+'''
+new9 = '''    ctx = ZillionContext(args.connect, args.password)
+    # Droidipelago patch_ap.py (9): no connection before the game is found (zillion_sync_task connects).
+'''
+if "patch_ap.py (9)" in fs:
+    print("patch_ap: Zillion client start already changed")
+elif fs.count(old9) == 1:
+    f.write_text(fs.replace(old9, new9), encoding="utf-8")
+    print("patch_ap: Zillion client connects once it has found the game")
+else:
+    sys.exit("patch_ap: Zillion client main() no longer matches; review the patch")

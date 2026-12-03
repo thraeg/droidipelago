@@ -46,6 +46,11 @@ PY="$S/python/bin/python3"
 # Secret of Evermore's and Zillion's randomizers (pinned in 01-download.sh). zilliandomizer's only dependency,
 # typing-extensions, is already installed above; --no-build-isolation builds it with that setuptools.
 "$PY" -m pip install --no-warn-script-location --disable-pip-version-check -q --no-deps --no-build-isolation   "$B"/dl/pyevermizer-*.whl "$B/dl/zilliandomizer.zip"
+# Installed from local files, pip notes where they came from (direct_url.json): a build folder path, which
+# must not ship (tools/check-private.sh). Archipelago does not read it.
+for d in "$("$PY" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"/{pyevermizer,zilliandomizer}-*.dist-info; do
+  rm -f "$d/direct_url.json"; sed -i '/^[^,]*direct_url\.json,/d' "$d/RECORD"
+done
 "$PY" -c "import pyevermizer, zilliandomizer; print('randomizers: pyevermizer', pyevermizer.__version__ if hasattr(pyevermizer, '__version__') else '', 'zilliandomizer ok')"
 "$PY" -m pip list 2>/dev/null | grep -iE "kivy|websockets|bsdiff|orjson|yaml" || true
 ls bizhawk | head -30

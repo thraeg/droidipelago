@@ -84,6 +84,14 @@ PYEOF
   PIDS+=($!)
 fi
 
+# Gauntlet Legends' client needs Mupen64Plus-Next to count one cycle per instruction (its guide sets this
+# up on Windows). It is set as a game-specific core option, so other N64 games keep their settings.
+if [ "${CLIENT:-}" = gl ]; then
+  GOPT=${XDG_CONFIG_HOME:-$HOME/.config}/retroarch/config/Mupen64Plus-Next
+  mkdir -p "$GOPT" && GOPT=$GOPT/$(basename "${ROM%.*}").opt
+  grep -q '^mupen64plus-CountPerOp = "1"' "$GOPT" 2>/dev/null || { sed -i '/^mupen64plus-CountPerOp/d' "$GOPT" 2>/dev/null; echo 'mupen64plus-CountPerOp = "1"' >> "$GOPT"; }
+fi
+
 # ---- BizHawk Client games: the bridge answers the Archipelago client in BizHawk's place and passes its
 # memory reads and writes on to RetroArch. It waits for RetroArch's command port by watching the log, and
 # carries on across RetroArch restarts, so it is started once.
@@ -95,7 +103,7 @@ fi
 cd "$RDATA" || exit 1
 ATTEMPT=0
 while :; do
-  ATTEMPT=$((ATTEMPT + 1)); STARTED=$(date +%s)
+  ATTEMPT=$((ATTEMPT + 1)); STARTED=$(date +%s); rm -f "$LOGS/ra.ready"
   "$RA/usr/bin/retroarch" -v --config "$RCFG" "${RA_APPEND[@]}" -L "$RA/cores/$CORE" "$ROM" > "$LOGS/retroarch.log" 2>&1 &
   EMUPID=$!
   # Let SNI start only once RetroArch has loaded the game and opened its command port.
@@ -104,6 +112,7 @@ while :; do
     until grep -q "NetCMD" "$LOGS/retroarch.log" 2>/dev/null || [ "$n" -ge 90 ] || ! kill -0 "$EMUPID" 2>/dev/null; do sleep 1; n=$((n + 1)); done
     sleep 4
     [ -n "${AP_SNI_GO:-}" ] && kill -0 "$EMUPID" 2>/dev/null && touch "$AP_SNI_GO"
+    kill -0 "$EMUPID" 2>/dev/null && touch "$LOGS/ra.ready"
   ) &
   wait "$EMUPID"; RC=$?
   RAN=$(( $(date +%s) - STARTED ))

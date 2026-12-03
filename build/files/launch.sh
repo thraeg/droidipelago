@@ -151,7 +151,7 @@ fi
 [ -n "$SERVER" ] && [ "$SERVER" != auto ] || stop_early "No room address is set for this game. ${GAMEFILE:+Add a line  SERVER=host:port  to $(basename "$GAMEFILE"). Or: }Create the text file Droidipelago/settings.conf containing SERVER=host:port (the address shown on the room page)."
 case "$(echo "$ROM" | tr 'A-Z' 'a-z')" in
   *.pce|*.32x|*.gdi|*.cso)
-    stop_early "$(basename "$ROM"): this system is not supported yet. Working today: Game Boy, Game Boy Color, Game Boy Advance, NES, SNES, Master System, Game Gear and PlayStation; Genesis, DS and N64 are experimental." ;;
+    stop_early "$(basename "$ROM"): this system is not supported yet. Working today: Game Boy, Game Boy Color, Game Boy Advance, NES, SNES, Nintendo 64, PlayStation, Atari 2600 and Master System; Game Gear should work; Genesis and DS are experimental." ;;
 esac
 # Systems BizHawk cannot run on Android (its cores for them need the "waterbox" sandbox) are played in
 # RetroArch, with a bridge program standing in for BizHawk towards the Archipelago client (bridge/).
@@ -161,6 +161,12 @@ case "$(echo "$ROM" | tr 'A-Z' 'a-z')" in
   *.md|*.gen|*.smd) BRIDGE_CORE=genesis_plus_gx ;;
   *.nds) BRIDGE_CORE=melondsds ;;
   *.z64|*.n64|*.v64) BRIDGE_CORE=mupen64plus_next ;;
+esac
+# Two games have their own Archipelago client that reads and writes RetroArch's memory itself, with no bridge:
+# Zillion (Master System, in Genesis Plus GX) and Gauntlet Legends (N64, in Mupen64Plus-Next).
+case "$(echo "${PATCH:-}" | tr 'A-Z' 'a-z')" in
+  *.apzl) [ -n "$CLIENT" ] || CLIENT=zillion; BRIDGE_CORE=genesis_plus_gx ;;
+  *.apgl) [ -n "$CLIENT" ] || CLIENT=gl ;;
 esac
 # Which Archipelago client the game uses: SNES games go through SNI, everything else here is BizHawk Client.
 if [ -z "$CLIENT" ]; then
@@ -181,6 +187,7 @@ if [ -z "$EMU" ]; then
     esac
   fi
   [ "$CLIENT" = bizhawk ] && [ -n "$BRIDGE_CORE" ] && EMU=retroarch
+  case "$CLIENT" in zillion|gl) EMU=retroarch ;; esac
 fi
 [ "$EMU" = retroarch ] && [ "$NEEDS_SNES9X" = 1 ] && echo "!! $(basename "$PATCH"): this game's guide says it does not work in RetroArch (SNES_EMULATOR=retroarch is set)"
 BRIDGE=0; [ "$CLIENT" = bizhawk ] && [ "$EMU" = retroarch ] && BRIDGE=1
@@ -241,8 +248,16 @@ if [ "$SERVER" = local ]; then
 fi
 
 # ---- SNES games: SNI sits between the Archipelago client and BizHawk
-CLIENT_CMD=(BizHawkClient.py)
+CLIENT_CMD=(BizHawkClient.py); CLIENT_NAME=
 [ "$CLIENT" = sni ] && CLIENT_CMD=(SNIClient.py)
+[ "$CLIENT" = zillion ] && CLIENT_CMD=(ZillionClient.py)
+# The Gauntlet Legends client's status check is changed to one RetroArch survives (patch_ap.py, patch 8).
+if [ "$CLIENT" = gl ]; then
+  # (Run this way it has no log of its own until one is set up, as the Archipelago launcher would.)
+  CLIENT_CMD=(-c 'import sys, Utils; Utils.init_logging("GauntletLegendsClient", exception_logger="Client")
+from worlds.gl.GauntletLegendsClient import launch; launch(*sys.argv[1:])')
+  CLIENT_NAME="Gauntlet Legends client"
+fi
 # A few games played in BizHawk have an Archipelago client of their own rather than BizHawk Client, and talk
 # to it through their own connector script (loaded into BizHawk below). The patch file says which game it is.
 # (The Link's Awakening client's --no-magpie switch is not used: in Archipelago 0.6.8 it makes the client's
@@ -256,10 +271,10 @@ if [ "$CLIENT" = bizhawk ] && [ "$EMU" = bizhawk ]; then
     # its own and starting an emulator (patch_ap.py, patch 7).
     *.apadvn) CLIENT_CMD=(AdventureClient.py "$PATCH"); CONNECTOR_LUA=connector_adventure.lua; export AP_PATCHED_ROM="$ROM" ;;
     *.apladx) CLIENT_CMD=(-c 'import sys; from worlds.ladx.LinksAwakeningClient import launch; launch(*sys.argv[1:])')
-              CONNECTOR_LUA=connector_ladx_bizhawk.lua ;;
+              CONNECTOR_LUA=connector_ladx_bizhawk.lua; CLIENT_NAME="Links Awakening DX client" ;;
   esac
 fi
-echo "== client: ${CLIENT_CMD[0]/#-c/Links Awakening DX client}${CONNECTOR_LUA:+ with $CONNECTOR_LUA}"
+echo "== client: ${CLIENT_NAME:-${CLIENT_CMD[0]}}${CONNECTOR_LUA:+ with $CONNECTOR_LUA}"
 [ "$CLIENT" = sni ] || drop_sni
 if [ "$CLIENT" = sni ] && [ -n "${AP_SNI_PID:-}" ]; then
   # Droidipelago.sh already started the native (ARM) SNI; just make sure it is stopped with everything else.
@@ -277,14 +292,25 @@ CLIENT_ARGS=(--connect "$SERVER")
 [ -n "$PASSWORD" ] && CLIENT_ARGS+=(--password "$PASSWORD")
 # Games whose ROM is not patched cannot tell the client who they are, so the slot name is passed in
 # (read by the bundled client through AP_SLOT, see patch_ap.py).
+# The Gauntlet Legends client asks for its slot name; the patch file has it.
+if [ -z "$SLOT" ] && [ "$CLIENT" = gl ] && [ -n "${PATCH:-}" ]; then
+  SLOT=$("$PY" -c 'import json, sys, zipfile; print(json.loads(zipfile.ZipFile(sys.argv[1]).read("archipelago.json"))["player_name"])' "$PATCH" 2>/dev/null)
+fi
 [ -n "$SLOT" ] && export AP_SLOT="$SLOT"
 [ "$GUI" = 1 ] || CLIENT_ARGS+=(--nogui)
 # No window may appear over the game: file choosers in the bundled client are disabled (see patch_ap.py).
 [ "$GUI" = 1 ] || export AP_HEADLESS=1
+# Clients that talk to RetroArch themselves start once it has loaded the game: RetroArch can crash if its
+# command port is used while it is still loading (launch-retroarch.sh creates ra.ready).
+rm -f "$LOGS/ra.ready"
+RA_WAIT=0; case "$CLIENT" in zillion|gl) RA_WAIT=1 ;; esac
 (
   cd "$AP" || exit
   CPID=
   trap 'kill "$CPID" 2>/dev/null; exit 0' TERM INT
+  if [ "$RA_WAIT" = 1 ]; then
+    until [ -f "$LOGS/ra.ready" ] || [ -f "$LOGS/.stop" ]; do sleep 1; done
+  fi
   while [ ! -f "$LOGS/.stop" ]; do
     "$PY" "${CLIENT_CMD[@]}" "${CLIENT_ARGS[@]}" <&3 >> "$LOGS/client.log" 2>&1 &
     CPID=$!

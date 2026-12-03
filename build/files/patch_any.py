@@ -140,6 +140,12 @@ def find_rom(rom_type, tag):
         if found:
             form, body, digest = found
             rom = os.path.join(work, "base" + tag + (os.path.splitext(name)[1] or ".rom"))
+            # Some randomizers look the base ROM up by its usual file name next to the path they are given
+            # (Zillion's wants "Zillion (UE) [!].sms"), so it is written under the name the setting expects.
+            usual = os.path.basename(getattr(rom_type, "copy_to", None) or "")
+            if usual:
+                os.makedirs(os.path.join(work, "base" + tag), exist_ok=True)
+                rom = os.path.join(work, "base" + tag, usual)
             with open(rom, "wb") as fh:
                 fh.write(body)
             print(f"base rom: {label} ({form})  md5 {digest}")
