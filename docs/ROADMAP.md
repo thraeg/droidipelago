@@ -151,7 +151,9 @@ handheld"](DEVELOPMENT.md#core-games-on-a-handheld)). The README and player guid
 The sweep added the per-patch client table for games with their own client (TLoZ, MMBN3, LADX, Adventure),
 Atari2600Hawk, two-ROM patching for SMZ3, and bundles the Secret of Evermore and Zillion randomizers. Final Fantasy and
 Mystic Quest ran from ROMs made on their websites, brought with a game file. Secret of Evermore runs with its own
-client, ap-soeclient, built for Linux in the download. Left: Ocarina of Time and The Wind Waker (no route).
+client, ap-soeclient, built for Linux in the download. Left: Ocarina of Time, on hold (its logic is a Lua script
+that runs inside BizHawk; DEVELOPMENT.md says why and what would unblock it). The Wind Waker is GameCube, which
+Droidipelago does not support, so it is outside this sweep.
 
 ## 8. Upstream version tracking
 

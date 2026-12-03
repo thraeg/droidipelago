@@ -36,7 +36,8 @@ Droidipelago is an unofficial fan project, not affiliated with or endorsed by Ar
 - **Core-game systems sweep (workstream 7).** Done on 2 Dec 2026: Game Boy, Game Boy Color, NES and Atari 2600
   now run on a handheld alongside GBA, SNES and N64 (see [DEVELOPMENT.md](DEVELOPMENT.md#core-games-on-a-handheld)).
   Zillion (Master System) and Gauntlet Legends run in RetroArch with their own clients. Secret of Evermore
-  runs with its own client. Still without a route: Ocarina of Time, and GameCube (The Wind Waker). No
+  runs with its own client. Still without a route: Ocarina of Time (on hold; see its note below). The Wind Waker is
+  GameCube, which Droidipelago does not support. No
   core game is on Genesis through BizHawk Client, DS or PS1. Landstalker is Genesis, but its client is
   Windows-only. There is no core game on Saturn or PSP, so the missing paths for those systems block nothing
   on the core list.
@@ -266,8 +267,10 @@ pick the connector and client from the patch extension (`.apadvn`, `.aptloz`, `.
 
 **Ocarina of Time.** It uses BizHawk with its own `connector_oot.lua` and OoTClient. BizHawk's N64 core is
 waterboxed, so it cannot run on the handheld. The bridge speaks only the generic connector protocol, which
-OoTClient does not use. The options are to teach the bridge OoT's connector protocol, with the N64 memory
-table it already has, or to wait for upstream to move OoT to BizHawk Client. Either way it is a large job.
+OoTClient does not use. Its game logic lives in that Lua script, not in
+the client, so the bridge would have to run the script itself (in an embedded Lua interpreter, with its BizHawk
+calls turned into RetroArch memory commands) or a Python port of it. On hold since 2 Dec 2026; the reasoning is
+in DEVELOPMENT.md ("Core games on a handheld").
 
 **Kirby's Dream Land 3 and Yoshi's Island (SNES).** Both guides rule out RetroArch, which is how Droidipelago
 plays every other SNES game. They go to snes9x-nwa instead

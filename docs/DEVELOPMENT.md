@@ -263,12 +263,31 @@ Fixes made for this sweep, all in `launch.sh`, `patch_any.py` and `patch_ap.py`:
   player's file from the room host's generated zip. That file has no server address, so put `SERVER=` in the
   game's `.conf`.
 
-Core games not run, and why:
+That is 26 of the 27 core games on systems Droidipelago supports. (The Wind Waker is a core game too, but on
+GameCube, which Droidipelago does not support: there is no Dolphin in the download.) The one left:
 
-| Game | System | Why not |
-|---|---|---|
-| Ocarina of Time | N64 | its own BizHawk connector; BizHawk's N64 core is waterboxed and the bridge speaks only BizHawk Client's protocol |
-| The Wind Waker | GameCube | no GameCube emulator in the download |
+**Ocarina of Time (N64), on hold.** Castlevania 64 works through the bridge because its Archipelago logic is
+Python, in BizHawk Client's `worlds/cv64` client; BizHawk's side is a thin Lua connector that only reads and
+writes memory on request, and the bridge stands in for it with RetroArch's memory commands. Ocarina of Time is
+built the other way round. Its logic is `connector_oot.lua` (about 1,900 lines, run inside BizHawk every
+frame): it scans the game's chest, collectible and event flags scene by scene to find checked locations,
+writes received items into the game's incoming-item slot and keeps their count, and handles death link,
+player names and the end of the game. `OoTClient.py` (about 350 lines) mostly relays JSON summaries to and from
+that script over a protocol of its own, never raw memory requests, so the bridge has nothing to answer, and
+the script cannot run where it was written for: BizHawk's N64 core is waterboxed. Its `.apz5` patch is also
+applied by OoT's client code rather than Archipelago's patch handler, so `patch_any.py` would need a case of its
+own, as for Adventure. (The Expansion Pak the game needs is on by default in Mupen64Plus-Next.)
+
+Two ways in were weighed and left for later:
+
+1. Run `connector_oot.lua` unchanged in the bridge, in an embedded Lua interpreter (lupa, say; not checked
+   for the payload), with stand-ins for the BizHawk calls it uses: memory reads and writes become RetroArch
+   network commands, frame advance a timer. Upstream's logic stays as it is. The risk is speed: the script
+   makes many small reads per pass, each a round trip to RetroArch, so it may need batching or a slower pace.
+   A first test would be on a PC: the script through the stand-ins against RetroArch, checking that location
+   checks and item delivery work.
+2. Port the script to Python in the bridge: no Lua runtime, but about 1,900 lines to keep in step with
+   every upstream change. Not recommended.
 
 ## Which systems can work on a handheld
 
