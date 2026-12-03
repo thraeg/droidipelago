@@ -174,6 +174,16 @@ Archipelago is pinned at 0.6.8 and BizHawk at 2.11.1.
 
 **Done when:** the procedure exists and has been followed once.
 
+**Status (3 Dec 2026): done, with the move itself still to come.** The procedure is in DEVELOPMENT.md ("Moving to
+new upstream versions"): Archipelago step by step (each `patch_ap.py` patch, the `deprecate()` trap, the
+randomizers it installs on demand, what else reads Archipelago from outside, the client restart behaviour, the
+SoE client, the tests and the core-game sweep with `COMPATIBILITY.md` as its table), then BizHawk, RetroArch,
+cores and the other bundled programs. `tools/upstream-versions.py` compares every pin with upstream. A patch file
+in a newer format, or an `.apworld` that needs a newer (or older) Archipelago, now stops with a message naming
+both versions (no-ROM cases W and X). Followed on 3 Dec: Archipelago 0.6.8 is still the newest release (and
+BizHawk, RetroArch, SNI, PopTracker, snes9x-nwa and ap-soeclient are current too), so there was nothing to move
+to and no core-game retest; the next Archipelago release is the first real run of steps 3-7.
+
 ## 9. Smaller, layered updates
 
 Every build changes the payload id, so every update is a full 229 MB download and a full unpack on the
@@ -186,6 +196,17 @@ handheld.
   the manual unzip.
 
 **Done when:** a launcher-only fix reaches a handheld as a small download with no full unpack.
+
+**Status (3 Dec 2026): done on PC and the AYN Thor; not yet through a real release.** The runtime is five
+reproducible layers (`python`, `bizhawk`, `retroarch`, `helpers`, `launcher`; `build/layers.py`), and
+`Droidipelago.sh` unpacks only those whose id changed. The release job attaches `layers.txt` and a
+`Droidipelago-update-from-<previous tag>.zip` holding only the changed layers. On the Thor a launcher-only change
+came as a 0.6 MB update and unpacked one 82 KB layer in under a second, after an update from v0.3-test as
+published (DEVELOPMENT.md, "Layered runtime and updates"). The update notice is in, off by default
+(`UPDATE_CHECK=1`). DroidDeck's GitHub tab: not a replacement today (AppImages only, a full download and unpack
+on every update); the verdict is in DEVELOPMENT.md. Left: the first layered release gets no small update (nothing
+to compare with), so the small update first appears on the release after it, and whether CI rebuilds unchanged
+layers to the same bytes is seen only then.
 
 ## 10. In-game quality of life
 

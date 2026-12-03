@@ -4,7 +4,7 @@
 . "$(dirname "$0")/env.sh"
 B=$APBUILD; H=$H
 cp $B/payload/Droidipelago.zip $H/dist/ && cd $H/dist && rm -rf unzipped && mkdir unzipped && cd unzipped && unzip -q ../Droidipelago.zip
-cat Droidipelago/runtime/payload.id; ls -la ../Droidipelago.zip
+cp $B/payload/payload.id $B/payload/layers/layers.txt $H/dist/; grep -v '^#' Droidipelago/runtime/layers.txt; ls -la ../Droidipelago.zip
 if [ "$1" = mgs ]; then
   mkdir -p $H/dist/thor-test
   cp -u $B/bridge-test/roms/mgs1.chd $B/stage/archipelago/custom_worlds/mgsalad.apworld "/tmp/gf/Metal Gear Solid.txt" $H/dist/thor-test/

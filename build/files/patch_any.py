@@ -48,15 +48,62 @@ print(f"patch: {os.path.basename(patch)}  game: {game}  player: {meta.get('playe
 import settings                                              # noqa: E402
 from worlds.AutoWorld import AutoWorldRegister               # noqa: E402
 import Patch                                                 # noqa: E402
+import Utils                                                 # noqa: E402
+from worlds.Files import container_version                   # noqa: E402
+
+AP = Utils.__version__
+NEWER = (f"This Droidipelago has Archipelago {AP}. Look for a newer Droidipelago (the releases page in its "
+         "README.txt) that has a newer Archipelago")
+
+
+def newer_needed(what):
+    die(f"!! {what} {NEWER}, or ask whoever generated the multiworld whether it can be made for Archipelago {AP}.")
+
+
+# A patch file written by a newer Archipelago may use a format this one cannot read (Archipelago itself says
+# "File (version: N) too new for this handler").
+if isinstance(meta.get("compatible_version"), int) and meta["compatible_version"] > container_version:
+    newer_needed(f"This patch file was made by a newer Archipelago than this Droidipelago can read (patch format "
+                 f"{meta['compatible_version']}, this one reads up to {container_version}).")
+
+
+def apworld_versions():
+    """(file name, game, minimum, maximum) for each .apworld in custom_worlds, from its archipelago.json."""
+    out = []
+    folder = "custom_worlds"
+    for f in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        if not f.endswith(".apworld"):
+            continue
+        try:
+            with zipfile.ZipFile(os.path.join(folder, f)) as z:
+                name = next((n for n in z.namelist() if n.endswith("archipelago.json")), None)
+                m = json.loads(z.read(name)) if name else {}
+        except Exception:
+            continue
+        out.append((f, m.get("game"), m.get("minimum_ap_version"), m.get("maximum_ap_version")))
+    return out
+
 
 world = AutoWorldRegister.world_types.get(game)
 if world is None:
+    # An .apworld for this game that Archipelago did not load because it was made for another Archipelago.
+    for f, g, lo, hi in apworld_versions():
+        if g != game:
+            continue
+        if lo and Utils.tuplize_version(lo) > Utils.version_tuple:
+            newer_needed(f"{f} (for '{game}') needs Archipelago {lo} or newer.")
+        if hi and Utils.tuplize_version(hi) < Utils.version_tuple:
+            die(f"!! {f} (for '{game}') was made for Archipelago {hi} or older, and this Droidipelago has "
+                f"Archipelago {AP}, which it does not load in. Ask whoever generated the multiworld for a version "
+                f"of the .apworld that works with Archipelago {AP}.")
     have = sorted(f for f in os.listdir("custom_worlds") if f.endswith(".apworld")) if os.path.isdir("custom_worlds") else []
     if have:
         die(f"!! '{game}' is a community game and none of the .apworld files in Droidipelago/apworlds "
             f"({', '.join(have)}) provides it. Ask whoever generated the multiworld for the exact .apworld file "
             "they used (a different version may not load) and put it in Droidipelago/apworlds.")
-    die(f"!! '{game}' is a community game: put its .apworld file in the Droidipelago/apworlds folder, then start this again.")
+    die(f"!! '{game}' is a community game: put its .apworld file in the Droidipelago/apworlds folder, then start this "
+        f"again. (If '{game}' is one of Archipelago's own games, it is newer than the Archipelago {AP} in this "
+        "Droidipelago: look for a newer Droidipelago.)")
 # Games whose patch is built from other games' ROMs name no ROM setting of their own: SMZ3 combines Super
 # Metroid and A Link to the Past, and reads both from those games' settings.
 OTHER_GAMES_ROMS = {"SMZ3": ("sm_options", "lttp_options")}
@@ -193,7 +240,12 @@ if game == "Adventure":
 
 local = os.path.join(work, os.path.basename(patch))
 shutil.copy(patch, local)
-_, result = Patch.create_rom_file(local)
+try:
+    _, result = Patch.create_rom_file(local)
+except Exception as exc:
+    if "too new" in str(exc):
+        newer_needed(f"This patch file was made by a newer Archipelago than this Droidipelago can read ({exc}).")
+    raise
 final = os.path.join(outdir, os.path.basename(result))
 shutil.move(result, final)
 shutil.rmtree(work, ignore_errors=True)
