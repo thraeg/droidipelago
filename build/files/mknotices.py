@@ -1,7 +1,7 @@
 """Writes LICENSES.txt, the third-party notice shipped at the top of the Droidipelago folder.
 
 usage: mknotices.py <out file> <cores.lock> <debian packages file> KEY=VALUE...
-  KEY=VALUE: BIZHAWK, AP, RA, SNI, PYTHON versions; SNES9X and SOECLIENT are "<tag> <commit>".
+  KEY=VALUE: BIZHAWK, AP, RA, SNI, PYTHON versions; SNES9X, SOECLIENT and MERITOUS are "<tag> <commit>".
   debian packages file: lines "package version" for everything copied out of the Debian build root.
 """
 import sys
@@ -99,6 +99,18 @@ if v.get("SOECLIENT"):
          "https://github.com/black-sliver/ap-soeclient/tree/%s" % soe_commit,
          "Built by Droidipelago from that commit (tag %s), unchanged, as the console program its\n"
          "build-native.sh makes, for x86-64 Linux (build/04d-soeclient.sh)." % soe_tag)
+if v.get("MERITOUS"):
+    mer_tag, mer_commit = v["MERITOUS"].split()
+    part("Meritous, Archipelago edition (meritous-ap)", mer_tag,
+         "GPL-3.0 (licenses/Meritous-LICENSE.txt). Compiled into it: apclientpp and wswrap (MIT),\n"
+         "               nlohmann json (MIT), valijson (BSD-2-Clause), websocketpp (BSD-3-Clause), whose\n"
+         "               texts are licenses/Meritous-*.txt, and Asio from Debian (listed below).",
+         "https://github.com/FelicitusNeko/meritous-ap/tree/%s" % mer_commit,
+         "Built by Droidipelago from that commit (tag %s) for x86-64 Linux, with two changes: a fix\n"
+         "for Debian 11's compiler and gamepad support (the patches are build/patches/meritous-ap/ in\n"
+         "Droidipelago's repository, https://github.com/thraeg/droidipelago, and are attached to each\n"
+         "release with the source). The game's music is not included (build/04e-meritous.sh says why).\n"
+         "SDL 2, SDL_image, SDL_mixer, OpenSSL and the other libraries it needs are from Debian." % mer_tag)
 if v.get("POPTRACKER"):
     part("PopTracker", v["POPTRACKER"], "GPL-3.0 (licenses/PopTracker-LICENSE.txt; fonts and images: PopTracker-assets.txt)",
          "https://github.com/black-sliver/PopTracker/releases/tag/v%s  (the full-source tarball)" % v["POPTRACKER"],
@@ -127,10 +139,11 @@ add("")
 add("GETTING THE SOURCE CODE")
 add("-----------------------")
 add("")
-add("  Every program above is an unchanged build made by its own project (Archipelago, PopTracker and")
-add("  snes9x-nwa are the exceptions, see above), so the matching source code is the upstream source at")
-add("  the version or commit listed. The PopTracker, SDL and snes9x-nwa source tarballs that were built")
-add("  are also attached to each Droidipelago release, next to the download.")
+add("  Every program above is an unchanged build made by its own project (Archipelago, PopTracker,")
+add("  snes9x-nwa, ap-soeclient and Meritous are the exceptions, see above), so the matching source code")
+add("  is the upstream source at the version or commit listed. The PopTracker, SDL, snes9x-nwa and")
+add("  Meritous source tarballs that were built, and Droidipelago's Meritous patches, are also attached")
+add("  to each Droidipelago release, next to the download.")
 add("  If one of those addresses stops working and you need the source for a GPL or LGPL part of this")
 add("  download, ask whoever gave you this download; they are required to help you get it.")
 add("")

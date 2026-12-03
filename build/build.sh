@@ -13,7 +13,8 @@
 #   --no-test skip tools/test-norom.sh.   --ref  also compare the file list with an earlier zip.
 #
 # Output in DIST (default dist/): Droidipelago.zip, payload.id, unzipped/Droidipelago,
-# pinned-cores/pinned-retroarch-cores.tar.gz, messages-norom/ (the test cases' screen pictures).
+# pinned-cores/pinned-retroarch-cores.tar.gz, poptracker-sources/, snes9x-sources/ and meritous-sources/ (the
+# source of the parts built here, which go with each release), messages-norom/ (the test cases' screen pictures).
 # Checks: tools/check-zip.py (layout, no programs outside the payload), tools/check-private.sh on the tracked
 # files and on the built payload, tools/test-norom.sh in a clean Debian 11 system. Exit code non-zero on any
 # failure. The pinned inputs are in build/01-download.sh, build/cores.lock and build/python-constraints.txt.
@@ -55,6 +56,10 @@ export_and_check() {
   # snes9x-nwa is built from source and has LGPL and GPL parts compiled in (04c-snes9x.sh): its source too.
   rm -rf "$DIST/snes9x-sources"; mkdir -p "$DIST/snes9x-sources"
   grep -v '^#' "$HERE/snes9x.lock" | awk 'NF {print $1}' | while read -r f; do cp "$APBUILD/dl/$f" "$DIST/snes9x-sources/"; done
+  # Meritous is GPL-3.0 and built with patches (04e-meritous.sh): its source tarballs and the patches too.
+  rm -rf "$DIST/meritous-sources"; mkdir -p "$DIST/meritous-sources"
+  grep -v '^#' "$HERE/meritous.lock" | awk 'NF {print $1}' | while read -r f; do cp "$APBUILD/dl/$f" "$DIST/meritous-sources/"; done
+  tar -C "$HERE/patches" -czf "$DIST/meritous-sources/meritous-ap-droidipelago-patches.tar.gz" meritous-ap
   ls -la "$DIST/Droidipelago.zip" "$DIST/pinned-cores/pinned-retroarch-cores.tar.gz"; echo "payload id $(cat "$DIST/payload.id")"
   step "check the zip"
   python3 "$H/tools/check-zip.py" "$DIST/Droidipelago.zip" ${REF:+"$REF"}
@@ -78,6 +83,7 @@ here)
   step "PopTracker (pinned)"; bash "$HERE/04b-poptracker.sh"
   step "snes9x-nwa (pinned)"; bash "$HERE/04c-snes9x.sh"
   step "SoE client (pinned)"; bash "$HERE/04d-soeclient.sh"
+  step "Meritous (pinned)";   bash "$HERE/04e-meritous.sh"
   step "runtime and zip";     bash "$HERE/05-runtime.sh"
   export_and_check
   ;;
@@ -129,6 +135,7 @@ chroot)
   step "PopTracker (pinned)"; bash "$HERE/04b-poptracker.sh"
   step "snes9x-nwa (pinned)"; bash "$HERE/04c-snes9x.sh"
   step "SoE client (pinned)"; bash "$HERE/04d-soeclient.sh"
+  step "Meritous (pinned)";   bash "$HERE/04e-meritous.sh"
   step "runtime and zip";     bash "$HERE/05-runtime.sh"
   export_and_check
   if [ "$TEST" = 1 ]; then

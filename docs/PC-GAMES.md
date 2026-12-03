@@ -77,7 +77,7 @@ it, because they connect to the server themselves.
 | Celeste 64 | Windows (`Celeste64.exe`) | [PoryGoneDev/Celeste64](https://github.com/PoryGoneDev/Celeste64), C# (.NET); licence not detected on the fork | nothing (free) | Either the guide's route (add the exe in DroidDeck, Proton), or a `linux-x64` .NET build if its licence allows |
 | APQuest | inside Archipelago | Archipelago (MIT) | nothing | Already in the payload; needs a "client-only game" mode in the launcher and controller input (CATALOG.md) |
 
-## Meritous gamepad patch (tested on PC only)
+## Meritous gamepad patch (tested on PC and on the AYN Thor)
 
 `build/patches/meritous-ap/02-gamecontroller.patch` adds `src/gamecontroller.c`: it opens every SDL game
 controller and installs an SDL event filter that rewrites controller events into the keyboard events Meritous
@@ -275,15 +275,46 @@ Nothing copyrighted ships, as for ROMs today.
   programs). Droidipelago's player guide can carry a short page per game that is known to work. That needs
   handheld testing, and someone who owns the game.
 
+## Meritous in the launcher (tested on PC)
+
+Meritous is now part of the download, started by `Droidipelago.sh` like the emulated games:
+
+- **Build:** `build/04e-meritous.sh` compiles meritous-ap `v1.4.2` in the Debian 11 donor from GitHub
+  tarballs pinned in `build/meritous.lock` (the game and its five submodules), applies
+  `build/patches/meritous-ap/`, and stages the game, `dat/a`, `dat/d`, `dat/i` and only `dat/m/manifest.json`
+  (the game exits without the music list, and plays silently without the music files). SDL, its codecs and
+  OpenSSL go in `meritous/lib` inside the payload: 29 libraries once those already in `runtime/lib` are
+  dropped, 12 MB in all. `LICENSES.txt` has its entry; the release carries the source tarballs and the patches
+  (`dist/meritous-sources/`).
+- **Player:** no ROM. A game file in `Droidipelago/patches` with `GAME=meritous`, `SLOT=` and `SERVER=`
+  (and `PASSWORD=`, `ROOM=` if wanted) starts it; the player guide says so.
+- **Launcher:** a `GAME=` line sends the game file to `launch-pcgame.sh`. It writes `meritous-ap.json` from the
+  game file and runs the game from a folder of its own under the game file's data folder (with `dat` linked
+  from the runtime), so its save and settings stay per game file. Archipelago's text client joins the same
+  slot beside it (`TextOnly`), which feeds the companion page and the launcher's room-connection loop. A game
+  file naming a game the runtime lacks, or one without `SERVER=`, ends in the usual full-screen message (no-ROM
+  test cases N and O).
+
+Tested on PC, 3 Dec 2026: `build/build.sh --chroot` built the download, and every check and all 13 no-ROM
+cases passed. In a copy of the clean Debian 11 system with a virtual display, `Droidipelago.sh` was started
+from the unzipped download with `Meritous.txt` (`GAME=meritous`, `SLOT=Player1`, a local room). The title
+showed "AP Enabled"; after Enter the game printed "Connected and ready to go as Player1", and the room logged
+both the game ("playing Meritous") and the text client ("viewing Meritous, TextOnly"). `/send Player1 Map`
+arrived in the game. The companion page answered. When the game was ended, the launcher and its helpers
+stopped (within 8 seconds in one run; in another they were all gone 30 seconds later).
+
+Not tested: this download on a handheld, a room on archipelago.gg (the game adds `ws://`, not `wss://`), a
+password, and quitting from the game's own menu.
+
 ## Next steps
 
-1. **On the handheld, the rest:** the Thor's physical buttons (then offer the Meritous patch upstream), a
-   location check by playing, sound, screen-off and resume; the DOOM level-select jump; Daxanadu's black
-   screen under zink; VVVVVV's fonts and Aquaria's full screen.
-2. **Ship kind A in the launcher:** a build step (`build/`) that compiles meritous-ap (and later APDOOM)
-   from pinned sources with the two fixes above, a `pcgames/` route in `launch.sh` and `Play.sh`, a game file
-   for the slot, and `mknotices.py` entries. Leave the Meritous music out.
-3. **APDOOM** next: same approach; the player's WAD and the pad config above.
+1. **Meritous from the download on the Thor:** physical buttons, sound, a location check by playing,
+   screen-off and resume, quitting from the game, a room on archipelago.gg. Then offer the gamepad patch
+   upstream.
+2. **On the handheld, the rest:** the DOOM level-select jump; Daxanadu's black screen under zink;
+   VVVVVV's fonts and Aquaria's full screen.
+3. **APDOOM** next, the same way as Meritous (`launch-pcgame.sh`): the player's WAD in a folder of its own,
+   and the pad config above.
 4. **One kind B game on a handheld**, owned by the tester: Stardew Valley (SMAPI) or Hollow Knight
    (Lumafly) through DroidDeck's Steam with **Linux x86 (FEX)**. That shows whether a Linux mod loader and the
    Archipelago mod reach a room, and gives the guide its first PC page.

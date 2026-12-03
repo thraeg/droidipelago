@@ -1,8 +1,9 @@
 # Patches to meritous-ap
 
 Applied to [FelicitusNeko/meritous-ap](https://github.com/FelicitusNeko/meritous-ap) tag `v1.4.2` with
-`git apply`, in order, before building for Debian 11. Meritous is GPL-3.0; these patches are under the same
-licence. Nothing builds them into the download yet ([docs/PC-GAMES.md](../../../docs/PC-GAMES.md)).
+`patch -p1` (or `git apply`), in order, before building for Debian 11. `build/04e-meritous.sh` does that for
+the download. Meritous is GPL-3.0; these patches are under the same licence, and each release carries them
+with the source tarballs ([docs/PC-GAMES.md](../../../docs/PC-GAMES.md)).
 
 | Patch | What it does |
 |---|---|
@@ -24,7 +25,7 @@ Buttons (SDL's names, which go by position, Xbox-style):
 
 The ending's "S for stats" has no button: S also moves down in play, so it stays keyboard-only.
 
-Build (as in `docs/PC-GAMES.md`):
+Build by hand (`build/04e-meritous.sh` does the same from the pinned tarballs in `build/meritous.lock`):
 
 ```
 git apply 01-gcc10-labels.patch 02-gamecontroller.patch

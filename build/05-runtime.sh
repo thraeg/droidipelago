@@ -102,6 +102,16 @@ echo "== ap-soeclient"
 mkdir -p "$OUT/soeclient" && cp -a "$S/soeclient/soeclient" "$OUT/soeclient/"
 cat "$S/soeclient/debian-files.txt" >> "$DEBLIBS"
 
+echo "== Meritous"
+# The game, built by 04e-meritous.sh, with SDL and its other libraries in meritous/lib; those that runtime/lib
+# already has are dropped, as for snes9x-nwa. launch-pcgame.sh starts it.
+[ -x "$S/meritous/meritous" ] || { echo "STOP: run build/04e-meritous.sh first"; exit 1; }
+cp -a "$S/meritous" "$OUT/meritous"
+rm -rf "$OUT"/meritous/{debian-files.txt,licenses,.stamp}
+for l in "$OUT"/meritous/lib/*; do [ -e "$OUT/runtime/lib/$(basename "$l")" ] && rm -f "$l"; done
+cat "$S/meritous/debian-files.txt" >> "$DEBLIBS"
+echo "Meritous bundled: $(ls "$OUT/meritous/lib" | wc -l) libraries, $(du -sh "$OUT/meritous" | cut -f1)"
+
 cp "$HERE/files/launch.sh" "$OUT/launch.sh"
 cp "$HERE/files/hidewin.py" "$OUT/hidewin.py"
 cp "$HERE/files/apmenu.lua" "$OUT/apmenu.lua"
@@ -109,6 +119,7 @@ cp "$HERE/files/ap-console.sh" "$OUT/ap-console.sh"; chmod +x "$OUT/ap-console.s
 cp "$HERE/files/patch_any.py" "$HERE/files/rom_match.py" "$OUT/"
 cp "$HERE/files/launch-retroarch.sh" "$OUT/launch-retroarch.sh"
 cp "$HERE/files/launch-snes9x.sh" "$OUT/launch-snes9x.sh"
+cp "$HERE/files/launch-pcgame.sh" "$OUT/launch-pcgame.sh"
 cp "$HERE/files/s9x_config.py" "$OUT/s9x_config.py"
 cp "$HERE/files/ra_import.py" "$OUT/ra_import.py"
 cp "$HERE/files/wake_room.py" "$OUT/wake_room.py"
@@ -153,6 +164,7 @@ cp "$S/archipelago/LICENSE" "$L/Archipelago-LICENSE.txt"
 cp "$S/sni/LICENSE" "$L/SNI-LICENSE.txt"
 cp "$S"/snes9x/licenses/*.txt "$L/"
 cp "$S"/soeclient/licenses/*.txt "$L/"
+cp "$S"/meritous/licenses/*.txt "$L/"
 cp "$HERE/../LICENSE" "$L/Droidipelago-LICENSE.txt"      # Droidipelago's own scripts
 cp "$S/python/lib/python3.12/LICENSE.txt" "$L/Python-LICENSE.txt"
 cp "$S/poptracker/LICENSE" "$L/PopTracker-LICENSE.txt"
@@ -179,7 +191,7 @@ for d in sorted(m.distributions(), key=lambda d: d.metadata["Name"].lower()):
 find "$L" -type f -name '*.txt' -exec sed -i 's/\r$//' {} +     # some upstream texts have CRLF; the download is LF
 eval "$(grep -E '^(BIZHAWK_VER|AP_VER|SNI_VER|RA_VER)=' "$HERE/01-download.sh")"
 python3 "$HERE/files/mknotices.py" "$Z/LICENSES.txt" "$HERE/cores.lock" "$B/payload/debian-packages.txt" \
-  BIZHAWK="$BIZHAWK_VER" AP="$AP_VER" RA="$RA_VER" SNI="$SNI_VER" PYTHON="$("$S/python/bin/python3" -V | cut -d' ' -f2)"   SNES9X="$(cat "$S/snes9x/VERSION")" SOECLIENT="$(cat "$S/soeclient/VERSION")" POPTRACKER="$(cat "$S/poptracker/.version")" SDL="$(cat "$S/poptracker/.sdl-versions")"
+  BIZHAWK="$BIZHAWK_VER" AP="$AP_VER" RA="$RA_VER" SNI="$SNI_VER" PYTHON="$("$S/python/bin/python3" -V | cut -d' ' -f2)"   SNES9X="$(cat "$S/snes9x/VERSION")" SOECLIENT="$(cat "$S/soeclient/VERSION")" MERITOUS="$(cat "$S/meritous/VERSION")" POPTRACKER="$(cat "$S/poptracker/.version")" SDL="$(cat "$S/poptracker/.sdl-versions")"
 # The pinned cores must be the ones actually staged.
 grep -v '^#' "$HERE/cores.lock" | while IFS='|' read -r z want rest; do
   z=$(echo $z); [ -n "$z" ] || continue

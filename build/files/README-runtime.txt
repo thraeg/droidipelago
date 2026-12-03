@@ -39,6 +39,8 @@ WHAT THIS IS
   Should work, untried:   Game Gear.
   Experimental:           Genesis / Mega Drive, Nintendo DS (wired up, not yet tried with a real
                           multiworld on a handheld; DS may be slow).
+  PC game:                Meritous, which comes with Droidipelago (no ROM needed; see "Meritous"
+                          below).
   Not yet:        other systems.
   Each game played so far, and what it needs (a particular ROM version, say), is listed at
       https://github.com/thraeg/droidipelago/blob/main/docs/COMPATIBILITY.md
@@ -89,6 +91,21 @@ WHERE YOUR FILES GO
     SLOT is your player name in the room, SERVER the address shown on the room page, ROOM the room
     page itself (optional; it lets a paused room be woken). This file then plays the part of the patch
     file: the newest of all patch files and such text files is what starts.
+
+  Meritous: a PC game that comes with Droidipelago
+    Meritous needs no ROM: the game itself is part of Droidipelago. Its room page offers no patch
+    file, so create a text file in Droidipelago/patches instead, for example "Meritous.txt",
+    containing:
+        GAME=meritous
+        SLOT=YourName
+        SERVER=archipelago.gg:12345
+    (plus  PASSWORD=...  if the room has a password, and  ROOM=  as above if you like). The title
+    screen says "AP Enabled"; start a new game and it joins the room by itself. Your save is kept
+    under this text file's name, so for a new multiworld make a new text file with a new name.
+    Buttons: D-pad or left stick to move, A to attack (hold it to charge), B to activate (chests,
+    shops, checkpoints), X to use an artifact, Y for the map, Start to pause, Select for the quit
+    question, L1 for help. The game's music is not included (where most of it came from, its terms
+    are unclear), so the game plays without music.
 
 
 ONE-TIME SETUP (about 20 minutes, mostly waiting)
@@ -152,6 +169,9 @@ PLAYING
   different: clicking the right stick (R3) leaves full screen and shows a menu bar at the top, which
   you use by touching the screen. File has Save State, Load State (ten slots each) and Quit. Click
   the right stick again to go back to full screen. L3 pauses as usual.
+
+  Meritous is not an emulated game and has none of this: Start pauses it, and Select asks whether to
+  quit. It saves when you activate one of its save points (B).
 
   The room connection looks after itself:
     - archipelago.gg pauses a room nobody has used for two hours. Droidipelago opens the room's web
