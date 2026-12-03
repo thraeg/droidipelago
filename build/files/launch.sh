@@ -250,6 +250,13 @@ fi
 # ---- SNES games: SNI sits between the Archipelago client and BizHawk
 CLIENT_CMD=(BizHawkClient.py); CLIENT_NAME=
 [ "$CLIENT" = sni ] && CLIENT_CMD=(SNIClient.py)
+# Secret of Evermore has no client in Archipelago: its own, ap-soeclient (built by 04d-soeclient.sh), talks to
+# SNI like SNIClient does. It is a program rather than a Python script, and takes the room address as a
+# "/connect" command on its input instead of an option.
+CLIENT_EXE=
+case "$(echo "${PATCH:-}" | tr 'A-Z' 'a-z')" in
+  *.apsoe) [ "$CLIENT" = sni ] && { CLIENT_EXE=$APP/soeclient/soeclient; CLIENT_NAME="Secret of Evermore client (ap-soeclient)"; } ;;
+esac
 [ "$CLIENT" = zillion ] && CLIENT_CMD=(ZillionClient.py)
 # The Gauntlet Legends client's status check is changed to one RetroArch survives (patch_ap.py, patch 8).
 if [ "$CLIENT" = gl ]; then
@@ -304,6 +311,12 @@ fi
 # command port is used while it is still loading (launch-retroarch.sh creates ra.ready).
 rm -f "$LOGS/ra.ready"
 RA_WAIT=0; case "$CLIENT" in zillion|gl) RA_WAIT=1 ;; esac
+# ap-soeclient keeps its id for the room ("uuid") and reads the certificates for secure rooms from the folder it
+# runs in; those certificates are the ones the bundled Python uses.
+if [ -n "$CLIENT_EXE" ]; then
+  mkdir -p "$DATA/soeclient"
+  ln -sf "$APP/runtime/python/lib/python3.12/site-packages/certifi/cacert.pem" "$DATA/soeclient/cacert.pem"
+fi
 (
   cd "$AP" || exit
   CPID=
@@ -312,8 +325,24 @@ RA_WAIT=0; case "$CLIENT" in zillion|gl) RA_WAIT=1 ;; esac
     until [ -f "$LOGS/ra.ready" ] || [ -f "$LOGS/.stop" ]; do sleep 1; done
   fi
   while [ ! -f "$LOGS/.stop" ]; do
-    "$PY" "${CLIENT_CMD[@]}" "${CLIENT_ARGS[@]}" <&3 >> "$LOGS/client.log" 2>&1 &
-    CPID=$!
+    if [ -n "$CLIENT_EXE" ]; then
+      # (Line by line: written to a file, its output would otherwise reach the log only in large blocks. The
+      # helper is coreutils' stdbuf library, which comes with snes9x-nwa.)
+      ( cd "$DATA/soeclient" && LD_PRELOAD=$APP/snes9x/lib/libstdbuf.so _STDBUF_O=L exec "$CLIENT_EXE" ) <&3 >> "$LOGS/client.log" 2>&1 &
+      CPID=$!
+      echo "/connect $SERVER" >&3
+      # It asks for the room password, when there is one, after connecting; it reads it as the next line.
+      if [ -n "$PASSWORD" ]; then
+        ( asked=$(grep -c '^Enter Password' "$LOGS/client.log")
+          while kill -0 "$CPID" 2>/dev/null; do
+            sleep 2; n=$(grep -c '^Enter Password' "$LOGS/client.log")
+            [ "$n" -gt "$asked" ] && { asked=$n; echo "$PASSWORD" >&3; }
+          done ) &
+      fi
+    else
+      "$PY" "${CLIENT_CMD[@]}" "${CLIENT_ARGS[@]}" <&3 >> "$LOGS/client.log" 2>&1 &
+      CPID=$!
+    fi
     echo "$CPID" > "$LOGS/client.pid"
     wait "$CPID"
     [ -f "$LOGS/.stop" ] || { echo "== client exited, restarting" >> "$LOGS/client.log"; sleep 2; }

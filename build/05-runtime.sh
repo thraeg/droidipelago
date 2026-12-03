@@ -96,6 +96,12 @@ for l in "$OUT"/snes9x/lib/*; do [ -e "$OUT/runtime/lib/$(basename "$l")" ] && r
 cat "$S/snes9x/debian-files.txt" >> "$DEBLIBS"
 echo "snes9x bundled: $(ls "$OUT/snes9x/lib" | wc -l) libraries, $(du -sh "$OUT/snes9x" | cut -f1)"
 
+echo "== ap-soeclient"
+# Secret of Evermore's client, built by 04d-soeclient.sh; it needs only the C library.
+[ -x "$S/soeclient/soeclient" ] || { echo "STOP: run build/04d-soeclient.sh first"; exit 1; }
+mkdir -p "$OUT/soeclient" && cp -a "$S/soeclient/soeclient" "$OUT/soeclient/"
+cat "$S/soeclient/debian-files.txt" >> "$DEBLIBS"
+
 cp "$HERE/files/launch.sh" "$OUT/launch.sh"
 cp "$HERE/files/hidewin.py" "$OUT/hidewin.py"
 cp "$HERE/files/apmenu.lua" "$OUT/apmenu.lua"
@@ -146,6 +152,7 @@ cp "$S/retroarch/usr/share/doc/retroarch/COPYING" "$L/RetroArch-COPYING.txt"
 cp "$S/archipelago/LICENSE" "$L/Archipelago-LICENSE.txt"
 cp "$S/sni/LICENSE" "$L/SNI-LICENSE.txt"
 cp "$S"/snes9x/licenses/*.txt "$L/"
+cp "$S"/soeclient/licenses/*.txt "$L/"
 cp "$HERE/../LICENSE" "$L/Droidipelago-LICENSE.txt"      # Droidipelago's own scripts
 cp "$S/python/lib/python3.12/LICENSE.txt" "$L/Python-LICENSE.txt"
 cp "$S/poptracker/LICENSE" "$L/PopTracker-LICENSE.txt"
@@ -172,7 +179,7 @@ for d in sorted(m.distributions(), key=lambda d: d.metadata["Name"].lower()):
 find "$L" -type f -name '*.txt' -exec sed -i 's/\r$//' {} +     # some upstream texts have CRLF; the download is LF
 eval "$(grep -E '^(BIZHAWK_VER|AP_VER|SNI_VER|RA_VER)=' "$HERE/01-download.sh")"
 python3 "$HERE/files/mknotices.py" "$Z/LICENSES.txt" "$HERE/cores.lock" "$B/payload/debian-packages.txt" \
-  BIZHAWK="$BIZHAWK_VER" AP="$AP_VER" RA="$RA_VER" SNI="$SNI_VER" PYTHON="$("$S/python/bin/python3" -V | cut -d' ' -f2)"   SNES9X="$(cat "$S/snes9x/VERSION")" POPTRACKER="$(cat "$S/poptracker/.version")" SDL="$(cat "$S/poptracker/.sdl-versions")"
+  BIZHAWK="$BIZHAWK_VER" AP="$AP_VER" RA="$RA_VER" SNI="$SNI_VER" PYTHON="$("$S/python/bin/python3" -V | cut -d' ' -f2)"   SNES9X="$(cat "$S/snes9x/VERSION")" SOECLIENT="$(cat "$S/soeclient/VERSION")" POPTRACKER="$(cat "$S/poptracker/.version")" SDL="$(cat "$S/poptracker/.sdl-versions")"
 # The pinned cores must be the ones actually staged.
 grep -v '^#' "$HERE/cores.lock" | while IFS='|' read -r z want rest; do
   z=$(echo $z); [ -n "$z" ] || continue

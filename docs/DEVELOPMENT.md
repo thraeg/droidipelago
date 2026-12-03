@@ -187,7 +187,7 @@ handheld sleeping.
 ## Core games on a handheld
 
 On 2 Dec 2026 every game on Archipelago 0.6.8's core list that runs on a system Droidipelago supports was given
-the same three checks on the AYN Thor, in four multiworld rooms on archipelago.gg (4 to 9 games each, default
+the same three checks on the AYN Thor, in five multiworld rooms on archipelago.gg (2 to 9 games each, default
 options; Final Fantasy with the options made on its website): the launcher patches the ROM from the room's patch file, the game starts and its client joins the room,
 and an item arrives that another slot sends (a script connected as a slot nobody was playing and reported one
 of that slot's checks holding an item for the game).
@@ -215,6 +215,7 @@ to the game, but nothing on screen showed it. fps is what `ctl pacing` reported 
 | Super Mario World | SNES | RetroArch (bsnes-mercury) + SNI | ok | ok | ok (Red Switch Palace) | 59.9 | |
 | EarthBound | SNES | RetroArch (bsnes-mercury) + SNI | ok | ok | ok (Progressive Poo PSI) | 57.9 | |
 | Final Fantasy Mystic Quest | SNES | RetroArch (bsnes-mercury) + SNI | made on ap.ffmqrando.net from the `.apmq` | ok (game file) | ok (Cure book, in the Spell menu of a new game) | 57.8 | |
+| Secret of Evermore | SNES | RetroArch (bsnes-mercury) + SNI + ap-soeclient | ok | ok after fixes | client wrote it (Call beads; no in-game message, ring menu not opened) | 59.9 | its own client, built for Linux in the download |
 | Lufia II Ancient Cave | SNES | RetroArch (bsnes-mercury) + SNI | ok | ok | ok (Agony helm, in the inventory) | 53.5 | measured in a menu |
 | Kirby's Dream Land 3 | SNES | snes9x-nwa + SNI | ok | ok | client got it (Eject Ability) | 60.0 | that item shows nothing on screen |
 | Yoshi's Island | SNES | snes9x-nwa + SNI | ok | ok | client got it (Ice Melon) | 57.9 | a pause-menu item; menu not opened |
@@ -244,6 +245,16 @@ Fixes made for this sweep, all in `launch.sh`, `patch_any.py` and `patch_ap.py`:
   for `GET_STATUS`, which crashes RetroArch 1.22.2; it asks for `VERSION` instead (`patch_ap.py` (8)). It also
   asks for its slot name, which the launcher reads from the patch file, and wants Mupen64Plus-Next's
   CountPerOp at 1, which the launcher sets as a game-specific core option for that ROM only.
+- **Secret of Evermore** has no client in Archipelago. Its own, ap-soeclient (MIT), is published as a web page
+  and Windows builds; its source also builds as a console program for Linux, which `04d-soeclient.sh` builds
+  from a pinned commit (OpenSSL, zlib and the C++ runtime linked in, so it needs only the C library). It talks
+  to SNI like SNIClient and takes the room address as a `/connect` line on its input, so the launcher runs it
+  in SNIClient's place for `.apsoe` patches and writes that line (and the room password, when it asks). It
+  reads the seed and slot from the patched ROM. Its output is made line-buffered with coreutils' `stdbuf`
+  library (shipped with snes9x-nwa); otherwise its log only filled in large blocks. Its id file and the
+  certificate list it reads (the bundled Python's) are in the game's data folder. While testing, a copy of
+  the client left in the shared folder's `logs` made DroidDeck run the whole script under translation, so
+  SNI's x86 build was used and crashed; that is the "no programs in the Droidipelago folder" rule again.
 - **Adventure**: Archipelago has no patch handler for `.apadvn` (its client builds the ROM), so `patch_any.py`
   builds it the same way. BizHawk's default Atari 2600 core, Stella, is waterboxed and crashes, so the launcher
   makes Atari2600Hawk the preferred core. The Adventure Client reads that ready ROM instead of asking for the
@@ -256,17 +267,8 @@ Core games not run, and why:
 
 | Game | System | Why not |
 |---|---|---|
-| Secret of Evermore | SNES | its client is a web page (ap-soeclient, MIT) that talks to SNI; no launcher route yet. Its world now loads (the randomizer is bundled); see below |
 | Ocarina of Time | N64 | its own BizHawk connector; BizHawk's N64 core is waterboxed and the bridge speaks only BizHawk Client's protocol |
 | The Wind Waker | GameCube | no GameCube emulator in the download |
-
-Secret of Evermore, looked into: ap-soeclient (github.com/black-sliver/ap-soeclient, MIT) ships as a 453 KB
-static WebAssembly build and also builds as a console program for Linux (C++, asio, websocketpp, OpenSSL;
-no release binary). It speaks the usb2snes protocol to SNI at `ws://localhost:23074` (fixed) and reaches
-archipelago.gg over wss. Two ways in: build the console client for x86-64 Linux in the build and run it like the
-other clients (stdin commands; it would need to read the room address and slot from the launcher), or serve the
-web build from the handheld and open it on the second screen. The `.apsoe` patch itself is an Archipelago
-patch, which `patch_any.py` can apply.
 
 ## Which systems can work on a handheld
 

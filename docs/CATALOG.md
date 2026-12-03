@@ -24,9 +24,9 @@ Droidipelago is an unofficial fan project, not affiliated with or endorsed by Ar
 
 | Status | Count | Games |
 |---|---|---|
-| Works (patched, joined a real room and received an item on a handheld) | 25 | GBA through BizHawk: Circle of the Moon, Pokemon Emerald, Mario & Luigi, Yu-Gi-Oh! 2006, MegaMan Battle Network 3 (own client). Game Boy / Color through BizHawk: Pokemon Red/Blue, Super Mario Land 2, Link's Awakening DX (own client). NES through BizHawk: Mega Man 2, Mega Man 3, The Legend of Zelda (own client), Final Fantasy (ROM made on its website). Atari 2600 through BizHawk: Adventure (own client). SNES through RetroArch and SNI: Super Metroid, A Link to the Past, SMZ3, Super Mario World, EarthBound, Lufia II, Final Fantasy Mystic Quest (ROM made on its website); through snes9x-nwa: Kirby's Dream Land 3, Yoshi's Island. N64 through the bridge: Castlevania 64. Own clients over RetroArch: Gauntlet Legends (N64), Zillion (Master System). Results: [DEVELOPMENT.md](DEVELOPMENT.md#core-games-on-a-handheld) |
+| Works (patched, joined a real room and received an item on a handheld) | 26 | GBA through BizHawk: Circle of the Moon, Pokemon Emerald, Mario & Luigi, Yu-Gi-Oh! 2006, MegaMan Battle Network 3 (own client). Game Boy / Color through BizHawk: Pokemon Red/Blue, Super Mario Land 2, Link's Awakening DX (own client). NES through BizHawk: Mega Man 2, Mega Man 3, The Legend of Zelda (own client), Final Fantasy (ROM made on its website). Atari 2600 through BizHawk: Adventure (own client). SNES through RetroArch and SNI: Super Metroid, A Link to the Past, SMZ3, Super Mario World, EarthBound, Lufia II, Final Fantasy Mystic Quest (ROM made on its website), Secret of Evermore (own client); through snes9x-nwa: Kirby's Dream Land 3, Yoshi's Island. N64 through the bridge: Castlevania 64. Own clients over RetroArch: Gauntlet Legends (N64), Zillion (Master System). Results: [DEVELOPMENT.md](DEVELOPMENT.md#core-games-on-a-handheld) |
 | Should work in the handheld's own browser (no Droidipelago needed) | 4 | Yacht Dice, Paint, Bumper Stickers (itch.io web build), ChecksFinder (itch.io web build) |
-| Needs work: emulated or Archipelago-client games | 4 | Ocarina of Time (BizHawk N64 with own connector); Secret of Evermore (browser client; its randomizer is bundled, so the world loads); The Wind Waker (Dolphin); APQuest (game inside a Kivy client) |
+| Needs work: emulated or Archipelago-client games | 3 | Ocarina of Time (BizHawk N64 with own connector); The Wind Waker (Dolphin); APQuest (game inside a Kivy client) |
 | Needs work: ports and standalone games | 10 | DOOM 1993, DOOM II, Heretic, VVVVVV, Super Mario 64, Meritous, Faxanadu (build from source); Aquaria (Linux build exists); Jak and Daxter (OpenGOAL); Celeste 64 (Windows build, Proton) |
 | Needs work: PC games (workstream 3) | 34 | All PC games except the two below |
 | Out of reach | 4 | Civilization VI and Choo-Choo Charles (guides say Windows only), Landstalker and Shivers (Windows-only client that attaches to another program's memory) |
@@ -35,8 +35,8 @@ Droidipelago is an unofficial fan project, not affiliated with or endorsed by Ar
 
 - **Core-game systems sweep (workstream 7).** Done on 2 Dec 2026: Game Boy, Game Boy Color, NES and Atari 2600
   now run on a handheld alongside GBA, SNES and N64 (see [DEVELOPMENT.md](DEVELOPMENT.md#core-games-on-a-handheld)).
-  Zillion (Master System) and Gauntlet Legends run in RetroArch with their own clients. Still without a
-  route: Secret of Evermore's client, Ocarina of Time, and GameCube (The Wind Waker). No
+  Zillion (Master System) and Gauntlet Legends run in RetroArch with their own clients. Secret of Evermore
+  runs with its own client. Still without a route: Ocarina of Time, and GameCube (The Wind Waker). No
   core game is on Genesis through BizHawk Client, DS or PS1. Landstalker is Genesis, but its client is
   Windows-only. There is no core game on Saturn or PSP, so the missing paths for those systems block nothing
   on the core list.
@@ -141,7 +141,7 @@ next release. After that it is a community world.
 | Super Mario 64 | [`sm64ex`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/sm64ex/docs/setup_en.md) | Port: sm64ex AP fork, built by the player (SM64AP-Launcher on Windows/Flatpak, or `make`) | built into the port; command-line arguments | US or JP ROM needed **at build time**; SDL2, GLEW | none named | **Needs work (port)**: the build bakes in the player's ROM, so it cannot ship; see notes |
 | Super Mario World | [`smw`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/smw/docs/setup_en.md) | SNES: snes9x-rr, BizHawk (BSNES), RetroArch 1.10.3+ bsnes-mercury, FXPak Pro | SNI | `Super Mario World (USA).sfc`; `.apsmw` | PT [SMW_AP_Tracker](https://github.com/PoryGone/SMW_AP_Tracker/releases/) | **Works**: patched, joined and received an item on the AYN Thor ([results](DEVELOPMENT.md#core-games-on-a-handheld)) |
 | SMZ3 | [`smz3`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/smz3/docs/multiworld_en.md) | SNES: as Super Metroid | SNI | **two** base ROMs (Super Metroid, Zelda 3 JP 1.0); `.apsmz3` | none named | **Works**: patched, joined and received an item on the AYN Thor ([results](DEVELOPMENT.md#core-games-on-a-handheld)); both base ROMs in `roms/` |
-| Secret of Evermore | [`soe`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/soe/docs/multiworld_en.md) | SNES: as Super Metroid | browser client [ap-soeclient](http://evermizer.com/apclient) talking to SNI | `.apsoe` applied in the browser ([apbpatch](https://evermizer.com/apbpatch)); USA ROM | none named | **Needs work**: the randomizer is now bundled, so the world loads; RetroArch + SNI fit, but the client is a web page, so it needs a browser that reaches SNI's port |
+| Secret of Evermore | [`soe`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/soe/docs/multiworld_en.md) | SNES: as Super Metroid | browser client [ap-soeclient](http://evermizer.com/apclient) talking to SNI | `.apsoe` applied in the browser ([apbpatch](https://evermizer.com/apbpatch)); USA ROM | none named | **Works**: RetroArch (bsnes-mercury) + SNI with ap-soeclient's console build, which the download now includes (DEVELOPMENT.md, \"Core games on a handheld\") |
 | Stardew Valley | [`stardew_valley`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/stardew_valley/docs/setup_en.md) | PC: 1.6, Steam recommended | StardewArchipelago 7.x.x on SMAPI | mod version pinned to 7.x.x | [Universal Tracker](https://github.com/FarisTheAncient/Archipelago/releases?q=Tracker) with Stardew support | **Needs work (PC)**: native Linux + SMAPI *(not in guide)*; a strong candidate |
 | Subnautica | [`subnautica`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/subnautica/docs/setup_en.md) | PC: Steam or Epic; Linux via `WINEDLLOVERRIDES` | AP mod, BepInEx bundled | | in-game `tracker` command | **Needs work (PC)**: Proton route documented; 3D |
 | Terraria | [`terraria`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/terraria/docs/setup_en.md) | PC: Terraria + tModLoader on Steam | AP mod from the Steam Workshop | recommended utility mods | none named | **Needs work (PC)**: native Linux tModLoader *(not in guide)*; needs Steam |
@@ -310,9 +310,10 @@ That port only runs when the multiworld is generated and the patch is built; the
 ROM, played through SNI (`SMZ3SNIClient`) like Super Metroid. Its patch needs two base ROMs: Super Metroid and Zelda 3 (Japan 1.0). Both go in `roms/`. Check that
 `patch_any.py` finds both by checksum.
 
-**Secret of Evermore.** The client is a web page (evermizer.com/apclient) that talks to SNI over a websocket,
-and the patch is applied in the browser too. On the handheld, SNI runs natively. Whether Android's browser
-can reach SNI's port inside the session is the open question.
+**Secret of Evermore.** Upstream, the client is a web page (evermizer.com/apclient) that talks to SNI over a
+websocket, and the patch is applied in the browser too. Droidipelago instead applies the `.apsoe` itself and runs
+the same client's console build, compiled for Linux in the download (2 Dec 2026; DEVELOPMENT.md, "Core games on a
+handheld").
 
 **The Wind Waker.** It needs Dolphin, a separate patcher (the TWW AP build of wwrando, which must match the
 Archipelago version), and a client that reads Dolphin's memory through `dolphin-memory-engine`. Linux is

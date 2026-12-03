@@ -77,6 +77,7 @@ here)
   step "stage";               bash "$HERE/02-stage.sh"
   step "PopTracker (pinned)"; bash "$HERE/04b-poptracker.sh"
   step "snes9x-nwa (pinned)"; bash "$HERE/04c-snes9x.sh"
+  step "SoE client (pinned)"; bash "$HERE/04d-soeclient.sh"
   step "runtime and zip";     bash "$HERE/05-runtime.sh"
   export_and_check
   ;;
@@ -127,6 +128,7 @@ chroot)
   step "stage";               "${AS[@]}" bash "$HERE/02-stage.sh"
   step "PopTracker (pinned)"; bash "$HERE/04b-poptracker.sh"
   step "snes9x-nwa (pinned)"; bash "$HERE/04c-snes9x.sh"
+  step "SoE client (pinned)"; bash "$HERE/04d-soeclient.sh"
   step "runtime and zip";     bash "$HERE/05-runtime.sh"
   export_and_check
   if [ "$TEST" = 1 ]; then

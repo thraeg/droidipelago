@@ -1,7 +1,7 @@
 """Writes LICENSES.txt, the third-party notice shipped at the top of the Droidipelago folder.
 
 usage: mknotices.py <out file> <cores.lock> <debian packages file> KEY=VALUE...
-  KEY=VALUE: BIZHAWK, AP, RA, SNI, PYTHON versions; SNES9X is "<tag> <commit>".
+  KEY=VALUE: BIZHAWK, AP, RA, SNI, PYTHON versions; SNES9X and SOECLIENT are "<tag> <commit>".
   debian packages file: lines "package version" for everything copied out of the Debian build root.
 """
 import sys
@@ -89,6 +89,16 @@ part("snes9x-nwa (Snes9x with emulator network access)", s9x_tag,
      "Built by Droidipelago from that commit (tag %s), unchanged, for x86-64 Linux, with its\n"
      "optional Vulkan, Wayland, XVideo, PortAudio, OSS and debugger parts switched off\n"
      "(build/04c-snes9x.sh). GTK 3 and the other libraries it needs are from Debian, listed below." % s9x_tag)
+if v.get("SOECLIENT"):
+    soe_tag, soe_commit = v["SOECLIENT"].split()
+    part("ap-soeclient (Secret of Evermore's Archipelago client)", soe_tag,
+         "MIT (licenses/ap-soeclient-LICENSE.txt). Compiled into it: apclientpp and wswrap (MIT),\n"
+         "               nlohmann json (MIT), valijson (BSD-2-Clause), asio (Boost Software License),\n"
+         "               websocketpp (BSD-3-Clause), whose texts are licenses/ap-soeclient-*.txt, and\n"
+         "               OpenSSL and zlib from Debian (listed below).",
+         "https://github.com/black-sliver/ap-soeclient/tree/%s" % soe_commit,
+         "Built by Droidipelago from that commit (tag %s), unchanged, as the console program its\n"
+         "build-native.sh makes, for x86-64 Linux (build/04d-soeclient.sh)." % soe_tag)
 if v.get("POPTRACKER"):
     part("PopTracker", v["POPTRACKER"], "GPL-3.0 (licenses/PopTracker-LICENSE.txt; fonts and images: PopTracker-assets.txt)",
          "https://github.com/black-sliver/PopTracker/releases/tag/v%s  (the full-source tarball)" % v["POPTRACKER"],
