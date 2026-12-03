@@ -143,15 +143,15 @@ BizHawk, NES, the N64 games, and anything else 1 turns up. Systems with no core 
 **Done when:** each core-game system is played on a handheld, frame rate is recorded, and the "What works"
 tables in the README and player guide come from those results.
 
-**Status (2 Dec 2026): done for every core game on a supported system.** 21 core games were patched, started,
+**Status (2 Dec 2026): done for every core game on a supported system.** 25 core games were patched, started,
 joined a room and received an item on the AYN Thor at 53-60 fps: GBA, Game Boy, Game Boy Color, NES and Atari 2600
-in BizHawk, SNES in RetroArch and snes9x-nwa, N64 through the bridge ([DEVELOPMENT.md, "Core games on a
+in BizHawk, SNES in RetroArch and snes9x-nwa, N64 through the bridge, and Zillion (Master System) and Gauntlet
+Legends (N64) in RetroArch with their own clients ([DEVELOPMENT.md, "Core games on a
 handheld"](DEVELOPMENT.md#core-games-on-a-handheld)). The README and player guide lists now follow those results.
 The sweep added the per-patch client table for games with their own client (TLoZ, MMBN3, LADX, Adventure),
-Atari2600Hawk, two-ROM patching for SMZ3, and bundles the Secret of Evermore and Zillion randomizers. Left:
-Final Fantasy and Mystic Quest (ROMs made on their websites, on tested routes, not yet run); Zillion (needs
-Master System in RetroArch and its own client); Gauntlet Legends (own client over RetroArch); Secret of Evermore
-(browser client); Ocarina of Time and The Wind Waker (no route).
+Atari2600Hawk, two-ROM patching for SMZ3, and bundles the Secret of Evermore and Zillion randomizers. Final Fantasy and
+Mystic Quest ran from ROMs made on their websites, brought with a game file. Left: Secret of Evermore (its client
+is a web page or a console program to build; see DEVELOPMENT.md); Ocarina of Time and The Wind Waker (no route).
 
 ## 8. Upstream version tracking
 

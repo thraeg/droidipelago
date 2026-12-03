@@ -24,10 +24,9 @@ Droidipelago is an unofficial fan project, not affiliated with or endorsed by Ar
 
 | Status | Count | Games |
 |---|---|---|
-| Works (patched, joined a real room and received an item on a handheld) | 21 | GBA through BizHawk: Circle of the Moon, Pokemon Emerald, Mario & Luigi, Yu-Gi-Oh! 2006, MegaMan Battle Network 3 (own client). Game Boy / Color through BizHawk: Pokemon Red/Blue, Super Mario Land 2, Link's Awakening DX (own client). NES through BizHawk: Mega Man 2, Mega Man 3, The Legend of Zelda (own client). Atari 2600 through BizHawk: Adventure (own client). SNES through RetroArch and SNI: Super Metroid, A Link to the Past, SMZ3, Super Mario World, EarthBound, Lufia II; through snes9x-nwa: Kirby's Dream Land 3, Yoshi's Island. N64 through the bridge: Castlevania 64. Results: [DEVELOPMENT.md](DEVELOPMENT.md#core-games-on-a-handheld) |
-| Should work: tested route, ROM made on the game's own website | 2 | Final Fantasy (NES, finalfantasyrandomizer.com), Final Fantasy Mystic Quest (SNES, ap.ffmqrando.net); both brought with a game file |
+| Works (patched, joined a real room and received an item on a handheld) | 25 | GBA through BizHawk: Circle of the Moon, Pokemon Emerald, Mario & Luigi, Yu-Gi-Oh! 2006, MegaMan Battle Network 3 (own client). Game Boy / Color through BizHawk: Pokemon Red/Blue, Super Mario Land 2, Link's Awakening DX (own client). NES through BizHawk: Mega Man 2, Mega Man 3, The Legend of Zelda (own client), Final Fantasy (ROM made on its website). Atari 2600 through BizHawk: Adventure (own client). SNES through RetroArch and SNI: Super Metroid, A Link to the Past, SMZ3, Super Mario World, EarthBound, Lufia II, Final Fantasy Mystic Quest (ROM made on its website); through snes9x-nwa: Kirby's Dream Land 3, Yoshi's Island. N64 through the bridge: Castlevania 64. Own clients over RetroArch: Gauntlet Legends (N64), Zillion (Master System). Results: [DEVELOPMENT.md](DEVELOPMENT.md#core-games-on-a-handheld) |
 | Should work in the handheld's own browser (no Droidipelago needed) | 4 | Yacht Dice, Paint, Bumper Stickers (itch.io web build), ChecksFinder (itch.io web build) |
-| Needs work: emulated or Archipelago-client games | 6 | Ocarina of Time (BizHawk N64 with own connector); Zillion, Gauntlet Legends (own client over RetroArch); Secret of Evermore (browser client; its randomizer is bundled, so the world loads); The Wind Waker (Dolphin); APQuest (game inside a Kivy client) |
+| Needs work: emulated or Archipelago-client games | 4 | Ocarina of Time (BizHawk N64 with own connector); Secret of Evermore (browser client; its randomizer is bundled, so the world loads); The Wind Waker (Dolphin); APQuest (game inside a Kivy client) |
 | Needs work: ports and standalone games | 10 | DOOM 1993, DOOM II, Heretic, VVVVVV, Super Mario 64, Meritous, Faxanadu (build from source); Aquaria (Linux build exists); Jak and Daxter (OpenGOAL); Celeste 64 (Windows build, Proton) |
 | Needs work: PC games (workstream 3) | 34 | All PC games except the two below |
 | Out of reach | 4 | Civilization VI and Choo-Choo Charles (guides say Windows only), Landstalker and Shivers (Windows-only client that attaches to another program's memory) |
@@ -36,8 +35,8 @@ Droidipelago is an unofficial fan project, not affiliated with or endorsed by Ar
 
 - **Core-game systems sweep (workstream 7).** Done on 2 Dec 2026: Game Boy, Game Boy Color, NES and Atari 2600
   now run on a handheld alongside GBA, SNES and N64 (see [DEVELOPMENT.md](DEVELOPMENT.md#core-games-on-a-handheld)).
-  Still without a route: Master System in RetroArch (Zillion), Gauntlet Legends' own client on N64, Ocarina of
-  Time, and GameCube (The Wind Waker). No
+  Zillion (Master System) and Gauntlet Legends run in RetroArch with their own clients. Still without a
+  route: Secret of Evermore's client, Ocarina of Time, and GameCube (The Wind Waker). No
   core game is on Genesis through BizHawk Client, DS or PS1. Landstalker is Genesis, but its client is
   Windows-only. There is no core game on Saturn or PSP, so the missing paths for those systems block nothing
   on the core list.
@@ -99,9 +98,9 @@ next release. After that it is a community world.
 | EarthBound | [`earthbound`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/earthbound/docs/setup_en.md) | SNES: snes9x-rr, BizHawk (BSNES), snes9x-nwa, RetroArch 1.10.3+ (no core named) | SNI | `EarthBound (USA).sfc`; `.apeb` | PT [earthbound_poptracker](https://github.com/PinkSwitch/earthbound_poptracker/releases/tag/ebpoptracker1.0) | **Works**: patched, joined and received an item on the AYN Thor ([results](DEVELOPMENT.md#core-games-on-a-handheld)) |
 | Factorio | [`factorio`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/factorio/docs/setup_en.md) | PC: factorio.com build (plus a second standalone copy as server) | FactorioClient in the launcher + per-seed mod | factorio.com login; Space Age off | none named | **Needs work (PC)**: native Linux build; two game processes plus the client |
 | Faxanadu | [`faxanadu`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/faxanadu/docs/setup_en.md) | Port-like: Daxanadu runs the NES ROM itself | built in | `Faxanadu (U).nes`; no patch file; text client recommended | built-in tracker | **Needs work (port)**: Windows exe; would need a Linux build *(source on GitHub, not in guide)* |
-| Final Fantasy | [`ff1`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/ff1/docs/multiworld_en.md) | NES, BizHawk | BH generic | ROM and yaml made on [finalfantasyrandomizer.com](https://finalfantasyrandomizer.com/); no AP patch | none named | **Should work, untested**: NES in BizHawk works; play the ready ROM through a game file (`SLOT=`, `ROM=`). The randomizer is C#/Blazor, too large to bundle |
-| Final Fantasy Mystic Quest | [`ffmq`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/ffmq/docs/setup_en.md) | SNES: snes9x-rr, BizHawk, RetroArch 1.10.1+ bsnes-mercury, FXPak Pro | SNI | `.apmq` is turned into a ROM on [ap.ffmqrando.net](https://ap.ffmqrando.net/Archipelago), not by Archipelago; NA 1.0/1.1 ROM | none named | **Should work, untested**: SNES + SNI works; the player makes the ROM on the website and brings it with a game file |
-| Gauntlet Legends | [`gl`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/gl/docs/setup_en.md) | N64, **RetroArch only**, Mupen64Plus-Next | Gauntlet Legends Client (launcher) over RA netcmd | US ROM; `.apgl`; network commands on | none named | **Needs work**: core is already in the download, but the launcher must start this client instead of BizHawk Client + bridge. See notes |
+| Final Fantasy | [`ff1`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/ff1/docs/multiworld_en.md) | NES, BizHawk | BH generic | ROM and yaml made on [finalfantasyrandomizer.com](https://finalfantasyrandomizer.com/); no AP patch | none named | **Works**: ROM and yaml made on the website, played through a game file (`SLOT=`, `ROM=`) on the AYN Thor (DEVELOPMENT.md, \"Core games on a handheld\"). The randomizer is C#/Blazor, too large to bundle |
+| Final Fantasy Mystic Quest | [`ffmq`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/ffmq/docs/setup_en.md) | SNES: snes9x-rr, BizHawk, RetroArch 1.10.1+ bsnes-mercury, FXPak Pro | SNI | `.apmq` is turned into a ROM on [ap.ffmqrando.net](https://ap.ffmqrando.net/Archipelago), not by Archipelago; NA 1.0/1.1 ROM | none named | **Works**: ROM made on the website from the `.apmq`, played through a game file on the AYN Thor (DEVELOPMENT.md, \"Core games on a handheld\") |
+| Gauntlet Legends | [`gl`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/gl/docs/setup_en.md) | N64, **RetroArch only**, Mupen64Plus-Next | Gauntlet Legends Client (launcher) over RA netcmd | US ROM; `.apgl`; network commands on | none named | **Works**: RetroArch (Mupen64Plus-Next) with its own client; the launcher sets CountPerOp 1 for it (DEVELOPMENT.md, \"Core games on a handheld\") |
 | Heretic | [`heretic`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/heretic/docs/setup_en.md) | Port: APDOOM + `HERETIC.WAD` | built into the port | as DOOM | built-in level-select map | **Needs work (port)**: as DOOM 1993 |
 | Hollow Knight | [`hk`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/hk/docs/setup_en.md) | PC: Steam, GOG, Game Pass; Windows, Mac, Linux, Steam Deck | Archipelago mod via Lumafly (HK modding API, not BepInEx) | recommended add-on mods | in-game Archipelago Map Mod | **Needs work (PC)**: native Linux per guide |
 | Hylics 2 | [`hylics2`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/hylics2/docs/setup_en.md) | PC: Steam or itch.io (Windows steps only) | ArchipelagoHylics2, BepInEx 5 32-bit | console `/connect` | none named | **Needs work (PC)**: Windows, guide silent on Linux |
@@ -157,7 +156,7 @@ next release. After that it is a community world.
 | Yacht Dice | [`yachtdice`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/yachtdice/docs/setup_en.md) | Standalone: [web game](https://yacht-dice-ap.netlify.app/) | built into the page | none | none named | **Should work (browser)** |
 | Yoshi's Island | [`yoshisisland`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/yoshisisland/docs/setup_en.md) | SNES: snes9x-rr, BizHawk (BSNES), snes9x-nwa. **"RetroArch and FXPakPro are not currently supported"** | SNI | `.apyi`; English 1.0 ROM | none named | **Works**: as Kirby's Dream Land 3; Super FX levels at 60 fps on the AYN Thor |
 | Yu-Gi-Oh! 2006 | [`yugioh06`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/yugioh06/docs/setup_en.md) | GBA, BizHawk 2.7+ | BH generic | US or EU ROM; `.apygo06` | none named | **Works**: joined a real room on the AYN Thor (DEVELOPMENT.md, "What was tested") |
-| Zillion | [`zillion`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/zillion/docs/setup_en.md) | Master System, RetroArch 1.10.3+ with SMS Plus GX or Genesis Plus GX | Zillion Client (launcher) over RA netcmd | `Zillion (UE) [!].sms`; `.apzl`; Linux supported | in-client map (`/map`) | **Needs work (small)**: the randomizer is now bundled, so the world loads; Genesis Plus GX is already in the download; the launcher must send `.sms` + Zillion patches to RetroArch and start the Zillion Client |
+| Zillion | [`zillion`](https://github.com/ArchipelagoMW/Archipelago/blob/0.6.8/worlds/zillion/docs/setup_en.md) | Master System, RetroArch 1.10.3+ with SMS Plus GX or Genesis Plus GX | Zillion Client (launcher) over RA netcmd | `Zillion (UE) [!].sms`; `.apzl`; Linux supported | in-client map (`/map`) | **Works**: RetroArch (Genesis Plus GX) with its own client (DEVELOPMENT.md, \"Core games on a handheld\") |
 
 ## PC games by kind
 
@@ -249,17 +248,15 @@ says "Retroarch is only emulator this client will accept", with the Mupen64Plus-
 turned on (Settings > User Interface > Show Advanced Settings, then Settings > Network > Network Commands,
 port left at the default). The Gauntlet Legends Client from Archipelago's launcher talks to RetroArch directly
 and asks for the slot name after connecting. Double-clicking the `.apgl` patch patches the ROM and starts the
-client. For Droidipelago, the RetroArch build and Mupen64Plus-Next core are already in the download (for the
-bridge). What's missing is a launcher route: `.apgl` patches should go to RetroArch **without** the bridge,
-and the client should be the Gauntlet Legends Client instead of BizHawk Client. The bridge must not run at the
-same time, because both would use RetroArch's command port. N64 speed on the handheld is still unknown
-(workstream 7).
+client. Droidipelago now has that route (2 Dec 2026): an `.apgl` patch goes to RetroArch (Mupen64Plus-Next) **without**
+the bridge, with the Gauntlet Legends Client, the slot name read from the patch, and CountPerOp set to 1 for this
+ROM only. It played at 57.7 fps on the AYN Thor; details in DEVELOPMENT.md ("Core games on a handheld").
 
 **Zillion and Link's Awakening DX.** Like Gauntlet Legends, these clients read RetroArch's network command port
 themselves. Zillion runs on Genesis Plus GX (already pinned) or SMS Plus GX; Link's Awakening DX needs SameBoy,
 which would be a new pinned core. LADX can also run in BizHawk, where Game Boy Color is not waterboxed, using
-its own `connector_ladx_bizhawk.lua`. Both are a "start a different client" change in `launch.sh`, the same
-change Gauntlet Legends needs.
+its own `connector_ladx_bizhawk.lua`. Zillion now runs in RetroArch (Genesis Plus GX) with its own
+client, like Gauntlet Legends; LADX runs in BizHawk with its own client.
 
 **Adventure, The Legend of Zelda, MegaMan Battle Network 3.** Their BizHawk systems (Atari 2600, NES, GBA) are
 not waterboxed, so the emulator side should be fine. Each uses an older per-game Lua connector

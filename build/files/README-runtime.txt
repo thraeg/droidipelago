@@ -34,8 +34,9 @@ WHAT THIS IS
   From that point on, this folder takes over.
 
   Played on a handheld:   Game Boy, Game Boy Color, Game Boy Advance, NES, SNES, Nintendo 64
-                          (Castlevania 64), PlayStation, Atari 2600 (Adventure).
-  Should work, untried:   Master System, Game Gear.
+                          (Castlevania 64, Gauntlet Legends), PlayStation, Atari 2600
+                          (Adventure), Master System (Zillion).
+  Should work, untried:   Game Gear.
   Experimental:           Genesis / Mega Drive, Nintendo DS (wired up, not yet tried with a real
                           multiworld on a handheld; DS may be slow).
   Not yet:        other systems.

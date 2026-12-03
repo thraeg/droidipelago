@@ -187,8 +187,8 @@ handheld sleeping.
 ## Core games on a handheld
 
 On 2 Dec 2026 every game on Archipelago 0.6.8's core list that runs on a system Droidipelago supports was given
-the same three checks on the AYN Thor, in three multiworld rooms on archipelago.gg (5 to 9 games each, default
-options): the launcher patches the ROM from the room's patch file, the game starts and its client joins the room,
+the same three checks on the AYN Thor, in four multiworld rooms on archipelago.gg (4 to 9 games each, default
+options; Final Fantasy with the options made on its website): the launcher patches the ROM from the room's patch file, the game starts and its client joins the room,
 and an item arrives that another slot sends (a script connected as a slot nobody was playing and reported one
 of that slot's checks holding an item for the game).
 "ok" in the item column means it was seen in the game; "client got it" means the client logged it and wrote it
@@ -205,6 +205,7 @@ to the game, but nothing on screen showed it. fps is what `ctl pacing` reported 
 | Super Mario Land 2 | Game Boy | BizHawk (Gambatte) + BizHawk Client | ok | ok | client got it (zone unlock) | 59.8 | that item shows nothing on screen |
 | Link's Awakening DX | Game Boy Color | BizHawk (Gambatte) + Links Awakening DX client | ok | ok after fixes | client got it (Seashell) | 59.7 | the opening scene stopped taking remote pad input |
 | Mega Man 2 | NES | BizHawk (NesHawk) + BizHawk Client | ok | ok | ok (Bubble Man on stage select) | 57.8 | |
+| Final Fantasy | NES | BizHawk (NesHawk) + BizHawk Client | made on finalfantasyrandomizer.com | ok (game file) | ok (Slab, in the Item menu of a new game) | 57.9 | the website makes the ROM and the yaml; the ROM names the slot |
 | Mega Man 3 | NES | BizHawk (NesHawk) + BizHawk Client | ok after a fix | ok | ok (Magnet Man Access Codes) | 59.8 | a ROM with its iNES header was refused before 69cea8c |
 | The Legend of Zelda | NES | BizHawk (NesHawk) + Zelda 1 Client | ok | ok after fixes | ok (Small Key, keys 0 to 1) | 57.8 | needs the PRG0 ROM |
 | Adventure | Atari 2600 | BizHawk (Atari2600Hawk) + Adventure Client | ok after a fix | ok after fixes | ok (Magnet, appeared in the castle) | 59.9 | the room page offers no `.apadvn`; see below |
@@ -213,10 +214,13 @@ to the game, but nothing on screen showed it. fps is what `ctl pacing` reported 
 | SMZ3 | SNES | RetroArch (bsnes-mercury) + SNI | ok after a fix | ok | ok (20 Rupees, in-game message) | 57.7 | built from Super Metroid and ALttP Japan 1.0 |
 | Super Mario World | SNES | RetroArch (bsnes-mercury) + SNI | ok | ok | ok (Red Switch Palace) | 59.9 | |
 | EarthBound | SNES | RetroArch (bsnes-mercury) + SNI | ok | ok | ok (Progressive Poo PSI) | 57.9 | |
+| Final Fantasy Mystic Quest | SNES | RetroArch (bsnes-mercury) + SNI | made on ap.ffmqrando.net from the `.apmq` | ok (game file) | ok (Cure book, in the Spell menu of a new game) | 57.8 | |
 | Lufia II Ancient Cave | SNES | RetroArch (bsnes-mercury) + SNI | ok | ok | ok (Agony helm, in the inventory) | 53.5 | measured in a menu |
 | Kirby's Dream Land 3 | SNES | snes9x-nwa + SNI | ok | ok | client got it (Eject Ability) | 60.0 | that item shows nothing on screen |
 | Yoshi's Island | SNES | snes9x-nwa + SNI | ok | ok | client got it (Ice Melon) | 57.9 | a pause-menu item; menu not opened |
 | Castlevania 64 | N64 | RetroArch (Mupen64Plus-Next) + bridge + BizHawk Client | ok | ok | ok (Red jewel, jewels 0 to 5) | 60.0 | |
+| Gauntlet Legends | N64 | RetroArch (Mupen64Plus-Next) + Gauntlet Legends client | ok | ok after fixes | ok (Key, 1 key on the HUD of a new game) | 57.7 | with the game's required "CountPerOp = 1" core option |
+| Zillion | Master System | RetroArch (Genesis Plus GX) + Zillion Client | ok after a fix | ok after fixes | client got it (Bread) | 60.0 | not seen during the intro |
 
 Fixes made for this sweep, all in `launch.sh`, `patch_any.py` and `patch_ap.py`:
 
@@ -230,6 +234,16 @@ Fixes made for this sweep, all in `launch.sh`, `patch_any.py` and `patch_ap.py`:
   both sides use `127.0.0.1`.
 - **MMBN3** looked for its base ROM in `host.yaml` at start and restarted forever without it: `patch_ap.py` (6).
 - **SMZ3** needs two base ROMs; `patch_any.py` now finds both in `roms/`.
+- **Zillion and Gauntlet Legends** have their own clients that use RetroArch's network commands directly, so
+  the launcher runs them in RetroArch (Genesis Plus GX for Master System, Mupen64Plus-Next for N64) with their
+  own client and no bridge, and starts the client only once RetroArch has loaded the game. Zillion's
+  randomizer finds the base ROM by its usual file name (`Zillion (UE) [!].sms`), so `patch_any.py` writes it
+  under that name. Zillion's client, given the room address, started connecting at once and then, on finding
+  the game, waited for that first connection to end, which never happened while it was still being set up:
+  it now connects only once it has found the game (`patch_ap.py` (9)). Gauntlet Legends' client asks RetroArch
+  for `GET_STATUS`, which crashes RetroArch 1.22.2; it asks for `VERSION` instead (`patch_ap.py` (8)). It also
+  asks for its slot name, which the launcher reads from the patch file, and wants Mupen64Plus-Next's
+  CountPerOp at 1, which the launcher sets as a game-specific core option for that ROM only.
 - **Adventure**: Archipelago has no patch handler for `.apadvn` (its client builds the ROM), so `patch_any.py`
   builds it the same way. BizHawk's default Atari 2600 core, Stella, is waterboxed and crashes, so the launcher
   makes Atari2600Hawk the preferred core. The Adventure Client reads that ready ROM instead of asking for the
@@ -242,13 +256,17 @@ Core games not run, and why:
 
 | Game | System | Why not |
 |---|---|---|
-| Final Fantasy | NES | the ROM and yaml are made on finalfantasyrandomizer.com (C#/Blazor, too large to bundle); no ROM made yet. It needs no Archipelago patch, so it is a game file (`.txt`) on a tested route |
-| Final Fantasy Mystic Quest | SNES | the ROM is made from the `.apmq` on ap.ffmqrando.net; not made yet. SNES + SNI route as tested above |
-| Secret of Evermore | SNES | its client is a web page (ap-soeclient) talking to SNI; no launcher route. The randomizer is now bundled, so its world loads |
-| Zillion | Master System | its client talks to RetroArch's network commands; the launcher runs Master System only in BizHawk. The randomizer is now bundled, so its world loads |
-| Gauntlet Legends | N64 | its own client over RetroArch network commands; the launcher starts the bridge for N64 instead |
+| Secret of Evermore | SNES | its client is a web page (ap-soeclient, MIT) that talks to SNI; no launcher route yet. Its world now loads (the randomizer is bundled); see below |
 | Ocarina of Time | N64 | its own BizHawk connector; BizHawk's N64 core is waterboxed and the bridge speaks only BizHawk Client's protocol |
 | The Wind Waker | GameCube | no GameCube emulator in the download |
+
+Secret of Evermore, looked into: ap-soeclient (github.com/black-sliver/ap-soeclient, MIT) ships as a 453 KB
+static WebAssembly build and also builds as a console program for Linux (C++, asio, websocketpp, OpenSSL;
+no release binary). It speaks the usb2snes protocol to SNI at `ws://localhost:23074` (fixed) and reaches
+archipelago.gg over wss. Two ways in: build the console client for x86-64 Linux in the build and run it like the
+other clients (stdin commands; it would need to read the room address and slot from the launcher), or serve the
+web build from the handheld and open it on the second screen. The `.apsoe` patch itself is an Archipelago
+patch, which `patch_any.py` can apply.
 
 ## Which systems can work on a handheld
 
@@ -260,7 +278,8 @@ core aborts at load (`wbx_create_host`, error 12). Confirmed on the AYN Thor wit
 |---|---|---|
 | GBA (mGBA), Game Boy / Color (Gambatte), NES (NesHawk) | works | run on the Thor, 57-60 fps ([Core games on a handheld](#core-games-on-a-handheld)) |
 | Atari 2600 | works with Atari2600Hawk; the default core, Stella, is waterboxed | the launcher selects Atari2600Hawk; Adventure run on the Thor, 59.9 fps |
-| Master System / Game Gear, Lynx, WonderSwan | should work (cores are not waterboxed) | not run yet |
+| Master System | Zillion runs in RetroArch (Genesis Plus GX) with its own client, 60 fps on the Thor | BizHawk's Master System core not run |
+| Game Gear, Lynx, WonderSwan | should work (cores are not waterboxed) | not run yet |
 | SNES (BSNES, Snes9x, Faust) | cannot work | **handled by RetroArch instead; run on the Thor** |
 | PS1 (Nymashock) | cannot work | **handled by RetroArch (PCSX-ReARMed) plus the bridge; Metal Gear Solid joined a room on the Thor** |
 | N64 (Ares) | cannot work | **handled by RetroArch (Mupen64Plus-Next) plus the bridge; Castlevania 64 joined a room on the Thor, one item each way, 55-60 fps** |
