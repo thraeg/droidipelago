@@ -74,7 +74,7 @@ FEXRUN=/usr/local/bin/droiddeck-fex
 # is started here, natively, and the launcher is told not to start its own.
 SNES=0
 for f in "$HERE"/game/*; do
-  case "$(echo "$f" | tr 'A-Z' 'a-z')" in *.sfc|*.smc|*.apsm|*.aplttp|*.apsmz3|*.apkdl3|*.apyi) SNES=1 ;; esac
+  case "$(echo "$f" | tr 'A-Z' 'a-z')" in *.sfc|*.smc|*.apsm|*.aplttp|*.apsmz3|*.apkdl3|*.apyi|*.apsoe) SNES=1 ;; esac
 done
 grep -qs '^CLIENT=sni' "$HERE/ap.conf" && SNES=1
 # A generic folder (no game/ inside) learns the game only in the launcher, which stops SNI if it is not needed.

@@ -5,7 +5,7 @@
    Linux's ephemeral range, so while nothing is listening a connect attempt will sooner or later be given
    the same number as its own source port and "succeed" by connecting to itself. Everything the client sends
    is then echoed back, int("VERSION") raises, and the watcher task dies for good. Seen on slow starts.
-(2-3 are explained where they are applied; 4 at the end.)
+(2-9 are explained where they are applied.)
 """
 import pathlib
 import sys
@@ -104,3 +104,158 @@ elif old4 in ks:
     print("patch_ap: added game watcher guard")
 else:
     sys.exit("patch_ap: BizHawk _game_watcher no longer matches; review the patch")
+
+# 5. Games with a connector script of their own (The Legend of Zelda, MegaMan Battle Network 3, Adventure,
+#    Ocarina of Time) listen with LuaSocket's socket.bind('localhost', port), which takes the first address
+#    the name resolves to: ::1 on DroidDeck. Their Python clients connect to "localhost" and, while the
+#    emulator is still starting, get two different errors for its two addresses; asyncio raises those as
+#    one plain OSError, which the clients' retry loops do not catch, so the loop that talks to the
+#    emulator ends on its first try. The client then waits for the emulator forever, and the connector,
+#    which waits up to two seconds per frame for the client, slows the game to a few frames a second. Seen
+#    with The Legend of Zelda on the AYN Thor. Using 127.0.0.1 on both sides avoids both problems.
+for name in ("connector_tloz.lua", "connector_mmbn3.lua", "connector_adventure.lua", "connector_oot.lua"):
+    f = root / "data" / "lua" / name
+    fs = f.read_text(encoding="utf-8")
+    if "socket.bind('127.0.0.1'" in fs:
+        print(f"patch_ap: {name} already binds 127.0.0.1")
+    elif fs.count("socket.bind('localhost'") == 1:
+        f.write_text(fs.replace("socket.bind('localhost'", "socket.bind('127.0.0.1'"), encoding="utf-8")
+        print(f"patch_ap: {name} binds 127.0.0.1")
+    else:
+        sys.exit(f"patch_ap: {name} no longer binds 'localhost' once; review the patch")
+for name in ("Zelda1Client.py", "MMBN3Client.py", "AdventureClient.py", "OoTClient.py"):
+    f = root / name
+    fs = f.read_text(encoding="utf-8")
+    n = fs.count('asyncio.open_connection("localhost",')
+    if 'asyncio.open_connection("127.0.0.1",' in fs and not n:
+        print(f"patch_ap: {name} already connects to 127.0.0.1")
+    elif n == 1:
+        f.write_text(fs.replace('asyncio.open_connection("localhost",', 'asyncio.open_connection("127.0.0.1",'), encoding="utf-8")
+        print(f"patch_ap: {name} connects to 127.0.0.1")
+    else:
+        sys.exit(f"patch_ap: {name} no longer connects to \"localhost\" once; review the patch")
+
+# 6. MegaMan Battle Network 3's client checks the base ROM named in host.yaml on every start, even when it is
+#    not given a patch file to apply, and stops with FileNotFoundError when that file is missing. Here the
+#    ROM is patched before the client starts (patch_any.py) and the client is never given a patch file, so
+#    the check is only made when it is.
+f = root / "MMBN3Client.py"
+fs = f.read_text(encoding="utf-8")
+old6 = "        checksum_matches = confirm_checksum()\n"
+new6 = "        checksum_matches = confirm_checksum() if args.patch_file else True  # Droidipelago patch_ap.py (6)\n"
+if "patch_ap.py (6)" in fs:
+    print("patch_ap: MMBN3 checksum guard already present")
+elif fs.count(old6) == 1:
+    f.write_text(fs.replace(old6, new6), encoding="utf-8")
+    print("patch_ap: added MMBN3 checksum guard")
+else:
+    sys.exit("patch_ap: MMBN3Client confirm_checksum call no longer matches; review the patch")
+
+# 7. Adventure's client builds the game's ROM itself from the patch file (patch_and_run_game), reading the
+#    base ROM from host.yaml, and then starts an emulator on it. It also takes what it needs to play (which
+#    items are where, the connector's port) from the patch file and the ROM it built, so it still has to be
+#    given the patch file. Here patch_any.py has already built the same ROM and BizHawk is started by the
+#    launcher: with AP_PATCHED_ROM naming that ROM, the client reads it instead of building one, and neither
+#    writes a ROM next to the patch file nor starts an emulator. And on connecting it read every Adventure
+#    setting (as_dict) to look up one, death_link, that the settings do not have; that read also checks the
+#    base ROM setting, which fails when host.yaml names no ROM, and the connection was dropped each time.
+#    It now asks for that one setting only.
+f = root / "AdventureClient.py"
+fs = f.read_text(encoding="utf-8")
+edits7 = [
+    ("""    comp_path = base_name + '.a26'
+    try:
+        base_rom = AdventureDeltaPatch.get_source_data()
+    except Exception as msg:
+        logger.info(msg, extra={'compact_gui': True})
+        ctx.gui_error('Error', msg)
+
+    with open(Utils.local_path("data", "adventure_basepatch.bsdiff4"), "rb") as file:
+        basepatch = bytes(file.read())
+
+    base_patched_rom_data = bsdiff4.patch(base_rom, basepatch)
+""", """    comp_path = base_name + '.a26'
+    ready = os.environ.get("AP_PATCHED_ROM")  # Droidipelago patch_ap.py (7)
+    if not ready:
+        try:
+            base_rom = AdventureDeltaPatch.get_source_data()
+        except Exception as msg:
+            logger.info(msg, extra={'compact_gui': True})
+            ctx.gui_error('Error', msg)
+
+        with open(Utils.local_path("data", "adventure_basepatch.bsdiff4"), "rb") as file:
+            basepatch = bytes(file.read())
+
+        base_patched_rom_data = bsdiff4.patch(base_rom, basepatch)
+"""),
+    ("""    patched_rom_data = AdventureDeltaPatch.apply_rom_deltas(base_patched_rom_data, ctx.rom_deltas)
+""", """    if ready:
+        with open(ready, "rb") as file:
+            patched_rom_data = bytearray(file.read())
+    else:
+        patched_rom_data = AdventureDeltaPatch.apply_rom_deltas(base_patched_rom_data, ctx.rom_deltas)
+"""),
+    ("""    with open(comp_path, "wb") as patched_rom_file:
+        patched_rom_file.write(patched_rom_data)
+
+    async_start(run_game(comp_path))
+""", """    if ready:
+        return
+    with open(comp_path, "wb") as patched_rom_file:
+        patched_rom_file.write(patched_rom_data)
+
+    async_start(run_game(comp_path))
+"""),
+    ("""            if get_settings().adventure_options.as_dict().get("death_link", False):
+""", """            if getattr(get_settings().adventure_options, "death_link", False):
+"""),
+]
+if "patch_ap.py (7)" in fs:
+    print("patch_ap: Adventure ready-ROM switch already present")
+elif all(fs.count(a) == 1 for a, _ in edits7):
+    for a, b in edits7:
+        fs = fs.replace(a, b)
+    f.write_text(fs, encoding="utf-8")
+    print("patch_ap: added Adventure ready-ROM switch")
+else:
+    sys.exit("patch_ap: AdventureClient patch_and_run_game no longer matches; review the patch")
+
+# 8. The Gauntlet Legends client asks RetroArch for its state with the GET_STATUS network command, which
+#    crashes RetroArch 1.22.2 (on PC too). It only wants to know whether a game is loaded, and the launcher
+#    starts it after RetroArch has loaded the game, so it asks for VERSION instead, which RetroArch answers
+#    safely; the reply has no "CONTENTLESS" in it, so the client takes the game as loaded.
+f = root / "worlds" / "gl" / "GauntletLegendsClient.py"
+fs = f.read_text(encoding="utf-8")
+old8 = '        message = "GET_STATUS"\n'
+new8 = '        message = "VERSION"  # Droidipelago patch_ap.py (8): GET_STATUS crashes RetroArch\n'
+if "patch_ap.py (8)" in fs:
+    print("patch_ap: Gauntlet Legends status check already changed")
+elif fs.count(old8) == 1 and fs.count("GET_STATUS") == 1:
+    f.write_text(fs.replace(old8, new8), encoding="utf-8")
+    print("patch_ap: Gauntlet Legends client asks RetroArch for VERSION, not GET_STATUS")
+else:
+    sys.exit("patch_ap: GauntletLegendsClient GET_STATUS use no longer matches; review the patch")
+
+# 9. The Zillion client, given a room address (--connect), starts connecting at once. When it then finds the
+#    game in RetroArch it disconnects and connects again as that game's slot, and the disconnect waits for
+#    the first connection to end. If that first connection is still being set up (archipelago.gg is tried
+#    over ws:// before wss://), the client has nothing to close yet, the connection then comes up and stays
+#    up, and the wait never ends: the client sits at "waiting for connection to game..." for good. Seen on
+#    the AYN Thor and on PC. Here it does not connect at start: it connects, with the same address, once it
+#    has read the slot name from the game, as it does anyway.
+f = root / "worlds" / "zillion" / "client.py"
+fs = f.read_text(encoding="utf-8")
+old9 = '''    ctx = ZillionContext(args.connect, args.password)
+    if ctx.server_task is None:
+        ctx.server_task = asyncio.create_task(server_loop(ctx), name="ServerLoop")
+'''
+new9 = '''    ctx = ZillionContext(args.connect, args.password)
+    # Droidipelago patch_ap.py (9): no connection before the game is found (zillion_sync_task connects).
+'''
+if "patch_ap.py (9)" in fs:
+    print("patch_ap: Zillion client start already changed")
+elif fs.count(old9) == 1:
+    f.write_text(fs.replace(old9, new9), encoding="utf-8")
+    print("patch_ap: Zillion client connects once it has found the game")
+else:
+    sys.exit("patch_ap: Zillion client main() no longer matches; review the patch")

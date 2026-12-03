@@ -58,6 +58,8 @@ export_and_check() {
   ls -la "$DIST/Droidipelago.zip" "$DIST/pinned-cores/pinned-retroarch-cores.tar.gz"; echo "payload id $(cat "$DIST/payload.id")"
   step "check the zip"
   python3 "$H/tools/check-zip.py" "$DIST/Droidipelago.zip" ${REF:+"$REF"}
+  step "ROM matching (no ROM needed)"
+  python3 "$H/tools/test-rom-match.py"
   step "check the payload for personal details"
   bash "$H/tools/check-private.sh" "$APBUILD/payload/tree" "$APBUILD/payload/zip"
 }
@@ -75,6 +77,7 @@ here)
   step "stage";               bash "$HERE/02-stage.sh"
   step "PopTracker (pinned)"; bash "$HERE/04b-poptracker.sh"
   step "snes9x-nwa (pinned)"; bash "$HERE/04c-snes9x.sh"
+  step "SoE client (pinned)"; bash "$HERE/04d-soeclient.sh"
   step "runtime and zip";     bash "$HERE/05-runtime.sh"
   export_and_check
   ;;
@@ -125,6 +128,7 @@ chroot)
   step "stage";               "${AS[@]}" bash "$HERE/02-stage.sh"
   step "PopTracker (pinned)"; bash "$HERE/04b-poptracker.sh"
   step "snes9x-nwa (pinned)"; bash "$HERE/04c-snes9x.sh"
+  step "SoE client (pinned)"; bash "$HERE/04d-soeclient.sh"
   step "runtime and zip";     bash "$HERE/05-runtime.sh"
   export_and_check
   if [ "$TEST" = 1 ]; then

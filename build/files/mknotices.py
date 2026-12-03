@@ -1,7 +1,7 @@
 """Writes LICENSES.txt, the third-party notice shipped at the top of the Droidipelago folder.
 
 usage: mknotices.py <out file> <cores.lock> <debian packages file> KEY=VALUE...
-  KEY=VALUE: BIZHAWK, AP, RA, SNI, PYTHON versions; SNES9X is "<tag> <commit>".
+  KEY=VALUE: BIZHAWK, AP, RA, SNI, PYTHON versions; SNES9X and SOECLIENT are "<tag> <commit>".
   debian packages file: lines "package version" for everything copied out of the Debian build root.
 """
 import sys
@@ -55,7 +55,11 @@ part("Archipelago", v["AP"], "MIT; some games' files carry their own licence (ke
      "https://github.com/ArchipelagoMW/Archipelago/tree/%s" % v["AP"],
      "Changed: a few small patches so it runs unattended on a handheld (the changes are the\n"
      "build script build/files/patch_ap.py of the Droidipelago project).\n"
-     "Its Python packages are listed in licenses/python-packages.txt.")
+     "Its Python packages are listed in licenses/python-packages.txt. Two of them carry copyleft\n"
+     "licences: pyevermizer 0.50.1 (LGPL-3.0; https://github.com/black-sliver/pyevermizer, tag\n"
+     "v0.50.1), the Secret of Evermore randomizer, and zilliandomizer (AGPL-3.0;\n"
+     "https://github.com/beauxq/zilliandomizer at commit 96d9a20f8278cee64bb4db859fbd874e0f332d36),\n"
+     "the Zillion randomizer. Both are unchanged; their licence texts are inside the payload with them.")
 part("BizHawk", v["BIZHAWK"], "MIT for the BizHawk team's own work; each emulator core inside it has its own\n"
      "               licence (GPL, MPL, non-commercial and others). See licenses/BizHawk-LICENSE.txt,\n"
      "               in which the BizHawk team describes the mix themselves.",
@@ -85,6 +89,16 @@ part("snes9x-nwa (Snes9x with emulator network access)", s9x_tag,
      "Built by Droidipelago from that commit (tag %s), unchanged, for x86-64 Linux, with its\n"
      "optional Vulkan, Wayland, XVideo, PortAudio, OSS and debugger parts switched off\n"
      "(build/04c-snes9x.sh). GTK 3 and the other libraries it needs are from Debian, listed below." % s9x_tag)
+if v.get("SOECLIENT"):
+    soe_tag, soe_commit = v["SOECLIENT"].split()
+    part("ap-soeclient (Secret of Evermore's Archipelago client)", soe_tag,
+         "MIT (licenses/ap-soeclient-LICENSE.txt). Compiled into it: apclientpp and wswrap (MIT),\n"
+         "               nlohmann json (MIT), valijson (BSD-2-Clause), asio (Boost Software License),\n"
+         "               websocketpp (BSD-3-Clause), whose texts are licenses/ap-soeclient-*.txt, and\n"
+         "               OpenSSL and zlib from Debian (listed below).",
+         "https://github.com/black-sliver/ap-soeclient/tree/%s" % soe_commit,
+         "Built by Droidipelago from that commit (tag %s), unchanged, as the console program its\n"
+         "build-native.sh makes, for x86-64 Linux (build/04d-soeclient.sh)." % soe_tag)
 if v.get("POPTRACKER"):
     part("PopTracker", v["POPTRACKER"], "GPL-3.0 (licenses/PopTracker-LICENSE.txt; fonts and images: PopTracker-assets.txt)",
          "https://github.com/black-sliver/PopTracker/releases/tag/v%s  (the full-source tarball)" % v["POPTRACKER"],

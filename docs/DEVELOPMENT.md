@@ -184,6 +184,82 @@ On an Odin 2 Portal: a from-scratch install and Add > Script, then ActRaiser (SN
 joined a room, sent its backlog of checks and new ones, and kept SNI and the room connection across the
 handheld sleeping.
 
+## Core games on a handheld
+
+On 2 Dec 2026 every game on Archipelago 0.6.8's core list that runs on a system Droidipelago supports was given
+the same three checks on the AYN Thor, in five multiworld rooms on archipelago.gg (2 to 9 games each, default
+options; Final Fantasy with the options made on its website): the launcher patches the ROM from the room's patch
+file, the game starts and its client joins the room, and an item arrives that another slot sends (a script
+connected as a slot nobody was playing and reported one of that slot's checks holding an item for the game).
+fps is what `ctl pacing` reported while the game ran. The results, game by game, are in
+[COMPATIBILITY.md](COMPATIBILITY.md); this section keeps what had to change for them and what is left.
+
+Fixes made for this sweep, all in `launch.sh`, `patch_any.py` and `patch_ap.py`:
+
+- **Games with their own client.** The launcher picks the client by the patch file's type: `.aptloz` runs the
+  Zelda 1 Client, `.apbn3` the MMBN3 Client, `.apadvn` the Adventure Client and `.apladx` the Links Awakening DX
+  client, each with its own connector script in BizHawk instead of BizHawk Client's. The LADX client's
+  `--no-magpie` switch is not used: in 0.6.8 it crashes the client's game loop at start.
+- **IPv4 for own connectors.** Their Lua scripts bind `localhost`, which on DroidDeck is `::1`, and their clients
+  connect to `localhost`; the first refused attempt raised an error the clients' retry loops do not catch, so the
+  client never reached the emulator (TLoZ also ran at 5-7 fps while its script waited). `patch_ap.py` (5) makes
+  both sides use `127.0.0.1`.
+- **MMBN3** looked for its base ROM in `host.yaml` at start and restarted forever without it: `patch_ap.py` (6).
+- **SMZ3** needs two base ROMs; `patch_any.py` now finds both in `roms/`.
+- **Zillion and Gauntlet Legends** have their own clients that use RetroArch's network commands directly, so
+  the launcher runs them in RetroArch (Genesis Plus GX for Master System, Mupen64Plus-Next for N64) with their
+  own client and no bridge, and starts the client only once RetroArch has loaded the game. Zillion's
+  randomizer finds the base ROM by its usual file name (`Zillion (UE) [!].sms`), so `patch_any.py` writes it
+  under that name. Zillion's client, given the room address, started connecting at once and then, on finding
+  the game, waited for that first connection to end, which never happened while it was still being set up:
+  it now connects only once it has found the game (`patch_ap.py` (9)). Gauntlet Legends' client asks RetroArch
+  for `GET_STATUS`, which crashes RetroArch 1.22.2; it asks for `VERSION` instead (`patch_ap.py` (8)). It also
+  asks for its slot name, which the launcher reads from the patch file, and wants Mupen64Plus-Next's
+  CountPerOp at 1, which the launcher sets as a game-specific core option for that ROM only.
+- **Secret of Evermore** has no client in Archipelago. Its own, ap-soeclient (MIT), is published as a web page
+  and Windows builds; its source also builds as a console program for Linux, which `04d-soeclient.sh` builds
+  from a pinned commit (OpenSSL, zlib and the C++ runtime linked in, so it needs only the C library). It talks
+  to SNI like SNIClient and takes the room address as a `/connect` line on its input, so the launcher runs it
+  in SNIClient's place for `.apsoe` patches and writes that line (and the room password, when it asks). It
+  reads the seed and slot from the patched ROM. Its output is made line-buffered with coreutils' `stdbuf`
+  library (shipped with snes9x-nwa); otherwise its log only filled in large blocks. Its id file and the
+  certificate list it reads (the bundled Python's) are in the game's data folder. While testing, a copy of
+  the client left in the shared folder's `logs` made DroidDeck run the whole script under translation, so
+  SNI's x86 build was used and crashed; that is the "no programs in the Droidipelago folder" rule again.
+- **Adventure**: Archipelago has no patch handler for `.apadvn` (its client builds the ROM), so `patch_any.py`
+  builds it the same way. BizHawk's default Atari 2600 core, Stella, is waterboxed and crashes, so the launcher
+  makes Atari2600Hawk the preferred core. The Adventure Client reads that ready ROM instead of asking for the
+  base ROM in a file chooser, and no longer looks up a `death_link` setting that dropped the connection
+  (`patch_ap.py` (7)). The room page does not offer `.apadvn` files ("Game download not supported"); take the
+  player's file from the room host's generated zip. That file has no server address, so put `SERVER=` in the
+  game's `.conf`.
+
+That is 26 of the 27 core games on systems Droidipelago supports. (The Wind Waker is a core game too, but on
+GameCube, which Droidipelago does not support: there is no Dolphin in the download.) The one left:
+
+**Ocarina of Time (N64), on hold.** Castlevania 64 works through the bridge because its Archipelago logic is
+Python, in BizHawk Client's `worlds/cv64` client; BizHawk's side is a thin Lua connector that only reads and
+writes memory on request, and the bridge stands in for it with RetroArch's memory commands. Ocarina of Time is
+built the other way round. Its logic is `connector_oot.lua` (about 1,900 lines, run inside BizHawk every
+frame): it scans the game's chest, collectible and event flags scene by scene to find checked locations,
+writes received items into the game's incoming-item slot and keeps their count, and handles death link,
+player names and the end of the game. `OoTClient.py` (about 350 lines) mostly relays JSON summaries to and from
+that script over a protocol of its own, never raw memory requests, so the bridge has nothing to answer, and
+the script cannot run where it was written for: BizHawk's N64 core is waterboxed. Its `.apz5` patch is also
+applied by OoT's client code rather than Archipelago's patch handler, so `patch_any.py` would need a case of its
+own, as for Adventure. (The Expansion Pak the game needs is on by default in Mupen64Plus-Next.)
+
+Two ways in were weighed and left for later:
+
+1. Run `connector_oot.lua` unchanged in the bridge, in an embedded Lua interpreter (lupa, say; not checked
+   for the payload), with stand-ins for the BizHawk calls it uses: memory reads and writes become RetroArch
+   network commands, frame advance a timer. Upstream's logic stays as it is. The risk is speed: the script
+   makes many small reads per pass, each a round trip to RetroArch, so it may need batching or a slower pace.
+   A first test would be on a PC: the script through the stand-ins against RetroArch, checking that location
+   checks and item delivery work.
+2. Port the script to Python in the bridge: no Lua runtime, but about 1,900 lines to keep in step with
+   every upstream change. Not recommended.
+
 ## Which systems can work on a handheld
 
 BizHawk runs many of its cores inside "waterbox", a sandbox that maps memory at a fixed address near 3.8 TB.
@@ -192,8 +268,10 @@ core aborts at load (`wbx_create_host`, error 12). Confirmed on the AYN Thor wit
 
 | System | In BizHawk on Android | Status |
 |---|---|---|
-| GBA (mGBA) | works | run on the Thor |
-| Game Boy / Color, NES, Master System / Game Gear, Atari, Lynx, WonderSwan | should work (cores are not waterboxed) | not run yet |
+| GBA (mGBA), Game Boy / Color (Gambatte), NES (NesHawk) | works | run on the Thor, 57-60 fps ([COMPATIBILITY.md](COMPATIBILITY.md)) |
+| Atari 2600 | works with Atari2600Hawk; the default core, Stella, is waterboxed | the launcher selects Atari2600Hawk; Adventure run on the Thor, 59.9 fps |
+| Master System | Zillion runs in RetroArch (Genesis Plus GX) with its own client, 60 fps on the Thor | BizHawk's Master System core not run |
+| Game Gear, Lynx, WonderSwan | should work (cores are not waterboxed) | not run yet |
 | SNES (BSNES, Snes9x, Faust) | cannot work | **handled by RetroArch instead; run on the Thor** |
 | PS1 (Nymashock) | cannot work | **handled by RetroArch (PCSX-ReARMed) plus the bridge; Metal Gear Solid joined a room on the Thor** |
 | N64 (Ares) | cannot work | **handled by RetroArch (Mupen64Plus-Next) plus the bridge; Castlevania 64 joined a room on the Thor, one item each way, 55-60 fps** |
@@ -298,8 +376,8 @@ Games without a patch file get a "game file" instead: a `.txt` in `Droidipelago/
 
 - A long session with items moving both ways between several players. Checks have been sent from an SNES game;
   through the bridge, one item each way (Castlevania 64 on the Thor); nothing yet in MGS, Genesis or DS.
-- Genesis and DS on a handheld at all, and any BizHawk system other than GBA (Game Boy, NES, Master System
-  and Game Gear use cores that should load, but none has been run).
+- Genesis and DS on a handheld at all, and Master System and Game Gear (cores that should load in BizHawk).
+- The core games listed as not working in [COMPATIBILITY.md](COMPATIBILITY.md).
 - Handhelds other than the two above, and Android 14 or newer.
 - Waking a room that archipelago.gg had really paused, end to end.
 - The very first launch on the Thor hung for 14 minutes before BizHawk's input setup. The launcher now restarts
@@ -351,6 +429,10 @@ Games without a patch file get a "game file" instead: a `.txt` in `Droidipelago/
   lines into its log: 34308 of the 34313 lines of one Minish Cap `launcher.log` on the Thor. `Droidipelago.sh` sets
   `FEX_SILENTLOG=1`, which removes them and nothing else; `FEX_LOG=1` in `settings.conf` keeps them, for
   looking into a crash under translation.
+- BizHawk's default Atari 2600 core, Stella, is a waterbox core: the launcher sets Atari2600Hawk as the
+  preferred A26 core in BizHawk's config on every start.
+- Connector scripts that bind `localhost` get `::1` on DroidDeck; `patch_ap.py` (5) makes the games with their own
+  connector and client use `127.0.0.1` on both sides.
 - BizHawk sometimes stalls at startup under translation, before its input setup, using no CPU. Seen twice on the
   Thor (the very first launch, and once on 27 Nov). The launcher restarts it if the connector script has not
   loaded within 75 seconds; the restart has been seen to recover it.
