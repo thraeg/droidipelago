@@ -133,7 +133,7 @@ a virtual X display (Xvfb) with `LD_LIBRARY_PATH` set to its library folder. Key
   this game, but not at full speed *(judgement)*.
 - The virtual pad's A button did nothing. The game's `HandleGamepad()` call is commented out in v1.4.2, so
   the game reads only the keyboard. DroidDeck's controller profiles (0.7.0) can map buttons to keys (arrows,
-  Space, Enter, Tab, C). That was read, not tried.
+  Space, Enter, Tab, C). That was read, not tried; see [CONTROLLER-PROFILES.md](CONTROLLER-PROFILES.md).
 - Not tested on the Thor: a location check by playing, whether sound is heard (no audio error was logged),
   screen-off and resume, and a long session.
 
@@ -163,7 +163,8 @@ Nothing copyrighted ships, as for ROMs today.
 ## Next steps
 
 1. **Meritous on the handheld, the rest:** a DroidDeck controller profile that maps the pad to Meritous's
-   keys (or a small patch that turns its gamepad code back on, then sent upstream), a location check by playing,
+   keys ([CONTROLLER-PROFILES.md](CONTROLLER-PROFILES.md)), or a small patch that turns its gamepad code back
+   on (then sent upstream), a location check by playing,
    sound, and screen-off and resume.
 2. **Ship kind A in the launcher:** a build step (`build/`) that compiles meritous-ap (and later APDOOM)
    from pinned sources with the two fixes above, a `pcgames/` route in `launch.sh` and `Play.sh`, a game file

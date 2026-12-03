@@ -82,7 +82,9 @@ the plan for supplying games are in [PC-GAMES.md](PC-GAMES.md). Open-source port
 Droidipelago can build and ship are the most promising kind. Meritous was built for Debian 11 from source and
 joined a room on PC and on the AYN Thor, with an item received (23 fps of its 30; keyboard only, so the pad
 needs a DroidDeck key profile). Left: ship it through the launcher. Store games with mods run
-through DroidDeck's own Steam or stores, not through Droidipelago.
+through DroidDeck's own Steam or stores, not through Droidipelago. DroidDeck's controller profiles (buttons
+to keys) are global rather than per game; what they can and cannot do for ports and emulated games is in
+[CONTROLLER-PROFILES.md](CONTROLLER-PROFILES.md).
 
 ## 4. Trackers
 
