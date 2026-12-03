@@ -77,6 +77,38 @@ it, because they connect to the server themselves.
 | Celeste 64 | Windows (`Celeste64.exe`) | [PoryGoneDev/Celeste64](https://github.com/PoryGoneDev/Celeste64), C# (.NET); licence not detected on the fork | nothing (free) | Either the guide's route (add the exe in DroidDeck, Proton), or a `linux-x64` .NET build if its licence allows |
 | APQuest | inside Archipelago | Archipelago (MIT) | nothing | Already in the payload; needs a "client-only game" mode in the launcher and controller input (CATALOG.md) |
 
+## Built for Debian 11 and joined to a room: APDOOM, V6AP, Daxanadu, Aquaria (tested on PC only)
+
+2 Dec 2026. Each was built from its upstream source in a Debian 11 system (the one the payload's libraries come
+from). Each was then started under a virtual display against a local room of six games, generated and hosted
+by the payload's own Archipelago 0.6.8, whose worlds already include all of these (`doom_1993`, `heretic`,
+`faxanadu`, `aquaria`, `v6`, and also `doom_ii`, `celeste64`, `jakanddaxter`, `sm64ex`, `apquest`). Data came
+from the tester's own copies. Nothing was played, and nothing was tried on a handheld.
+
+| Game | Source (commit) | Build changes for Debian 11 | Result |
+|---|---|---|---|
+| DOOM 1993, Heretic | `Daivuk/apdoom` `ca74f17` | CMake 3.31 (Kitware tarball); `-DENABLE_AP_GEN_TOOL=OFF` (that tool's SDL fails to configure) | `crispy-doom` and `crispy-heretic` **joined the room** with `-apserver host:port -applayer Name -game doom` (or `heretic`) and `APDOOM.WAD`/`APHERETIC.WAD` beside them. DOOM II uses the same binary, not tried |
+| VVVVVV | `N00byKing/VVVVVV` `archipelago` `9688465` | CMake 3.31 (its APCpp wants 3.24); **SDL 2.30.9** built from source (FAudio needs 2.24, Debian 11 has 2.0.14). The payload already builds SDL 2.30.9 for PopTracker | **Joined the room** with `-v6ap_name Name -v6ap_ip host:port`, `data.zip` from the Steam copy beside it. Needs an audio device or `SDL_AUDIODRIVER=dummy`, else it crashes |
+| Faxanadu | `Daivuk/Daxanadu` `e84c0b2` | Build only the `Daxanadu` target (the ROM tool has Windows include paths); link with `-ldl -lpthread` | Starts, loads `Faxanadu (U).nes`, patches it. Needs `FCEUX.pal` and `assets/` beside it. **Not joined:** the room is typed into its own in-game menu, which needs input this test did not send |
+| Aquaria | `tioui/Aquaria_Randomizer` `4cb0632` | CMake 3.31 (wants 3.28); `-std=gnu++17 -include functional -include filesystem` for gcc 10; Debian packages for Lua 5.1, Ogg/Vorbis, FreeType, FTGL, OpenAL, wxWidgets 3.0 | **Joined the room** with `--name Name --server host:port`, run from a copy of the Linux Steam depot with `aquaria_randomizer`, `randomizer_files/`, `usersettings.xml` and `cacert.pem` added |
+
+What the player would supply, checked against the tester's copies:
+
+| Game | File | Checked |
+|---|---|---|
+| DOOM 1993 | `DOOM.WAD`, The Ultimate Doom 1.9 (md5 `c4fe9fd9…`) | joined |
+| DOOM II | `DOOM2.WAD` 1.9 (md5 `25e1459c…`) | present, not run |
+| Heretic | `HERETIC.WAD` 1.3 (md5 `66d686b1…`) | joined |
+| VVVVVV | `data.zip` from any platform's copy (Steam Linux depot 70303 used) | joined |
+| Aquaria | the game folder (`data`, `gfx`, `mus`, `sfx`, `scripts`, `vox`, …) from any platform's copy (Steam Linux depot 24423 used) | joined |
+| Faxanadu | `Faxanadu (U).nes`, the original US release (Daxanadu's README: Rev A untested) | starts |
+| Super Mario 64 | US `.z64` (sha1 `9bef1128…`), at build time | present, not built |
+| Jak and Daxter | an unmodified retail PS2 ISO; ArchipelaGOAL supports every retail PAL, NTSC-U (black label or Greatest Hits) and NTSC-J build | present, not built |
+
+Licences still to settle before any of these ship: V6AP is under VVVVVV's non-commercial source licence; the
+Aquaria randomizer's engine code is GPL-2.0, and `CONTENT-LICENSE.txt` covers its own content. Daxanadu and
+APDOOM are MIT and GPL-2.0. The CMake and SDL builds would join the pinned inputs in `01-download.sh`.
+
 ## Tested: Meritous, joined to a room (tested on PC and on the AYN Thor)
 
 1 Dec 2026, Windows 11, WSL. Built in a copy of the `bullseye` donor chroot. Run in a copy of the `clean`
