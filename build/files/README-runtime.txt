@@ -299,9 +299,22 @@ IF SOMETHING GOES WRONG
   To keep the game running with the screen off (so it never disconnects, at the cost of battery), set
   "Background behavior" to "Never" in DroidDeck's session settings.
 
-  To update, replace Droidipelago.sh and the runtime folder in your Droidipelago folder with the ones
-  from a newer download. Your roms, patches and saves are not touched, and the tile uses the new files
-  by itself. A tile added from Play.sh (versions up to v0.2-test) needs adding again once: remove it
-  from DroidDeck's Desktop tab, delete Play.sh, and add Droidipelago.sh as in step 6 of ONE-TIME SETUP.
+  To update, unzip the new download over your Droidipelago folder and let it replace the files that
+  are already there. Your roms, patches, settings and saves are not touched, and the tile uses the new
+  files by itself. Each release page has two downloads:
+      Droidipelago.zip                        the whole thing; always works.
+      Droidipelago-update-from-<version>.zip  much smaller, but only for when you have exactly that
+                                              version. Yours is written in Droidipelago/runtime/release.txt
+                                              (from the version after v0.3-test on).
+  If you put the small one on another version, Droidipelago says so on screen and changes nothing:
+  then get Droidipelago.zip. The first start after an update unpacks only the parts that changed (a
+  few seconds) and deletes the old files it no longer needs. Coming from v0.3-test or older, the first
+  update has to be the full Droidipelago.zip.
+  To be told when there is a newer version, put the line  UPDATE_CHECK=1  in settings.conf: when a
+  game starts, Droidipelago asks GitHub for its newest release and, if yours is older, says so on the
+  companion page (and on the game screen for games in RetroArch). Nothing about you or your game is
+  sent, and nothing is downloaded. It is off unless you turn it on.
+  A tile added from Play.sh (versions up to v0.2-test) needs adding again once: remove it from
+  DroidDeck's Desktop tab, delete Play.sh, and add Droidipelago.sh as in step 6 of ONE-TIME SETUP.
   The tile points at the folder where it was added: after moving the Droidipelago folder, remove the
   tile and add it again the same way.

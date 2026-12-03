@@ -415,6 +415,16 @@ STATUS_ARGS=(); [ "$EMU" = retroarch ] && STATUS_ARGS=(--retroarch)
 AP_SERVER=$SERVER NOTIFY_ITEMS=${NOTIFY_ITEMS:-1} "$PY" "$APP/ap_status.py" "$LOGS" "${STATUS_ARGS[@]}" > "$LOGS/status.log" 2>&1 &
 PIDS+=($!)
 
+# ---- optional, off unless UPDATE_CHECK=1 in settings.conf: is there a newer Droidipelago release? One line in
+# the client's messages (on the companion page) and, for games in RetroArch, one notification (ap_status.py).
+# check_update.py asks GitHub's public release list and sends nothing about the player or the game.
+if [ "${UPDATE_CHECK:-0}" = 1 ]; then
+  ( out=$("$PY" "$APP/check_update.py" "$APP" 2>/dev/null | grep '^update: ' | tail -1)
+    echo "== $out"
+    case "$out" in *" is available "*) echo "== ${out#update: }" >> "$LOGS/client.log" ;; esac ) &
+  PIDS+=($!)
+fi
+
 # ---- a web page with the client's messages and a box for hints and chat, on 127.0.0.1 only, for a second
 # screen or a browser beside the game (ap_panel.py, docs/SECOND-SCREEN.md; AP_PANEL=0 in settings.conf: off)
 if [ "${AP_PANEL:-1}" != 0 ]; then

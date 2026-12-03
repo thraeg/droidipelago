@@ -108,8 +108,13 @@ Read `Droidipelago/logs/<game>/launcher.log` first, and include it if you
 
 ## Updating
 
-Replace `Droidipelago.sh` and the `runtime` folder in your `Droidipelago` folder with the ones from the new
-download (your ROMs, patches and saves stay); the tile uses them by itself. A tile added from `Play.sh` (versions
+Unzip the new download over your `Droidipelago` folder and let it replace the files already there (your ROMs,
+patches, settings and saves stay); the tile uses them by itself. Each release has the full `Droidipelago.zip` and a
+much smaller `Droidipelago-update-from-<version>.zip` for players who have exactly that version (yours is in
+`Droidipelago/runtime/release.txt`, from the version after v0.3-test on). If the small one does not fit your
+version, Droidipelago says so and changes nothing. After an update only the parts that changed are unpacked.
+`UPDATE_CHECK=1` in `settings.conf` makes it say when a newer release is out (off by default; nothing about you is
+sent). A tile added from `Play.sh` (versions
 up to v0.2-test) needs adding again once: remove it from the Desktop tab, delete `Play.sh`, and add
 `Droidipelago.sh` as in step 6. The same goes after moving the `Droidipelago` folder somewhere else.
 

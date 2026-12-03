@@ -12,9 +12,10 @@
 #             the container; it builds and checks, the tests are started from outside).
 #   --no-test skip tools/test-norom.sh.   --ref  also compare the file list with an earlier zip.
 #
-# Output in DIST (default dist/): Droidipelago.zip, payload.id, unzipped/Droidipelago,
+# Output in DIST (default dist/): Droidipelago.zip, payload.id (one id for the whole runtime), layers.txt (the
+# runtime's layers and their ids, build/layers.py), unzipped/Droidipelago,
 # pinned-cores/pinned-retroarch-cores.tar.gz, messages-norom/ (the test cases' screen pictures).
-# Checks: tools/check-zip.py (layout, no programs outside the payload), tools/check-private.sh on the tracked
+# Checks: tools/check-zip.py (layout, no programs outside the layer archives), tools/check-private.sh on the tracked
 # files and on the built payload, tools/test-norom.sh in a clean Debian 11 system. Exit code non-zero on any
 # failure. The pinned inputs are in build/01-download.sh, build/cores.lock and build/python-constraints.txt.
 set -euo pipefail
@@ -41,11 +42,13 @@ step() { echo; echo "######## $*"; }
 
 # Optional: where to take missing pinned RetroArch cores from instead of the address in cores.lock.
 export PINNED_CORES_URL=${PINNED_CORES_URL:-}
+# Optional: the release tag this build is for (CI sets it on a tag), written to runtime/release.txt for players.
+export DROIDIPELAGO_RELEASE=${DROIDIPELAGO_RELEASE:-}
 
 # After 05-runtime.sh: copy the download out, unpack a copy for the tests, pack the pinned cores, check.
 export_and_check() {
   step "output in $DIST"
-  cp "$APBUILD/payload/Droidipelago.zip" "$APBUILD/payload/payload.id" "$DIST/"
+  cp "$APBUILD/payload/Droidipelago.zip" "$APBUILD/payload/payload.id" "$APBUILD/payload/layers/layers.txt" "$DIST/"
   rm -rf "$DIST/unzipped"; mkdir -p "$DIST/unzipped"
   python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$DIST/Droidipelago.zip" "$DIST/unzipped"
   DIST=$DIST bash "$H/tools/pack-cores.sh" >/dev/null
@@ -55,7 +58,7 @@ export_and_check() {
   # snes9x-nwa is built from source and has LGPL and GPL parts compiled in (04c-snes9x.sh): its source too.
   rm -rf "$DIST/snes9x-sources"; mkdir -p "$DIST/snes9x-sources"
   grep -v '^#' "$HERE/snes9x.lock" | awk 'NF {print $1}' | while read -r f; do cp "$APBUILD/dl/$f" "$DIST/snes9x-sources/"; done
-  ls -la "$DIST/Droidipelago.zip" "$DIST/pinned-cores/pinned-retroarch-cores.tar.gz"; echo "payload id $(cat "$DIST/payload.id")"
+  ls -la "$DIST/Droidipelago.zip" "$DIST/pinned-cores/pinned-retroarch-cores.tar.gz"; echo "runtime id $(cat "$DIST/payload.id")"; grep -v '^#' "$DIST/layers.txt"
   step "check the zip"
   python3 "$H/tools/check-zip.py" "$DIST/Droidipelago.zip" ${REF:+"$REF"}
   step "ROM matching (no ROM needed)"
@@ -99,7 +102,7 @@ docker)
   docker images --format '{{.Repository}} {{.ID}} {{.CreatedSince}}' | grep '^droidipelago-'
   [ -n "$REF" ] && cp "$REF" "$DIST/ref.zip"
   docker run --rm -v "$HM:/src:ro" -v "$VOL:/apbuild" -v "$DM:/dist" -e APBUILD=/apbuild -e DIST=/dist \
-    -e PINNED_CORES_URL -e PRIVATE_PATTERNS droidipelago-build bash /src/build/build.sh --here ${REF:+--ref /dist/ref.zip} || exit 1
+    -e PINNED_CORES_URL -e PRIVATE_PATTERNS -e DROIDIPELAGO_RELEASE droidipelago-build bash /src/build/build.sh --here ${REF:+--ref /dist/ref.zip} || exit 1
   rm -f "$DIST/ref.zip"
   if [ "$TEST" = 1 ]; then
     step "no-ROM failure cases in the clean container"
@@ -168,4 +171,4 @@ chroot)
   fi
   ;;
 esac
-step "done: $DIST/Droidipelago.zip, payload id $(cat "$DIST/payload.id")"
+step "done: $DIST/Droidipelago.zip, runtime id $(cat "$DIST/payload.id")"
