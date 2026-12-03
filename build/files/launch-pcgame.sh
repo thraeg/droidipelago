@@ -24,7 +24,7 @@ with open(path, "w", encoding="utf-8") as f:
     json.dump({"ap-enable": True, "server": scheme + host, "port": int(port),
                "password": password or None, "slotname": slot}, f, indent=4)
 PYEOF
-  GAME_NAME=Meritous; GAME_CMD=("$APP/meritous/meritous"); GAME_LIBS=$APP/meritous/lib:$APP/runtime/lib
+  GAME_NAME=Meritous; GAME_CMD=("$APP/meritous/meritous"); GAME_LIBS=$APP/meritous/lib:$APP/pcgames/lib:$APP/runtime/lib
   ;;
 doom|doom2|heretic)
   # APDOOM (Crispy DOOM and Crispy Heretic with Archipelago built in), from build/04f-apdoom.sh. launch.sh
@@ -71,7 +71,7 @@ CFG
   GAME_CMD=("$A/$BIN" -iwad "$IWAD" -config "$GD/default.cfg" -extraconfig "$GD/extra.cfg"
             -game "$PCGAME" -apserver "${SERVER#*://}" -applayer "$SLOT")   # (it tries wss:// and then ws:// itself)
   [ -n "$PASSWORD" ] && GAME_CMD+=(-password "$PASSWORD")
-  GAME_LIBS=$A/lib:$APP/runtime/lib
+  GAME_LIBS=$A/lib:$APP/pcgames/lib:$APP/runtime/lib
   ;;
 esac
 

@@ -411,6 +411,32 @@ stick and trigger (`droiddeckctl input pad`, `stick`, `trigger`).
 Not tested: a location check by playing, DOOM II (no `DOOM2.WAD` at hand), sound, the Thor's physical
 buttons, screen-off and resume, a room on archipelago.gg, a password, and quitting Heretic from its menu.
 
+## One library folder for the PC games
+
+Meritous and APDOOM are built against the same Debian libraries, and 28 of them (SDL, SDL_mixer and its
+codecs, OpenSSL, 9.2 MB) were in both `meritous/lib` and `apdoom/lib`. The payload's gzip does not notice a
+file it has already packed, so the download carried them twice. `05-runtime.sh` now moves every library that
+two or more PC games carry byte for byte into `pcgames/lib`, once (one that differs stays with each game), and
+`launch-pcgame.sh` looks in the game's own `lib`, then `pcgames/lib`, then `runtime/lib`. A new PC game joins
+the `PCGAMES` list in `05-runtime.sh`. What each game keeps of its own: Meritous `libSDL2_image`; APDOOM
+`libAPCpp.so`, `libSDL2_net` and `libsamplerate`.
+
+| | before | after |
+|---|---|---|
+| `Droidipelago.zip` | 284.1 MB | 280.3 MB |
+| Meritous + APDOOM + shared libraries, unpacked | 29.1 MB | 19.3 MB (3.0 + 7.4 + 8.9) |
+
+The download size each game adds, measured by compressing its folders on their own: Meritous about 5.7 MB
+before, about 2 MB now; APDOOM about 7.3 MB before, about 3.7 MB now; the shared folder about 3.7 MB, paid once.
+
+Tested on PC, 3 Dec 2026: `build/build.sh --chroot` built the download (payload `bc7ae1212b859ef3`), the checks
+and all 14 no-ROM cases passed, and `ldd` in the clean Debian 11 system found every library of `meritous`,
+`crispy-doom`, `crispy-heretic` and `libAPCpp.so` with the new search path (28 of them from `pcgames/lib`).
+Through `Droidipelago.sh` from the unzipped download and a local room, Meritous started and ran (its text
+client joined; the game joins only after its title screen, which was not pressed), and DOOM and Heretic each
+started on the first attempt and joined the room as their slots. Not tested on a handheld: the change only
+moves files and adds a folder to the library search path.
+
 ## Kinds B and C beyond a guide: how Droidipelago could run them (design, not built)
 
 Researched 3 Dec 2026 from DroidDeck's source at `main` `8cf1e60` and the mods' own repositories. Nothing

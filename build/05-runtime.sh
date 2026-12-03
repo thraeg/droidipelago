@@ -122,6 +122,22 @@ for l in "$OUT"/apdoom/lib/*; do [ -e "$OUT/runtime/lib/$(basename "$l")" ] && r
 cat "$S/apdoom/debian-files.txt" >> "$DEBLIBS"
 echo "APDOOM bundled: $(ls "$OUT/apdoom/lib" | wc -l) libraries, $(du -sh "$OUT/apdoom" | cut -f1)"
 
+echo "== Libraries shared by the PC games"
+# The PC games are built against the same Debian libraries (SDL, OpenSSL, the sound libraries), and the payload's
+# compression does not notice a file it has already packed, so a library that two or more games carry,
+# byte for byte the same, moves to pcgames/lib, once. launch-pcgame.sh looks in the game's own lib folder,
+# then there, then runtime/lib. A library of the same name that differs stays with each game.
+PCGAMES=(meritous apdoom)
+mkdir -p "$OUT/pcgames/lib"
+for name in $(for g in "${PCGAMES[@]}"; do ls "$OUT/$g/lib"; done | sort | uniq -d); do
+  have=(); for g in "${PCGAMES[@]}"; do [ -e "$OUT/$g/lib/$name" ] && have+=("$OUT/$g/lib/$name"); done
+  same=1; for f in "${have[@]}"; do cmp -s "$f" "${have[0]}" || same=0; done
+  if [ "$same" = 1 ]; then mv "${have[0]}" "$OUT/pcgames/lib/$name"; rm -f "${have[@]:1}"
+  else echo "  $name differs between the games; each keeps its own"; fi
+done
+echo "shared: $(ls "$OUT/pcgames/lib" | wc -l) libraries, $(du -sh "$OUT/pcgames" | cut -f1)"
+for g in "${PCGAMES[@]}"; do echo "  $g keeps $(ls "$OUT/$g/lib" | wc -l): $(ls "$OUT/$g/lib" | tr '\n' ' ')"; done
+
 cp "$HERE/files/launch.sh" "$OUT/launch.sh"
 cp "$HERE/files/hidewin.py" "$OUT/hidewin.py"
 cp "$HERE/files/apmenu.lua" "$OUT/apmenu.lua"
