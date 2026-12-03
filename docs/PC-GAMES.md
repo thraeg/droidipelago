@@ -9,7 +9,7 @@ Droidipelago is an unofficial fan project, not affiliated with or endorsed by Ar
 
 Each claim says how it is known: **read** (DroidDeck's source or docs, a game's setup guide or source),
 **tested on PC** (Windows 11 with WSL, in a Debian 11 chroot like the ones `build/build.sh --chroot`
-makes), or **judgement** (not measured). The one handheld test (Meritous on the AYN Thor) is described below.
+makes), or **judgement** (not measured). Handheld tests (all on the AYN Thor) say so.
 
 Researched 1 Dec 2026. DroidDeck `main` was at `11af783`, with release notes up to 0.7.11 (the version on
 the AYN Thor).
@@ -18,7 +18,7 @@ the AYN Thor).
 
 | Kind | Games (core, 0.6.8) | Verdict |
 |---|---|---|
-| **A. Open-source port or standalone game that Droidipelago can build** | Meritous; DOOM 1993, DOOM II, Heretic (APDOOM); VVVVVV (V6AP); Faxanadu (Daxanadu); Aquaria (randomizer engine); Super Mario 64 (sm64ex); Jak and Daxter (OpenGOAL); Celeste 64; APQuest | **Most promising for Droidipelago.** The program is open source, so the build can compile it for Debian 11 (or native ARM) and ship it in the payload. The player supplies only their own game data, or nothing at all. Started by `Play.sh` like the emulators. **Meritous was built this way and joined a room on PC and on the AYN Thor.** |
+| **A. Open-source port or standalone game that Droidipelago can build** | Meritous; DOOM 1993, DOOM II, Heretic (APDOOM); VVVVVV (V6AP); Faxanadu (Daxanadu); Aquaria (randomizer engine); Super Mario 64 (sm64ex); Jak and Daxter (OpenGOAL); Celeste 64; APQuest | **Most promising for Droidipelago.** The program is open source, so the build can compile it for Debian 11 (or native ARM) and ship it in the payload. The player supplies only their own game data, or nothing at all. Started by `Play.sh` like the emulators. **Meritous, APDOOM (DOOM, Heretic), V6AP and the Aquaria randomizer were built this way and joined a room on PC and on the AYN Thor; Daxanadu runs there but draws a black screen.** |
 | **B. Native Linux game with a mod** | Hollow Knight, Celeste (Open World), Timespinner, Stardew Valley, Terraria, shapez, Factorio, Old School RuneScape | **Feasible through DroidDeck itself, not through Droidipelago.** DroidDeck runs native Linux Steam games under FEX. Most of these mods connect straight to the Archipelago server. The player installs game and mod through DroidDeck's Steam (or GOG/Epic), and Droidipelago's part is the guide and, at most, the text client and tracker beside it. |
 | **C. Windows game with a mod, under Proton** | Proton route in the guide: Sonic Adventure 2 Battle, Subnautica, TUNIC, Dark Souls III, Undertale, Wargroove, Saving Princess, Starcraft 2 (also Celeste 64). Guide silent: A Hat in Time, Blasphemous, Bomb Rush Cyberfunk, DLC Quest, Hylics 2, Inscryption, Lingo, The Messenger, Muse Dash, Noita, Overcooked! 2, Raft, Risk of Rain 2, Satisfactory, A Short Hike, Kingdom Hearts 1 and 2 | **Possible through DroidDeck, game by game.** DroidDeck runs Windows games and any added `.exe` under an ARM64 Proton with FEX. Mod loaders installed by hand (BepInEx with its `winhttp` override, MelonLoader with .NET) fit its per-game settings. Windows-only mod managers and installers are the obstacle. Heavy 3D games are probably too slow (judgement). Droidipelago cannot launch these; its part is the guide. |
 | **D. A separate Windows tool that attaches to the game's process** | The Witness, Dark Souls III (randomizer exe), Kingdom Hearts 2 (memory-reading client), Landstalker, Shivers | **Out of reach for now.** The tool must run in the same Wine prefix as the game, or read another process's memory across the translation layer. Neither has been tried on DroidDeck. |
@@ -96,8 +96,68 @@ bundle):
 - One finding on the way: the filter must let SDL's raw joystick events through, because SDL builds its
   controller events from them in an event watcher that only sees accepted events.
 
-Not tried: a real pad, and the Thor. The DroidDeck profile route stays documented in
+On the AYN Thor the same patch works through DroidDeck's virtual pad (next section). Not tried: the Thor's
+physical buttons. The DroidDeck profile route stays documented in
 [CONTROLLER-PROFILES.md](CONTROLLER-PROFILES.md) for other keyboard-only games.
+
+## On the AYN Thor: Meritous, APDOOM, V6AP, Aquaria, Daxanadu (tested on a handheld)
+
+2 Dec 2026, DroidDeck 0.7.11. The PC builds in the next section, plus the patched Meritous, were copied with their bundled
+libraries into one test app beside Droidipelago (`/opt/droiddeck-apps/<name>`, `fex on`) and started one at a
+time by DroidDeck's script runner. The six-game room from the PC test was hosted on the Thor itself by the
+Droidipelago runtime's `MultiServer.py` on 127.0.0.1. Input went through DroidDeck's virtual pad and keyboard
+(`droiddeckctl input pad`, `input stick`, `input key`), not the physical buttons; the shoulder triggers cannot
+be pressed that way. Frame rates are from `droiddeckctl pacing`. The test app, with the tester's game data,
+was removed afterwards.
+
+| Game | Joined the room | Pad | Frame rate | Found |
+|---|---|---|---|---|
+| Meritous (gamepad patch) | **yes** ("Connected") | **works**: B through the warning, D-pad in the menu, A starts, Y map, Start pause, stick moves | 23 fps of 30 (earlier run) | nothing new |
+| DOOM 1993 (APDOOM) | **yes** | **only with a config** (below) | 35 fps, full speed | once, holding the left stick forward in E1M1 left the level for APDOOM's level-select screen; not explained, needs a hands-on check |
+| Heretic (APDOOM) | **yes** | not tried | not measured | its first connection attempts came before the server was up; it retried and joined |
+| VVVVVV (V6AP) | **yes** | **works** (A past the title) | 118 fps on the menu (the screen's 120 Hz) | prints "[No fonts&lang folders]" and draws "?" glyphs: ship `desktop_version/fonts` and `desktop_version/lang` from the source tree beside the binary |
+| Aquaria (randomizer) | **yes** | **works** (moves the menu cursor) | 118 fps on the menu | draws in a small window in a corner, not full screen: set full screen and the resolution in `usersettings.xml` |
+| Faxanadu (Daxanadu) | not reached | — | 119 in its own overlay | **black screen**: only the game's "FPS" text is drawn. DroidDeck's only OpenGL is Mesa's zink (over Vulkan), and `LIBGL_ALWAYS_SOFTWARE=1` just fails ("ZINK: CPU device requested but none found"), so the game's own drawing is what fails under zink. Not investigated further |
+
+**DOOM and Heretic need a pad config.** Crispy DOOM reads a pad only with `use_joystick 1`, `use_gamepad 1`
+and a non-empty `joystick_guid` (it falls back to the first pad); with those set, button numbers are SDL
+GameController buttons, and the triggers are virtual buttons 21 (left) and 22 (right) with Debian 11's SDL
+2.0.14. No pad button opens the menu unless `joyb_menu_activate` is set. Passed with `-extraconfig`, this
+worked on the Thor (Start opened the menu, the right stick turned, the left stick moved on the level-select
+screen):
+
+```
+use_joystick 1
+use_gamepad 1
+joystick_guid "00000000000000000000000000000000"
+joystick_index 0
+joystick_x_axis 2
+joystick_y_axis 1
+joystick_strafe_axis 0
+joystick_look_axis -1
+joyb_fire 22
+joyb_use 0
+joyb_speed 9
+joyb_strafe -1
+joyb_menu_activate 6
+joyb_toggle_automap 4
+joyb_prevweapon 2
+joyb_nextweapon 3
+joyb_useartifact 1
+joyb_invleft 13
+joyb_invright 14
+```
+
+That is: right trigger fire, A use (and back in menus), left shoulder run, Start menu, Back map, X and Y
+weapons, B and the D-pad's left and right for Heretic's artifacts. The trigger was not pressed in this test.
+The launcher would write this file on first run.
+
+**Faxanadu's ROM:** Daxanadu checks the ROM's checksum. Of the tester's two dumps of the US release, the one
+with header byte 6 = `0x11` (md5 `c6c826df…`) passed; the other (byte 6 = `0x10`, md5 `0fd8112a…`) stopped
+with "Wrong ROM checksum". The player guide would need to name the right dump.
+
+Not tested on the Thor: playing to a location check, sound, screen-off and resume, the physical buttons, DOOM
+II.
 
 ## Built for Debian 11 and joined to a room: APDOOM, V6AP, Daxanadu, Aquaria (tested on PC only)
 
@@ -217,12 +277,13 @@ Nothing copyrighted ships, as for ROMs today.
 
 ## Next steps
 
-1. **Meritous on the handheld, the rest:** the gamepad patch on the Thor's own controls (then offer it
-   upstream), a location check by playing, sound, and screen-off and resume.
+1. **On the handheld, the rest:** the Thor's physical buttons (then offer the Meritous patch upstream), a
+   location check by playing, sound, screen-off and resume; the DOOM level-select jump; Daxanadu's black
+   screen under zink; VVVVVV's fonts and Aquaria's full screen.
 2. **Ship kind A in the launcher:** a build step (`build/`) that compiles meritous-ap (and later APDOOM)
    from pinned sources with the two fixes above, a `pcgames/` route in `launch.sh` and `Play.sh`, a game file
    for the slot, and `mknotices.py` entries. Leave the Meritous music out.
-3. **APDOOM** next: same approach; the player's WAD.
+3. **APDOOM** next: same approach; the player's WAD and the pad config above.
 4. **One kind B game on a handheld**, owned by the tester: Stardew Valley (SMAPI) or Hollow Knight
    (Lumafly) through DroidDeck's Steam with **Linux x86 (FEX)**. That shows whether a Linux mod loader and the
    Archipelago mod reach a room, and gives the guide its first PC page.
