@@ -67,7 +67,7 @@ it, because they connect to the server themselves.
 
 | Game | Upstream builds | Source and licence (read) | Player supplies | Notes |
 |---|---|---|---|---|
-| **Meritous** | Windows and **Linux** (`meritous-ap` 1.4.2) | [FelicitusNeko/meritous-ap](https://github.com/FelicitusNeko/meritous-ap), GPL-3.0, C with apclientpp | **nothing** | Tested on PC and the AYN Thor, below. Keyboard only. Its gamepad code is commented out, so a handheld needs DroidDeck's controller profile mapping buttons to keys. The upstream Linux build needs glibc 2.38 and system SDL2 and OpenSSL 3, so it does not run on Debian 11. Built from source instead |
+| **Meritous** | Windows and **Linux** (`meritous-ap` 1.4.2) | [FelicitusNeko/meritous-ap](https://github.com/FelicitusNeko/meritous-ap), GPL-3.0, C with apclientpp | **nothing** | Tested on PC and the AYN Thor, below. Its own gamepad code is commented out; Droidipelago's patch adds SDL GameController support (`build/patches/meritous-ap/`), tested on PC with a virtual controller, not yet on a handheld. The upstream Linux build needs glibc 2.38 and system SDL2 and OpenSSL 3, so it does not run on Debian 11. Built from source instead |
 | DOOM 1993, DOOM II, Heretic | Windows; "LEGACY" Ubuntu 22.04 tarball for 1.2.0 | [Daivuk/apdoom](https://github.com/Daivuk/apdoom), GPL-2.0, C (Crispy DOOM) | `DOOM.WAD`, `DOOM2.WAD`, `HERETIC.WAD` from their copy | Same approach as Meritous. The Ubuntu 22.04 build needs glibc 2.35, so build for Debian 11 |
 | VVVVVV | Windows (`V6AP-win.zip`) | [N00byKing/VVVVVV](https://github.com/N00byKing/VVVVVV) `archipelago` branch; VVVVVV's own source licence (non-commercial, read upstream before shipping) | `data.zip` from their Steam or GOG copy | Builds with CMake and SDL2 on Linux upstream *(judgement: the fork's Linux build is untested)* |
 | Faxanadu | Windows | [Daivuk/Daxanadu](https://github.com/Daivuk/Daxanadu), MIT, C++ | `Faxanadu (U).nes` | Its own NES emulation inside; a Linux build has not been tried *(judgement: small C++ program)* |
@@ -76,6 +76,28 @@ it, because they connect to the server themselves.
 | Jak and Daxter | Windows and Linux (OpenGOAL) | open-goal/jak-project (ISC) + ArchipelaGOAL | PS2 disc data | Three processes and a compiler window; heavy *(judgement)* |
 | Celeste 64 | Windows (`Celeste64.exe`) | [PoryGoneDev/Celeste64](https://github.com/PoryGoneDev/Celeste64), C# (.NET); licence not detected on the fork | nothing (free) | Either the guide's route (add the exe in DroidDeck, Proton), or a `linux-x64` .NET build if its licence allows |
 | APQuest | inside Archipelago | Archipelago (MIT) | nothing | Already in the payload; needs a "client-only game" mode in the launcher and controller input (CATALOG.md) |
+
+## Meritous gamepad patch (tested on PC only)
+
+`build/patches/meritous-ap/02-gamecontroller.patch` adds `src/gamecontroller.c`: it opens every SDL game
+controller and installs an SDL event filter that rewrites controller events into the keyboard events Meritous
+already handles. The game, map, help and ending screens therefore all work with a pad, with no change to
+their own input code. Layout and build steps are in that folder's README: D-pad or left stick for the arrows,
+A Space (attack), B Enter (activate), X C (artifact), Y Tab (map), Start P (pause), Back Esc, left
+shoulder H (help).
+
+Tested on PC, 2 Dec 2026, in the Debian 11 build system with its SDL 2.0.14 (the version the payload would
+bundle):
+
+- A test program fed an SDL virtual game controller through the same file. Every mapped button gave its key
+  down and up; the stick gave arrow keys with hysteresis (pressed past 16000, released under 12000); unmapped
+  buttons and the right stick gave nothing.
+- The patched game still started, took keyboard input and joined a room.
+- One finding on the way: the filter must let SDL's raw joystick events through, because SDL builds its
+  controller events from them in an event watcher that only sees accepted events.
+
+Not tried: a real pad, and the Thor. The DroidDeck profile route stays documented in
+[CONTROLLER-PROFILES.md](CONTROLLER-PROFILES.md) for other keyboard-only games.
 
 ## Built for Debian 11 and joined to a room: APDOOM, V6AP, Daxanadu, Aquaria (tested on PC only)
 
@@ -165,7 +187,8 @@ a virtual X display (Xvfb) with `LD_LIBRARY_PATH` set to its library folder. Key
   this game, but not at full speed *(judgement)*.
 - The virtual pad's A button did nothing. The game's `HandleGamepad()` call is commented out in v1.4.2, so
   the game reads only the keyboard. DroidDeck's controller profiles (0.7.0) can map buttons to keys (arrows,
-  Space, Enter, Tab, C). That was read, not tried; see [CONTROLLER-PROFILES.md](CONTROLLER-PROFILES.md).
+  Space, Enter, Tab, C). That was read, not tried; see [CONTROLLER-PROFILES.md](CONTROLLER-PROFILES.md). A patch now
+  adds gamepad support instead (below).
 - Not tested on the Thor: a location check by playing, whether sound is heard (no audio error was logged),
   screen-off and resume, and a long session.
 
@@ -194,10 +217,8 @@ Nothing copyrighted ships, as for ROMs today.
 
 ## Next steps
 
-1. **Meritous on the handheld, the rest:** a DroidDeck controller profile that maps the pad to Meritous's
-   keys ([CONTROLLER-PROFILES.md](CONTROLLER-PROFILES.md)), or a small patch that turns its gamepad code back
-   on (then sent upstream), a location check by playing,
-   sound, and screen-off and resume.
+1. **Meritous on the handheld, the rest:** the gamepad patch on the Thor's own controls (then offer it
+   upstream), a location check by playing, sound, and screen-off and resume.
 2. **Ship kind A in the launcher:** a build step (`build/`) that compiles meritous-ap (and later APDOOM)
    from pinned sources with the two fixes above, a `pcgames/` route in `launch.sh` and `Play.sh`, a game file
    for the slot, and `mknotices.py` entries. Leave the Meritous music out.

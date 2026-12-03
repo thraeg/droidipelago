@@ -98,8 +98,9 @@ Esc is left off on purpose: it quits the game.
 An alternative that needs no profile: patch Meritous's gamepad code, which v1.4.2 leaves commented out
 (`//HandleGamepad (key_held);` in `levelblit.c`) and which only knows one old joystick layout. Rewriting it
 for SDL's GameController API (A, B, X, Y, D-pad, Start) is a small change that could also go upstream. With
-Droidipelago building Meritous anyway, that is the better long-term fix. The profile is the no-build route
-for any other keyboard-only game.
+Droidipelago building Meritous anyway, that is the better long-term fix, and it is now done
+(`build/patches/meritous-ap/02-gamecontroller.patch`, tested on PC only; [PC-GAMES.md](PC-GAMES.md)). The
+profile is the no-build route for any other keyboard-only game.
 
 ## Test plan for the Thor (not yet done; waiting for the device)
 
