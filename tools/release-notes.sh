@@ -15,7 +15,7 @@ Unofficial fan project. Not affiliated with, or endorsed by, the Archipelago pro
 
 Most of its code and documentation was written by an AI coding assistant, under the direction of a human who decided what to build and tested it on real handhelds.
 
-- **Droidipelago.zip**: the download for players. Unzip it to the top of the handheld's internal storage and follow README.txt inside. LICENSES.txt lists every part it passes on.
+- **Droidipelago.zip**: the download for players. Unzip it on the handheld (anywhere: internal storage, Download or an SD card) and follow README.txt inside. LICENSES.txt lists every part it passes on.
 - **pinned-retroarch-cores.tar.gz**: the exact RetroArch core builds pinned in build/cores.lock, kept here because the libretro buildbot does not keep old builds.
 
 Droidipelago's own scripts are MIT licensed. The download as a whole is free and must stay free: some parts it passes on may only be shared non-commercially.
