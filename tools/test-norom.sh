@@ -28,6 +28,7 @@ printf 'SLOT=Player\nROM=dummy.chd\n' > "$W/L no server.txt"
 printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nROM=dummy.pce\n' > "$W/M unsupported.txt"
 printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=nonesuch\n' > "$W/N unknown game.txt"
 printf 'SLOT=Player\nGAME=meritous\n' > "$W/O meritous no server.txt"
+printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=doom\n' > "$W/P doom no wad.txt"
 echo dummy > "$W/dummy.chd"; echo dummy > "$W/dummy.pce"
 mkdir "$W/garbage" "$W/empty" "$W/badworld" "$W/core" "$W/community"
 head -c 30000 /dev/urandom > "$W/garbage/P1_Player_xxxxxxxx.apsm"
@@ -88,6 +89,7 @@ run L "game file without a SERVER line" "No room address is set for this game" -
 run M "game file for an unsupported system" "this system is not supported yet" - "$W/dummy.pce" - "$W/M unsupported.txt"
 run N "game file names a game the runtime does not have" "is not a game Droidipelago can start this way" - - - "$W/N unknown game.txt"
 run O "Meritous game file without a SERVER line" "No room address is set for this game" - - - "$W/O meritous no server.txt"
+run P "DOOM game file, no DOOM.WAD" "needs its game data file, DOOM.WAD" - - - "$W/P doom no wad.txt"
 
 # The folder may be anywhere (Download, an SD card), not only at the top of internal storage: the patch file
 # must be found in the folder the script is in. /root/Storage stays, without a Droidipelago folder in it.

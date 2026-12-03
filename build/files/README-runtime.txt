@@ -39,8 +39,8 @@ WHAT THIS IS
   Should work, untried:   Game Gear.
   Experimental:           Genesis / Mega Drive, Nintendo DS (wired up, not yet tried with a real
                           multiworld on a handheld; DS may be slow).
-  PC game:                Meritous, which comes with Droidipelago (no ROM needed; see "Meritous"
-                          below).
+  PC games:               Meritous, which comes with Droidipelago (no ROM needed; see "Meritous"
+                          below); DOOM, DOOM II and Heretic, with your own game data (see below).
   Not yet:        other systems.
   Each game played so far, and what it needs (a particular ROM version, say), is listed at
       https://github.com/thraeg/droidipelago/blob/main/docs/COMPATIBILITY.md
@@ -107,6 +107,28 @@ WHERE YOUR FILES GO
     question, L1 for help. The game's music is not included (where most of it came from, its terms
     are unclear), so the game plays without music.
 
+  DOOM, DOOM II and Heretic: PC games that need your own game data
+    Droidipelago brings the game program (APDOOM); you bring the game's data file from your own copy
+    of the game (Steam, GOG or the original disks), and put it in Droidipelago/roms:
+        The Ultimate DOOM:   DOOM.WAD   (the version with a fourth episode; the 1993 shareware or
+                             registered three-episode DOOM.WAD is not enough)
+        DOOM II:             DOOM2.WAD
+        Heretic:             HERETIC.WAD
+    In a Steam install they are in the game's folder (for DOOM and DOOM II also in its "base"
+    folder). Then create a text file in Droidipelago/patches, for example "Doom.txt", containing:
+        GAME=doom
+        SLOT=YourName
+        SERVER=archipelago.gg:12345
+    with  GAME=doom2  or  GAME=heretic  for the other two (plus  PASSWORD=  and  ROOM=  as above).
+    If your data file has another name, add a line  ROM=the file name . The game joins the room by
+    itself; your progress is kept under this text file's name. Play starts on a map of the levels:
+    the ones your items have unlocked can be entered with A. Each level also has a pick-up that
+    takes you back to that map when you walk over it.
+    Buttons: left stick to move and strike sideways, right stick to turn, right trigger (R2) to fire,
+    A to use (open doors, press switches), L1 to run, X and Y for the previous and next weapon,
+    Select for the map, Start for the menu (in it, A chooses and B goes back). In Heretic, B uses the selected
+    item and the D-pad's left and right pick it. These buttons can be changed in the game's own menu.
+
 
 ONE-TIME SETUP (about 20 minutes, mostly waiting)
 -------------------------------------------------
@@ -171,7 +193,8 @@ PLAYING
   the right stick again to go back to full screen. L3 pauses as usual.
 
   Meritous is not an emulated game and has none of this: Start pauses it, and Select asks whether to
-  quit. It saves when you activate one of its save points (B).
+  quit. It saves when you activate one of its save points (B). DOOM, DOOM II and Heretic have no
+  such menu either: Start opens the game's own menu, where "Quit Game" ends the session.
 
   The room connection looks after itself:
     - archipelago.gg pauses a room nobody has used for two hours. Droidipelago opens the room's web

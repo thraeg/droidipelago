@@ -1,0 +1,8 @@
+# Sources of APDOOM and its submodules (build/04f-apdoom.sh), GitHub's archives of the pinned commits, the
+# licence of Daivuk's APCpp fork, and the CMake used to build them: <file> <sha256>.
+apdoom-ca74f17c8081520a78ec11ae9c6c27cb16c784d2.tar.gz 2565b706a4f028344bdc821f4e724e037e46b4646deb4d4088d3a861768dfc19
+APCpp-7ba5bdce0d37f36725e9f146054faf35aa811b6e.tar.gz 14051b80b82beff51d87b0e5a668621d36b8520d7157fefa1b762179476cac7d
+IXWebSocket-86bc52ee2eacec63cfca8f16284298eff88cfbd1.tar.gz 81abad64c210cd3b0d6cec6904fbdcf4bf8aa59911aeb6c5b7929dcb07f972f3
+jsoncpp-8190e061bc2d95da37479a638aa2c9e483e58ec6.tar.gz ce2c210831145b7ad879469eec52f67acea4d4e0d6bf9ec64f6cd63705156594
+APCpp-LICENSE-26b6f3ddd8b5879bb14abef19d8b568a3b0e9724.txt 3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986
+cmake-3.31.6-linux-x86_64.tar.gz 5a1133ff103c71eb5120e2cc3de922733e7d8a26a98ae716397e8676adb367bf

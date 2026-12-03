@@ -1,7 +1,7 @@
 """Writes LICENSES.txt, the third-party notice shipped at the top of the Droidipelago folder.
 
 usage: mknotices.py <out file> <cores.lock> <debian packages file> KEY=VALUE...
-  KEY=VALUE: BIZHAWK, AP, RA, SNI, PYTHON versions; SNES9X, SOECLIENT and MERITOUS are "<tag> <commit>".
+  KEY=VALUE: BIZHAWK, AP, RA, SNI, PYTHON versions; SNES9X, SOECLIENT and MERITOUS are "<tag> <commit>"; APDOOM is a commit.
   debian packages file: lines "package version" for everything copied out of the Debian build root.
 """
 import sys
@@ -111,6 +111,19 @@ if v.get("MERITOUS"):
          "Droidipelago's repository, https://github.com/thraeg/droidipelago, and are attached to each\n"
          "release with the source). The game's music is not included (build/04e-meritous.sh says why).\n"
          "SDL 2, SDL_image, SDL_mixer, OpenSSL and the other libraries it needs are from Debian." % mer_tag)
+if v.get("APDOOM"):
+    part("APDOOM (Crispy DOOM and Crispy Heretic with Archipelago)", v["APDOOM"][:12],
+         "GPL-2.0 or later (licenses/APDOOM-COPYING.txt); with APCpp, Daivuk's fork, under GPL-3.0\n"
+         "               (licenses/APDOOM-APCpp-LICENSE.txt), the combination is GPL-3.0. Compiled into it:\n"
+         "               IXWebSocket (BSD-3-Clause) and JsonCpp (MIT), whose texts are\n"
+         "               licenses/APDOOM-*.txt.",
+         "https://github.com/Daivuk/apdoom/tree/%s  (APCpp: https://github.com/Daivuk/APCpp)" % v["APDOOM"],
+         "Built by Droidipelago from that commit for x86-64 Linux, without its map-generator tool, and\n"
+         "with one change: on a gamepad, A chooses and B goes back in the menus and the level select\n"
+         "(build/patches/apdoom/ in Droidipelago's repository, attached to each release with the\n"
+         "source). APDOOM.WAD and APHERETIC.WAD are APDOOM's own. No DOOM, DOOM II or Heretic game data\n"
+         "is included; the player adds their own. SDL 2, SDL_mixer, SDL_net, libsamplerate, OpenSSL\n"
+         "and the other libraries it needs are from Debian.")
 if v.get("POPTRACKER"):
     part("PopTracker", v["POPTRACKER"], "GPL-3.0 (licenses/PopTracker-LICENSE.txt; fonts and images: PopTracker-assets.txt)",
          "https://github.com/black-sliver/PopTracker/releases/tag/v%s  (the full-source tarball)" % v["POPTRACKER"],
@@ -140,10 +153,10 @@ add("GETTING THE SOURCE CODE")
 add("-----------------------")
 add("")
 add("  Every program above is an unchanged build made by its own project (Archipelago, PopTracker,")
-add("  snes9x-nwa, ap-soeclient and Meritous are the exceptions, see above), so the matching source code")
-add("  is the upstream source at the version or commit listed. The PopTracker, SDL, snes9x-nwa and")
-add("  Meritous source tarballs that were built, and Droidipelago's Meritous patches, are also attached")
-add("  to each Droidipelago release, next to the download.")
+add("  snes9x-nwa, ap-soeclient, Meritous and APDOOM are the exceptions, see above), so the matching")
+add("  source code is the upstream source at the version or commit listed. The PopTracker, SDL,")
+add("  snes9x-nwa, Meritous and APDOOM source tarballs that were built, and Droidipelago's Meritous")
+add("  and APDOOM patches, are also attached to each Droidipelago release, next to the download.")
 add("  If one of those addresses stops working and you need the source for a GPL or LGPL part of this")
 add("  download, ask whoever gave you this download; they are required to help you get it.")
 add("")

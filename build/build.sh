@@ -13,7 +13,7 @@
 #   --no-test skip tools/test-norom.sh.   --ref  also compare the file list with an earlier zip.
 #
 # Output in DIST (default dist/): Droidipelago.zip, payload.id, unzipped/Droidipelago,
-# pinned-cores/pinned-retroarch-cores.tar.gz, poptracker-sources/, snes9x-sources/ and meritous-sources/ (the
+# pinned-cores/pinned-retroarch-cores.tar.gz, poptracker-sources/, snes9x-sources/, meritous-sources/ and apdoom-sources/ (the
 # source of the parts built here, which go with each release), messages-norom/ (the test cases' screen pictures).
 # Checks: tools/check-zip.py (layout, no programs outside the payload), tools/check-private.sh on the tracked
 # files and on the built payload, tools/test-norom.sh in a clean Debian 11 system. Exit code non-zero on any
@@ -60,6 +60,10 @@ export_and_check() {
   rm -rf "$DIST/meritous-sources"; mkdir -p "$DIST/meritous-sources"
   grep -v '^#' "$HERE/meritous.lock" | awk 'NF {print $1}' | while read -r f; do cp "$APBUILD/dl/$f" "$DIST/meritous-sources/"; done
   tar -C "$HERE/patches" -czf "$DIST/meritous-sources/meritous-ap-droidipelago-patches.tar.gz" meritous-ap
+  # APDOOM is GPL and built with a patch (04f-apdoom.sh): its source tarballs and the patch too (not the CMake).
+  rm -rf "$DIST/apdoom-sources"; mkdir -p "$DIST/apdoom-sources"
+  grep -v '^#' "$HERE/apdoom.lock" | awk 'NF && $1 !~ /^cmake-/ {print $1}' | while read -r f; do cp "$APBUILD/dl/$f" "$DIST/apdoom-sources/"; done
+  tar -C "$HERE/patches" -czf "$DIST/apdoom-sources/apdoom-droidipelago-patches.tar.gz" apdoom
   ls -la "$DIST/Droidipelago.zip" "$DIST/pinned-cores/pinned-retroarch-cores.tar.gz"; echo "payload id $(cat "$DIST/payload.id")"
   step "check the zip"
   python3 "$H/tools/check-zip.py" "$DIST/Droidipelago.zip" ${REF:+"$REF"}
@@ -84,6 +88,7 @@ here)
   step "snes9x-nwa (pinned)"; bash "$HERE/04c-snes9x.sh"
   step "SoE client (pinned)"; bash "$HERE/04d-soeclient.sh"
   step "Meritous (pinned)";   bash "$HERE/04e-meritous.sh"
+  step "APDOOM (pinned)";     bash "$HERE/04f-apdoom.sh"
   step "runtime and zip";     bash "$HERE/05-runtime.sh"
   export_and_check
   ;;
@@ -136,6 +141,7 @@ chroot)
   step "snes9x-nwa (pinned)"; bash "$HERE/04c-snes9x.sh"
   step "SoE client (pinned)"; bash "$HERE/04d-soeclient.sh"
   step "Meritous (pinned)";   bash "$HERE/04e-meritous.sh"
+  step "APDOOM (pinned)";     bash "$HERE/04f-apdoom.sh"
   step "runtime and zip";     bash "$HERE/05-runtime.sh"
   export_and_check
   if [ "$TEST" = 1 ]; then

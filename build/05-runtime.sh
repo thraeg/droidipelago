@@ -112,6 +112,16 @@ for l in "$OUT"/meritous/lib/*; do [ -e "$OUT/runtime/lib/$(basename "$l")" ] &&
 cat "$S/meritous/debian-files.txt" >> "$DEBLIBS"
 echo "Meritous bundled: $(ls "$OUT/meritous/lib" | wc -l) libraries, $(du -sh "$OUT/meritous" | cut -f1)"
 
+echo "== APDOOM"
+# Crispy DOOM and Crispy Heretic with Archipelago built in, from 04f-apdoom.sh, the same way. launch-pcgame.sh
+# starts them with the player's own IWAD.
+[ -x "$S/apdoom/crispy-doom" ] || { echo "STOP: run build/04f-apdoom.sh first"; exit 1; }
+cp -a "$S/apdoom" "$OUT/apdoom"
+rm -rf "$OUT"/apdoom/{debian-files.txt,licenses,.stamp}
+for l in "$OUT"/apdoom/lib/*; do [ -e "$OUT/runtime/lib/$(basename "$l")" ] && rm -f "$l"; done
+cat "$S/apdoom/debian-files.txt" >> "$DEBLIBS"
+echo "APDOOM bundled: $(ls "$OUT/apdoom/lib" | wc -l) libraries, $(du -sh "$OUT/apdoom" | cut -f1)"
+
 cp "$HERE/files/launch.sh" "$OUT/launch.sh"
 cp "$HERE/files/hidewin.py" "$OUT/hidewin.py"
 cp "$HERE/files/apmenu.lua" "$OUT/apmenu.lua"
@@ -165,6 +175,7 @@ cp "$S/sni/LICENSE" "$L/SNI-LICENSE.txt"
 cp "$S"/snes9x/licenses/*.txt "$L/"
 cp "$S"/soeclient/licenses/*.txt "$L/"
 cp "$S"/meritous/licenses/*.txt "$L/"
+cp "$S"/apdoom/licenses/*.txt "$L/"
 cp "$HERE/../LICENSE" "$L/Droidipelago-LICENSE.txt"      # Droidipelago's own scripts
 cp "$S/python/lib/python3.12/LICENSE.txt" "$L/Python-LICENSE.txt"
 cp "$S/poptracker/LICENSE" "$L/PopTracker-LICENSE.txt"
@@ -191,7 +202,7 @@ for d in sorted(m.distributions(), key=lambda d: d.metadata["Name"].lower()):
 find "$L" -type f -name '*.txt' -exec sed -i 's/\r$//' {} +     # some upstream texts have CRLF; the download is LF
 eval "$(grep -E '^(BIZHAWK_VER|AP_VER|SNI_VER|RA_VER)=' "$HERE/01-download.sh")"
 python3 "$HERE/files/mknotices.py" "$Z/LICENSES.txt" "$HERE/cores.lock" "$B/payload/debian-packages.txt" \
-  BIZHAWK="$BIZHAWK_VER" AP="$AP_VER" RA="$RA_VER" SNI="$SNI_VER" PYTHON="$("$S/python/bin/python3" -V | cut -d' ' -f2)"   SNES9X="$(cat "$S/snes9x/VERSION")" SOECLIENT="$(cat "$S/soeclient/VERSION")" MERITOUS="$(cat "$S/meritous/VERSION")" POPTRACKER="$(cat "$S/poptracker/.version")" SDL="$(cat "$S/poptracker/.sdl-versions")"
+  BIZHAWK="$BIZHAWK_VER" AP="$AP_VER" RA="$RA_VER" SNI="$SNI_VER" PYTHON="$("$S/python/bin/python3" -V | cut -d' ' -f2)"   SNES9X="$(cat "$S/snes9x/VERSION")" SOECLIENT="$(cat "$S/soeclient/VERSION")" MERITOUS="$(cat "$S/meritous/VERSION")" APDOOM="$(cat "$S/apdoom/VERSION")" POPTRACKER="$(cat "$S/poptracker/.version")" SDL="$(cat "$S/poptracker/.sdl-versions")"
 # The pinned cores must be the ones actually staged.
 grep -v '^#' "$HERE/cores.lock" | while IFS='|' read -r z want rest; do
   z=$(echo $z); [ -n "$z" ] || continue

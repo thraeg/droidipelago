@@ -110,14 +110,29 @@ if [ -n "$PCGAME" ]; then
     meritous) [ -x "$APP/meritous/meritous" ] || stop_early "$(basename "$GAMEFILE")
 
 Meritous is not in this copy of Droidipelago's runtime. Download Droidipelago again (a newer version) and replace the whole Droidipelago folder, keeping your own patches and roms folders." ;;
+    doom|doom2|heretic)
+      [ -x "$APP/apdoom/crispy-doom" ] || stop_early "$(basename "$GAMEFILE")
+
+APDOOM (for DOOM, DOOM II and Heretic) is not in this copy of Droidipelago's runtime. Download Droidipelago again (a newer version) and replace the whole Droidipelago folder, keeping your own patches and roms folders."
+      # The game's own data file (the IWAD) from the player's copy of the game: the name in ROM=, or the
+      # usual one. Any upper or lower case.
+      case "$PCGAME" in doom) IWADNAME=DOOM.WAD; GTITLE="The Ultimate DOOM" ;; doom2) IWADNAME=DOOM2.WAD; GTITLE="DOOM II" ;; heretic) IWADNAME=HERETIC.WAD; GTITLE="Heretic" ;; esac
+      WANT=$(gf ROM); [ -n "$WANT" ] || WANT=$IWADNAME
+      for d in "$SHARED/roms" "$SHARED"; do
+        f=$(ls "$d" 2>/dev/null | grep -ixF "$WANT" | head -1)
+        [ -n "$f" ] && [ -f "$d/$f" ] && { IWAD=$d/$f; break; }
+      done
+      [ -n "${IWAD:-}" ] || stop_early "$(basename "$GAMEFILE")
+
+$GTITLE needs its game data file, $WANT, from your own copy of the game (Steam, GOG or the original disks). Copy it into the Droidipelago/roms folder.$([ "$PCGAME" = doom ] && echo " It must be The Ultimate DOOM: the version with a fourth episode.")" ;;
     *) stop_early "$(basename "$GAMEFILE")
 
-GAME=$(gf GAME) is not a game Droidipelago can start this way. The games that use a GAME= line are: Meritous (GAME=meritous)." ;;
+GAME=$(gf GAME) is not a game Droidipelago can start this way. The games that use a GAME= line are: Meritous (GAME=meritous), DOOM (GAME=doom), DOOM II (GAME=doom2) and Heretic (GAME=heretic)." ;;
   esac
   [ -n "$SLOT" ] || stop_early "$(basename "$GAMEFILE")
 
 This game file needs a line  SLOT=<your name>  with your name in the room (the slot name from your settings file)."
-  echo "== game file $(basename "$GAMEFILE"): slot=$SLOT game=$PCGAME"
+  echo "== game file $(basename "$GAMEFILE"): slot=$SLOT game=$PCGAME${IWAD:+ data=$(basename "$IWAD")}"
 elif [ -n "$GAMEFILE" ]; then
   # No patching: the ROM named in the game file is played as it is.
   WANT=$(gf ROM)
@@ -411,7 +426,7 @@ reconnect() {
       continue                                 # one more round, so the client can notice and reconnect itself
     fi
     OK=$(grep -n '^Connected$\|has joined' "$LOGS/client.log" 2>/dev/null | tail -1 | cut -d: -f1)
-    BAD=$(grep -n 'Connection refused by the server\|no active multiworld server connection' "$LOGS/client.log" 2>/dev/null | tail -1 | cut -d: -f1)
+    BAD=$(grep -n 'Connection refused by the server\|no active multiworld server connection\|Connect call failed' "$LOGS/client.log" 2>/dev/null | tail -1 | cut -d: -f1)
     if [ -n "$BAD" ] && [ "$BAD" -gt "${OK:-0}" ]; then
       wake_room; nap 5
       # Usually a room archipelago.gg paused and is still starting: not an error yet.

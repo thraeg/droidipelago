@@ -19,8 +19,8 @@ the AYN Thor).
 | Kind | Games (core, 0.6.8) | Verdict |
 |---|---|---|
 | **A. Open-source port or standalone game that Droidipelago can build** | Meritous; DOOM 1993, DOOM II, Heretic (APDOOM); VVVVVV (V6AP); Faxanadu (Daxanadu); Aquaria (randomizer engine); Super Mario 64 (sm64ex); Jak and Daxter (OpenGOAL); Celeste 64; APQuest | **Most promising for Droidipelago.** The program is open source, so the build can compile it for Debian 11 (or native ARM) and ship it in the payload. The player supplies only their own game data, or nothing at all. Started by `Play.sh` like the emulators. **Meritous, APDOOM (DOOM, Heretic), V6AP and the Aquaria randomizer were built this way and joined a room on PC and on the AYN Thor; Daxanadu runs there but draws a black screen.** |
-| **B. Native Linux game with a mod** | Hollow Knight, Celeste (Open World), Timespinner, Stardew Valley, Terraria, shapez, Factorio, Old School RuneScape | **Feasible through DroidDeck itself, not through Droidipelago.** DroidDeck runs native Linux Steam games under FEX. Most of these mods connect straight to the Archipelago server. The player installs game and mod through DroidDeck's Steam (or GOG/Epic), and Droidipelago's part is the guide and, at most, the text client and tracker beside it. |
-| **C. Windows game with a mod, under Proton** | Proton route in the guide: Sonic Adventure 2 Battle, Subnautica, TUNIC, Dark Souls III, Undertale, Wargroove, Saving Princess, Starcraft 2 (also Celeste 64). Guide silent: A Hat in Time, Blasphemous, Bomb Rush Cyberfunk, DLC Quest, Hylics 2, Inscryption, Lingo, The Messenger, Muse Dash, Noita, Overcooked! 2, Raft, Risk of Rain 2, Satisfactory, A Short Hike, Kingdom Hearts 1 and 2 | **Possible through DroidDeck, game by game.** DroidDeck runs Windows games and any added `.exe` under an ARM64 Proton with FEX. Mod loaders installed by hand (BepInEx with its `winhttp` override, MelonLoader with .NET) fit its per-game settings. Windows-only mod managers and installers are the obstacle. Heavy 3D games are probably too slow (judgement). Droidipelago cannot launch these; its part is the guide. |
+| **B. Native Linux game with a mod** | Hollow Knight, Celeste (Open World), Timespinner, Stardew Valley, Terraria, shapez, Factorio, Old School RuneScape | **Feasible through DroidDeck itself, not through Droidipelago.** DroidDeck runs native Linux Steam games under FEX. Most of these mods connect straight to the Archipelago server. The player installs the game through DroidDeck's Steam (or GOG/Epic). Droidipelago could install the pinned mod, write its connection settings and run the text client beside it, through a Steam launch-options wrapper or a Decky plugin (design below, not built). |
+| **C. Windows game with a mod, under Proton** | Proton route in the guide: Sonic Adventure 2 Battle, Subnautica, TUNIC, Dark Souls III, Undertale, Wargroove, Saving Princess, Starcraft 2 (also Celeste 64). Guide silent: A Hat in Time, Blasphemous, Bomb Rush Cyberfunk, DLC Quest, Hylics 2, Inscryption, Lingo, The Messenger, Muse Dash, Noita, Overcooked! 2, Raft, Risk of Rain 2, Satisfactory, A Short Hike, Kingdom Hearts 1 and 2 | **Possible through DroidDeck, game by game.** DroidDeck runs Windows games and any added `.exe` under an ARM64 Proton with FEX. Mod loaders installed by hand (BepInEx with its `winhttp` override, MelonLoader with .NET) fit its per-game settings. Windows-only mod managers and installers are the obstacle. Heavy 3D games are probably too slow (judgement). The same wrapper could serve these, or DroidDeck's "Start without Steam" (`droiddeck-proton-run --app`) from Droidipelago's tile (design below, not built). |
 | **D. A separate Windows tool that attaches to the game's process** | The Witness, Dark Souls III (randomizer exe), Kingdom Hearts 2 (memory-reading client), Landstalker, Shivers | **Out of reach for now.** The tool must run in the same Wine prefix as the game, or read another process's memory across the translation layer. Neither has been tried on DroidDeck. |
 | **E. Windows only by its guide** | Civilization VI, Choo-Choo Charles | **Out of reach**, as the guides say. |
 | **F. Browser game** | Yacht Dice, Paint, Bumper Stickers, ChecksFinder (web builds) | **Should work in the handheld's own browser**, with no Droidipelago at all (CATALOG.md). |
@@ -113,7 +113,7 @@ was removed afterwards.
 | Game | Joined the room | Pad | Frame rate | Found |
 |---|---|---|---|---|
 | Meritous (gamepad patch) | **yes** ("Connected") | **works**: B through the warning, D-pad in the menu, A starts, Y map, Start pause, stick moves | 23 fps of 30 (earlier run) | nothing new |
-| DOOM 1993 (APDOOM) | **yes** | **only with a config** (below) | 35 fps, full speed | once, holding the left stick forward in E1M1 left the level for APDOOM's level-select screen; not explained, needs a hands-on check |
+| DOOM 1993 (APDOOM) | **yes** | **only with a config** (below) | 35 fps, full speed | once, holding the left stick forward in E1M1 left the level for APDOOM's level-select screen. Explained later: APDOOM puts a pick-up in each level that returns to the level select when walked over (`SPR_LVST`, `p_inter.c`) |
 | Heretic (APDOOM) | **yes** | not tried | not measured | its first connection attempts came before the server was up; it retried and joined |
 | VVVVVV (V6AP) | **yes** | **works** (A past the title) | 118 fps on the menu (the screen's 120 Hz) | prints "[No fonts&lang folders]" and draws "?" glyphs: ship `desktop_version/fonts` and `desktop_version/lang` from the source tree beside the binary |
 | Aquaria (randomizer) | **yes** | **works** (moves the menu cursor) | 118 fps on the menu | draws in a small window in a corner, not full screen: set full screen and the resolution in `usersettings.xml` |
@@ -151,6 +151,10 @@ joyb_invright 14
 That is: right trigger fire, A use (and back in menus), left shoulder run, Start menu, Back map, X and Y
 weapons, B and the D-pad's left and right for Heretic's artifacts. The trigger was not pressed in this test.
 The launcher would write this file on first run.
+
+Corrected by the launcher test below: `joyb_fire 22` can never fire, because Crispy reads only its virtual
+buttons 0 to 19, and the A/B menu behaviour needed a patch. "APDOOM in the launcher" has the settings that
+work.
 
 **Faxanadu's ROM:** Daxanadu checks the ROM's checksum. Of the tester's two dumps of the US release, the one
 with header byte 6 = `0x11` (md5 `c6c826df…`) passed; the other (byte 6 = `0x10`, md5 `0fd8112a…`) stopped
@@ -273,7 +277,8 @@ Nothing copyrighted ships, as for ROMs today.
   Keeping the mod up to date is the player's job, with the game's own mod manager where it runs (Lumafly,
   Olympus, SMAPI and tModLoader have Linux builds; r2modman, BrandenEK's Mod Installer and RML are Windows
   programs). Droidipelago's player guide can carry a short page per game that is known to work. That needs
-  handheld testing, and someone who owns the game.
+  handheld testing, and someone who owns the game. Beyond a guide, Droidipelago could install the mod itself,
+  downloaded on the device from a pinned release ("Kinds B and C beyond a guide" below).
 
 ## Meritous in the launcher (tested on PC)
 
@@ -303,19 +308,254 @@ both the game ("playing Meritous") and the text client ("viewing Meritous, TextO
 arrived in the game. The companion page answered. When the game was ended, the launcher and its helpers
 stopped (within 8 seconds in one run; in another they were all gone 30 seconds later).
 
-Not tested: this download on a handheld, a room on archipelago.gg (the game adds `ws://`, not `wss://`), a
-password, and quitting from the game's own menu.
+On the AYN Thor, 3 Dec 2026 (DroidDeck 0.7.11): the same download (payload `6c23da73306c7fea`) was unzipped
+to a folder in Download with a test room's multiworld and `Meritous.txt` (`GAME=meritous`, a local room), and
+started from its own Script tile through a test wrapper that hosted the room on the Thor with the runtime's
+`MultiServer.py` first. The launcher wrote the settings, the title showed "AP Enabled", and after B the game
+joined; the room logged the game and the text client. An item sent from the room arrived in the game. The
+frame rate was 21 fps (`droiddeckctl pacing`). Through DroidDeck's virtual pad, the D-pad and A, B, Y and Start
+worked. Select and B went back to the title, Select there quit the game, and the session ended within
+6 seconds. The test folder, tile and room were removed afterwards. The text client's first attempt came
+before the test room was up; it joined after a `/connect`, which a real room would not need.
+
+Not tested: the Thor's physical buttons, sound, a room on archipelago.gg (the game adds `ws://`, not
+`wss://`), a password, and screen-off and resume.
+
+## APDOOM in the launcher: DOOM, DOOM II, Heretic (tested on PC and on the AYN Thor)
+
+APDOOM is now part of the download, started the same way as Meritous:
+
+- **Build:** `build/04f-apdoom.sh` compiles Daivuk/apdoom at `ca74f17` with its APCpp submodule (Daivuk's
+  fork) and APCpp's own IXWebSocket and JsonCpp, all GitHub tarballs pinned in `build/apdoom.lock`, together
+  with Kitware's CMake 3.31.6 (Debian 11's 3.18 is too old; it is used for the build only and does not ship).
+  The map-generator tool is left out (`-DENABLE_AP_GEN_TOOL=OFF`). `build/lib-source.sh` holds the fetch,
+  CMake and library-bundling helpers, so later games can share them. Staged: `crispy-doom`, `crispy-heretic`,
+  `libAPCpp.so`, APDOOM's own `APDOOM.WAD` and `APHERETIC.WAD`, and 31 libraries once those already in
+  `runtime/lib` are dropped (17 MB). Licences: Crispy is GPL-2.0-or-later and the APCpp fork is GPL-3.0
+  (its LICENSE file, added after the pinned commit, is pinned by checksum too), so the whole is GPL-3.0. The
+  release carries the source tarballs and the patch (`dist/apdoom-sources/`).
+- **One patch** (`build/patches/apdoom/`): on a gamepad, A chooses (and answers yes) and B goes back (and
+  answers no) in the menus, and A enters a level from APDOOM's level-select screen. Crispy uses the fire and
+  use buttons for these, so with fire on the right trigger, A would have gone back.
+- **Player:** their own IWAD in `Droidipelago/roms` (`DOOM.WAD`, which must be The Ultimate DOOM;
+  `DOOM2.WAD`; `HERETIC.WAD`; any case, or named in `ROM=`), and a game file with `GAME=doom`, `doom2` or
+  `heretic`, `SLOT=` and `SERVER=`. Without the IWAD the launcher stops with a message naming the file
+  (no-ROM case P).
+- **Launcher:** the game runs from `<data>/game` with the two APDOOM WADs linked in, so its saves
+  (`AP_<seed>_<slot>`) stay per game file. The server address goes in without `ws://` or `wss://` (APCpp tries
+  `wss://` first, then `ws://`). On the first start both of Crispy's settings files are written with the
+  pad settings below; after that the game keeps them, so changes in its own menus stay.
+- **The game waits for the room.** APDOOM gives up on a room that has not answered within about a minute and
+  stops with "Failed to initialize Archipelago." So `launch-pcgame.sh` now starts a PC game only once the
+  text client has joined (or after 90 seconds regardless), while launch.sh's loop wakes a paused room. That
+  loop now also treats the client's "Connect call failed" as a room that is not up yet. Before, it only
+  recognised "Connection refused by the server".
+
+The pad settings, as written for both of Crispy's files (each ignores the other's lines):
+
+```
+use_joystick 1
+use_gamepad 1
+joystick_guid "00000000000000000000000000000000"
+joystick_index 0
+joystick_x_axis 2
+joystick_y_axis 1
+joystick_strafe_axis 0
+joystick_look_axis -1
+joystick_physical_button15 22
+joyb_fire 15
+joyb_use 0
+joyb_speed 9
+joyb_strafe -1
+joyb_menu_activate 6
+joyb_toggle_automap 4
+joyb_prevweapon 2
+joyb_nextweapon 3
+joyb_useartifact 1
+joyb_invleft 13
+joyb_invright 14
+```
+
+Crispy's `joyb_` values are its "virtual" buttons 0 to 19, each standing for an SDL button (by default the
+same number). The triggers are SDL buttons 21 and 22 to Crispy, past its 20 virtual ones, so `joyb_fire 22`
+never fires. Fire goes on virtual button 15, SDL's "misc" button that a handheld does not have, pointed at the
+right trigger. `use_joystick` and the `joyb_` lines belong in the first file and the rest in the second;
+with only the second file written, Start did not open the menu.
+
+Tested on PC, 3 Dec 2026: `build/build.sh --chroot` built the download, and every check and all 14 no-ROM
+cases passed. The cases ran in a separate copy of the clean system, because another session was using the
+shared one at the time.
+
+On the AYN Thor, 3 Dec 2026 (DroidDeck 0.7.11): the download was copied to a folder in Download with the test
+room and the tester's own `DOOM.WAD` (The Ultimate DOOM) and `HERETIC.WAD`, and started from its own Script
+tile through the test wrapper that hosts the room on the Thor. Input went through DroidDeck's virtual pad,
+stick and trigger (`droiddeckctl input pad`, `stick`, `trigger`).
+
+- **DOOM:** the launcher waited 6 to 16 seconds for the test room, then the game joined first time. Start
+  opened the menu; A chose Play; the level-select screen showed the seed's first level unlocked, and A entered
+  it. In E1M1 the right stick turned, X and Y changed weapons, and the right trigger fired (ammo 50 to 48). A
+  shotgun sent from the room arrived ("Received Shotgun from Archipelago") and showed in the status bar. 35 fps,
+  the game's full speed. Quit Game from the in-game menu, then A for yes, ended the game (exit 0), and the
+  session was gone 7 seconds later.
+- **Heretic:** the same, from the menu into the first level. The room's Ethereal Crossbow arrived, the game
+  switched to it, and the right trigger fired it. 34.5 fps.
+- **Found:**
+  - **The game must not start before the room answers** (fixed as above). Before the fix, the first DOOM
+    start showed APDOOM's "Failed to initialize Archipelago" box.
+  - **The pad needed both settings files** (above).
+  - **One start of seven (DOOM and Heretic together) crashed:** a segmentation fault 3 seconds in, just after the title music started. The
+    launcher's retry started it cleanly. The cause is not known; the music path under x86 translation is the
+    first suspect.
+- The test folder, its WADs, the test room and the tile were removed afterwards.
+
+Not tested: a location check by playing, DOOM II (no `DOOM2.WAD` at hand), sound, the Thor's physical
+buttons, screen-off and resume, a room on archipelago.gg, a password, and quitting Heretic from its menu.
+
+## Kinds B and C beyond a guide: how Droidipelago could run them (design, not built)
+
+Researched 3 Dec 2026 from DroidDeck's source at `main` `8cf1e60` and the mods' own repositories. Nothing
+here has been tried on a handheld. The open questions at the end need the Thor and an owned game.
+
+### What DroidDeck already gives us (read)
+
+The feasibility study above missed four things:
+
+- **Steam launch options with `%command%` work, and DroidDeck can edit them.** A game's Edit screen in
+  DroidDeck shows the same launch options as Steam's Properties (0.6.9 notes). DroidDeck's own docs tell VR
+  players to add `droiddeck-steamvr-game %command%` (`docs/quest.md`). A wrapper in front of `%command%` is
+  the supported way to run something of ours just before the game.
+- **Decky Loader comes with DroidDeck.** It is installed from upstream (`DeckyManager.kt`), and 0.7.11 gave it
+  a tab with Installed, **Store** and **From ZIP** pages. Plugins show in Steam's Quick Access menu, which
+  the Thor shows on its bottom screen (`docs/development/bottom-screen.md`).
+- **"Start without Steam":** `droiddeck-proton-run --app <appid>` starts an installed Steam game's Windows
+  build under DroidDeck's Proton, in the game's own Steam prefix (`compatdata/<appid>`), without the Steam
+  client. It reads the launch options and applies the `NAME=value` words before `%command%` as environment
+  variables, and the words after it as arguments (`split_options` in the script). This is the per-game
+  "Start without Steam" switch (0.5.0). It also takes any exe with `--prefix`.
+- **Other apps can start a library game.** The `com.droiddeck.launcher.LAUNCH_GAME` intent (`--es app_id`)
+  boots the session straight into the game, and DroidDeck returns to the calling app when the game exits
+  (`docs/frontend-integration.md`).
+
+### Three routes
+
+**1. A launch-options wrapper inside DroidDeck's Steam (the default for kinds B and C).** Droidipelago's
+runtime would gain one script, `ap-steam-wrap`, plus a recipe per game. The player sets the game's launch
+options once to
+
+```
+/root/.local/share/archipelago-android/runtime/ap-steam-wrap hollowknight %command%
+```
+
+(on DroidDeck's Edit screen, or with one button from the Decky plugin below). Each time Steam starts the game,
+the wrapper would:
+
+1. Find the newest Droidipelago game file for that game (`GAME=hollowknight`, `SLOT=`, `SERVER=`,
+   `PASSWORD=`) in `Droidipelago/patches`.
+2. Install or update the pinned mod in the Steam install: download it from upstream, check its sha256, and
+   unpack it. Do nothing if it is already there. It would also notice when a Steam update has put the vanilla
+   files back.
+3. Write the mod's connection settings from the game file, for the games that keep them in a file:
+   - Hollow Knight: `MenuConnectionDetails` in the mod's global settings.
+   - Celeste (Open World): `Saves/modsettings-Archipelago Open World.celeste`.
+   - TUNIC: `Randomizer/Settings.json` in the Proton prefix.
+   - Celeste 64: `AP.json`.
+4. Put the mod's entry point in place of the game's in the command: `StardewModdingAPI`,
+   `TsRandomizer.bin.x86_64`, or A Short Hike's `start_shorthike_modded.sh`. For BepInEx games it sets
+   `WINEDLLOVERRIDES="winhttp=n,b"` instead.
+5. Start the text client and the companion page (and PopTracker, if wanted) beside the game, as
+   `launch-pcgame.sh` does for Meritous, and stop them when the game exits.
+
+This keeps everything in one Steam session, so it avoids the unanswered question of whether a script session
+can run beside a Steam game. It also works for the games that need Steam running: Celeste's Steam build,
+Terraria with tModLoader, and Workshop mods.
+
+**2. A Decky plugin on top of route 1 (optional, best for the player).** It would be a plugin ZIP attached to
+each release, installed from DroidDeck's Decky tab (From ZIP). In Quick Access it would:
+
+- list the player's Droidipelago game files;
+- offer "Set up for Archipelago", which writes the launch option through Steam's client API (DroidDeck itself
+  calls `SetShortcutLaunchOptions` that way, `added-games.md`);
+- show whether the mod is installed and up to date;
+- work as a small text client: the plugin's page can open the room's WebSocket itself, and on the Thor it sits
+  on the bottom screen.
+
+The Companion app could also start the game for the player with the `LAUNCH_GAME` intent.
+
+**3. Standalone, from Droidipelago's own tile (for DRM-free games, and Windows games under "Start without
+Steam").** `launch-pcgame.sh` would run the same recipes, the way it runs Meritous and APDOOM:
+
+- **Kind B (Linux build):** a folder of symlinks to the Steam install (or to GOG or itch.io files the player
+  copied into `Droidipelago/pcgames/<game>/`), with the modded files and the executable as real copies. The
+  game is started under FEX like the other PC games. Steam's own install stays vanilla, so a Steam update
+  cannot break the mod, and the mod version stays pinned.
+- **Kind C (Windows build):** the mod is installed into the Steam install, then `droiddeck-proton-run --app
+  <appid> --options 'WINEDLLOVERRIDES="winhttp=n,b" %command%'` starts the game in the Steam prefix, so the
+  connection file written there is the one the game reads.
+
+Neither runs without Steam's files unless the game allows it (PCGamingWiki):
+
+- Stardew Valley, Hollow Knight, Timespinner and A Short Hike start without the Steam client; some only with
+  `steam_appid.txt`, which may matter because Steam *is* installed in DroidDeck's Linux system.
+- TUNIC's exe starts directly.
+- Celeste's Steam build needs Steam running; its itch.io build is DRM-free with a Linux build.
+
+### What Droidipelago would ship, and what not
+
+It would ship recipes, the wrapper, the config writers and, optionally, the Decky plugin. It would ship no game
+files and no mods. Mods are downloaded on the device from pinned upstream releases and checked against
+sha256, the way `build/cores.lock` pins RetroArch cores. That is the AGENTS.md rule, and some mods carry no
+licence at all: TsRandomizer and AShortHike.Randomizer have none, and StardewArchipelago and the Celeste mod are
+unclear. Hollow Knight's mod index (`hk-modding/modlinks` `ModLinks.xml`) already lists each zip with its
+sha256 and dependencies. SMAPI's installer takes `--install --no-prompt --game-path`. Everest has a Linux
+`MiniInstaller`. A Short Hike's and Timespinner's Linux installs are "unzip into the game folder".
+
+### Per game
+
+| Game | Kind | Mod and install | Connection | Route |
+|---|---|---|---|---|
+| Hollow Knight | B | Modding API v77 + Archipelago 0.12 and 4 dependencies, all from ModLinks with sha256 (MIT) | **written by Droidipelago** (global settings); the player presses Start | 1 or 3 |
+| Stardew Valley | B | SMAPI 4.5.2 (scripted installer) + StardewArchipelago 7.x | typed once per farm on the new-farm screen (no settings file) | 1 or 3 |
+| A Short Hike | B (has a Linux build) | ModdingTools + ModdingAPI + Randomizer zips, unzipped | typed once per save | 1 or 3 |
+| Timespinner | B | TsRandomizer Linux zip, unzipped; start `TsRandomizer` | typed once per save (fields accept Ctrl+V) | 1 or 3 |
+| Celeste (Open World) | B | Everest + the mod zip | **written by Droidipelago** (Everest mod settings) | 1 (Steam needs the client); 3 with the itch.io build |
+| TUNIC | C | BepInEx 6.0.0-pre.1 IL2CPP + the randomizer (MIT) | **written by Droidipelago** (`Settings.json` in the prefix) | 1 or 3 (Start without Steam) |
+| Hylics 2 | C | BepInEx 5 (32-bit) + the mod (MIT) | typed in the game's console every session | low priority |
+| Celeste 64 | free | the AP build is Windows-only, but its project already picks linux-arm64 FMOD libraries | **written by Droidipelago** (`AP.json`) | better as kind A: a native ARM build, if its Foster revision and FMOD's licence allow |
+
+Suggested order (judgement): Hollow Knight first, because Droidipelago can fill in the connection; or Stardew
+Valley, which DroidDeck already names as working with a SMAPI mod. Then A Short Hike, Celeste and Timespinner.
+TUNIC is the first test of BepInEx IL2CPP under Proton and FEX, and the riskiest for speed: BepInEx builds its
+interop assemblies on the first start.
+
+### Open questions (need the Thor and an owned game)
+
+1. What `%command%` expands to under DroidDeck, for a native game (`droiddeck-fex ...`) and for Proton, and
+   whether the wrapper can replace the executable inside it.
+2. Whether helpers started by the wrapper (text client, companion page, PopTracker with its own X server)
+   survive in the Steam session, stay out of the game's focus, and let Steam see the game end.
+3. Whether a script session sees `/root/.local/share/Steam/steamapps` and the SD card's library
+   (`/mnt/droiddeck-sd`).
+4. Whether Stardew Valley, Hollow Knight, Timespinner and A Short Hike start outside Steam in DroidDeck's
+   Linux system, where Steam is installed, and whether a symlink folder with a copied executable works for
+   Unity, MonoKickstart and .NET.
+5. On the Thor: whether Decky's PluginLoader runs as ARM or under FEX, whether a plugin can set launch options,
+   and whether its backend can run Droidipelago's scripts.
+6. Hollow Knight's exact global-settings path on Linux. Whether SMAPI's installer and Everest's MiniInstaller
+   run under FEX without prompts. How long TUNIC's first BepInEx start takes.
+7. Typing on the Thor for the games without a settings file: DroidDeck's on-screen PC keyboard and the
+   bottom screen's keyboard panel, and whether Ctrl+V from a clipboard Droidipelago sets works in Timespinner.
 
 ## Next steps
 
-1. **Meritous from the download on the Thor:** physical buttons, sound, a location check by playing,
-   screen-off and resume, quitting from the game, a room on archipelago.gg. Then offer the gamepad patch
-   upstream.
-2. **On the handheld, the rest:** the DOOM level-select jump; Daxanadu's black screen under zink;
-   VVVVVV's fonts and Aquaria's full screen.
-3. **APDOOM** next, the same way as Meritous (`launch-pcgame.sh`): the player's WAD in a folder of its own,
-   and the pad config above.
-4. **One kind B game on a handheld**, owned by the tester: Stardew Valley (SMAPI) or Hollow Knight
-   (Lumafly) through DroidDeck's Steam with **Linux x86 (FEX)**. That shows whether a Linux mod loader and the
-   Archipelago mod reach a room, and gives the guide its first PC page.
-5. **One kind C game:** Celeste 64 (free; add the exe in DroidDeck) is the cheapest Proton test.
+1. **V6AP (VVVVVV) and the Aquaria randomizer** into the launcher, the same way as APDOOM
+   (`build/lib-source.sh` is ready for them). V6AP also needs its `fonts` and `lang` folders and SDL 2.30
+   (the payload already builds it for PopTracker). Aquaria needs full screen set in `usersettings.xml` and
+   the player's game folder.
+2. **Hands-on with the physical buttons**, for Meritous, DOOM and Heretic: a location check by playing,
+   sound, screen-off and resume, a room on archipelago.gg, DOOM II. Then offer the Meritous gamepad patch and
+   the APDOOM menu patch upstream.
+3. **The APDOOM start-up crash** (one start of seven): find out whether it is the music path.
+4. **Daxanadu's black screen under zink.**
+5. **Kinds B and C:** first answer the open questions above on the Thor with an owned game (Hollow Knight or
+   Stardew Valley, through DroidDeck's Steam with **Linux x86 (FEX)**). Then build the launch-options wrapper
+   for that one game.
