@@ -188,40 +188,11 @@ handheld sleeping.
 
 On 2 Dec 2026 every game on Archipelago 0.6.8's core list that runs on a system Droidipelago supports was given
 the same three checks on the AYN Thor, in five multiworld rooms on archipelago.gg (2 to 9 games each, default
-options; Final Fantasy with the options made on its website): the launcher patches the ROM from the room's patch file, the game starts and its client joins the room,
-and an item arrives that another slot sends (a script connected as a slot nobody was playing and reported one
-of that slot's checks holding an item for the game).
-"ok" in the item column means it was seen in the game; "client got it" means the client logged it and wrote it
-to the game, but nothing on screen showed it. fps is what `ctl pacing` reported while the game ran.
-
-| Game | System | Emulator / core and client | Patch | Launch and join | Item received | fps | Notes |
-|---|---|---|---|---|---|---|---|
-| Castlevania: Circle of the Moon | GBA | BizHawk (mGBA) + BizHawk Client | ok | ok | ok (MP Max Up) | 59.7 | |
-| Pokemon Emerald | GBA | BizHawk (mGBA) + BizHawk Client | ok | ok | ok (Rare Candy, in-game message) | 59.6 | |
-| Mario & Luigi: Superstar Saga | GBA | BizHawk (mGBA) + BizHawk Client | ok | ok | ok (Hoo Bean, in the items menu) | 59.7 | no popup for received items |
-| Yu-Gi-Oh! 2006 | GBA | BizHawk (mGBA) + BizHawk Client | ok | ok | client got it (5000DP) | 59.6 | a new game opens in the deck editor; not left with remote pad taps |
-| MegaMan Battle Network 3 | GBA | BizHawk (mGBA) + MMBN3 Client | ok | ok after fixes | client got it (RegUP2) | 59.7 | not seen during the story intro |
-| Pokemon Red and Blue | Game Boy | BizHawk (Gambatte) + BizHawk Client | ok | ok | ok (Silph Scope, in the bag) | 59.7 | |
-| Super Mario Land 2 | Game Boy | BizHawk (Gambatte) + BizHawk Client | ok | ok | client got it (zone unlock) | 59.8 | that item shows nothing on screen |
-| Link's Awakening DX | Game Boy Color | BizHawk (Gambatte) + Links Awakening DX client | ok | ok after fixes | client got it (Seashell) | 59.7 | the opening scene stopped taking remote pad input |
-| Mega Man 2 | NES | BizHawk (NesHawk) + BizHawk Client | ok | ok | ok (Bubble Man on stage select) | 57.8 | |
-| Final Fantasy | NES | BizHawk (NesHawk) + BizHawk Client | made on finalfantasyrandomizer.com | ok (game file) | ok (Slab, in the Item menu of a new game) | 57.9 | the website makes the ROM and the yaml; the ROM names the slot |
-| Mega Man 3 | NES | BizHawk (NesHawk) + BizHawk Client | ok after a fix | ok | ok (Magnet Man Access Codes) | 59.8 | a ROM with its iNES header was refused before 69cea8c |
-| The Legend of Zelda | NES | BizHawk (NesHawk) + Zelda 1 Client | ok | ok after fixes | ok (Small Key, keys 0 to 1) | 57.8 | needs the PRG0 ROM |
-| Adventure | Atari 2600 | BizHawk (Atari2600Hawk) + Adventure Client | ok after a fix | ok after fixes | ok (Magnet, appeared in the castle) | 59.9 | the room page offers no `.apadvn`; see below |
-| Super Metroid | SNES | RetroArch (bsnes-mercury) + SNI | ok | ok | ok (Missile, in-game message) | 59.9 | |
-| A Link to the Past | SNES | RetroArch (bsnes-mercury) + SNI | ok | ok | ok (Boss Heart Container, 3 to 4 hearts) | 57.9 | needs the Japan 1.0 ROM |
-| SMZ3 | SNES | RetroArch (bsnes-mercury) + SNI | ok after a fix | ok | ok (20 Rupees, in-game message) | 57.7 | built from Super Metroid and ALttP Japan 1.0 |
-| Super Mario World | SNES | RetroArch (bsnes-mercury) + SNI | ok | ok | ok (Red Switch Palace) | 59.9 | |
-| EarthBound | SNES | RetroArch (bsnes-mercury) + SNI | ok | ok | ok (Progressive Poo PSI) | 57.9 | |
-| Final Fantasy Mystic Quest | SNES | RetroArch (bsnes-mercury) + SNI | made on ap.ffmqrando.net from the `.apmq` | ok (game file) | ok (Cure book, in the Spell menu of a new game) | 57.8 | |
-| Secret of Evermore | SNES | RetroArch (bsnes-mercury) + SNI + ap-soeclient | ok | ok after fixes | client wrote it (Call beads; no in-game message, ring menu not opened) | 59.9 | its own client, built for Linux in the download |
-| Lufia II Ancient Cave | SNES | RetroArch (bsnes-mercury) + SNI | ok | ok | ok (Agony helm, in the inventory) | 53.5 | measured in a menu |
-| Kirby's Dream Land 3 | SNES | snes9x-nwa + SNI | ok | ok | client got it (Eject Ability) | 60.0 | that item shows nothing on screen |
-| Yoshi's Island | SNES | snes9x-nwa + SNI | ok | ok | client got it (Ice Melon) | 57.9 | a pause-menu item; menu not opened |
-| Castlevania 64 | N64 | RetroArch (Mupen64Plus-Next) + bridge + BizHawk Client | ok | ok | ok (Red jewel, jewels 0 to 5) | 60.0 | |
-| Gauntlet Legends | N64 | RetroArch (Mupen64Plus-Next) + Gauntlet Legends client | ok | ok after fixes | ok (Key, 1 key on the HUD of a new game) | 57.7 | with the game's required "CountPerOp = 1" core option |
-| Zillion | Master System | RetroArch (Genesis Plus GX) + Zillion Client | ok after a fix | ok after fixes | client got it (Bread) | 60.0 | not seen during the intro |
+options; Final Fantasy with the options made on its website): the launcher patches the ROM from the room's patch
+file, the game starts and its client joins the room, and an item arrives that another slot sends (a script
+connected as a slot nobody was playing and reported one of that slot's checks holding an item for the game).
+fps is what `ctl pacing` reported while the game ran. The results, game by game, are in
+[COMPATIBILITY.md](COMPATIBILITY.md); this section keeps what had to change for them and what is left.
 
 Fixes made for this sweep, all in `launch.sh`, `patch_any.py` and `patch_ap.py`:
 
@@ -297,7 +268,7 @@ core aborts at load (`wbx_create_host`, error 12). Confirmed on the AYN Thor wit
 
 | System | In BizHawk on Android | Status |
 |---|---|---|
-| GBA (mGBA), Game Boy / Color (Gambatte), NES (NesHawk) | works | run on the Thor, 57-60 fps ([Core games on a handheld](#core-games-on-a-handheld)) |
+| GBA (mGBA), Game Boy / Color (Gambatte), NES (NesHawk) | works | run on the Thor, 57-60 fps ([COMPATIBILITY.md](COMPATIBILITY.md)) |
 | Atari 2600 | works with Atari2600Hawk; the default core, Stella, is waterboxed | the launcher selects Atari2600Hawk; Adventure run on the Thor, 59.9 fps |
 | Master System | Zillion runs in RetroArch (Genesis Plus GX) with its own client, 60 fps on the Thor | BizHawk's Master System core not run |
 | Game Gear, Lynx, WonderSwan | should work (cores are not waterboxed) | not run yet |
@@ -406,7 +377,7 @@ Games without a patch file get a "game file" instead: a `.txt` in `Droidipelago/
 - A long session with items moving both ways between several players. Checks have been sent from an SNES game;
   through the bridge, one item each way (Castlevania 64 on the Thor); nothing yet in MGS, Genesis or DS.
 - Genesis and DS on a handheld at all, and Master System and Game Gear (cores that should load in BizHawk).
-- The core games listed as not run under [Core games on a handheld](#core-games-on-a-handheld).
+- The core games listed as not working in [COMPATIBILITY.md](COMPATIBILITY.md).
 - Handhelds other than the two above, and Android 14 or newer.
 - Waking a room that archipelago.gg had really paused, end to end.
 - The very first launch on the Thor hung for 14 minutes before BizHawk's input setup. The launcher now restarts

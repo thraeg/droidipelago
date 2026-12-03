@@ -40,6 +40,8 @@ WHAT THIS IS
   Experimental:           Genesis / Mega Drive, Nintendo DS (wired up, not yet tried with a real
                           multiworld on a handheld; DS may be slow).
   Not yet:        other systems.
+  Each game played so far, and what it needs (a particular ROM version, say), is listed at
+      https://github.com/thraeg/droidipelago/blob/main/docs/COMPATIBILITY.md
 
 
 WHERE YOUR FILES GO

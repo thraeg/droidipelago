@@ -23,7 +23,7 @@ You bring your own ROM and the patch file from your room. No games, ROMs or BIOS
 | Should work, not yet tried | Game Gear |
 | Experimental | Genesis / Mega Drive, Nintendo DS |
 
-Each of the 26 games listed in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#core-games-on-a-handheld) has been patched, started
+Each of the 26 games listed in [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) has been patched, started
 and connected to a real room on an AYN Thor, and was sent an item there. Other games on the same systems
 usually work the same way.
 
