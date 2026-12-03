@@ -25,7 +25,7 @@ W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 ALLOW='/home/(yourname|YourName|runner|user|you)/|/Users/(yourname|YourName|you)/|\b127\.0\.0\.1:|\b0\.0\.0\.0:|\b192\.168\.0\.10:12345\b|archipelago\.gg:(1|12345)$'
 GENERIC='(/home|/Users)/[A-Za-z0-9._-]+/|[A-Za-z]:\\Users\\[A-Za-z0-9._ -]+\\|/mnt/[a-z]/Users/[A-Za-z0-9._ -]+/|\b([0-9]{1,3}\.){3}[0-9]{1,3}:[0-9]{2,5}\b|archipelago\.gg:[0-9]+'
 # Upstream software inside the built output (relative to the payload tree or the zip folder).
-UPSTREAM='/(runtime/python|runtime/mono|runtime/lib|archipelago|bizhawk|retroarch|sni|licenses)/'
+UPSTREAM='/(runtime/python|runtime/mono|runtime/lib|archipelago|bizhawk|retroarch|sni|poptracker|licenses)/'
 BUILDPATHS='/apbuild/|/apchroot/'
 
 { [ -f "$HERE/private-patterns.txt" ] && cat "$HERE/private-patterns.txt"; printf '%s\n' "${PRIVATE_PATTERNS:-}"; } |

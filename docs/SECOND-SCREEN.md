@@ -28,9 +28,10 @@ source or docs), **tested on PC**, or **tested on the AYN Thor** (DroidDeck 0.7.
    player closes that panel, and Chrome takes the controller after each touch on the page until the top
    screen is tapped.
 
-PopTracker is workstream 4. It is a desktop program, so on the bottom screen it can only run in Desktop mode
-(or swapped in on one screen). The room's own web tracker works today from the page's "Room and trackers"
-link, in any browser with internet access.
+PopTracker is workstream 4 ([TRACKERS.md](TRACKERS.md)): it runs in a screen of its own inside the game's
+session and the page shows it in a Tracker tab, so it needs neither Desktop mode nor a window on the bottom
+screen. The room's own web tracker works from the page's "Room page" link, in any browser with
+internet access.
 
 ## What DroidDeck offers (read)
 
@@ -42,7 +43,7 @@ no plug-in point for another project to add a panel. DroidDeck's research docume
 pages over loopback, marked "not built". When it exists it may be the best home for this; it is worth
 watching.
 
-**Terminal mode.** A shell in the Linux runtime. The `ap` command (installed by `Play.sh`) runs there and
+**Terminal mode.** A shell in the Linux runtime. The `ap` command (installed by `Droidipelago.sh`) runs there and
 gives a text console for the running client. Tested on the Thor's bottom screen during a game: `ap` opens
 the running game's console and shows the client's messages.
 
@@ -212,7 +213,8 @@ page's status line stayed at "Starting...".
   closed`. In one run the client then never connected to the bridge again ("Awaiting connection to
   BizHawk before authenticating" for over an hour although the bridge was listening), so it was not
   logged in to the room and `!status`/`!help` got no answer while `/missing` (answered by the client
-  itself) worked. That belongs to workstream 2 (bridge in real play).
+  itself) worked. That belongs to workstream 2 (bridge in real play). Explained and fixed there (2 Dec 2026):
+  `bridge/README.md`, "When RetroArch is slow or a reply goes missing".
 - From that run, the page now says what is going on: its status line is worked out from the client's log
   when `ap_status.py` is not there (the Thor's runtime predates it, so the line had stayed at
   "Starting..."), and adds "waiting for the game to connect" while the client is not connected to the
@@ -265,7 +267,7 @@ page's status line stayed at "Starting...".
   device is low on memory", killed about 15 background apps (Chrome and the keyboard among them), then
   `com.droiddeck.launcher` and its bottom-desktop process with the same reason, which ended the game.
   DroidDeck showed a short note that Android had closed it for lack of memory. The icon was removed from
-  `Play.sh` after this, so players are not led into it.
+  `Droidipelago.sh` after this, so players are not led into it.
 
 Still open:
 

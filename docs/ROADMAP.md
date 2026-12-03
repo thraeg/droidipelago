@@ -61,6 +61,12 @@ The RetroArch bridge (`bridge/`) has joined rooms, but no item has been sent or 
 **Done when:** a full play session through the bridge on a handheld works with no manual fixes, and the
 remaining "Not solved" items in `bridge/README.md` are fixed or written up as known limits.
 
+**Progress (2 Dec 2026):** the MGS drop "about a minute in" is explained and fixed (bridge timeouts and reply
+matching, plus a patch to the Archipelago client so it reconnects; `bridge/README.md`). Castlevania 64 on the
+AYN Thor joined a room, received an item and sent a check through the bridge; frame rate measured for PCSX-ReARMed and
+Mupen64Plus-Next. Non-atomic guarded writes and `LOCK`/`UNLOCK` are written up as known limits. Still open: a
+long session with items both ways, MGS items, disc hashing and multi-disc (`.m3u`) games.
+
 ## 3. PC games: feasibility
 
 A large part of the core list runs on PC: Steam games with mods, games that originally came out on other
@@ -98,6 +104,16 @@ Many setup guides recommend a tracker: PopTracker with a game's pack, a web trac
 
 **Done when:** a core game with a PopTracker pack shows a live tracker on the handheld with no setup beyond
 dropping in the pack, and the player guide says how.
+
+Comparison and route in [TRACKERS.md](TRACKERS.md): PopTracker (built for the runtime by
+`build/04b-poptracker.sh`) runs in an Xvfb screen of its own inside the game's session, joins the game's room
+and slot from the command line, and the companion page shows it in a Tracker tab where taps are clicks. The
+player drops the pack's zip into `Droidipelago/trackers`; the player guide says how. Tested on PC with Pokemon
+Emerald (auto-tracking 60 checks from a local room) and Circle of the Moon through the whole launcher, and on
+the AYN Thor with Super Metroid in a real room: live on the bottom screen in the companion app, taps work, no
+clear cost to the game's frame rate. Since then: the room's own web tracker as a second view, pinch-to-zoom,
+several packs in one folder, and a list of 242 known packs that the handheld downloads when a game has none
+(tested on the Thor with The Minish Cap).
 
 ## 5. Second screen
 
@@ -188,11 +204,18 @@ emulators include snes9x-nwa, which SNI talks to over its emulator network proto
 (Skarsnik/snes9x-emunwa) only releases Windows builds, but the GTK frontend builds the network server on Linux.
 
 - Build snes9x-nwa's GTK frontend for the payload (x86-64 against Debian 11, or native ARM started from
-  `Play.sh` like SNI); check its licence terms (Snes9x is non-commercial) and add it to `LICENSES.txt`.
+  `Droidipelago.sh` like SNI); check its licence terms (Snes9x is non-commercial) and add it to `LICENSES.txt`.
 - Check that the native SNI finds it, full screen, controller mapping, save states, and frame rate on a
   handheld (Yoshi's Island uses the Super FX chip).
 - Launcher: send `.apkdl3` and `.apyi` to it. Optionally offer it for other SNES games, if it runs better than
   RetroArch under translation.
+
+Status (2 Dec 2026): built from tag `1.63-sa1` by `build/04c-snes9x.sh` and packed into the payload; the
+launcher sends `.apkdl3` and `.apyi` to it (`SNES_EMULATOR=snes9x` for other SNES games). Both games joined a
+solo room on PC (`tools/test-snes9x.sh`) and a real archipelago.gg room on the AYN Thor through the native SNI,
+at 60 fps (Yoshi's Island's Super FX levels included), with the controller, save states, Quit and
+sleep/resume working. Left: an item sent or received in either game, and trying other SNES games with
+`SNES_EMULATOR=snes9x`.
 
 **Done when:** Yoshi's Island or Kirby's Dream Land 3 joins a room on a handheld through it.
 

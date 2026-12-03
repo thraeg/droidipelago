@@ -1,15 +1,22 @@
 #!/bin/bash
 # Starts the Archipelago client, then BizHawk with the ROM and the connector script already loaded.
-# Closing BizHawk stops everything. Called by Play.sh with the package folder as $1.
+# Closing BizHawk stops everything. Called by Droidipelago.sh with the package folder as $1.
 PKG=${1:?package folder}
 APP=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+# The player's folder (patches, roms, settings, logs) is the one Droidipelago.sh is in, wherever the player
+# put it: the top of internal storage, Download, an SD card. Only an older per-game folder (with game/ inside,
+# from 06-package.sh) keeps its settings and logs in Droidipelago at the top of internal storage.
 SHARED=
-for d in /root/Storage /storage/emulated/0 /sdcard "$HOME/Storage"; do
-  if [ -d "$d" ] && [ -w "$d" ]; then SHARED=$d/Droidipelago; break; fi
-done
+if [ ! -d "$PKG/game" ]; then
+  SHARED=$PKG
+else
+  for d in /root/Storage /storage/emulated/0 /sdcard "$HOME/Storage"; do
+    if [ -d "$d" ] && [ -w "$d" ]; then SHARED=$d/Droidipelago; break; fi
+  done
+fi
 
 # ---- which game: a patch file (or ROM) inside the game folder, or else the newest Archipelago patch file
-# the player put in Droidipelago/patches on internal storage. The second form needs nothing built per player.
+# the player put in Droidipelago/patches. The second form needs nothing built per player.
 is_patch() { grep -E '\.ap[a-z0-9]+$' | grep -Ev '\.(apsave|apworld|apk)$'; }
 # A few games are played from the unmodified ROM and have no patch file. For those the player writes a small
 # text file in Droidipelago/patches instead (a "game file") with SLOT=, SERVER= and ROM= lines. The newest
@@ -47,7 +54,7 @@ fi
 DATA=${XDG_DATA_HOME:-$HOME/.local/share}/archipelago-android/$NAME
 LOGS=$DATA/logs
 mkdir -p "$LOGS" "$DATA/save" "$DATA/bizhawk" || { DATA=$PKG/data; LOGS=$DATA/logs; mkdir -p "$LOGS" "$DATA/save" "$DATA/bizhawk"; }
-rm -f "$LOGS"/*.log "$LOGS/.stop" "$LOGS/status.txt" "$LOGS/panel.url"
+rm -f "$LOGS"/*.log "$LOGS/.stop" "$LOGS/status.txt" "$LOGS/panel.url" "$LOGS/tracker.json"
 exec > >(tee "$LOGS/launcher.log") 2>&1
 echo "== $(date) $NAME  server=$SERVER  data=$DATA  shared=${SHARED:-none}"
 echo "== $(uname -m) $(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-unknown os}") user=$(id -un 2>/dev/null)"
@@ -70,7 +77,7 @@ notify() {
   elif command -v xmessage >/dev/null 2>&1; then xmessage -center "$*" 2>/dev/null; fi
   return 0
 }
-# The native SNI helper that Play.sh keeps waiting is only wanted for SNES games.
+# The native SNI helper that Droidipelago.sh keeps waiting is only wanted for SNES games.
 drop_sni() { [ -n "${AP_SNI_PID:-}" ] && { pkill -P "$AP_SNI_PID" 2>/dev/null; kill "$AP_SNI_PID" 2>/dev/null; }; AP_SNI_PID=; }
 # Copy the logs where a file manager on the device can read them (plain mkdir: see sync_logs below).
 early_logs() {
@@ -119,8 +126,8 @@ elif [ -n "$PATCH" ]; then
       case "$WHY" in
         *"ROM not found"*) WHY="$WHY
 
-Put your own copy of that game in the Droidipelago/roms folder on internal storage (the file name does not matter and a zip is fine), then start this again." ;;
-        "") WHY="The patch file could not be applied. See Droidipelago/logs/$NAME/patch.log on internal storage." ;;
+Put your own copy of that game in the Droidipelago/roms folder (the file name does not matter and a zip is fine), then start this again." ;;
+        "") WHY="The patch file could not be applied. See Droidipelago/logs/$NAME/patch.log." ;;
       esac
       stop_early "$(basename "$PATCH")
 
@@ -138,10 +145,10 @@ if [ -z "$ROM" ] || [ ! -f "$ROM" ]; then
   if [ -d "$PKG/game" ]; then stop_early "No game was found in this folder ($PKG/game)."
   else stop_early "No Archipelago patch file was found.
 
-Download your patch file from the room page (the Download Patch File link next to your name) and put it in the Droidipelago/patches folder on internal storage, then start this again."
+Download your patch file from the room page (the Download Patch File link next to your name) and put it in the Droidipelago/patches folder, then start this again."
   fi
 fi
-[ -n "$SERVER" ] && [ "$SERVER" != auto ] || stop_early "No room address is set for this game. ${GAMEFILE:+Add a line  SERVER=host:port  to $(basename "$GAMEFILE"). Or: }Create the text file Droidipelago/settings.conf on internal storage containing SERVER=host:port (the address shown on the room page)."
+[ -n "$SERVER" ] && [ "$SERVER" != auto ] || stop_early "No room address is set for this game. ${GAMEFILE:+Add a line  SERVER=host:port  to $(basename "$GAMEFILE"). Or: }Create the text file Droidipelago/settings.conf containing SERVER=host:port (the address shown on the room page)."
 case "$(echo "$ROM" | tr 'A-Z' 'a-z')" in
   *.pce|*.32x|*.gdi|*.cso)
     stop_early "$(basename "$ROM"): this system is not supported yet. Working today: Game Boy, Game Boy Color, Game Boy Advance, NES, SNES, Master System, Game Gear and PlayStation; Genesis, DS and N64 are experimental." ;;
@@ -160,10 +167,22 @@ if [ -z "$CLIENT" ]; then
   case "$(echo "$ROM" | tr 'A-Z' 'a-z')" in *.sfc|*.smc) CLIENT=sni ;; *) CLIENT=bizhawk ;; esac
 fi
 # Which emulator: SNES games use RetroArch (BizHawk's SNES cores cannot run on Android); the rest use BizHawk.
+# Kirby's Dream Land 3 and Yoshi's Island do not work in RetroArch and use snes9x-nwa instead. Any other SNES
+# game can be moved to it with SNES_EMULATOR=snes9x in settings.conf or the game's own .conf file.
+NEEDS_SNES9X=0
+case "$(echo "${PATCH:-}" | tr 'A-Z' 'a-z')" in *.apkdl3|*.apyi) NEEDS_SNES9X=1 ;; esac
 if [ -z "$EMU" ]; then
-  EMU=bizhawk; [ "$CLIENT" = sni ] && [ -x "$APP/retroarch/usr/bin/retroarch" ] && EMU=retroarch
+  EMU=bizhawk
+  if [ "$CLIENT" = sni ]; then
+    case "${SNES_EMULATOR:-}" in
+      snes9x) EMU=snes9x ;;
+      retroarch) EMU=retroarch ;;
+      *) if [ "$NEEDS_SNES9X" = 1 ]; then EMU=snes9x; elif [ -x "$APP/retroarch/usr/bin/retroarch" ]; then EMU=retroarch; fi ;;
+    esac
+  fi
   [ "$CLIENT" = bizhawk ] && [ -n "$BRIDGE_CORE" ] && EMU=retroarch
 fi
+[ "$EMU" = retroarch ] && [ "$NEEDS_SNES9X" = 1 ] && echo "!! $(basename "$PATCH"): this game's guide says it does not work in RetroArch (SNES_EMULATOR=retroarch is set)"
 BRIDGE=0; [ "$CLIENT" = bizhawk ] && [ "$EMU" = retroarch ] && BRIDGE=1
 echo "== rom=$(basename "$ROM") client=$CLIENT emulator=$EMU${BRIDGE_CORE:+ core=$BRIDGE_CORE bridge=$BRIDGE}"
 
@@ -228,7 +247,7 @@ if [ "$CLIENT" = sni ]; then
 fi
 [ "$CLIENT" = sni ] || drop_sni
 if [ "$CLIENT" = sni ] && [ -n "${AP_SNI_PID:-}" ]; then
-  # Play.sh already started the native (ARM) SNI; just make sure it is stopped with everything else.
+  # Droidipelago.sh already started the native (ARM) SNI; just make sure it is stopped with everything else.
   PIDS+=("$AP_SNI_PID")
   echo "== using native SNI (pid $AP_SNI_PID)"
 elif [ "$CLIENT" = sni ]; then
@@ -289,6 +308,7 @@ reconnect() {
 (
   wake_room                                    # a head start for a paused room; harmless for a running one
   SLEPT_AT=0; LAST=$(date +%s)
+  SAY_AFTER=0                                  # say once in launcher.log when a connection appears after this line
   while [ ! -f "$LOGS/.stop" ]; do
     nap 10
     [ -f "$LOGS/.stop" ] && break
@@ -303,10 +323,15 @@ reconnect() {
     BAD=$(grep -n 'Connection refused by the server\|no active multiworld server connection' "$LOGS/client.log" 2>/dev/null | tail -1 | cut -d: -f1)
     if [ -n "$BAD" ] && [ "$BAD" -gt "${OK:-0}" ]; then
       wake_room; nap 5
-      reconnect "the room refused the connection"
-      nap 15
+      # Usually a room archipelago.gg paused and is still starting: not an error yet.
+      reconnect "the room did not answer yet; a paused room takes up to a minute to start"
+      SAY_AFTER=$(wc -l < "$LOGS/client.log"); nap 15
     elif [ "$SLEPT_AT" -gt 0 ] && [ "${OK:-0}" -le "$SLEPT_AT" ]; then
       reconnect "no sign of a new connection since waking"
+      SAY_AFTER=$(wc -l < "$LOGS/client.log")
+    elif [ "$SAY_AFTER" -ge 0 ] && [ "${OK:-0}" -gt "$SAY_AFTER" ]; then
+      echo "== connected to the room ($SERVER)" | tee -a "$LOGS/client.log"
+      SAY_AFTER=-1
     fi
     SLEPT_AT=0
   done
@@ -332,7 +357,22 @@ if [ "${AP_PANEL:-1}" != 0 ]; then
   PIDS+=($!)
 fi
 
+# ---- PopTracker for the page's Tracker tab, when the player has put the game's pack in Droidipelago/trackers
+# (ap_tracker.py, docs/TRACKERS.md; TRACKER=0 in settings.conf: off). It joins the same room and slot.
+# Without a pack the tab says where to put one.
+if [ "${AP_PANEL:-1}" != 0 ] && [ "${TRACKER:-1}" != 0 ] && [ -x "$APP/poptracker/poptracker" ]; then
+  TRACKER_ARGS=(--server "$SERVER" --packs "$PKG/trackers" ${SHARED:+"$SHARED/trackers"})
+  [ -n "$SLOT" ] && TRACKER_ARGS+=(--slot "$SLOT")
+  [ -n "$PASSWORD" ] && TRACKER_ARGS+=(--password "$PASSWORD")
+  [ -n "$PATCH" ] && TRACKER_ARGS+=(--patch "$PATCH")
+  TRACKER_SIZE=${TRACKER_SIZE:-} TRACKER_VARIANT=${TRACKER_VARIANT:-} TRACKER_IDLE=${TRACKER_IDLE:-} \
+  TRACKER_PACK=${TRACKER_PACK:-} TRACKER_DOWNLOAD=${TRACKER_DOWNLOAD:-1} \
+    "$PY" "$APP/ap_tracker.py" "$LOGS" $$ "${TRACKER_ARGS[@]}" > "$LOGS/tracker.log" 2>&1 &
+  PIDS+=($!)
+fi
+
 if [ "$EMU" = retroarch ]; then . "$APP/launch-retroarch.sh"; fi
+if [ "$EMU" = snes9x ]; then . "$APP/launch-snes9x.sh"; fi
 
 # ---- BizHawk settings: created once, then BizHawk keeps them (controller remaps etc. persist)
 CFG=$DATA/bizhawk/config.ini

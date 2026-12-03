@@ -42,8 +42,18 @@ and please report what you find.
    again.
 3. **Android 14 or newer only:** in Android's Settings > System > Developer options, turn on "Disable child
    process restrictions".
-4. **Download `Droidipelago.zip`** from the [releases page](../../releases) and unzip it so the `Droidipelago`
-   folder sits at the top of the handheld's internal storage, next to Download and DCIM.
+4. **Download `Droidipelago.zip`** from the [releases page](../../releases) and unzip it on the handheld. The
+   top of internal storage (next to Download and DCIM) is the easiest place to find again, but anywhere works,
+   Download or an SD card included, as long as the `Droidipelago` folder stays together. Android's own Files
+   app does this:
+   1. Open Files, go to Download and tap `Droidipelago.zip`. It opens like a folder, with one folder,
+      `Droidipelago`, inside.
+   2. Press and hold that `Droidipelago` folder, then open the ⋮ menu (top right) and choose **Extract to…**.
+   3. It offers Downloads first; pressing **Extract** there is fine. For the top of internal storage, first
+      open the ☰ menu (top left) and choose your handheld's name (for example "AYN Thor").
+
+   Files shows nothing when it is done; it takes under a minute. If you unzip on a computer instead, copy the
+   whole `Droidipelago` folder across.
 5. **Add your files:**
 
    | Folder | What goes in it |
@@ -52,8 +62,8 @@ and please report what you find.
    | `Droidipelago/roms/` | Your own ROM for that game. Any file name; a zip is fine. |
    | `Droidipelago/apworlds/` | Only for community games: that game's `.apworld` file. |
 
-6. **Add the launcher to DroidDeck:** on the Desktop tab press "+", keep "Script" selected, press "Choose file"
-   and pick `Droidipelago/Play.sh`, name it, and press "Add".
+6. **Add the launcher to DroidDeck:** on the Desktop tab press "+", keep "Script" selected, press "Choose file",
+   open the `Droidipelago` folder, pick `Droidipelago.sh` and press "Add".
 
 ## Playing
 
@@ -78,13 +88,26 @@ On an AYN Thor or another handheld with a second screen, the **Droidipelago Comp
 Archipelago client on the bottom screen while you play on the top one: items, hints, chat and the connection,
 with buttons for the common commands and a box for typing hints and chat. Download `DroidipelagoCompanion.apk`
 from the [releases page](../../releases) on the handheld and install it, then open it on the bottom screen.
+Chrome warns that the file "might be harmful", as it does for any app from outside the Play Store: press
+"Download anyway". Opening the downloaded file then shows Android's own warning about unknown apps: press
+"Continue", then "Install".
 It waits for a game and connects by itself. During a game, close DroidDeck's own bottom-screen menu with its X
 to see it. `README.txt` explains typing and the controller.
+
+If your game's setup guide recommends a PopTracker pack, put the pack's `.zip` in `Droidipelago/trackers`: the
+app then gets a **Tracker** button showing PopTracker (included), already following your room and slot.
 
 ## If something goes wrong
 
 Read `Droidipelago/logs/<game>/launcher.log` first, and include it if you
 [open an issue](../../issues). Common causes are covered at the end of `README.txt`.
+
+## Updating
+
+Replace `Droidipelago.sh` and the `runtime` folder in your `Droidipelago` folder with the ones from the new
+download (your ROMs, patches and saves stay); the tile uses them by itself. A tile added from `Play.sh` (versions
+up to v0.2-test) needs adding again once: remove it from the Desktop tab, delete `Play.sh`, and add
+`Droidipelago.sh` as in step 6. The same goes after moving the `Droidipelago` folder somewhere else.
 
 ## Licence and credits
 

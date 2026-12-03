@@ -49,6 +49,12 @@ export_and_check() {
   rm -rf "$DIST/unzipped"; mkdir -p "$DIST/unzipped"
   python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$DIST/Droidipelago.zip" "$DIST/unzipped"
   DIST=$DIST bash "$H/tools/pack-cores.sh" >/dev/null
+  # PopTracker is GPL and built with changes (04b-poptracker.sh): its source and SDL's go with every release.
+  rm -rf "$DIST/poptracker-sources"; mkdir -p "$DIST/poptracker-sources"
+  grep -v '^#' "$HERE/poptracker.lock" | awk 'NF {print $1}' | while read -r f; do cp "$APBUILD/dl/$f" "$DIST/poptracker-sources/"; done
+  # snes9x-nwa is built from source and has LGPL and GPL parts compiled in (04c-snes9x.sh): its source too.
+  rm -rf "$DIST/snes9x-sources"; mkdir -p "$DIST/snes9x-sources"
+  grep -v '^#' "$HERE/snes9x.lock" | awk 'NF {print $1}' | while read -r f; do cp "$APBUILD/dl/$f" "$DIST/snes9x-sources/"; done
   ls -la "$DIST/Droidipelago.zip" "$DIST/pinned-cores/pinned-retroarch-cores.tar.gz"; echo "payload id $(cat "$DIST/payload.id")"
   step "check the zip"
   python3 "$H/tools/check-zip.py" "$DIST/Droidipelago.zip" ${REF:+"$REF"}
@@ -67,6 +73,8 @@ here)
   export DONOR=
   step "download (pinned)";   bash "$HERE/01-download.sh"
   step "stage";               bash "$HERE/02-stage.sh"
+  step "PopTracker (pinned)"; bash "$HERE/04b-poptracker.sh"
+  step "snes9x-nwa (pinned)"; bash "$HERE/04c-snes9x.sh"
   step "runtime and zip";     bash "$HERE/05-runtime.sh"
   export_and_check
   ;;
@@ -115,6 +123,8 @@ chroot)
   AS=(); if [ -n "${SUDO_USER:-}" ]; then mkdir -p "$APBUILD"; chown "$SUDO_USER:" "$APBUILD"; AS=(sudo -u "$SUDO_USER" env APBUILD="$APBUILD" PINNED_CORES_URL="$PINNED_CORES_URL"); fi
   step "download (pinned)";   "${AS[@]}" bash "$HERE/01-download.sh"
   step "stage";               "${AS[@]}" bash "$HERE/02-stage.sh"
+  step "PopTracker (pinned)"; bash "$HERE/04b-poptracker.sh"
+  step "snes9x-nwa (pinned)"; bash "$HERE/04c-snes9x.sh"
   step "runtime and zip";     bash "$HERE/05-runtime.sh"
   export_and_check
   if [ "$TEST" = 1 ]; then
@@ -127,13 +137,26 @@ chroot)
     mountpoint -q "$C/proc" || mount -t proc proc "$C/proc"
     # rslave: unmounting this copy later must not unmount WSL's own /dev/pts and friends (see AGENTS.md).
     mountpoint -q "$C/dev" || { mount --rbind /dev "$C/dev"; mount --make-rslave "$C/dev"; }
-    mkdir -p "$C/tmp/.X11-unix"; [ -d /tmp/.X11-unix ] && { mountpoint -q "$C/tmp/.X11-unix" || mount --bind /tmp/.X11-unix "$C/tmp/.X11-unix"; }
+    # The messages go to a virtual display: Xvfb run in the donor system (so that the display server's
+    # libraries stay out of the clean one), its socket folder shown to the clean system. WSLg's own display
+    # would pop every message up on the desktop.
+    XS=$C/tmp/.X11-unix; mkdir -p "$XS"
+    mountpoint -q "$XS" && umount "$XS"
+    [ -x "$DONOR/usr/bin/Xvfb" ] || chroot "$DONOR" bash -c 'apt-get install -y -qq --no-install-recommends xvfb' >/dev/null 2>&1 || true
+    mkdir -p "$DONOR/tmp/.X11-unix"; chmod 1777 "$DONOR/tmp/.X11-unix"; rm -f "$DONOR/tmp/.X99-lock" "$DONOR/tmp/.X11-unix/X99"
+    chroot "$DONOR" Xvfb :99 -screen 0 1280x720x24 -nolisten tcp >/dev/null 2>&1 &
+    XPID=$!
+    for _ in $(seq 50); do [ -S "$DONOR/tmp/.X11-unix/X99" ] && break; sleep 0.2; done
+    RD=0
+    if [ -S "$DONOR/tmp/.X11-unix/X99" ]; then mount --bind "$DONOR/tmp/.X11-unix" "$XS"; RD=1
+    else echo "!! no virtual display (Xvfb in $DONOR did not start): messages are checked in the logs only"; fi
     rm -rf "$C/root/norom-src" "$C/root/norom-pics"; cp -r "$DIST/unzipped/Droidipelago" "$C/root/norom-src"
     cp "$H/tools/test-norom.sh" "$C/root/test-norom.sh"
     set +e
-    RD=0; [ -S /tmp/.X11-unix/X0 ] && RD=1       # WSLg's display: then the messages must reach it
-    chroot "$C" env DISPLAY="${DISPLAY:-:0}" REQUIRE_DISPLAY=$RD HOME=/root PATH=/usr/sbin:/usr/bin:/sbin:/bin bash /root/test-norom.sh /root/norom-src /root/norom-pics
+    chroot "$C" env DISPLAY=:99 REQUIRE_DISPLAY=$RD HOME=/root PATH=/usr/sbin:/usr/bin:/sbin:/bin bash /root/test-norom.sh /root/norom-src /root/norom-pics
     RC=$?
+    mountpoint -q "$XS" && umount "$XS"
+    kill "$XPID" 2>/dev/null; wait "$XPID" 2>/dev/null
     set -e
     rm -rf "$DIST/messages-norom"; cp -r "$C/root/norom-pics" "$DIST/messages-norom" 2>/dev/null || true
     [ -n "${SUDO_USER:-}" ] && chown -R "$SUDO_USER:" "$DIST"

@@ -25,6 +25,8 @@ mkdir -p "$C/root/Storage"; cp -ru "$B/payload/zip/Droidipelago" "$C/root/Storag
 # DroidDeck links to the folder that holds the chosen script (it has no programs in it) and runs it there.
 mkdir -p "$(dirname "$APPDIR")"; ln -s /root/Storage/Droidipelago "$APPDIR"
 [ -n "${RACFG:-}" ] && cp "$RACFG" "$S/retroarch/retroarch.cfg"
+# SETTINGS=<file>: copied as Droidipelago/settings.conf (SERVER= for a locally generated seed, SNES_EMULATOR=, ...).
+[ -n "${SETTINGS:-}" ] && cp "$SETTINGS" "$S/settings.conf"
 NAME=setup
 if [ "$PATCH" != none ]; then cp "$PATCH" "$S/patches/"; NAME=$(basename "$PATCH" | sed 's/\.[^.]*$//' | tr -c 'A-Za-z0-9._\n-' '_'); fi
 [ "$ROM" != none ] && cp "$ROM" "$S/roms/"
@@ -36,9 +38,9 @@ DATA=$C/root/.local/share/archipelago-android/$NAME
 
 START=$(date +%s)
 chroot $C env -i DISPLAY=:0 PULSE_SERVER=unix:/mnt/wslg/PulseServer HOME=/root PATH=/usr/bin:/bin TERM=xterm AP_SELFTEST=$FRAMES ${EXTRA_ENV:-} \
-  bash -c 'cd -P /opt/droiddeck-apps/test/files && timeout '"${TIMEOUT:-240}"' bash ./Play.sh' > /tmp/aptest.out 2>&1
+  bash -c 'cd -P /opt/droiddeck-apps/test/files && timeout '"${TIMEOUT:-240}"' bash ./Droidipelago.sh' > /tmp/aptest.out 2>&1
 echo "launcher exit=$?  elapsed=$(( $(date +%s) - START ))s  name=$NAME"
 tail -6 /tmp/aptest.out
-for f in launcher patch emuhawk retroarch bridge client; do echo "---- $f.log"; grep -v "^ALSA\|zilliandomizer\|^  File\|^    \|^Traceback\|UserWarning\|warnings.warn" "$DATA/logs/$f.log" 2>/dev/null | tail -${TAILN:-12}; done
+for f in launcher patch emuhawk retroarch snes9x s9x_config sni bridge client; do echo "---- $f.log"; grep -v "^ALSA\|zilliandomizer\|^  File\|^    \|^Traceback\|UserWarning\|warnings.warn" "$DATA/logs/$f.log" 2>/dev/null | tail -${TAILN:-12}; done
 echo "---- shared logs"; ls "$S/logs/$NAME" 2>/dev/null
 cp "$DATA/logs/selftest.png" "$B/selftest.png" 2>/dev/null
