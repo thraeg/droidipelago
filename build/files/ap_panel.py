@@ -368,6 +368,7 @@ body:not(.tracker) #tv { display: none; }
  data-f="hint">Hints</button></nav></div>
 <div id="log"></div>
 <div id="tv"><div class="bar" id="tbar"><button id="vpt">PopTracker</button><button id="vweb">Room tracker</button><button
+ id="rbtn" title="While on, every tap is a right click (it switches tracker items off)" hidden>Right click</button><button
  id="fit" hidden>Fit</button><button id="trst" title="Start PopTracker again" hidden>Restart</button><span
  id="thint"></span><span id="tconn"></span></div><div id="tmsg">Starting the tracker...</div><div
  id="tbox"><img id="ti" alt="" draggable="false" hidden></div><iframe id="tweb" title="Room tracker" hidden></iframe></div>
@@ -474,7 +475,8 @@ document.getElementById('f').onsubmit = async e => {
 };
 // ---- Tracker tab. Two views:
 // - PopTracker (ap_tracker.py) as a picture of its window. A tap is a left click where it lands (the pointer
-//   stays there, so PopTracker shows its hover pop-ups), a long press a right click. Two fingers zoom and
+//   stays there, so PopTracker shows its hover pop-ups), a long press a right click, and so is every tap while
+//   the "Right click" button is on (PopTracker switches items off with a right click). Two fingers zoom and
 //   move the picture; zoomed in, one finger moves it too, otherwise dragging up or down turns the wheel.
 // - The room's own tracker page from the website the room is on (archipelago.gg), for any game, with no
 //   pack: items and checks, no map. Needs internet; loaded once, the site's page keeps itself up to date.
@@ -482,7 +484,10 @@ const tb = document.getElementById('tb'), ti = document.getElementById('ti'), tm
       tbox = document.getElementById('tbox'), tweb = document.getElementById('tweb'), fitb = document.getElementById('fit'),
       vpt = document.getElementById('vpt'), vweb = document.getElementById('vweb'), thint = document.getElementById('thint'),
       views = document.getElementById('views'), vmsg = document.getElementById('vmsg'),
-      trst = document.getElementById('trst'), tconn = document.getElementById('tconn');
+      trst = document.getElementById('trst'), tconn = document.getElementById('tconn'), rbtn = document.getElementById('rbtn');
+// "Right click" on: every tap is a right click until it is pressed again (a long press is one right click too).
+let rightTaps = false;
+rbtn.onclick = () => { rightTaps = !rightTaps; rbtn.classList.toggle('on', rightTaps); };
 let tinfo = {}, frameAt = '', fastUntil = 0, frameTimer = 0, fetching = false, roomPage = '', mode = '', webAt = 0;
 let z = 1, tx = 0, ty = 0;                // zoom (1 = whole window fits) and where the picture sits
 function tracker(t) {
@@ -499,7 +504,7 @@ function show() {
   vpt.classList.toggle('on', mode === 'pt'); vweb.classList.toggle('on', mode === 'web');
   const pt = mode === 'pt' && tinfo.width;
   tbox.hidden = !pt; ti.hidden = !pt; tweb.hidden = mode !== 'web';
-  fitb.hidden = !pt || z <= 1.01; trst.hidden = !pt;
+  fitb.hidden = !pt || z <= 1.01; trst.hidden = !pt; rbtn.hidden = !pt;
   thint.textContent = pt && z <= 1.01 ? 'two fingers: zoom' : '';
   // PopTracker's own connection light is in its menu bar, which is not shown (ap_tracker.py, MENU_BAR).
   tconn.textContent = pt ? (tinfo.ap ? 'tracking' : 'not connected') : '';
@@ -610,7 +615,7 @@ tbox.addEventListener('pointerdown', e => {
   if (fingers.size > 2) return;
   const p = at(e);
   touch = {p, y: e.clientY, x: e.clientX, tx, ty, drag: false, sent: 0, done: !inside(p)};
-  if (!touch.done) touch.timer = setTimeout(() => { if (touch && !touch.drag && !touch.done) { touch.done = true; press(p, 3); } }, 600);
+  if (!touch.done) touch.timer = setTimeout(() => { if (touch && !touch.drag && !touch.done) { touch.done = true; press(p, 3); } }, 450);
 });
 tbox.addEventListener('pointermove', e => {
   if (!fingers.has(e.pointerId)) return;
@@ -636,7 +641,7 @@ function lift(e) {
   if (fingers.size < 2) pinch = null;
   if (!touch || fingers.size) { if (!fingers.size) touch = null; return; }
   clearTimeout(touch.timer);
-  if (e.type === 'pointerup' && !touch.done && !touch.drag) press(touch.p, 1);
+  if (e.type === 'pointerup' && !touch.done && !touch.drag) press(touch.p, rightTaps ? 3 : 1);
   touch = null;
 }
 tbox.addEventListener('pointerup', lift);

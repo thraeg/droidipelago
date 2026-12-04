@@ -9,8 +9,12 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.DocumentsContract;
 import android.util.Log;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
@@ -21,6 +25,9 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -31,8 +38,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Droidipelago Companion: shows the page that the running Droidipelago game serves on this device
- * (ap_panel.py, http://127.0.0.1:38290/) full screen, meant for the bottom screen of a two-screen handheld.
+ * Droidipelago Companion, meant for the bottom screen of a two-screen handheld. Its Game tab shows the page
+ * that the running Droidipelago game serves on this device (ap_panel.py, http://127.0.0.1:38290/). Its other
+ * tabs (Screens) work with no game running: which game to play next, the room for it, and the settings, all
+ * kept in the player's Droidipelago folder (Folder), which the player picks once.
  *
  * Once the player has gone back to the game on the other screen, the window stops taking focus, so touching
  * the page's buttons leaves the controller with the game. It takes focus again only to type in the page's
@@ -55,8 +64,19 @@ public class MainActivity extends Activity {
         + " initial-scale=1'><style>html,body{height:100%;margin:0;background:#101418;color:#e6e9ec;"
         + "font:18px/1.4 system-ui,sans-serif;display:flex;align-items:center;justify-content:center;"
         + "text-align:center}div{max-width:30em;padding:16px}b{font-size:22px}</style></head><body><div>"
-        + "<b>Waiting for a Droidipelago game</b><p>Start an Archipelago game with Droidipelago in DroidDeck."
-        + " This screen shows its items, hints and chat as soon as the game is running.</p></div></body></html>";
+        + "<b>No game is running</b><p>Start Droidipelago from its tile in DroidDeck. This screen shows the"
+        + " game's items, hints and chat as soon as it is running.</p><p>Play next chooses the game, Room its room,"
+        + " and Settings the rest.</p></div></body></html>";
+
+    static final int GAME = 0, PLAY = 1, ROOM = 2, SETTINGS = 3, PICK_FOLDER = 1;
+    static final String[] TABS = {"Game", "Play next", "Room", "Settings"};
+
+    Folder folder;
+    private Screens screens;
+    private FrameLayout content;
+    private final TextView[] tabs = new TextView[TABS.length];
+    private int tab = -1;
+    private boolean running;                  // a game's page answers
 
     private WebView web;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -87,6 +107,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        folder = Folder.load(this);
+        screens = new Screens(this);
         web = new WebView(this);
         web.setBackgroundColor(Color.rgb(0x10, 0x14, 0x18));
         WebSettings s = web.getSettings();
@@ -96,6 +118,11 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setSupportMultipleWindows(false);
         web.addJavascriptInterface(new Bridge(), "DroidipelagoCompanion");
+        // Android's own long press (text selection, from about half a second) would cancel the touch before the
+        // page's tracker turns a long press into a right click.
+        web.setLongClickable(false);
+        web.setHapticFeedbackEnabled(false);
+        web.setOnLongClickListener(v -> true);
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -120,8 +147,100 @@ public class MainActivity extends Activity {
                 if (isGamePage(Uri.parse(url))) waiting = false;
             }
         });
-        setContentView(web);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Screens.BG);
+        LinearLayout bar = new LinearLayout(this);
+        bar.setBackgroundColor(Screens.PANEL);
+        for (int i = 0; i < TABS.length; i++) {
+            TextView t = new TextView(this);
+            t.setGravity(Gravity.CENTER);
+            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            final int which = i;
+            t.setOnClickListener(v -> showTab(which));
+            bar.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
+            tabs[i] = t;
+        }
+        root.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, screens.dp(44)));
+        content = new FrameLayout(this);
+        root.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        setContentView(root);
+        // With no game running, start where there is something to do.
+        showTab(folder == null ? SETTINGS : PLAY);
         find();
+    }
+
+    boolean gameRunning() {
+        return running;
+    }
+
+    /** Puts a screen of the app's own in place of whatever the content area showed. */
+    void setScreen(View v) {
+        content.removeAllViews();
+        content.addView(v, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    void showTab(int which) {
+        tab = which;
+        for (int i = 0; i < tabs.length; i++) {
+            tabs[i].setText(i == GAME && running ? "Game \u25CF" : TABS[i]);
+            tabs[i].setTextColor(i == which ? 0xff000000 : Screens.TEXT);
+            tabs[i].setBackgroundColor(i == which ? Screens.ACCENT : Screens.PANEL);
+        }
+        if (which == GAME) {
+            setScreen(web);
+            // Back to the game page: touches on it leave the controller with the game again.
+            if (!top && !typing) leaveFocus();
+            return;
+        }
+        // The app's own screens have text fields: the window must be able to take the keyboard. Android gives it
+        // focus at the next touch here; the player taps the game screen to give the controller back.
+        canFocus();
+        if (folder == null) screens.showSetup(null);
+        else if (which == PLAY) screens.showPlay();
+        else if (which == ROOM) screens.showRoom();
+        else screens.showSettings();
+    }
+
+    /** Android's folder picker, opened where the folder usually is. */
+    void pickFolder() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        i.putExtra(DocumentsContract.EXTRA_INITIAL_URI,
+            DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Droidipelago"));
+        try {
+            startActivityForResult(i, PICK_FOLDER);
+        } catch (ActivityNotFoundException e) {
+            screens.showSetup("This handheld has no folder picker.");
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PICK_FOLDER || result != RESULT_OK || data == null || data.getData() == null) return;
+        Folder f;
+        try {
+            f = Folder.adopt(this, data.getData());
+        } catch (RuntimeException e) {
+            f = null;
+        }
+        if (f == null) {
+            screens.showSetup("That folder has no Droidipelago.sh in it. Choose the folder you unzipped, the one that"
+                + " holds Droidipelago.sh and the patches and roms folders.");
+            return;
+        }
+        folder = f;
+        showTab(PLAY);
+    }
+
+    void openOutside(Uri uri) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (ActivityNotFoundException e) {
+            // no browser: stay here
+        }
     }
 
     /** Looks for the page on its ports (off the main thread), then shows it, or the waiting screen. */
@@ -138,6 +257,13 @@ public class MainActivity extends Activity {
                 if (url != null) {
                     Log.i(TAG, "page at " + url);
                     web.loadUrl(url);
+                    boolean started = !running;
+                    running = true;
+                    // A game has just started: show its page, unless the player is typing in one of the app's
+                    // own fields.
+                    View f = getCurrentFocus();
+                    if (started && tab != GAME && !(f instanceof android.widget.EditText)) showTab(GAME);
+                    else if (started) tabs[GAME].setText("Game \u25CF");
                 } else {
                     showWaiting();
                 }
@@ -172,6 +298,10 @@ public class MainActivity extends Activity {
     /** No game is running (nothing answers on the port): say so, and try again every few seconds. */
     private void showWaiting() {
         waiting = true;
+        if (running) {
+            running = false;
+            tabs[GAME].setText(TABS[GAME]);
+        }
         web.loadDataWithBaseURL("about:blank", WAITING, "text/html", "utf-8", null);
         handler.removeCallbacks(retry);
         handler.postDelayed(retry, RETRY_MS);
@@ -202,20 +332,22 @@ public class MainActivity extends Activity {
         super.onTopResumedActivityChanged(top);
         this.top = top;
         Log.i(TAG, "top activity " + top + ", typing " + typing);
-        if (!top && !typing) leaveFocus();
+        if (!top && !typing && tab == GAME) leaveFocus();
         // This screen became the focused one some other way (a system window or gesture here): be able to take
         // its key presses, or Android reports the app as not responding.
-        if (top && !focusable) {
-            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
-            focusable = true;
-        }
+        if (top && !focusable) canFocus();
+    }
+
+    private void canFocus() {
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+        focusable = true;
     }
 
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         Log.i(TAG, "window focus " + hasFocus + ", typing " + typing);
-        if (!hasFocus && !typing && Build.VERSION.SDK_INT < 29) leaveFocus();   // older Android: one focus
+        if (!hasFocus && !typing && tab == GAME && Build.VERSION.SDK_INT < 29) leaveFocus();   // older Android: one focus
     }
 
     /** The player is back in the game: touches here no longer take the controller from it. */
@@ -229,9 +361,13 @@ public class MainActivity extends Activity {
         super.onResume();
         hideBars();
         web.onResume();
-        // The game may have started or ended while this was in the background.
+        // The game may have started or ended while this was in the background, and the folder may have changed.
         if (waiting) {
             find();
+        }
+        if (tab != GAME && tab >= 0 && folder != null && Folder.load(this) == null) {
+            folder = null;
+            screens.showSetup("The app can no longer reach the Droidipelago folder. Choose it again.");
         }
     }
 
@@ -245,6 +381,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
         probe.shutdownNow();
+        screens.shutdown();
         web.destroy();
         super.onDestroy();
     }

@@ -54,10 +54,13 @@ WHERE YOUR FILES GO
                                  tracker" below)
 
   1. The patch file: the source of truth
-    The newest patch file in Droidipelago/patches is the game that starts. Nothing else chooses the
-    game: the patch file says which game it is, which player you are and which room to join, and
-    therefore which ROM (and, for a community game, which .apworld) has to be present. To play a
-    different game or a new multiworld, put its patch file in the folder; older ones can stay.
+    The newest patch file in Droidipelago/patches is the game that starts. The patch file says which
+    game it is, which player you are and which room to join, and therefore which ROM (and, for a
+    community game, which .apworld) has to be present. To play a different game or a new multiworld,
+    put its patch file in the folder; older ones can stay.
+    To play an older one again, choose it under "Play next" in the Droidipelago Companion app (see
+    below), or put its file name in settings.conf, as in  GAME=P3_YourName_xxxxxxxx.aptmc . That file
+    then starts every time, even after you add newer ones, until you choose another or remove the line.
 
     To get it: on your room page on archipelago.gg, find the row with your name and tap "Download
     Patch File". You get a small file named like  P3_YourName_xxxxxxxx.aptmc  (the ending differs per
@@ -188,8 +191,9 @@ TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
 
   Using it:
     - Open "Droidipelago Companion" on the bottom screen, the same way you open any app there. You can
-      open it before or after starting a game: until a game is running it says "Waiting for a
-      Droidipelago game", then it connects by itself. You can leave it open between games.
+      open it before or after starting a game: once a game is running it switches to its "Game" tab
+      and shows the game by itself (until then that tab says "No game is running"). You can leave it
+      open between games.
     - During a game DroidDeck puts its own menu on the bottom screen, on top of the app. Close it with
       its X button (top left of the bottom screen) to see the app. If it shows another mode (Terminal,
       for example), press X twice.
@@ -203,6 +207,25 @@ TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
       answered by the room, so they only work while it says "Connected to the room". While it says
       "waiting for the game to connect", give it a moment. Commands starting with / are answered on the
       handheld and always work.
+
+  Without a game: the app's other tabs (they work on one-screen handhelds too)
+    The first time you open "Play next", "Room" or "Settings", the app asks for your Droidipelago
+    folder: press "Choose the Droidipelago folder", open the folder you unzipped (the one with
+    Droidipelago.sh in it) in Android's folder picker, press "Use this folder", then "Allow". The app
+    can then read and change that folder only.
+    - Play next: which of your patch files (and game files) starts the next time you open the
+      Droidipelago tile. "The newest file" is the usual way; picking another one keeps it until you
+      pick again. "Add a game that has no patch file" makes the small text file described under
+      "Games that have no patch file" for you.
+    - Room: the room address and password for the game that plays next, and your room's page. Leave
+      the address empty to use the one in the patch file. "Show the room tracker" shows the items you
+      have received and the hints for your slot, from your room's page on archipelago.gg (needs
+      internet; works without starting the game).
+    - Settings: every setting from settings.conf described in this guide, with a switch or a choice
+      each.
+    Everything is saved in plain files in the Droidipelago folder (settings.conf, and a <game>.conf
+    file for a game's own room settings), so you can still change them by hand. Changes are used the
+    next time a game starts.
 
   Without the app: set DroidDeck's bottom screen to Terminal and type  ap  for the same messages as
   plain text, where you can type hints and chat too.
@@ -245,7 +268,10 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
       pack you get the room tracker.
     - Tap the tracker as you would click it on a PC: tabs, map spots, items. A tap leaves the pointer
       where you tapped, so the tracker shows what it shows when the mouse rests there (a map spot's list
-      of checks, for example). Hold a finger on it for a moment for a right click.
+      of checks, for example).
+    - A right click (in many packs it switches an item or a check off again): press "Right click" in
+      the tracker's line, and every tap is a right click until you press it again. Or hold a finger on
+      the tracker for half a second for one right click.
     - Zoom with two fingers, like a photo; then move around with one finger. "Fit" shows all of it
       again. Not zoomed in, dragging up or down scrolls inside the tracker.
     - It starts about half a minute after the game, once the game is running.
@@ -291,7 +317,18 @@ IF SOMETHING GOES WRONG
 
   To use a room address other than the one inside the patch file, create a text file
   Droidipelago/settings.conf  containing:   SERVER=archipelago.gg:12345
-  (and PASSWORD=... if the room has one).
+  (and PASSWORD=... if the room has one). That applies to every game. For one game only, put the same
+  lines in a file named after its patch file, with .conf in place of the patch file's ending: for
+  P3_YourName_xxxxxxxx.aptmc that is  Droidipelago/P3_YourName_xxxxxxxx.conf . The companion app's
+  Room tab writes that file for you.
+
+  More settings for settings.conf, each on its own line (the companion app's Settings tab has them all):
+      WAKE_ROOM=0             never open the room's page to wake a paused room
+      SNES_EMULATOR=snes9x    play SNES games in Snes9x instead of RetroArch (or =retroarch to use
+                              RetroArch even for the two games that normally use Snes9x); only if a
+                              game does not work
+      FEX_LOG=1               keep the x86 translation's own notes in the logs, for looking into a
+                              crash (the logs get much longer)
 
   If your patch file did not come from the room page (or you renamed it), add the room page's address
   to the same file, so a paused room can be woken:   ROOM=https://archipelago.gg/room/xxxxxxxx

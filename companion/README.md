@@ -1,9 +1,11 @@
 # Droidipelago Companion (Android app)
 
-A small Android app for the bottom screen of a two-screen handheld. It shows the page that a running
+A small Android app for the bottom screen of a two-screen handheld. Its Game tab shows the page that a running
 Droidipelago game serves on the same device (`build/files/ap_panel.py`, `http://127.0.0.1:38290/`): the
 Archipelago client's items, hints and chat, the room status, a link to the room's trackers, and a box for
-`!hint`, chat and client commands. Background and test results: [docs/SECOND-SCREEN.md](../docs/SECOND-SCREEN.md).
+`!hint`, chat and client commands. Its other tabs work with no game running: Play next (which patch file
+starts), Room (a game's room address, password and room page, and the room's tracker) and Settings (the
+options in `settings.conf`). Background, design and test results: [docs/SECOND-SCREEN.md](../docs/SECOND-SCREEN.md).
 
 Droidipelago is an unofficial fan project, not affiliated with or endorsed by Archipelago or DroidDeck. Most
 of its code, this app included, was written by an AI coding assistant under the direction of a human who
@@ -11,10 +13,20 @@ decided what to build and tested it on real handhelds.
 
 ## What it does
 
-- One full-screen WebView of the page, with no browser or system bars. It asks ports 38290-38299 for
+- `MainActivity.java`: the tab bar, the Game tab and the window's focus. `Screens.java`: the other tabs.
+  `Folder.java`: the player's Droidipelago folder through the Storage Access Framework (picked once, a
+  persisted grant for that folder only). `Conf.java`: line-by-line editing of `KEY=value` files, keeping the
+  player's other lines. `Game.java`: the patch files and game files, read as `launch.sh` reads them.
+- Play next writes `GAME=<file name>` to `settings.conf`; Room writes `SERVER=`, `PASSWORD=` and `ROOM=` to
+  `<game>.conf` (or to the game file); Settings writes the other options. The launcher reads only these plain
+  files.
+- On the Play next, Room and Settings tabs the window stays focusable (they have text fields); the rules below
+  are for the Game tab.
+- The Game tab: one WebView of the page, with no browser or system bars. It asks ports 38290-38299 for
   `/api/hello` and shows the first that answers as Droidipelago's page (the page server takes another port
-  when 38290 is busy; another program on 38290 is never shown). With no game running it shows "Waiting for
-  a Droidipelago game" and looks again every 3 seconds; when an open page stops answering for 5 seconds the
+  when 38290 is busy; another program on 38290 is never shown). With no game running it says "No game is
+  running" and looks again every 3 seconds (on every tab); when a game appears, the app switches to the Game tab
+  unless the player is typing in one of its fields; when an open page stops answering for 5 seconds the
   page asks the app to look again, so it follows the next game.
 - Once the player has gone back to the game (Android reports that as this app no longer being the top
   activity), the window stops taking focus (`FLAG_NOT_FOCUSABLE`), so the controller stays with the game
@@ -27,7 +39,8 @@ decided what to build and tested it on real handhelds.
   key presses to the app, find no window to take them, and report the app as not responding.
 - Links that leave the device (the room's page and trackers) open in the player's browser.
 - Plain HTTP is allowed to `127.0.0.1` and `localhost` only (`res/xml/network.xml`). The only permission
-  is `INTERNET`.
+  is `INTERNET`. The room tracker is fetched over HTTPS from the room's host (`/api/room_status/<room id>`, then
+  `/generic_tracker/...`).
 
 ## Build
 
@@ -41,14 +54,17 @@ result is `dist/DroidipelagoCompanion.apk`.
 
 Signing: set `COMPANION_KEYSTORE`, `COMPANION_KS_PASS` and `COMPANION_KS_ALIAS` in `tools/local.env` for a
 release. Every release must be signed with the same key, or Android refuses to install it over the
-previous one. Without them the script signs with Android's standard debug key, for testing only. Keystores
+previous one. Without them the script signs with Android's standard debug key, for testing only. A debug-key build is a separate app,
+`org.droidipelago.companion.debug` labelled "Droidipelago Companion (test)", so it installs next to the released
+app; it keeps its own chosen folder. Keystores
 never go in the repo.
 
 ## Install on a handheld
 
 Copy the APK to the handheld and open it (Android asks to allow installing apps from that source), or with
 adb: `adb install -r dist/DroidipelagoCompanion.apk`. Start it on the bottom screen with the handheld's own
-way of opening an app there; with adb: `adb shell am start --display <id> -n org.droidipelago.companion/.MainActivity`.
+way of opening an app there; with adb: `adb shell am start --display <id> -n org.droidipelago.companion/.MainActivity` (a test build:
+`org.droidipelago.companion.debug/org.droidipelago.companion.MainActivity`).
 
 DroidDeck draws its own bottom-screen panel over other apps unless its optional "Home button shortcuts"
 accessibility service is on; close the panel with its X to see the app.

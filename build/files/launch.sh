@@ -24,9 +24,21 @@ is_patch() { grep -E '\.ap[a-z0-9]+$' | grep -Ev '\.(apsave|apworld|apk)$'; }
 is_gamefile() { case "$1" in *.txt) grep -q '^SLOT=' "$1" 2>/dev/null ;; *) return 1 ;; esac; }
 gf() { sed -n "s/^$1=//p" "$GAMEFILE" | tr -d '\r' | head -1; }
 PATCH=$(ls "$PKG"/game/* 2>/dev/null | is_patch | head -1)
-FROM_SHARED=0; GAMEFILE=
+FROM_SHARED=0; GAMEFILE=; CHOSEN=; CHOSEN_GONE=
 if [ -z "$PATCH" ] && [ ! -d "$PKG/game" ] && [ -n "$SHARED" ]; then
-  while IFS= read -r f; do
+  # GAME=<file name> in settings.conf (written by the companion app, or by hand) picks a patch file or game file
+  # in Droidipelago/patches instead of the newest. If that file is gone, the newest one starts after all.
+  CHOSEN=$( [ -f "$SHARED/settings.conf" ] && . "$SHARED/settings.conf" > /dev/null 2>&1; printf '%s' "${GAME:-}" )
+  CHOSEN=${CHOSEN##*/}
+  if [ -n "$CHOSEN" ]; then
+    for f in "$SHARED/patches/$CHOSEN" "$SHARED/$CHOSEN"; do
+      [ -f "$f" ] || continue
+      if echo "$f" | is_patch > /dev/null; then PATCH=$f; break; fi
+      case "$f" in "$SHARED"/patches/*) is_gamefile "$f" && { GAMEFILE=$f; break; } ;; esac
+    done
+    [ -n "$PATCH$GAMEFILE" ] || CHOSEN_GONE=$CHOSEN
+  fi
+  [ -z "$PATCH$GAMEFILE" ] && while IFS= read -r f; do
     if echo "$f" | is_patch > /dev/null; then PATCH=$f; break; fi
     case "$f" in "$SHARED"/patches/*) is_gamefile "$f" && { GAMEFILE=$f; break; } ;; esac
   done < <(ls -td "$SHARED"/patches/* "$SHARED"/* 2>/dev/null)
@@ -58,6 +70,8 @@ rm -f "$LOGS"/*.log "$LOGS/.stop" "$LOGS/status.txt" "$LOGS/panel.url" "$LOGS/tr
 exec > >(tee "$LOGS/launcher.log") 2>&1
 echo "== $(date) $NAME  server=$SERVER  data=$DATA  shared=${SHARED:-none}"
 echo "== $(uname -m) $(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-unknown os}") user=$(id -un 2>/dev/null)"
+if [ -n "$CHOSEN_GONE" ]; then echo "!! GAME=$CHOSEN_GONE in settings.conf: that file is not in Droidipelago/patches; playing the newest one instead"
+elif [ -n "$CHOSEN" ]; then echo "== playing $CHOSEN, chosen with GAME= in settings.conf"; fi
 
 PY=$APP/runtime/python/bin/python3
 # Run Archipelago optimized, as its official release build does (setup.py "optimize": 1). Without it

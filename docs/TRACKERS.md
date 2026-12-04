@@ -138,8 +138,11 @@ ap_panel.py ◄── companion page: GET /api/tracker/frame  (BMP of PopTracker
   translation; about 3 MB over loopback, only when the picture changed). The page asks every 10 s, every
   0.2 s for three seconds after a tap or after the tab is opened.
 - Taps go back through XTest (`libXtst`, bundled). A tap is a left click where it lands and leaves the
-  pointer there, so PopTracker shows its hover pop-ups (a map spot's checks). A long press is a right
-  click. Two fingers zoom the picture (up to 8 times, around the point between them) and move it; zoomed
+  pointer there, so PopTracker shows its hover pop-ups (a map spot's checks). A long press (450 ms) is a right
+  click, and so is every tap while the bar's "Right click" button is on: packs switch items and checks off with a
+  right click, and a toggle is easier to find than a long press and quicker for several items in a row. The
+  companion app turns off the WebView's own long press, which otherwise cancelled the touch at about 500 ms,
+  before the page's timer. Two fingers zoom the picture (up to 8 times, around the point between them) and move it; zoomed
   in, one finger moves it, otherwise a vertical drag turns the wheel. "Fit" shows the whole window again.
   The zoom is done by the page on the picture it already has, so it costs PopTracker and the game
   nothing. The same safety rules as the rest of the page apply: loopback
