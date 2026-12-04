@@ -187,6 +187,35 @@ if [ "$SNES" = 1 ]; then
     echo "== native SNI waiting to start (pid $AP_SNI_PID)"
   fi
 fi
+# The small Python helpers (ap_status.py, and ap_panel.py when no tracker runs) need only the standard library,
+# so they can run on the handheld's own ARM Python instead of the runtime's x86 one under translation: half the
+# memory or less, and a faster start (docs/NATIVE-ARM-HELPERS.md). Like SNI, they are started from here,
+# natively, by a loop that waits for the launcher to say what to run (it learns the logs folder and settings
+# only later). The launcher runs them on the x86 Python as before when this loop is missing or does not
+# answer, or with NATIVE_HELPERS=0 in settings.conf.
+NATPY=/usr/bin/python3
+if [ -x "$NATPY" ] && "$NATPY" -c 'import sys, http.server, socket; sys.exit(sys.version_info < (3, 8))' 2>/dev/null; then
+  export AP_NATIVE_REQ=/tmp/ap-native-$$; rm -rf "$AP_NATIVE_REQ"; mkdir "$AP_NATIVE_REQ"
+  HELPERS_PID=$$              # becomes the launcher's PID through exec below
+  ( unset DBUS_SESSION_BUS_ADDRESS
+    export PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+    until [ -f "$AP_NATIVE_REQ/go" ]; do kill -0 "$HELPERS_PID" 2>/dev/null || exit 0; sleep 1; done
+    # The request: key=value lines, read as data, never run.
+    LOGS=; SERVER=; SLOT=; NOTIFY=1; RA=0; PANEL=0
+    while IFS='=' read -r k v; do
+      case "$k" in LOGS) LOGS=$v ;; SERVER) SERVER=$v ;; SLOT) SLOT=$v ;; NOTIFY) NOTIFY=$v ;; RA) RA=$v ;;
+                   PANEL) PANEL=$v ;; esac
+    done < "$AP_NATIVE_REQ/go"
+    [ -d "$LOGS" ] || exit 0
+    SA=(); [ "$RA" = 1 ] && SA=(--retroarch)
+    [ -n "$SLOT" ] && export AP_SLOT=$SLOT
+    AP_SERVER=$SERVER NOTIFY_ITEMS=$NOTIFY "$NATPY" "$RT/ap_status.py" "$LOGS" "${SA[@]}" > "$LOGS/status.log" 2>&1 &
+    [ "$PANEL" = 1 ] && { "$NATPY" "$RT/ap_panel.py" "$LOGS" "$HELPERS_PID" > "$LOGS/panel.log" 2>&1 & }
+    echo "$("$NATPY" -V 2>&1) ($NATPY)" > "$AP_NATIVE_REQ/ack"
+    wait; rm -rf "$AP_NATIVE_REQ" ) > "/tmp/ap-native-$$.log" 2>&1 &
+  export AP_NATIVE_PID=$!
+  echo "== native helpers waiting to start (pid $AP_NATIVE_PID)"
+fi
 # DroidDeck sets DD_BINFMT for natively started scripts so that x86 programs they start are translated
 # one by one. The launcher runs wholly under translation instead, so that mechanism is switched off.
 unset DD_BINFMT
