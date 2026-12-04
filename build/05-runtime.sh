@@ -104,36 +104,46 @@ cat "$S/soeclient/debian-files.txt" >> "$DEBLIBS"
 
 echo "== Meritous"
 # The game, built by 04e-meritous.sh, with SDL and its other libraries in meritous/lib; those that runtime/lib
-# already has are dropped, as for snes9x-nwa. launch-pcgame.sh starts it.
+# already has, byte for byte, are dropped (V6AP brings a newer SDL under the same name). launch-pcgame.sh starts it.
 [ -x "$S/meritous/meritous" ] || { echo "STOP: run build/04e-meritous.sh first"; exit 1; }
 cp -a "$S/meritous" "$OUT/meritous"
 rm -rf "$OUT"/meritous/{debian-files.txt,licenses,.stamp}
-for l in "$OUT"/meritous/lib/*; do [ -e "$OUT/runtime/lib/$(basename "$l")" ] && rm -f "$l"; done
+for l in "$OUT"/meritous/lib/*; do if cmp -s "$l" "$OUT/runtime/lib/$(basename "$l")"; then rm -f "$l"; fi; done
 cat "$S/meritous/debian-files.txt" >> "$DEBLIBS"
 echo "Meritous bundled: $(ls "$OUT/meritous/lib" | wc -l) libraries, $(du -sh "$OUT/meritous" | cut -f1)"
 
-echo "== APDOOM"
-# Crispy DOOM and Crispy Heretic with Archipelago built in, from 04f-apdoom.sh, the same way. launch-pcgame.sh
-# starts them with the player's own IWAD.
-[ -x "$S/apdoom/crispy-doom" ] || { echo "STOP: run build/04f-apdoom.sh first"; exit 1; }
-cp -a "$S/apdoom" "$OUT/apdoom"
-rm -rf "$OUT"/apdoom/{debian-files.txt,licenses,.stamp}
-for l in "$OUT"/apdoom/lib/*; do [ -e "$OUT/runtime/lib/$(basename "$l")" ] && rm -f "$l"; done
-cat "$S/apdoom/debian-files.txt" >> "$DEBLIBS"
-echo "APDOOM bundled: $(ls "$OUT/apdoom/lib" | wc -l) libraries, $(du -sh "$OUT/apdoom" | cut -f1)"
+# The other PC games, the same way: APDOOM (Crispy DOOM and Crispy Heretic with Archipelago, 04f-apdoom.sh),
+# V6AP (VVVVVV, 04g-v6ap.sh) and the Aquaria randomizer (04h-aquaria.sh). launch-pcgame.sh starts each with
+# the player's own game data. <stage folder> <program the build step makes> <name>:
+for game in "apdoom crispy-doom APDOOM" "v6ap VVVVVV V6AP" "aquaria aquaria_randomizer Aquaria"; do
+  set -- $game
+  echo "== $3"
+  [ -x "$S/$1/$2" ] || { echo "STOP: run the build step that makes $S/$1/$2 first"; exit 1; }
+  cp -a "$S/$1" "$OUT/$1"
+  rm -rf "$OUT/$1"/{debian-files.txt,licenses,.stamp}
+  for l in "$OUT/$1"/lib/*; do if cmp -s "$l" "$OUT/runtime/lib/$(basename "$l")"; then rm -f "$l"; fi; done
+  cat "$S/$1/debian-files.txt" >> "$DEBLIBS"
+  echo "$3 bundled: $(ls "$OUT/$1/lib" | wc -l) libraries, $(du -sh "$OUT/$1" | cut -f1)"
+done
 
 echo "== Libraries shared by the PC games"
 # The PC games are built against the same Debian libraries (SDL, OpenSSL, the sound libraries), and the payload's
 # compression does not notice a file it has already packed, so a library that two or more games carry,
 # byte for byte the same, moves to pcgames/lib, once. launch-pcgame.sh looks in the game's own lib folder,
-# then there, then runtime/lib. A library of the same name that differs stays with each game.
-PCGAMES=(meritous apdoom)
+# then there, then runtime/lib. Where the games carry different builds under one name (V6AP's newer SDL), the
+# build most of them share moves, and the others stay with their games, which find their own first.
+PCGAMES=(meritous apdoom v6ap aquaria)
 mkdir -p "$OUT/pcgames/lib"
 for name in $(for g in "${PCGAMES[@]}"; do ls "$OUT/$g/lib"; done | sort | uniq -d); do
-  have=(); for g in "${PCGAMES[@]}"; do [ -e "$OUT/$g/lib/$name" ] && have+=("$OUT/$g/lib/$name"); done
-  same=1; for f in "${have[@]}"; do cmp -s "$f" "${have[0]}" || same=0; done
-  if [ "$same" = 1 ]; then mv "${have[0]}" "$OUT/pcgames/lib/$name"; rm -f "${have[@]:1}"
-  else echo "  $name differs between the games; each keeps its own"; fi
+  sums=$(for g in "${PCGAMES[@]}"; do f=$OUT/$g/lib/$name; if [ -e "$f" ]; then echo "$(sha256sum < "$f" | cut -c1-64) $f"; fi; done)
+  top=$(echo "$sums" | cut -d' ' -f1 | sort | uniq -c | sort -rn | head -1)
+  [ "$(echo "$top" | awk '{print $1}')" -ge 2 ] || { echo "  $name: a different build in each game; each keeps its own"; continue; }
+  want=$(echo "$top" | awk '{print $2}'); first=
+  for f in $(echo "$sums" | awk -v w="$want" '$1==w {print $2}'); do
+    if [ -z "$first" ]; then mv "$f" "$OUT/pcgames/lib/$name"; first=1; else rm -f "$f"; fi
+  done
+  other=$(echo "$sums" | awk -v w="$want" '$1!=w {print $2}' | sed "s#$OUT/##; s#/lib/.*##" | tr '\n' ' ')
+  if [ -n "$other" ]; then echo "  $name: shared; a different build stays with $other"; fi
 done
 echo "shared: $(ls "$OUT/pcgames/lib" | wc -l) libraries, $(du -sh "$OUT/pcgames" | cut -f1)"
 for g in "${PCGAMES[@]}"; do echo "  $g keeps $(ls "$OUT/$g/lib" | wc -l): $(ls "$OUT/$g/lib" | tr '\n' ' ')"; done
@@ -191,7 +201,7 @@ cp "$S/sni/LICENSE" "$L/SNI-LICENSE.txt"
 cp "$S"/snes9x/licenses/*.txt "$L/"
 cp "$S"/soeclient/licenses/*.txt "$L/"
 cp "$S"/meritous/licenses/*.txt "$L/"
-cp "$S"/apdoom/licenses/*.txt "$L/"
+cp "$S"/apdoom/licenses/*.txt "$S"/v6ap/licenses/*.txt "$S"/aquaria/licenses/*.txt "$L/"
 cp "$HERE/../LICENSE" "$L/Droidipelago-LICENSE.txt"      # Droidipelago's own scripts
 cp "$S/python/lib/python3.12/LICENSE.txt" "$L/Python-LICENSE.txt"
 cp "$S/poptracker/LICENSE" "$L/PopTracker-LICENSE.txt"
@@ -218,7 +228,7 @@ for d in sorted(m.distributions(), key=lambda d: d.metadata["Name"].lower()):
 find "$L" -type f -name '*.txt' -exec sed -i 's/\r$//' {} +     # some upstream texts have CRLF; the download is LF
 eval "$(grep -E '^(BIZHAWK_VER|AP_VER|SNI_VER|RA_VER)=' "$HERE/01-download.sh")"
 python3 "$HERE/files/mknotices.py" "$Z/LICENSES.txt" "$HERE/cores.lock" "$B/payload/debian-packages.txt" \
-  BIZHAWK="$BIZHAWK_VER" AP="$AP_VER" RA="$RA_VER" SNI="$SNI_VER" PYTHON="$("$S/python/bin/python3" -V | cut -d' ' -f2)"   SNES9X="$(cat "$S/snes9x/VERSION")" SOECLIENT="$(cat "$S/soeclient/VERSION")" MERITOUS="$(cat "$S/meritous/VERSION")" APDOOM="$(cat "$S/apdoom/VERSION")" POPTRACKER="$(cat "$S/poptracker/.version")" SDL="$(cat "$S/poptracker/.sdl-versions")"
+  BIZHAWK="$BIZHAWK_VER" AP="$AP_VER" RA="$RA_VER" SNI="$SNI_VER" PYTHON="$("$S/python/bin/python3" -V | cut -d' ' -f2)"   SNES9X="$(cat "$S/snes9x/VERSION")" SOECLIENT="$(cat "$S/soeclient/VERSION")" MERITOUS="$(cat "$S/meritous/VERSION")" APDOOM="$(cat "$S/apdoom/VERSION")" V6AP="$(cat "$S/v6ap/VERSION")" AQUARIA="$(cat "$S/aquaria/VERSION")" POPTRACKER="$(cat "$S/poptracker/.version")" SDL="$(cat "$S/poptracker/.sdl-versions")"
 # The pinned cores must be the ones actually staged.
 grep -v '^#' "$HERE/cores.lock" | while IFS='|' read -r z want rest; do
   z=$(echo $z); [ -n "$z" ] || continue

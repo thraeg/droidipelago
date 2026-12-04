@@ -29,6 +29,8 @@ printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nROM=dummy.pce\n' > "$W/M unsup
 printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=nonesuch\n' > "$W/N unknown game.txt"
 printf 'SLOT=Player\nGAME=meritous\n' > "$W/O meritous no server.txt"
 printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=doom\n' > "$W/P doom no wad.txt"
+printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=VVVVVV\n' > "$W/W vvvvvv no data.txt"
+printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=aquaria\n' > "$W/X aquaria no game.txt"
 echo dummy > "$W/dummy.chd"; echo dummy > "$W/dummy.pce"
 mkdir "$W/garbage" "$W/empty" "$W/badworld" "$W/core" "$W/community"
 head -c 30000 /dev/urandom > "$W/garbage/P1_Player_xxxxxxxx.apsm"
@@ -90,6 +92,8 @@ run M "game file for an unsupported system" "this system is not supported yet" -
 run N "game file names a game the runtime does not have" "is not a game Droidipelago can start this way" - - - "$W/N unknown game.txt"
 run O "Meritous game file without a SERVER line" "No room address is set for this game" - - - "$W/O meritous no server.txt"
 run P "DOOM game file, no DOOM.WAD" "needs its game data file, DOOM.WAD" - - - "$W/P doom no wad.txt"
+run W "VVVVVV game file, no data.zip" "needs its data file, data.zip" - - - "$W/W vvvvvv no data.txt"
+run X "Aquaria game file, no game folder" "needs the game's own files" - - - "$W/X aquaria no game.txt"
 
 # The folder may be anywhere (Download, an SD card), not only at the top of internal storage: the patch file
 # must be found in the folder the script is in. /root/Storage stays, without a Droidipelago folder in it.

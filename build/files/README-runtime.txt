@@ -40,7 +40,8 @@ WHAT THIS IS
   Experimental:           Genesis / Mega Drive, Nintendo DS (wired up, not yet tried with a real
                           multiworld on a handheld; DS may be slow).
   PC games:               Meritous, which comes with Droidipelago (no ROM needed; see "Meritous"
-                          below); DOOM, DOOM II and Heretic, with your own game data (see below).
+                          below); DOOM, DOOM II, Heretic, VVVVVV and Aquaria, with your own game
+                          data (see below).
   Not yet:        other systems.
   Each game played so far, and what it needs (a particular ROM version, say), is listed at
       https://github.com/thraeg/droidipelago/blob/main/docs/COMPATIBILITY.md
@@ -129,6 +130,38 @@ WHERE YOUR FILES GO
     Select for the map, Start for the menu (in it, A chooses and B goes back). In Heretic, B uses the selected
     item and the D-pad's left and right pick it. These buttons can be changed in the game's own menu.
 
+  VVVVVV: a PC game that needs your own game data
+    Droidipelago brings the game program (V6AP); you bring data.zip, the game's graphics and music,
+    from your own copy of VVVVVV (Steam, GOG or itch.io: it is in the game's folder). Put it in
+    Droidipelago/roms, or in a folder named VVVVVV inside it. Then create a text file in
+    Droidipelago/patches, for example "VVVVVV.txt", containing:
+        GAME=vvvvvv
+        SLOT=YourName
+        SERVER=archipelago.gg:12345
+    (plus  PASSWORD=  and  ROOM=  as above). The game joins the room by itself; your progress is kept
+    under this text file's name.
+    Buttons: D-pad or left stick to move, A to flip, X to talk or use, Y for the map, R1 to restart
+    from the last checkpoint, B for the pause menu (quit the game from there). Start does nothing.
+
+  Aquaria: a PC game that needs your own game data
+    Droidipelago brings the game program (the Aquaria randomizer); you bring the game's own files from
+    your copy of Aquaria (Steam, GOG or Humble). Make a folder named Aquaria in Droidipelago/roms and
+    copy into it the game's folders: data, gfx, mus, sfx, scripts, vox and any others (about 220 MB).
+    Copy only folders, not the game's program files (on Linux "aquaria" and files ending in .so; on
+    Windows files ending in .exe or .dll): they are not needed, and with a Linux program file inside
+    the Droidipelago folder DroidDeck would copy the whole folder, games and all, every time it starts.
+    Then create a text file in Droidipelago/patches, for example "Aquaria.txt", containing:
+        GAME=aquaria
+        SLOT=YourName
+        SERVER=archipelago.gg:12345
+    (plus  PASSWORD=  and  ROOM=  as above). If your folder has another name, add a line
+    ROM=the folder name . The game joins the room by itself, and keeps a save for each room and slot.
+    Buttons: left stick to aim, A to swim and to choose, B to sing or use, X to go back to Naija's
+    normal form, Start for the world map, pressing the left stick in (L3) for the menu. In menus the
+    stick moves a pointer slowly; touching the screen is quicker. Its "Quit Game" goes back to the
+    title screen; choose Exit there to end the session. The menu's "?" shows the randomizer's own
+    list of what you have found.
+
 
 ONE-TIME SETUP (about 20 minutes, mostly waiting)
 -------------------------------------------------
@@ -193,8 +226,9 @@ PLAYING
   the right stick again to go back to full screen. L3 pauses as usual.
 
   Meritous is not an emulated game and has none of this: Start pauses it, and Select asks whether to
-  quit. It saves when you activate one of its save points (B). DOOM, DOOM II and Heretic have no
-  such menu either: Start opens the game's own menu, where "Quit Game" ends the session.
+  quit. It saves when you activate one of its save points (B). DOOM, DOOM II, Heretic, VVVVVV and
+  Aquaria have no such menu either: they have their own menus (Start in DOOM and Heretic, B in VVVVVV,
+  L3 in Aquaria), and quitting the game from its menu ends the session.
 
   The room connection looks after itself:
     - archipelago.gg pauses a room nobody has used for two hours. Droidipelago opens the room's web

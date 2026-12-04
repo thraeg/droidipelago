@@ -13,7 +13,7 @@
 #   --no-test skip tools/test-norom.sh.   --ref  also compare the file list with an earlier zip.
 #
 # Output in DIST (default dist/): Droidipelago.zip, payload.id, unzipped/Droidipelago,
-# pinned-cores/pinned-retroarch-cores.tar.gz, poptracker-sources/, snes9x-sources/, meritous-sources/ and apdoom-sources/ (the
+# pinned-cores/pinned-retroarch-cores.tar.gz, poptracker-sources/, snes9x-sources/, meritous-sources/, apdoom-sources/, v6ap-sources/ and aquaria-sources/ (the
 # source of the parts built here, which go with each release), messages-norom/ (the test cases' screen pictures).
 # Checks: tools/check-zip.py (layout, no programs outside the payload), tools/check-private.sh on the tracked
 # files and on the built payload, tools/test-norom.sh in a clean Debian 11 system. Exit code non-zero on any
@@ -64,6 +64,12 @@ export_and_check() {
   rm -rf "$DIST/apdoom-sources"; mkdir -p "$DIST/apdoom-sources"
   grep -v '^#' "$HERE/apdoom.lock" | awk 'NF && $1 !~ /^cmake-/ {print $1}' | while read -r f; do cp "$APBUILD/dl/$f" "$DIST/apdoom-sources/"; done
   tar -C "$HERE/patches" -czf "$DIST/apdoom-sources/apdoom-droidipelago-patches.tar.gz" apdoom
+  # V6AP has an LGPL part (its APCpp) and the Aquaria randomizer is GPL (04g-v6ap.sh, 04h-aquaria.sh): their
+  # source tarballs too (not the CMake).
+  for g in v6ap aquaria; do
+    rm -rf "$DIST/$g-sources"; mkdir -p "$DIST/$g-sources"
+    grep -v '^#' "$HERE/$g.lock" | awk 'NF && $1 !~ /^cmake-/ {print $1}' | while read -r f; do cp "$APBUILD/dl/$f" "$DIST/$g-sources/"; done
+  done
   ls -la "$DIST/Droidipelago.zip" "$DIST/pinned-cores/pinned-retroarch-cores.tar.gz"; echo "payload id $(cat "$DIST/payload.id")"
   step "check the zip"
   python3 "$H/tools/check-zip.py" "$DIST/Droidipelago.zip" ${REF:+"$REF"}
@@ -89,6 +95,8 @@ here)
   step "SoE client (pinned)"; bash "$HERE/04d-soeclient.sh"
   step "Meritous (pinned)";   bash "$HERE/04e-meritous.sh"
   step "APDOOM (pinned)";     bash "$HERE/04f-apdoom.sh"
+  step "V6AP (pinned)";       bash "$HERE/04g-v6ap.sh"
+  step "Aquaria (pinned)";    bash "$HERE/04h-aquaria.sh"
   step "runtime and zip";     bash "$HERE/05-runtime.sh"
   export_and_check
   ;;
@@ -142,6 +150,8 @@ chroot)
   step "SoE client (pinned)"; bash "$HERE/04d-soeclient.sh"
   step "Meritous (pinned)";   bash "$HERE/04e-meritous.sh"
   step "APDOOM (pinned)";     bash "$HERE/04f-apdoom.sh"
+  step "V6AP (pinned)";       bash "$HERE/04g-v6ap.sh"
+  step "Aquaria (pinned)";    bash "$HERE/04h-aquaria.sh"
   step "runtime and zip";     bash "$HERE/05-runtime.sh"
   export_and_check
   if [ "$TEST" = 1 ]; then

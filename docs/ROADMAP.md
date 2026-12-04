@@ -94,7 +94,7 @@ joined a room on PC and on the AYN Thor, with an item received (23 fps of its 30
 (works on the Thor). APDOOM (DOOM, Heretic), V6AP (VVVVVV) and the Aquaria randomizer also joined a room on
 the Thor; Daxanadu (Faxanadu) draws only a black screen there. Meritous and APDOOM (DOOM, DOOM II, Heretic, with the
 player's own WAD) now ship in the download, started from a game file; both were tested that way on PC and on the
-Thor. Left: V6AP and Aquaria through the same route. Store games with mods run through DroidDeck's own Steam or
+Thor. V6AP (VVVVVV) and the Aquaria randomizer followed the same route and were tested the same way. Store games with mods run through DroidDeck's own Steam or
 stores today; PC-GAMES.md sketches how Droidipelago could install the mod and connect it (a Steam launch-options
 wrapper, a Decky plugin, or DroidDeck's "Start without Steam"), not built yet. DroidDeck's controller profiles (buttons
 to keys) are global rather than per game; what they can and cannot do for ports and emulated games is in

@@ -125,9 +125,38 @@ APDOOM (for DOOM, DOOM II and Heretic) is not in this copy of Droidipelago's run
       [ -n "${IWAD:-}" ] || stop_early "$(basename "$GAMEFILE")
 
 $GTITLE needs its game data file, $WANT, from your own copy of the game (Steam, GOG or the original disks). Copy it into the Droidipelago/roms folder.$([ "$PCGAME" = doom ] && echo " It must be The Ultimate DOOM: the version with a fourth episode.")" ;;
+    vvvvvv|v6)
+      PCGAME=vvvvvv
+      [ -x "$APP/v6ap/VVVVVV" ] || stop_early "$(basename "$GAMEFILE")
+
+VVVVVV is not in this copy of Droidipelago's runtime. Download Droidipelago again (a newer version) and replace the whole Droidipelago folder, keeping your own patches and roms folders."
+      # The game's graphics and music, data.zip, from the player's copy: the name in ROM=, or data.zip in
+      # roms/VVVVVV or in roms. Any upper or lower case.
+      WANT=$(gf ROM)
+      for d in "$SHARED/roms/$(ls "$SHARED/roms" 2>/dev/null | grep -ixF vvvvvv | head -1)" "$SHARED/roms" "$SHARED"; do
+        f=$(ls "$d" 2>/dev/null | grep -ixF "${WANT:-data.zip}" | head -1)
+        [ -n "$f" ] && [ -f "$d/$f" ] && { IWAD=$d/$f; break; }
+      done
+      [ -n "${IWAD:-}" ] || stop_early "$(basename "$GAMEFILE")
+
+VVVVVV needs its data file, ${WANT:-data.zip}, from your own copy of the game (Steam, GOG or itch.io: it is in the game's folder). Copy it into the Droidipelago/roms folder, or into a folder named VVVVVV inside it." ;;
+    aquaria)
+      [ -x "$APP/aquaria/aquaria_randomizer" ] || stop_early "$(basename "$GAMEFILE")
+
+Aquaria is not in this copy of Droidipelago's runtime. Download Droidipelago again (a newer version) and replace the whole Droidipelago folder, keeping your own patches and roms folders."
+      # The game's own folder from the player's copy (with data, gfx, mus, sfx and so on inside): the folder
+      # named in ROM=, or one named Aquaria, in roms. Any upper or lower case.
+      WANT=$(gf ROM); WANT=${WANT:-Aquaria}
+      for d in "$SHARED/roms" "$SHARED"; do
+        f=$(ls "$d" 2>/dev/null | grep -ixF "$WANT" | head -1)
+        [ -n "$f" ] && [ -d "$d/$f" ] && ls "$d/$f" | grep -qix data && ls "$d/$f" | grep -qix gfx && { IWAD=$d/$f; break; }
+      done
+      [ -n "${IWAD:-}" ] || stop_early "$(basename "$GAMEFILE")
+
+Aquaria needs the game's own files from your copy of the game (Steam, GOG or Humble). Copy the whole game folder, the one with the data, gfx, mus and sfx folders in it, into the Droidipelago/roms folder and name it $WANT." ;;
     *) stop_early "$(basename "$GAMEFILE")
 
-GAME=$(gf GAME) is not a game Droidipelago can start this way. The games that use a GAME= line are: Meritous (GAME=meritous), DOOM (GAME=doom), DOOM II (GAME=doom2) and Heretic (GAME=heretic)." ;;
+GAME=$(gf GAME) is not a game Droidipelago can start this way. The games that use a GAME= line are: Meritous (GAME=meritous), DOOM (GAME=doom), DOOM II (GAME=doom2), Heretic (GAME=heretic), VVVVVV (GAME=vvvvvv) and Aquaria (GAME=aquaria)." ;;
   esac
   [ -n "$SLOT" ] || stop_early "$(basename "$GAMEFILE")
 

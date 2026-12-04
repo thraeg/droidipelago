@@ -116,7 +116,7 @@ was removed afterwards.
 | DOOM 1993 (APDOOM) | **yes** | **only with a config** (below) | 35 fps, full speed | once, holding the left stick forward in E1M1 left the level for APDOOM's level-select screen. Explained later: APDOOM puts a pick-up in each level that returns to the level select when walked over (`SPR_LVST`, `p_inter.c`) |
 | Heretic (APDOOM) | **yes** | not tried | not measured | its first connection attempts came before the server was up; it retried and joined |
 | VVVVVV (V6AP) | **yes** | **works** (A past the title) | 118 fps on the menu (the screen's 120 Hz) | prints "[No fonts&lang folders]" and draws "?" glyphs: ship `desktop_version/fonts` and `desktop_version/lang` from the source tree beside the binary |
-| Aquaria (randomizer) | **yes** | **works** (moves the menu cursor) | 118 fps on the menu | draws in a small window in a corner, not full screen: set full screen and the resolution in `usersettings.xml` |
+| Aquaria (randomizer) | **yes** | **works** (moves the menu cursor) | 118 fps on the menu | draws in a small window in a corner, not full screen: set full screen and the resolution in `usersettings.xml` (done by the launcher: "V6AP (VVVVVV) and Aquaria in the launcher") |
 | Faxanadu (Daxanadu) | not reached | — | 119 in its own overlay | **black screen**: only the game's "FPS" text is drawn. DroidDeck's only OpenGL is Mesa's zink (over Vulkan), and `LIBGL_ALWAYS_SOFTWARE=1` just fails ("ZINK: CPU device requested but none found"), so the game's own drawing is what fails under zink. Not investigated further |
 
 **DOOM and Heretic need a pad config.** Crispy DOOM reads a pad only with `use_joystick 1`, `use_gamepad 1`
@@ -437,6 +437,66 @@ client joined; the game joins only after its title screen, which was not pressed
 started on the first attempt and joined the room as their slots. Not tested on a handheld: the change only
 moves files and adds a folder to the library search path.
 
+## V6AP (VVVVVV) and Aquaria in the launcher (tested on PC and on the AYN Thor)
+
+Both now ship in the download the way APDOOM does: built from pinned source by `build/04g-v6ap.sh` and
+`build/04h-aquaria.sh` (`v6ap.lock`, `aquaria.lock`), started from a game file in `patches/`, and joining the
+room themselves while the text client stands beside them. The release carries their source tarballs.
+
+**V6AP** (N00byKing's VVVVVV fork, branch `archipelago`) publishes Windows builds only. Its sound library,
+FAudio, needs SDL 2.24 or newer and Debian 11 has 2.0.14, so the build makes its own SDL 2.30.9 with sound,
+OpenGL and gamepads (PopTracker's leaves those out) and copies it after `stage_libs`, which would otherwise put
+Debian's older SDL of the same name over it ("undefined symbol: SDL_RenderSetVSync"). The game gets
+`-basedir`, `-assets <data.zip>`, `-langdir` and `-fontsdir` (the `fonts` and `lang` folders from the source
+tree, which it needs to draw text), and `-v6ap_name`, `-v6ap_ip`, `-v6ap_passwd`. The player brings
+`data.zip` from their copy of VVVVVV (`GAME=vvvvvv`; `ROM=` names another file). VVVVVV's source licence lets
+a changed version be passed on only non-commercially, with its notice: `LICENSES.txt` says so, and the
+"free, must stay free" statement now names V6AP. `data.zip`, the game's graphics and music, is never shipped.
+
+**The Aquaria randomizer** is built with `-DRANDOMIZER_NO_LAUNCHER=ON` (no wxWidgets launcher; the room
+details go on its command line: `--name`, `--server`, `--password`). The player copies the game's own
+folders (`data`, `gfx`, `mus`, `sfx`, `scripts`, `vox` and so on) into `roms/Aquaria` (`GAME=aquaria`; `ROM=`
+names another folder). `launch-pcgame.sh` builds a run folder in the slot's data folder that links each entry
+of the player's folder, plus the randomizer's own `randomizer_files` and `cacert.pem`, and points
+`AQUARIA_DATA_PATH` at it: without that variable the engine reads its data from the folder its program is in
+(it stopped with "Variables data not found! Aborting"). Its settings and saves live in
+`~/.Aquaria_Randomizer`; the settings file it reads is `preferences/usersettings.xml` there. The launcher
+writes the screen's own size, full screen and `JoystickEnabled` into it the first time, and again while it
+still holds the game's default 800x600, which on the Thor drew a 4:3 picture in a corner of the screen.
+`libGLU` had to be added to the bundle: `stage_libs`'s list of libraries left to the system matched it as
+`libGL`.
+
+**Libraries.** Both join the shared `pcgames/lib` (28 libraries). V6AP keeps `libAPCpp.so` and its SDL 2.30.9;
+Aquaria keeps `libGLU`, `libftgl` and `liblua5.1`. The download grew from 280.3 MB to 294.2 MB.
+
+**Tested on PC**, 3 Dec 2026: the build, `check-zip.py`, `check-private.sh` and the 16 no-ROM cases (two new:
+no `data.zip` for VVVVVV, no game folder for Aquaria; each ends in its full-screen message), last on payload
+`e99a5c32bad46d5e`. Through `Droidipelago.sh` from the unzipped download and a local room (payload
+`a4f8d5456789ce8c`, before the Aquaria settings fix), VVVVVV and Aquaria each started on the first attempt and
+joined as their slots.
+
+**Tested on the AYN Thor**, 3 Dec 2026, through the "Droidipelago sd" tile with the test room hosted on the
+Thor (inputs from `droiddeckctl`, not the physical buttons). The download was payload `a4f8d5456789ce8c`;
+the Aquaria settings fix was tried by copying the changed `launch-pcgame.sh` over the unpacked one, not
+from a rebuilt download:
+
+| | VVVVVV | Aquaria |
+|---|---|---|
+| Started and joined the room | yes | yes |
+| Picture | full screen, fonts drawn | full screen at 1280x720 after the settings fix |
+| Frame rate | 117.5 fps | 59.7 fps on the title, about 118 in the intro |
+| Item sent from the room | arrived ("One out of Twenty", a trinket) | arrived (Fish Oil, in its log) |
+| Pad | A flip, stick and D-pad move, B pause menu, Y map, X talk, R1 restart; Start does nothing | A swim and choose, stick aims and moves the menu pointer (slowly), Start world map, L3 menu; touch works in menus |
+| Quitting | from its menu; the session ended (exit 0) | "Quit Game" returns to the title; Exit there ended the session (exit 0) |
+
+Found on the Thor: **the Linux Aquaria folder from Steam contains program files** (`aquaria`,
+`libsteam_api.so`). With an ELF file anywhere in the Droidipelago folder, DroidDeck copies the whole folder
+instead of running it in place, so the player guide tells players to copy only the game's folders. The
+launcher does not check for this: by the time it runs, DroidDeck has already copied.
+
+Not tested: a location check by playing, sound, the physical buttons, screen-off and resume, a room on
+archipelago.gg, a password, and the Windows or GOG copies of either game (the test used Linux copies).
+
 ## Kinds B and C beyond a guide: how Droidipelago could run them (design, not built)
 
 Researched 3 Dec 2026 from DroidDeck's source at `main` `8cf1e60` and the mods' own repositories. Nothing
@@ -573,11 +633,10 @@ interop assemblies on the first start.
 
 ## Next steps
 
-1. **V6AP (VVVVVV) and the Aquaria randomizer** into the launcher, the same way as APDOOM
-   (`build/lib-source.sh` is ready for them). V6AP also needs its `fonts` and `lang` folders and SDL 2.30
-   (the payload already builds it for PopTracker). Aquaria needs full screen set in `usersettings.xml` and
-   the player's game folder.
-2. **Hands-on with the physical buttons**, for Meritous, DOOM and Heretic: a location check by playing,
+1. **Aquaria's menu button:** the game's menu is on L3 and its pointer crawls under the stick. Map the
+   menu to Select in the settings the launcher writes, once Select's button number on DroidDeck's pad is
+   known.
+2. **Hands-on with the physical buttons**, for Meritous, DOOM, Heretic, VVVVVV and Aquaria: a location check by playing,
    sound, screen-off and resume, a room on archipelago.gg, DOOM II. Then offer the Meritous gamepad patch and
    the APDOOM menu patch upstream.
 3. **The APDOOM start-up crash** (one start of seven): find out whether it is the music path.

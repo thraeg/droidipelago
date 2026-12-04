@@ -73,6 +73,60 @@ CFG
   [ -n "$PASSWORD" ] && GAME_CMD+=(-password "$PASSWORD")
   GAME_LIBS=$A/lib:$APP/pcgames/lib:$APP/runtime/lib
   ;;
+vvvvvv)
+  # V6AP (VVVVVV with Archipelago), from build/04g-v6ap.sh. launch.sh found the player's data.zip ($IWAD). Its
+  # settings and saves go in a folder of this game's own (-basedir); its fonts and translations, which come
+  # from its source rather than data.zip, are in the runtime beside it.
+  GD=$DATA/game; mkdir -p "$GD"
+  A=$APP/v6ap
+  GAME_NAME=VVVVVV
+  GAME_CMD=("$A/VVVVVV" -basedir "$GD/" -assets "$IWAD" -langdir "$A/lang/" -fontsdir "$A/fonts/"
+            -v6ap_name "$SLOT" -v6ap_ip "${SERVER#*://}")
+  [ -n "$PASSWORD" ] && GAME_CMD+=(-v6ap_passwd "$PASSWORD")
+  GAME_LIBS=$A/lib:$APP/pcgames/lib:$APP/runtime/lib
+  ;;
+aquaria)
+  # The Aquaria randomizer, from build/04h-aquaria.sh. It runs in a folder that looks like an Aquaria game
+  # folder: everything in the player's own copy ($IWAD, found by launch.sh) linked in, with the randomizer's
+  # files beside it, which it lays over the game's own. It keeps its settings and saves in ~/.Aquaria_Randomizer
+  # (a save per room and slot).
+  GD=$DATA/game; mkdir -p "$GD"
+  A=$APP/aquaria
+  ls "$IWAD" | while read -r e; do
+    case "$e" in randomizer_files|usersettings.xml|cacert.pem|aquaria_randomizer) continue ;; esac
+    ln -sfn "$IWAD/$e" "$GD/$e"
+  done
+  ln -sfn "$A/randomizer_files" "$GD/randomizer_files"; ln -sfn "$A/cacert.pem" "$GD/cacert.pem"
+  # Its settings, in ~/.Aquaria_Randomizer/preferences: full screen at the screen's own size, with the pad on.
+  # Set the first time, and again while they still hold its own default size, 800x600, which draws in a corner
+  # of a handheld's screen; after that it keeps them itself, so a size chosen in its options stays.
+  PREFS=$HOME/.Aquaria_Randomizer/preferences; mkdir -p "$PREFS"; US=$PREFS/usersettings.xml
+  if [ ! -s "$US" ] || grep -q 'resx="800" resy="600"' "$US"; then
+    SIZE=$("$PY" - <<'PYEOF' 2>/dev/null
+import ctypes, ctypes.util
+x = ctypes.CDLL(ctypes.util.find_library("X11") or "libX11.so.6")
+x.XOpenDisplay.restype = ctypes.c_void_p
+x.XOpenDisplay.argtypes = [ctypes.c_char_p]
+d = x.XOpenDisplay(None)
+for f in (x.XDefaultScreen, x.XDisplayWidth, x.XDisplayHeight):
+    f.argtypes = [ctypes.c_void_p] + ([ctypes.c_int] if f is not x.XDefaultScreen else [])
+s = x.XDefaultScreen(d)
+print(x.XDisplayWidth(d, s), x.XDisplayHeight(d, s))
+PYEOF
+)
+    read -r SW SH <<< "$SIZE"; SW=${SW:-1280}; SH=${SH:-720}
+    echo "== Aquaria settings: full screen, ${SW}x${SH}"
+    [ -s "$US" ] && cp "$US" "$US.tmp" || cp "$A/usersettings.xml" "$US.tmp"
+    sed -e "s/resx=\"[0-9]*\"/resx=\"$SW\"/; s/resy=\"[0-9]*\"/resy=\"$SH\"/; s/full=\"[0-9]*\"/full=\"1\"/" \
+      -e 's/<JoystickEnabled on="[0-9]*"/<JoystickEnabled on="1"/' "$US.tmp" > "$US" && rm -f "$US.tmp"
+  fi
+  # Without AQUARIA_DATA_PATH it reads its data from the folder its program is in (the runtime's).
+  export AQUARIA_DATA_PATH=$GD
+  GAME_NAME=Aquaria
+  GAME_CMD=("$A/aquaria_randomizer" --name "$SLOT" --server "${SERVER#*://}")
+  [ -n "$PASSWORD" ] && GAME_CMD+=(--password "$PASSWORD")
+  GAME_LIBS=$A/lib:$APP/pcgames/lib:$APP/runtime/lib
+  ;;
 esac
 
 cd "$GD" || exit 1

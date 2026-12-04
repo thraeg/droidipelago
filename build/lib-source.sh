@@ -1,4 +1,4 @@
-# Sourced by the build steps that compile a PC game from pinned source tarballs (04f-apdoom.sh, 04g-v6ap.sh).
+# Sourced by the build steps that compile a PC game from pinned source tarballs (04f-apdoom.sh, 04g-v6ap.sh, 04h-aquaria.sh).
 # Needs: B (the build folder), C (the Debian 11 donor, or empty inside the build container), PINS (the step's
 # lock file: "<file> <sha256>" lines), BUILD_USER and BUILD_GROUP (tools/env.sh).
 
@@ -42,7 +42,7 @@ need_cmake() {
 # stage_libs <program inside the donor>... -> <out lib folder> <debian-files list>: copy the libraries the
 # programs need, except those left to the system (as for snes9x-nwa: the C library, the GPU stack, libX11
 # and libxcb, audio servers, dbus), and list where each came from.
-SKIP_LIBS='^(ld-linux|linux-vdso|libc\.so|libm\.so|libdl\.|libpthread\.|librt\.|libresolv\.|libnsl\.|libnss_|libutil\.|libgcc_s|libstdc\+\+|libGL|libEGL|libGLX|libOpenGL|libdrm|libgbm|libvulkan|libX11\.|libX11-xcb|libxcb\.so|libXau\.|libXdmcp\.|libasound|libpulse|libdbus|libsystemd|libudev)'
+SKIP_LIBS='^(ld-linux|linux-vdso|libc\.so|libm\.so|libdl\.|libpthread\.|librt\.|libresolv\.|libnsl\.|libnss_|libutil\.|libgcc_s|libstdc\+\+|libGL\.|libGLdispatch|libGLX|libEGL|libOpenGL|libdrm|libgbm|libvulkan|libX11\.|libX11-xcb|libxcb\.so|libXau\.|libXdmcp\.|libasound|libpulse|libdbus|libsystemd|libudev)'
 stage_libs() {
   local out=${@: -2:1} list=${@: -1} n=$(($# - 2)) lib base
   mkdir -p "$out"
