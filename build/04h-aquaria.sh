@@ -27,13 +27,15 @@ tristanpenman/valijson 27f7e75ca14c2c8a55fec54efe2f20546700b9e8 Randomizer/subpr
 zaphoyd/websocketpp 1b11fd301531e6df35a6107c1e8665b1e77a2d8e Randomizer/subprojects/websocketpp
 black-sliver/wswrap 47438193ec50427ee28aadf294ba57baefd9f3f1 Randomizer/subprojects/wswrap"
 
+fetch_gh tioui/Aquaria_Randomizer "$AQ_COMMIT"
+echo "$SUBMODULES" | while read -r repo commit dir; do fetch_gh "$repo" "$commit"; done
+# (After the downloads, so that the pinned sources are in $B/dl even when the build is skipped: build.sh
+# copies them into the release. CI keeps the built program but not always the downloads.)
 STAMP=$(cat "$PINS" "$0" "$HERE/lib-source.sh" | sha256sum | cut -c1-16)
 if [ -x "$OUT/aquaria_randomizer" ] && [ "$(cat "$OUT/.stamp" 2>/dev/null)" = "$STAMP" ]; then
   echo "Aquaria randomizer: already built from this source ($OUT)"; exit 0
 fi
 
-fetch_gh tioui/Aquaria_Randomizer "$AQ_COMMIT"
-echo "$SUBMODULES" | while read -r repo commit dir; do fetch_gh "$repo" "$commit"; done
 need_cmake
 
 echo "== build tools and libraries in the Debian 11 system"

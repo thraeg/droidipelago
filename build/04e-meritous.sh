@@ -28,11 +28,6 @@ black-sliver/wswrap 47438193ec50427ee28aadf294ba57baefd9f3f1 wswrap"
 PINS=$HERE/meritous.lock
 PATCHES=$HERE/patches/meritous-ap
 
-STAMP=$(cat "$PINS" "$0" "$PATCHES"/*.patch | sha256sum | cut -c1-16)
-if [ -x "$OUT/meritous" ] && [ "$(cat "$OUT/.stamp" 2>/dev/null)" = "$STAMP" ]; then
-  echo "Meritous $MERITOUS_TAG: already built from this source ($OUT)"; exit 0
-fi
-
 mkdir -p "$B/dl"
 fetch() {   # <repository> <commit>
   local n f want have
@@ -44,6 +39,13 @@ fetch() {   # <repository> <commit>
 }
 fetch FelicitusNeko/meritous-ap "$MERITOUS_COMMIT"
 echo "$SUBMODULES" | while read -r repo commit dir; do fetch "$repo" "$commit"; done
+
+# (After the downloads, so that the pinned sources are in $B/dl even when the build is skipped: build.sh
+# copies them into the release. CI keeps the built program but not always the downloads.)
+STAMP=$(cat "$PINS" "$0" "$PATCHES"/*.patch | sha256sum | cut -c1-16)
+if [ -x "$OUT/meritous" ] && [ "$(cat "$OUT/.stamp" 2>/dev/null)" = "$STAMP" ]; then
+  echo "Meritous $MERITOUS_TAG: already built from this source ($OUT)"; exit 0
+fi
 
 echo "== build tools and libraries in the Debian 11 system"
 inroot bash -c 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \

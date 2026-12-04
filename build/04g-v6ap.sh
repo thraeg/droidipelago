@@ -31,14 +31,16 @@ machinezone/IXWebSocket 150e3d83b5f6a2a47f456b79330a9afe87cd379c third_party/APC
 open-source-parsers/jsoncpp 89e2973c754a9c02a49974d839779b151e95afd6 third_party/APCpp/jsoncpp"
 SDL_VER=2.30.9
 
+fetch_gh N00byKing/VVVVVV "$V6_COMMIT"
+echo "$SUBMODULES" | while read -r repo commit dir; do fetch_gh "$repo" "$commit"; done
+fetch_url "https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VER/SDL2-$SDL_VER.tar.gz" "SDL2-$SDL_VER.tar.gz"
+# (After the downloads, so that the pinned sources are in $B/dl even when the build is skipped: build.sh
+# copies them into the release. CI keeps the built program but not always the downloads.)
 STAMP=$(cat "$PINS" "$0" "$HERE/lib-source.sh" | sha256sum | cut -c1-16)
 if [ -x "$OUT/VVVVVV" ] && [ "$(cat "$OUT/.stamp" 2>/dev/null)" = "$STAMP" ]; then
   echo "V6AP: already built from this source ($OUT)"; exit 0
 fi
 
-fetch_gh N00byKing/VVVVVV "$V6_COMMIT"
-echo "$SUBMODULES" | while read -r repo commit dir; do fetch_gh "$repo" "$commit"; done
-fetch_url "https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VER/SDL2-$SDL_VER.tar.gz" "SDL2-$SDL_VER.tar.gz"
 need_cmake
 
 echo "== build tools and libraries in the Debian 11 system"
