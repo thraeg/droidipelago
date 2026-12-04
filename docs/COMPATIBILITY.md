@@ -54,7 +54,7 @@ Droidipelago supports.
 "Runs in" is chosen by Droidipelago from the patch file; nothing needs setting. SNES games other than the two in
 snes9x-nwa run in RetroArch, and SNI connects them to the room.
 
-## PC games: 5 of 6 work
+## PC games: 5 of 6 work on the Thor, APQuest on PC so far
 
 These are PC games whose Archipelago version is open source, so Droidipelago builds the game program itself
 and ships it in the download. They are not emulated and have no patch file: the player makes a small text
@@ -73,6 +73,7 @@ by hand. "Item from the room" is an item sent with the room's own console, not f
 | DOOM II | `DOOM2.WAD` from your copy | `GAME=doom2` | not tested | not tested | same program as DOOM; not run, no DOOM2.WAD at hand |
 | Heretic | `HERETIC.WAD` from your copy | `GAME=heretic` | seen in the game: Ethereal Crossbow | 34.5 | |
 | VVVVVV | `data.zip` from your copy (in `roms` or `roms/VVVVVV`) | `GAME=vvvvvv` | seen in the game: a trinket | 117.5 | |
+| APQuest | nothing (it is part of Archipelago) | `GAME=apquest` | not tested on the Thor yet | not tested | tested on PC only: joined the room full screen, pad moves and acts; a small game inside Archipelago's own client |
 | Aquaria | the game's folders (`data`, `gfx`, `mus`, `sfx`, ...) in `roms/Aquaria` | `GAME=aquaria` | client got it: Fish Oil, in the game's log | 59.7 | copy folders only: a Linux program file in the Droidipelago folder makes DroidDeck copy the whole folder |
 
 A game file looks like this (with `PASSWORD=` added if the room has one):
@@ -85,7 +86,8 @@ SERVER=archipelago.gg:12345
 
 Not yet tested for any of them: the handheld's own buttons, a room on archipelago.gg, playing to a location
 check, and coming back after the handheld sleeps. Faxanadu (Daxanadu) was built the same way but draws only a
-black screen on the Thor, so it is not in the download. More on how these are built and tested is in
+black screen on the Thor, so it is not in the download. Celeste 64's Archipelago version does not build from
+its published source, and Super Mario 64 (sm64ex) and Jak and Daxter (OpenGOAL) have not been tried. More on how these are built and tested is in
 [PC-GAMES.md](PC-GAMES.md).
 
 ## Not working yet

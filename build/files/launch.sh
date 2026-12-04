@@ -154,9 +154,14 @@ Aquaria is not in this copy of Droidipelago's runtime. Download Droidipelago aga
       [ -n "${IWAD:-}" ] || stop_early "$(basename "$GAMEFILE")
 
 Aquaria needs the game's own files from your copy of the game (Steam, GOG or Humble). Copy the whole game folder, the one with the data, gfx, mus and sfx folders in it, into the Droidipelago/roms folder and name it $WANT." ;;
+    apquest)
+      # APQuest is a game inside Archipelago itself (worlds/apquest); nothing to add.
+      [ -d "$AP/worlds/apquest/client" ] || stop_early "$(basename "$GAMEFILE")
+
+APQuest is not in this copy of Droidipelago's runtime. Download Droidipelago again (a newer version) and replace the whole Droidipelago folder, keeping your own patches and roms folders." ;;
     *) stop_early "$(basename "$GAMEFILE")
 
-GAME=$(gf GAME) is not a game Droidipelago can start this way. The games that use a GAME= line are: Meritous (GAME=meritous), DOOM (GAME=doom), DOOM II (GAME=doom2), Heretic (GAME=heretic), VVVVVV (GAME=vvvvvv) and Aquaria (GAME=aquaria)." ;;
+GAME=$(gf GAME) is not a game Droidipelago can start this way. The games that use a GAME= line are: Meritous (GAME=meritous), DOOM (GAME=doom), DOOM II (GAME=doom2), Heretic (GAME=heretic), VVVVVV (GAME=vvvvvv), Aquaria (GAME=aquaria) and APQuest (GAME=apquest)." ;;
   esac
   [ -n "$SLOT" ] || stop_early "$(basename "$GAMEFILE")
 

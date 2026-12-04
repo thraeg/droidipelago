@@ -27,8 +27,8 @@ Each of the 26 games listed in [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) ha
 and connected to a real room on an AYN Thor, and was sent an item there. Other games on the same systems
 usually work the same way.
 
-Some PC games come with Droidipelago too: Meritous, DOOM, DOOM II, Heretic, VVVVVV and Aquaria. You add your
-own copy of the game's data (none for Meritous) and a small text file instead of a patch file; the PC games
+Some PC games come with Droidipelago too: Meritous, APQuest, DOOM, DOOM II, Heretic, VVVVVV and Aquaria. You add
+your own copy of the game's data (none for Meritous and APQuest) and a small text file instead of a patch file; the PC games
 section of [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) says what goes where, and `README.txt` in the
 download has the details.
 

@@ -40,8 +40,8 @@ WHAT THIS IS
   Experimental:           Genesis / Mega Drive, Nintendo DS (wired up, not yet tried with a real
                           multiworld on a handheld; DS may be slow).
   PC games:               Meritous, which comes with Droidipelago (no ROM needed; see "Meritous"
-                          below); DOOM, DOOM II, Heretic, VVVVVV and Aquaria, with your own game
-                          data (see below).
+                          below), and APQuest, which is part of Archipelago itself; DOOM, DOOM II,
+                          Heretic, VVVVVV and Aquaria, with your own game data (see below).
   Not yet:        other systems.
   Each game played so far, and what it needs (a particular ROM version, say), is listed at
       https://github.com/thraeg/droidipelago/blob/main/docs/COMPATIBILITY.md
@@ -162,6 +162,17 @@ WHERE YOUR FILES GO
     title screen; choose Exit there to end the session. The menu's "?" shows the randomizer's own
     list of what you have found.
 
+  APQuest: a small game that is part of Archipelago itself
+    APQuest needs nothing added: it comes with Archipelago, and so with Droidipelago. Create a text
+    file in Droidipelago/patches, for example "APQuest.txt", containing:
+        GAME=apquest
+        SLOT=YourName
+        SERVER=archipelago.gg:12345
+    (plus  PASSWORD=  and  ROOM=  as above). The game opens in its own window, already connected,
+    with tabs along the top: "APQuest" is the game, the others are the room's messages and hints.
+    Buttons: D-pad or left stick to move, A to act (open chests, fight). Touching the screen works
+    for the tabs. The game has no quit button: end it the way you end any program in DroidDeck.
+
 
 ONE-TIME SETUP (about 20 minutes, mostly waiting)
 -------------------------------------------------
@@ -228,7 +239,7 @@ PLAYING
   Meritous is not an emulated game and has none of this: Start pauses it, and Select asks whether to
   quit. It saves when you activate one of its save points (B). DOOM, DOOM II, Heretic, VVVVVV and
   Aquaria have no such menu either: they have their own menus (Start in DOOM and Heretic, B in VVVVVV,
-  L3 in Aquaria), and quitting the game from its menu ends the session.
+  L3 in Aquaria), and quitting the game from its menu ends the session. APQuest has neither.
 
   The room connection looks after itself:
     - archipelago.gg pauses a room nobody has used for two hours. Droidipelago opens the room's web

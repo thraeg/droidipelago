@@ -127,6 +127,19 @@ PYEOF
   [ -n "$PASSWORD" ] && GAME_CMD+=(--password "$PASSWORD")
   GAME_LIBS=$A/lib:$APP/pcgames/lib:$APP/runtime/lib
   ;;
+apquest)
+  # APQuest is a game inside Archipelago itself: its client's window (Kivy) is the whole game, with its own
+  # connection to the room. patch_ap.py (10) adds the pad; Kivy reads the full-screen setting from the
+  # environment. Its window is not one of the bundled client's dialogs, so AP_HEADLESS does not apply.
+  GD=$DATA/game; mkdir -p "$GD"
+  GAME_NAME=APQuest
+  GAME_CMD=(env -u AP_HEADLESS KCFG_GRAPHICS_FULLSCREEN=auto "$PY" -c 'import os, sys
+os.chdir(sys.argv[1]); sys.path.insert(0, sys.argv[1])
+from worlds.apquest.client.launch import launch_ap_quest_client
+launch_ap_quest_client(*sys.argv[2:])' "$AP" --connect "$SERVER" --name "$SLOT")
+  [ -n "$PASSWORD" ] && GAME_CMD+=(--password "$PASSWORD")
+  GAME_LIBS=$LD_LIBRARY_PATH
+  ;;
 esac
 
 cd "$GD" || exit 1

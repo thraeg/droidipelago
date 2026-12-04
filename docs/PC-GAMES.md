@@ -18,7 +18,7 @@ the AYN Thor).
 
 | Kind | Games (core, 0.6.8) | Verdict |
 |---|---|---|
-| **A. Open-source port or standalone game that Droidipelago can build** | Meritous; DOOM 1993, DOOM II, Heretic (APDOOM); VVVVVV (V6AP); Faxanadu (Daxanadu); Aquaria (randomizer engine); Super Mario 64 (sm64ex); Jak and Daxter (OpenGOAL); Celeste 64; APQuest | **Most promising for Droidipelago.** The program is open source, so the build can compile it for Debian 11 (or native ARM) and ship it in the payload. The player supplies only their own game data, or nothing at all. Started by `Play.sh` like the emulators. **Meritous, APDOOM (DOOM, Heretic), V6AP and the Aquaria randomizer were built this way and joined a room on PC and on the AYN Thor; Daxanadu runs there but draws a black screen.** |
+| **A. Open-source port or standalone game that Droidipelago can build** | Meritous; DOOM 1993, DOOM II, Heretic (APDOOM); VVVVVV (V6AP); Faxanadu (Daxanadu); Aquaria (randomizer engine); Super Mario 64 (sm64ex); Jak and Daxter (OpenGOAL); Celeste 64; APQuest | **Most promising for Droidipelago.** The program is open source, so the build can compile it for Debian 11 (or native ARM) and ship it in the payload. The player supplies only their own game data, or nothing at all. Started by `Play.sh` like the emulators. **Meritous, APDOOM (DOOM, Heretic), V6AP and the Aquaria randomizer were built this way and joined a room on PC and on the AYN Thor; Daxanadu runs there but draws a black screen. APQuest, already in the payload, starts from the launcher (tested on PC). Celeste 64 does not build from its published source; sm64ex and OpenGOAL are assessed on paper (below).** |
 | **B. Native Linux game with a mod** | Hollow Knight, Celeste (Open World), Timespinner, Stardew Valley, Terraria, shapez, Factorio, Old School RuneScape | **Feasible through DroidDeck itself, not through Droidipelago.** DroidDeck runs native Linux Steam games under FEX. Most of these mods connect straight to the Archipelago server. The player installs the game through DroidDeck's Steam (or GOG/Epic). Droidipelago could install the pinned mod, write its connection settings and run the text client beside it, through a Steam launch-options wrapper or a Decky plugin (design below, not built). |
 | **C. Windows game with a mod, under Proton** | Proton route in the guide: Sonic Adventure 2 Battle, Subnautica, TUNIC, Dark Souls III, Undertale, Wargroove, Saving Princess, Starcraft 2 (also Celeste 64). Guide silent: A Hat in Time, Blasphemous, Bomb Rush Cyberfunk, DLC Quest, Hylics 2, Inscryption, Lingo, The Messenger, Muse Dash, Noita, Overcooked! 2, Raft, Risk of Rain 2, Satisfactory, A Short Hike, Kingdom Hearts 1 and 2 | **Possible through DroidDeck, game by game.** DroidDeck runs Windows games and any added `.exe` under an ARM64 Proton with FEX. Mod loaders installed by hand (BepInEx with its `winhttp` override, MelonLoader with .NET) fit its per-game settings. Windows-only mod managers and installers are the obstacle. Heavy 3D games are probably too slow (judgement). The same wrapper could serve these, or DroidDeck's "Start without Steam" (`droiddeck-proton-run --app`) from Droidipelago's tile (design below, not built). |
 | **D. A separate Windows tool that attaches to the game's process** | The Witness, Dark Souls III (randomizer exe), Kingdom Hearts 2 (memory-reading client), Landstalker, Shivers | **Out of reach for now.** The tool must run in the same Wine prefix as the game, or read another process's memory across the translation layer. Neither has been tried on DroidDeck. |
@@ -74,8 +74,8 @@ it, because they connect to the server themselves.
 | Aquaria | Windows, **Linux tar and AppImage** (1.5.2) | [tioui/Aquaria_Randomizer](https://github.com/tioui/Aquaria_Randomizer) | the bought game's data folder | DroidDeck runs x86 AppImages (README). The Linux tar build is the easiest next test |
 | Super Mario 64 | built by the player | sm64ex AP fork | US or JP ROM **at build time** | The result contains Nintendo's assets, so it must be built on the handheld. That needs a toolchain in the payload (large job, CATALOG.md) |
 | Jak and Daxter | Windows and Linux (OpenGOAL) | open-goal/jak-project (ISC) + ArchipelaGOAL | PS2 disc data | Three processes and a compiler window; heavy *(judgement)* |
-| Celeste 64 | Windows (`Celeste64.exe`) | [PoryGoneDev/Celeste64](https://github.com/PoryGoneDev/Celeste64), C# (.NET); licence not detected on the fork | nothing (free) | Either the guide's route (add the exe in DroidDeck, Proton), or a `linux-x64` .NET build if its licence allows |
-| APQuest | inside Archipelago | Archipelago (MIT) | nothing | Already in the payload; needs a "client-only game" mode in the launcher and controller input (CATALOG.md) |
+| Celeste 64 | Windows (`Celeste64.exe`) | [PoryGoneDev/Celeste64](https://github.com/PoryGoneDev/Celeste64), C# (.NET 9); `Source` MIT, `Content` owned by Maddy Makes Games, FMOD binaries | nothing (free) | Does not build from published source: it needs a Foster revision that was never published (below). The guide's route (the Windows exe under Proton) remains |
+| APQuest | inside Archipelago | Archipelago (MIT) | nothing | In the launcher (`GAME=apquest`) with a gamepad patch, tested on PC (below) |
 
 ## Meritous gamepad patch (tested on PC and on the AYN Thor)
 
@@ -497,6 +497,65 @@ launcher does not check for this: by the time it runs, DroidDeck has already cop
 Not tested: a location check by playing, sound, the physical buttons, screen-off and resume, a room on
 archipelago.gg, a password, and the Windows or GOG copies of either game (the test used Linux copies).
 
+## APQuest in the launcher (tested on PC)
+
+APQuest is a game inside Archipelago: its client window (Kivy) is the whole game, with its own connection to
+the room, so it needs nothing built and nothing from the player. `GAME=apquest` in a game file starts it from
+`launch-pcgame.sh` with the bundled Python: `worlds.apquest.client.launch.launch_ap_quest_client` with
+`--connect`, `--name` and `--password`, while the text client joins the same slot beside it as for the other
+PC games. `KCFG_GRAPHICS_FULLSCREEN=auto` makes Kivy open full screen at the screen's size, and `AP_HEADLESS`
+(which hides the bundled client's dialogs) is removed for it, since its window is the game.
+
+**Gamepad.** The game reads only the keyboard. Kivy 2.x bundles its own SDL 2.30.7, opens joysticks and
+dispatches `on_joy_hat`, `on_joy_axis` and `on_joy_button_down`, so `patch_ap.py` patch 10 binds those in
+`worlds/apquest/client/custom_views.py`: the hat and the left stick (one step past 0.6, re-armed below 0.3)
+move, button 0 is the game's action. Like the keyboard, they act only while the game view has focus. Kivy uses
+SDL's joystick API, not the game-controller one, so button numbers are the device's raw ones; on a Linux
+xpad-style pad button 0 is A *(judgement for the Thor: not yet checked there)*.
+
+**Tested on PC**, 3 Dec 2026, payload `4460673996514edd` (build, `check-zip.py`, `check-private.sh`, 16 no-ROM
+cases all passed; the build log shows "patch_ap: added APQuest gamepad"):
+
+- With an SDL virtual joystick attached inside the client's process (a test harness, not shipped): hat up,
+  right, down and left and the stick right and up each reached the game as one move; button 0 reached it as
+  the action; button 1 did nothing.
+- Through `Droidipelago.sh` from the unzipped download, in the clean Debian 11 chroot with a one-slot local
+  room and an 800x600 virtual display: the room answered after 4 s, APQuest started on the first attempt,
+  the window ("APQuest for AP version 0.6.8 | Connected to: ...") covered the whole display at 0,0, and the
+  room showed the slot joined twice (text client "viewing", game "playing"). Closing the game ended the
+  session with exit 0.
+
+Not tested: the Thor (busy with another session at the time), its physical buttons, touch, playing to a
+check. The game has no quit button of its own; how a player leaves it on the handheld is still to be checked.
+
+## The other kind A games: Celeste 64, sm64ex, OpenGOAL
+
+**Celeste 64 (tried on PC; does not build).** The AP fork (PoryGoneDev/Celeste64, tag v1.4.1, .NET 9)
+replaced the `FosterFramework` NuGet package with a project reference to `../Foster/Foster/Framework`, a
+local checkout, in its commit "Update Foster and build against .NET 9.0" (23 Jan 2025). No published Foster
+commit fits it: the code uses `Foster.Framework.Module` (removed upstream on 26 Dec 2024) and `VirtualButton`
+(replaced on 9 Jan 2025), and also `Input.FocusRequired` (added on 18 Jan 2025) and `DrawCommand.DepthMask`
+(removed on 21 Jan 2025). Built with .NET SDK 9.0.321 for linux-x64 against Foster `e8f1ff0` (22 Jan),
+`6567ebb` (18 Dec) and `c160054` (20 Jan), each failed with missing types. So the fork was built against a
+modified Foster that is not public. A Linux build would mean porting the AP changes to a published Foster
+(upstream Celeste 64 now uses Foster 0.4.2 on .NET 10), which is real porting work. Licences, before any of
+that: the source is MIT, the `Content` folder belongs to Maddy Makes Games (fine for non-commercial fan use
+that says it is not theirs), and the FMOD libraries it carries are under FMOD's own licence, which would have
+to allow Droidipelago passing them on. The guide's own route, the Windows exe under DroidDeck's Proton, is
+the alternative (kind C).
+
+**sm64ex (on paper).** The AP fork's build extracts the game's models, levels, textures and sounds from the
+player's ROM and compiles them into the program, so a build cannot be shipped. It would have to be built on
+the handheld at first start: a C toolchain, make and Python in the payload, compiling under x86 translation
+*(judgement: tens of minutes and a large payload increase)*. Its `EXTERNAL_DATA` option moves only textures
+and sounds out of the program, not the levels and models. Not started.
+
+**OpenGOAL, Jak and Daxter (on paper).** The Archipelago client drives two OpenGOAL programs, the compiler
+(`goalc`) and the game (`gk`), after the player's PS2 disc has been extracted and the game compiled from it,
+which takes minutes and a lot of memory on a PC *(judgement on the handheld: much longer)*. The game needs
+OpenGL 4.3; what DroidDeck's x86 GL offers on the Thor is not known yet (check `glxinfo` there first). Not
+started.
+
 ## Kinds B and C beyond a guide: how Droidipelago could run them (design, not built)
 
 Researched 3 Dec 2026 from DroidDeck's source at `main` `8cf1e60` and the mods' own repositories. Nothing
@@ -606,7 +665,7 @@ sha256 and dependencies. SMAPI's installer takes `--install --no-prompt --game-p
 | Celeste (Open World) | B | Everest + the mod zip | **written by Droidipelago** (Everest mod settings) | 1 (Steam needs the client); 3 with the itch.io build |
 | TUNIC | C | BepInEx 6.0.0-pre.1 IL2CPP + the randomizer (MIT) | **written by Droidipelago** (`Settings.json` in the prefix) | 1 or 3 (Start without Steam) |
 | Hylics 2 | C | BepInEx 5 (32-bit) + the mod (MIT) | typed in the game's console every session | low priority |
-| Celeste 64 | free | the AP build is Windows-only, but its project already picks linux-arm64 FMOD libraries | **written by Droidipelago** (`AP.json`) | better as kind A: a native ARM build, if its Foster revision and FMOD's licence allow |
+| Celeste 64 | free | the AP build is Windows-only; a Linux build needs a port first (its Foster revision is not public, above) | **written by Droidipelago** (`AP.json`) | 3 (Start without Steam), unless ported |
 
 Suggested order (judgement): Hollow Knight first, because Droidipelago can fill in the connection; or Stardew
 Valley, which DroidDeck already names as working with a SMAPI mod. Then A Short Hike, Celeste and Timespinner.
@@ -636,7 +695,8 @@ interop assemblies on the first start.
 1. **Aquaria's menu button:** the game's menu is on L3 and its pointer crawls under the stick. Map the
    menu to Select in the settings the launcher writes, once Select's button number on DroidDeck's pad is
    known.
-2. **Hands-on with the physical buttons**, for Meritous, DOOM, Heretic, VVVVVV and Aquaria: a location check by playing,
+2. **Hands-on with the physical buttons**, for Meritous, DOOM, Heretic, VVVVVV, Aquaria and APQuest (which has
+   not been on the Thor at all yet: button numbers, full screen, touch, how to leave it): a location check by playing,
    sound, screen-off and resume, a room on archipelago.gg, DOOM II. Then offer the Meritous gamepad patch and
    the APDOOM menu patch upstream.
 3. **The APDOOM start-up crash** (one start of seven): find out whether it is the music path.
