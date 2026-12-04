@@ -15,9 +15,10 @@
 # Output in DIST (default dist/): Droidipelago.zip, payload.id (one id for the whole runtime), layers.txt (the
 # runtime's layers and their ids, build/layers.py), unzipped/Droidipelago,
 # pinned-cores/pinned-retroarch-cores.tar.gz, messages-norom/ (the test cases' screen pictures).
-# Checks: tools/check-zip.py (layout, no programs outside the layer archives), tools/check-private.sh on the tracked
-# files and on the built payload, tools/test-norom.sh in a clean Debian 11 system. Exit code non-zero on any
-# failure. The pinned inputs are in build/01-download.sh, build/cores.lock and build/python-constraints.txt.
+# Checks: tools/check-zip.py (layout, no programs outside the layer archives), tools/test-savesync.sh (save
+# copying), tools/check-private.sh on the tracked files and on the built payload, tools/test-norom.sh in a clean
+# Debian 11 system. Exit code non-zero on any failure. The pinned inputs are in build/01-download.sh,
+# build/cores.lock and build/python-constraints.txt.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/../tools/env.sh"
@@ -63,6 +64,8 @@ export_and_check() {
   python3 "$H/tools/check-zip.py" "$DIST/Droidipelago.zip" ${REF:+"$REF"}
   step "ROM matching (no ROM needed)"
   python3 "$H/tools/test-rom-match.py"
+  step "save copying (no ROM needed)"
+  bash "$H/tools/test-savesync.sh" "$H/build/files/savesync.sh"
   step "check the payload for personal details"
   bash "$H/tools/check-private.sh" "$APBUILD/payload/tree" "$APBUILD/payload/zip"
 }

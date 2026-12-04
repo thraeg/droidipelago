@@ -249,11 +249,58 @@ cleanup() {
   # behind to hold the session open or to grab the next game's connector.
   kill "$(cat "$LOGS/client.pid" 2>/dev/null)" 2>/dev/null; rm -f "$LOGS/client.pid"
   rm -f "$LOGS/client.in" "$LOGS/server.in"
+  [ -n "${SAVES_READY:-}" ] && saves_out "$DATA" "$NAME"
   sync_logs
 }
 trap cleanup EXIT
 ( while [ ! -f "$LOGS/.stop" ]; do nap 10; sync_logs; done ) &
 PIDS+=($!)
+
+# ---- the player's copy of their saves: Droidipelago/saves/<game>/ (battery saves) and its states/ folder
+# (save states). The emulators keep working on the copy in $DATA, which only DroidDeck can reach; this
+# keeps the two in step, so a file manager can back a save up, move it to another handheld or bring one in.
+# Running the emulators from shared storage instead was not tried: under x86 translation it has known traps
+# (see sync_logs) and an emulator holding its save open on a FUSE mount is untested.
+# - Before the emulator starts, a save in the player's folder is brought in when the player has changed it
+#   since the last copy between the two (a record of what was copied is kept per player folder), or, with no
+#   record, when it is the newer file. The internal file it replaces is kept beside it as .replaced.
+# - While playing (every 10 seconds, as DroidDeck may end the session at any time) and after the emulator
+#   exits, saves the emulator wrote are copied out. A player's file that changed while the game was open is
+#   left alone (it is brought in at the next start); one with no record that would be replaced is kept as .bak.
+# Nothing in the player's folder is deleted. Copies go through a temporary name, so a session ended mid-copy
+# leaves the previous save whole.
+SAVES=; [ -n "$SHARED" ] && SAVES=$SHARED/saves
+DATAROOT=$(dirname "$DATA")
+. "$APP/savesync.sh"
+# This game's folders. BizHawk keeps each system's saves in its own folder (linked to $DATA/bizhawk below).
+BATTERY=; STATES=
+case "$EMU" in
+  retroarch) BATTERY=$DATA/retroarch/saves; STATES=$DATA/retroarch/states ;;
+  snes9x) BATTERY=$DATA/snes9x/saves; STATES=$DATA/snes9x/states ;;
+  *) BIZSYS=
+     case "$(echo "$ROM" | tr 'A-Z' 'a-z')" in
+       *.gba) BIZSYS=GBA ;; *.gb|*.gbc) BIZSYS=Gameboy ;; *.nes) BIZSYS=NES ;; *.sms) BIZSYS=SMS ;; *.a26) BIZSYS=A26 ;;
+     esac
+     [ -n "$BIZSYS" ] && { BATTERY=$DATA/bizhawk/$BIZSYS/SaveRAM; STATES=$DATA/bizhawk/$BIZSYS/State; } ;;
+esac
+if [ -n "$SAVES" ]; then
+  saves_in "$DATA" "$NAME" "$BATTERY" "$STATES"
+  saves_out "$DATA" "$NAME" all
+  SAVES_READY=1
+  ( while [ ! -f "$LOGS/.stop" ]; do nap 10; [ -f "$LOGS/.stop" ] || saves_out "$DATA" "$NAME"; done ) &
+  PIDS+=($!)
+  # Once per player folder: copy out the saves of every other game played on this handheld before there was a
+  # saves folder, so they appear in it without the player starting each game.
+  if [ ! -f "$DATAROOT/.saves-copied-$(echo "$SAVES" | cksum | cut -d' ' -f1)" ]; then
+    ( for g in "$DATAROOT"/*/; do
+        g=${g%/}; n=$(basename "$g")
+        [ "$n" = runtime ] || [ "$n" = "$NAME" ] || [ -f "$LOGS/.stop" ] && continue
+        saves_out "$g" "$n" all
+      done
+      [ -f "$LOGS/.stop" ] || touch "$DATAROOT/.saves-copied-$(echo "$SAVES" | cksum | cut -d' ' -f1)" ) &
+    PIDS+=($!)
+  fi
+fi
 
 # ---- solo/offline mode: host the bundled multiworld inside the container
 # The room page is only looked for when the room is somewhere else (WAKE_ROOM=0 in settings.conf: never).

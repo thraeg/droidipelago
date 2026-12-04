@@ -52,6 +52,8 @@ WHERE YOUR FILES GO
     Droidipelago/apworlds/    <- 3. only for community games: that game's .apworld file
     Droidipelago/trackers/    <- optional: a PopTracker pack for your game (see "A map and item
                                  tracker" below)
+    Droidipelago/saves/       <- made by Droidipelago: a copy of your saves, one folder per game
+                                 (see "Your saves" below)
 
   1. The patch file: the source of truth
     The newest patch file in Droidipelago/patches is the game that starts. The patch file says which
@@ -133,7 +135,7 @@ PLAYING
   On DroidDeck's Desktop tab, select the "Droidipelago" tile and press "Open". The very first start
   unpacks the emulators and takes a minute or two on a black screen; after that a game starts in
   about 30 to 45 seconds. The game opens full screen, already connected to your room. Your save is
-  kept between sessions.
+  kept between sessions, and a copy of it is kept in Droidipelago/saves (see "Your saves" below).
 
   If something is missing or damaged (no patch file, a patch file or .apworld that did not download
   completely, no matching ROM, the wrong version of the ROM, no .apworld), the game does not start
@@ -170,6 +172,51 @@ PLAYING
   disconnected are not lost: the game keeps them and they are sent as soon as the room is back.
   RetroArch games also show a notification for every item you send, find or receive. To turn those off,
   put the line  NOTIFY_ITEMS=0  in  Droidipelago/settings.conf  (see "If something goes wrong").
+
+
+YOUR SAVES
+----------
+
+  Droidipelago keeps a copy of each game's saves in your own folder, where any file manager can reach
+  them:
+
+    Droidipelago/saves/<game>/           the in-game save (the "battery save")
+    Droidipelago/saves/<game>/states/    save states, if you make any
+
+  <game> is the patch file's name without its ending, for example  P3_YourName_xxxxxxxx . The copy is
+  brought up to date every 10 seconds while you play and again when the game closes. Saves of games you
+  played before this folder existed appear there after your next start of any game.
+
+  The battery save is what the game itself saves (from its own save menu or save points). Save states
+  are snapshots taken from the emulator's menu; they live in states/ and only work in the same emulator.
+
+  Quit the game before you copy a save in or out. While a game is open its emulator writes the save
+  every few seconds and when it closes; a file copied in while it runs is not used until the next start.
+
+  To back up a save, copy the game's folder from Droidipelago/saves to your PC or anywhere else.
+
+  To move a game to another handheld, quit the game on both, then copy the game's folder from
+  Droidipelago/saves on the first handheld into Droidipelago/saves on the second (replace the files
+  there). The patch file, ROM and any .apworld must be in that handheld's Droidipelago folder too, and
+  the patch file must be the newest one there. Start the game and you continue where you left off.
+
+  To bring in a save from elsewhere (a PC emulator, say), quit the game, then put the file in the game's
+  folder with the same name as the save file already there (start the game once first if the folder is
+  empty, and save in-game once so the file exists). Games that run in RetroArch or Snes9x use the
+  ending .srm. The others (Game Boy, Game Boy Advance, NES and so on) run in BizHawk. On a handheld its
+  save is usually named <name>.AutoSaveRAM.SaveRAM (a copy it writes every few seconds); there may be a
+  <name>.SaveRAM beside it. Replace the file that is there with yours, under the same name (if both are
+  there, replace <name>.SaveRAM); Droidipelago then uses it for both. (When moving a whole folder to
+  another handheld, copy all the files as they are.)
+
+  When a save you brought in replaces the handheld's own, the old one is kept inside DroidDeck, and a
+  file in your folder is never deleted: if Droidipelago has to replace a save in your folder that it did
+  not write itself, it first keeps the old one beside it with ".bak" at the end of its name. To use a
+  .bak file, quit the game and rename it back to the save's own name (for example
+  P3_YourName_xxxxxxxx.srm ).
+
+  Saves belong to the patch file's name, not to the Droidipelago folder: two folders on one handheld
+  that play the same patch file share the handheld's save, and each folder keeps its own copy.
 
 
 TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
