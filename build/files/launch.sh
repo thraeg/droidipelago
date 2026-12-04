@@ -98,8 +98,10 @@ AP=$APP/archipelago
 notify() {
   echo "!! $*"
   # The runtime's own full-screen message needs nothing installed; a tap, a key or 90 seconds closes it.
-  if [ -n "${AP_SELFTEST:-}" ]; then "$PY" "$APP/msgbox.py" --seconds 2 --png "$LOGS/message.png" "$*" 2>&1 | grep '^msgbox' ; return 0; fi
-  "$PY" "$APP/msgbox.py" "$*" > "$LOGS/msgbox.log" 2>&1; grep -q '^msgbox: shown' "$LOGS/msgbox.log" && return 0
+  # MSG_TITLE replaces the heading ("Droidipelago could not start the game") for a message that is not a failure
+  local t=(); [ -n "${MSG_TITLE:-}" ] && t=(--title "$MSG_TITLE")
+  if [ -n "${AP_SELFTEST:-}" ]; then "$PY" "$APP/msgbox.py" --seconds 2 --png "$LOGS/message.png" "${t[@]}" "$*" 2>&1 | grep '^msgbox' ; return 0; fi
+  "$PY" "$APP/msgbox.py" "${t[@]}" "$*" > "$LOGS/msgbox.log" 2>&1; grep -q '^msgbox: shown' "$LOGS/msgbox.log" && return 0
   if command -v zenity >/dev/null 2>&1; then zenity --error --width=700 --title="Droidipelago" --text="$*" 2>/dev/null
   elif command -v xmessage >/dev/null 2>&1; then xmessage -center "$*" 2>/dev/null; fi
   return 0
@@ -113,6 +115,12 @@ early_logs() {
   cp "$LOGS"/*.log "$SHARED/logs/$NAME/" 2>/dev/null; return 0
 }
 stop_early() { drop_sni; early_logs; notify "$@"; early_logs; exit 2; }
+# A yes/no question on screen (msgbox.py --ask): true for yes. No display, or no answer in time, is no.
+ask_player() {
+  if [ -n "${AP_SELFTEST:-}" ]; then "$PY" "$APP/msgbox.py" --ask --seconds 2 --png "$LOGS/question.png" "$*" 2>&1 | grep '^msgbox'; return 1; fi
+  "$PY" "$APP/msgbox.py" --ask --seconds 180 "$*" > "$LOGS/msgbox.log" 2>&1
+  local rc=$?; grep '^msgbox: answer' "$LOGS/msgbox.log"; return $rc
+}
 
 # ---- community (non-core) games need their world file: from the game folder or Droidipelago/apworlds
 for w in "$PKG"/apworlds/*.apworld ${SHARED:+"$SHARED"/apworlds/*.apworld}; do
@@ -192,6 +200,42 @@ $GTITLE is a Steam game: Droidipelago starts it inside DroidDeck, from your own 
       echo "== preparing the modded copy of $GTITLE in $STEAMWORK"
       OUT=$("$PY" "$APP/steam_mods.py" prepare "$PCGAME" "$STEAMWORK" 2> "$LOGS/steam_mods.log")
       cat "$LOGS/steam_mods.log"
+      # Not installed, or Hollow Knight on the wrong version: offer to set Steam up so that it downloads the
+      # right build by itself next time it opens (steam_mods.py steam-setup; these are the player's own Steam
+      # settings, so only when they say yes). STEAM_SETUP=0 in settings.conf turns the offer off.
+      case "$OUT" in
+        "ERROR not-installed"*|"ERROR wrong-branch"*)
+          if [ "${STEAM_SETUP:-1}" != 0 ]; then
+            case "$OUT" in
+              "ERROR not-installed"*) Q="$GTITLE is not installed in DroidDeck's Steam on this device.
+
+Droidipelago can set Steam up to install it for you: on internal storage, as the Linux version (\"Linux x86 (FEX)\")$([ "$PCGAME" = hollowknight ] && echo ", on the 1.5.78.11833 version the mods need"). Steam then downloads it the next time you open Steam. You need to own $GTITLE on Steam.
+
+This changes $GTITLE's settings in your Steam (a copy of the old ones is kept). Set it up?" ;;
+              *) Q="Hollow Knight's Archipelago mods need the game's 1.5.78.11833 version, which Steam offers as a beta.
+
+Droidipelago can switch Hollow Knight to that version for you (and to \"Linux x86 (FEX)\"). Steam then downloads it the next time you open Steam.
+
+This changes Hollow Knight's settings in your Steam (a copy of the old ones is kept). Switch it?" ;;
+            esac
+            if ask_player "$Q"; then
+              SOUT=$("$PY" "$APP/steam_mods.py" steam-setup "$PCGAME" "$STEAMWORK" 2>> "$LOGS/steam_mods.log")
+              echo "$SOUT"
+              case "$SOUT" in
+                OK*) MSG_TITLE="Steam is set up" stop_early "$(basename "$GAMEFILE")
+
+Done: Steam is set up for $GTITLE. Now open Steam in DroidDeck and leave it open until $GTITLE has finished downloading (it starts by itself; you can watch it under Downloads). Then close Steam and start this game file again." ;;
+                "ERROR steam-running"*) stop_early "$(basename "$GAMEFILE")
+
+Steam is open, so its settings could not be changed (Steam writes them back when it closes). Close Steam in DroidDeck, then start this game file again." ;;
+                "ERROR no-steam"*) stop_early "$(basename "$GAMEFILE")
+
+DroidDeck's Steam has not been set up on this device yet. Open Steam in DroidDeck and sign in once, close it, then start this game file again." ;;
+                *) echo "== Steam set-up did not work ($SOUT); falling back to the manual steps" ;;
+              esac
+            fi
+          fi ;;
+      esac
       case "$OUT" in
         "ERROR not-installed"*) stop_early "$(basename "$GAMEFILE")
 

@@ -101,7 +101,10 @@ sha256-checked, nothing bundled), builds a modded copy beside Steam's untouched 
 outside Steam, from a game file with `GAME=hollowknight` or `GAME=stardew`. Running inside the Steam session ran
 the Thor out of memory. From a Droidipelago build, Hollow Knight joined and received an item and Stardew
 Valley started with its mods; that run needed three launcher fixes (direct start, environment, no tracker),
-which a rebuilt download then ran the same way. DroidDeck's controller profiles (buttons
+which a rebuilt download then ran the same way. When the game is missing or Hollow Knight is on the wrong
+version, Droidipelago offers to set Steam up itself (compatibility tool, branch, a queued install; Steam then
+downloads the right build at its next start), tested on the Thor with Stardew Valley (PC-GAMES.md, "Setting
+Steam up for the player"). DroidDeck's controller profiles (buttons
 to keys) are global rather than per game; what they can and cannot do for ports and emulated games is in
 [CONTROLLER-PROFILES.md](CONTROLLER-PROFILES.md).
 

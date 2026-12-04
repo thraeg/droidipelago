@@ -184,18 +184,24 @@ WHERE YOUR FILES GO
     Droidipelago starts these from your own copy, installed by Steam inside DroidDeck, and adds the
     Archipelago mods itself: it downloads them from their projects' pages the first time (so the
     device needs the internet once), and puts them in a copy of the game of its own. Steam's install
-    stays as it was, so starting the game from Steam is still the normal game. Once, in DroidDeck's
-    Steam:
-      - install the game on internal storage;
-      - in its Properties, Compatibility, choose "Linux x86 (FEX)";
-      - Hollow Knight only: in Properties, Betas, choose "1.5.78.11833 - Previous version" and let
-        Steam download it (the mods do not work with the newest version yet).
-    Then create a text file in Droidipelago/patches, for example "Hollow Knight.txt", containing:
+    stays as it was, so starting the game from Steam is still the normal game.
+    You need DroidDeck's Steam signed in once, and the game in your Steam library. Create a text file
+    in Droidipelago/patches, for example "Hollow Knight.txt", containing:
         GAME=hollowknight
         SLOT=YourName
         SERVER=archipelago.gg:12345
     or  GAME=stardew  for Stardew Valley (plus  PASSWORD=  and  ROOM=  as above). Steam need not be
     running. The first start takes a little longer while the mods are fetched.
+    If the game is not installed yet (or Hollow Knight is not on the version the mods need),
+    Droidipelago asks whether to set Steam up for it. Say Yes, then open Steam once and leave it open
+    until the game has downloaded (it starts by itself), close Steam and start the game file again.
+    Droidipelago keeps a copy of the Steam settings it changed in
+    ~/.local/share/archipelago-android/steam/steam-backup. To do it by hand instead (or with
+    STEAM_SETUP=0 in settings.conf, which turns the question off), in DroidDeck's Steam:
+      - install the game on internal storage;
+      - in its Properties, Compatibility, choose "Linux x86 (FEX)";
+      - Hollow Knight only: in Properties, Betas, choose "1.5.78.11833 - Previous version" and let
+        Steam download it (the mods do not work with the newest version yet).
     Hollow Knight: start a new save, choose Archipelago, and the connection page is already filled in
     from your game file: press Start. Stardew Valley: choose New and fill in the Server (for example
     archipelago.gg:12345), Slot and Password fields at the bottom of the new-farm page; the farm

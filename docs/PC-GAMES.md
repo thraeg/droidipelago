@@ -854,7 +854,7 @@ holds only `steam_mods.py` and the lock, and each player's device fetches the fi
 release pages. So no notices are needed in `NOTICES`, and the mods stay exactly upstream's files. Moving a pin
 means changing its line in `steam_mods.lock` (version, sha256, URL).
 
-### Setting Steam up for the player (tested, not built yet)
+### Setting Steam up for the player
 
 Today the player picks "Linux x86 (FEX)" and, for Hollow Knight, the beta branch by hand. Tested on the Thor
 (4 Dec 2026) whether Droidipelago could write those itself into Steam's files while Steam is closed (it is
@@ -880,12 +880,32 @@ Hollow Knight's 7.6 GB), with the originals backed up and put back afterwards:
    start, 457 MB in about a minute. It was the Linux build (x86-64 ELF program, no `.exe`, the same depot
    manifest id and file list as the hand-made install).
 
-So the player's part could shrink to opening Steam once after Droidipelago says so (and staying signed in).
-What a change to `steam_mods.py` would need: on `not-installed` or `wrong-branch`, with Steam closed, ask
-the player first (these are their Steam settings), back up both files, write the mapping and the seed or
-the branch, and say "Open Steam once: it downloads <game> by itself". Risks: these files are not a
-documented interface; Steam rewrites `config.vdf` on exit, so Steam must be closed (it is, under
-Droidipelago); a seed manifest for a game the player does not own would just fail in Steam.
+**Built** (`steam_mods.py steam-setup`, asked from `launch.sh`). When `prepare` fails with `not-installed` or
+`wrong-branch`, the launcher asks on screen (`msgbox.py --ask`: Yes and No buttons; no answer in 180 s is
+No; `STEAM_SETUP=0` in settings.conf turns the question off and leaves the manual steps). On Yes, with Steam
+closed, it copies `config.vdf` and the install record into `~/.local/share/archipelago-android/steam/steam-backup`
+(never overwriting an earlier copy), writes the `droiddeck-fex` mapping and either a seed record (not
+installed) or `BetaKey` plus `AutoUpdateBehavior` 2 (installed, wrong branch), and says "open Steam and leave it
+open until the game has downloaded". It works out both new files before writing either, so a layout it does not
+recognise changes nothing (`steam-layout`), and it refuses while a Steam process is running (`steam-running`)
+or before Steam was ever set up (`no-steam`). Running it twice changes nothing the second time.
+
+Tested on PC against made-up Steam files (8 cases: no Steam, no mapping section yet, an existing Proton mapping
+replaced with other games' entries kept, a second run, Hollow Knight installed on `public`, Steam running, a
+broken `config.vdf`, Steam's language carried into the seed). Tested on the Thor from a rebuilt download
+(4 Dec 2026), Stardew Valley moved aside and its mapping removed: the question came up, a touch on Yes (through
+DroidDeck's touch input) wrote both files, Steam downloaded the Linux build (depot 413153, same manifest as the
+hand-made install) in under a minute with no click, and the same game file then started Stardew Valley with
+SMAPI. Hollow Knight's branch switch through this path was not run on the device (the same edit was tested by
+hand on Stardew's `previous_version` branch, above).
+
+Limits found: the question takes touch or a keyboard, not the gamepad (DroidDeck feeds the pad to games
+through a preloaded library and fake evdev devices, which the x86 Python helper does not get; the existing
+message screen has the same limit). A touch injected with Android's `input tap` moved DroidDeck's pointer
+rather than pressing a button; `droiddeckctl input tap` (DroidDeck's own touch path) pressed it. Whether a
+finger on the Thor's screen behaves like the second has not been checked by hand.
+Risks: these files are not a documented interface; a seed record for a game the player does not own would just
+fail in Steam.
 Also found: Steam's own API (`SteamClient.Apps.SpecifyCompatTool`, `JoinAppContentBeta`,
 `SteamClient.Downloads.*`) is reachable through DroidDeck's DevTools bridge (`droiddeckctl cdp`), and
 DroidDeck itself starts installs with `steam://install/<appid>` through Steam's ARM client. Neither is

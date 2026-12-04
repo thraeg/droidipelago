@@ -1,11 +1,15 @@
 """Show a message full screen, for a handheld that has no terminal and no dialog program.
 
-usage: msgbox.py [--seconds N] [--png FILE] <message text>
+usage: msgbox.py [--seconds N] [--png FILE] [--title TEXT] [--ask] <message text>
 
 The text is drawn with Pillow (both are part of the runtime) and put on screen with plain Xlib, so nothing
 has to be installed on the device. It closes on a key press, a click or tap, or after N seconds (default
 90). --png also saves the picture, which the tests use to check what was shown.
 Exit code 0 when the message was shown, 1 when it could not be.
+
+--ask puts a Yes and a No button under the text and waits for one: a tap on a button, or Enter / Y for yes and
+Escape / N for no. Exit code 0 for yes, 3 for no or when the time runs out (and 1 when nothing could be shown);
+the last line printed is "msgbox: answer yes" or "msgbox: answer no".
 """
 import ctypes
 import ctypes.util
@@ -15,13 +19,21 @@ import sys
 import time
 
 args = sys.argv[1:]
-seconds, png = 90.0, None
+seconds, png, title, ask = 90.0, None, None, False
 while args and args[0].startswith("--"):
+    if args[0] == "--ask":
+        ask = True
+        args = args[1:]
+        continue
     if args[0] == "--seconds":
         seconds = float(args[1])
     elif args[0] == "--png":
         png = args[1]
+    elif args[0] == "--title":
+        title = args[1]
     args = args[2:]
+if title is None:
+    title = "Droidipelago needs your answer" if ask else "Droidipelago could not start the game"
 text = " ".join(args).strip() or "(no message)"
 
 from PIL import Image, ImageDraw, ImageFont  # noqa: E402
@@ -98,18 +110,29 @@ while True:                                   # shrink the text until the whole 
     body_f = font(size)
     lines = wrap(d, text, body_f, W - 2 * margin)
     step = int(size * 1.35)
-    if len(lines) * step <= H - int(H * 0.30) or size <= 12:
+    if len(lines) * step <= H - int(H * (0.45 if ask else 0.30)) or size <= 12:
         break
     size -= 2
 y = int(H * 0.08)
-d.text((margin, y), "Droidipelago could not start the game", font=title_f, fill=(255, 196, 86))
+d.text((margin, y), title, font=title_f, fill=(255, 196, 86))
 y += int(title_f.size * 1.9)
 for ln in lines:
     d.text((margin, y), ln, font=body_f, fill=(236, 238, 242))
     y += step
-d.text((margin, H - int(H * 0.09)),
-       "Tap the screen or press a key to close. This closes by itself after %d seconds." % seconds,
-       font=foot_f, fill=(150, 158, 170))
+# --ask: two buttons above the footer, Yes on the left
+bh, bw, gap = int(H * 0.13), int(W * 0.30), int(W * 0.06)
+by = H - int(H * 0.30)
+yes_box = (W // 2 - gap // 2 - bw, by, W // 2 - gap // 2, by + bh)
+no_box = (W // 2 + gap // 2, by, W // 2 + gap // 2 + bw, by + bh)
+if ask:
+    for box, label, fill in ((yes_box, "Yes", (46, 125, 72)), (no_box, "No", (70, 76, 88))):
+        d.rectangle(box, fill=fill, outline=(236, 238, 242), width=3)
+        tw = d.textlength(label, font=title_f)
+        d.text(((box[0] + box[2] - tw) / 2, box[1] + (bh - title_f.size) / 2 - 2), label, font=title_f, fill=(255, 255, 255))
+    foot = "Tap Yes or No (or press Enter for yes, Escape for no). No answer in %d seconds counts as no." % seconds
+else:
+    foot = "Tap the screen or press a key to close. This closes by itself after %d seconds." % seconds
+d.text((margin, H - int(H * 0.09)), foot, font=foot_f, fill=(150, 158, 170))
 if png:
     try:
         img.save(png)
@@ -118,6 +141,11 @@ if png:
 if not dpy:
     print("msgbox: no X display")
     sys.exit(1)
+
+
+def answer(yes):
+    print("msgbox: answer %s after %.1f s" % ("yes" if yes else "no", time.time() - start), flush=True)
+    sys.exit(0 if yes else 3)
 
 x.XDefaultRootWindow.restype = ctypes.c_ulong
 x.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
@@ -137,6 +165,8 @@ x.XCreateImage.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint, ctyp
 x.XPutImage.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int,
                         ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_uint]
 x.XNextEvent.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+x.XLookupKeysym.restype = ctypes.c_ulong
+x.XLookupKeysym.argtypes = [ctypes.c_void_p, ctypes.c_int]
 x.XSetErrorHandler(ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)(lambda a, b: 0))
 
 depth = x.XDefaultDepth(dpy, scr)
@@ -165,10 +195,25 @@ while time.time() - start < seconds:
         kind = ctypes.cast(ev, ctypes.POINTER(ctypes.c_int))[0]
         if kind == 12:
             paint()
+        elif kind in (2, 4) and time.time() - start > 1.5 and ask:
+            # XKeyEvent and XButtonEvent (64-bit layout): x, y at bytes 64 and 68
+            if kind == 2:
+                sym = x.XLookupKeysym(ev, 0)
+                if sym in (0xff0d, 0xff8d, 0x79, 0x59):              # Return, KP_Enter, y, Y
+                    answer(True)
+                if sym in (0xff1b, 0x6e, 0x4e):                      # Escape, n, N
+                    answer(False)
+            else:
+                px, py = ctypes.cast(ctypes.addressof(ev) + 64, ctypes.POINTER(ctypes.c_int))[0:2]
+                for box, yes in ((yes_box, True), (no_box, False)):
+                    if box[0] <= px <= box[2] and box[1] <= py <= box[3]:
+                        answer(yes)
         elif kind in (2, 4) and time.time() - start > 1.5:           # not a press that was already under way
             print("msgbox: closed by %s after %.1f s" % ("key" if kind == 2 else "click", time.time() - start), flush=True)
             sys.exit(0)
     if int((time.time() - start) * 5) % 10 == 0:
         paint()                                                      # compositors that never send an expose
     time.sleep(0.1)
+if ask:
+    answer(False)
 print("msgbox: closed after %d s" % seconds, flush=True)
