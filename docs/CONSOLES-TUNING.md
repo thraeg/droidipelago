@@ -1,0 +1,412 @@
+# More consoles and emulator tuning (workstream 14): plan
+
+Draft, 4 Dec 2026. This is the preparation for ROADMAP workstream 14: what to test, how, and with what. Nothing
+here has been run on a handheld yet, and nothing in the launcher has changed. Results go into
+[COMPATIBILITY.md](COMPATIBILITY.md) and [DEVELOPMENT.md](DEVELOPMENT.md) once measured; this file can then shrink
+to the decisions and the settings that were kept.
+
+The four parts, as in the roadmap:
+
+1. [Master System and Genesis (maybe DS)](#1-master-system-genesis-and-ds): community worlds on systems that
+   have no core game yet.
+2. [GameCube and PS2](#2-gamecube-and-ps2): a go / no-go measurement, nothing shipped.
+3. [Gauntlet Legends](#3-gauntlet-legends-audio-crackle-and-577-fps): settings for the crackle and the 57.7 fps.
+4. [SNES games under 60 fps](#4-snes-games-under-60-fps-retroarch-against-snes9x-nwa): RetroArch against
+   snes9x-nwa.
+
+The [test plan](#test-plan-for-the-handheld-session) at the end puts them in one order for a session on the AYN
+Thor.
+
+## How fps is measured, and what counts
+
+Every frame rate in COMPATIBILITY.md is what `ctl pacing` (DroidDeck's `droiddeckctl`, through `tools/dd.sh`)
+reported while the game ran. Two things to keep in mind before comparing numbers:
+
+- **The ~57.8 cluster.** Mega Man 2, The Legend of Zelda and Final Fantasy (BizHawk, NES) measured 57.8-57.9,
+  as did A Link to the Past, SMZ3, EarthBound and Mystic Quest (RetroArch, SNES) and Yoshi's Island
+  (snes9x-nwa, which DEVELOPMENT.md also records at 59.5-59.9 on screen). Three emulators landing on the same
+  figure suggests part of it is how DroidDeck paces or counts frames, not the emulator falling behind. So every
+  comparison below is made **against a reference measured in the same session**: Super Metroid in RetroArch
+  (59.9 in the sweep) and Kirby's Dream Land 3 in snes9x-nwa (60.0).
+- **Two readings per run.** `ctl pacing` over 60 s of play, and the emulator's own count: RetroArch with
+  `fps_show = "true"` (and `statistics_show = "true"` for core fps and audio buffer state) in the per-game
+  test config, or the RetroArch log; snes9x-nwa with its frame-rate display (Video > Display frame rate, or
+  `ShowFrameRate`/`DisplayFrameRate` in `snes9x.conf`, whichever this build uses). If the emulator says 60 and
+  pacing says 58, the game is running at full speed and the gap is presentation.
+- **Where.** In actual play, not in a menu (Lufia II's 53.5 was in a menu), at a fixed spot: the same save
+  state for every run of a game. Note the screen and the scene. For audio, listen 60 s with headphones and
+  write "clean", "occasional crackle" (count) or "constant".
+
+**Worth keeping** a change or an emulator: at least +1 fps against the baseline in the same session, or
+audible crackle gone, with no new graphics or game-logic fault, and the client still joining and receiving an
+item. **Worth pursuing** a new system (part 2): a typical game holds 55 fps or more for a minute of 3D play at
+native resolution with sound on; under 45 it is a no; between, write it down as "maybe, with work".
+
+## 1. Master System, Genesis and DS
+
+### What exists
+
+The source is the community's "Archipelago Games Sheet" (tab "Playable Worlds"), checked 4 Dec 2026, with each
+client's source read on GitHub for the memory domains it uses, its patch type and the ROM it wants.
+
+**Master System: nothing to add.** Zillion (core, already working) is the only Master System world found. If one
+appears that uses BizHawk Client, BizHawk's own Master System core (SMSHawk) is not a waterbox core and should
+load in BizHawk directly, with no bridge; that has not been tried.
+
+**Genesis** (all BizHawk Client):
+
+| Game | Sheet | Release | Domains read | Patch → ROM | Base ROM | In the test library |
+|---|---|---|---|---|---|---|
+| **Shining in the Darkness** | unstable | 0.0.4 (Nov 2025), lagdotcom/Archipelago, setup guide | `68K RAM`, `MD CART` | `.apsitd` → `.gen` | USA/Europe, md5 `522b689a…` | **yes, md5 matches** |
+| **Phantasy Star II** | unstable | phst2-0.1.3 (Aug 2026), same repo, no setup guide | `68K RAM`, `MD CART` | `.apphst2` → `.gen` | USA/Europe Rev A (REV02), md5 `0fa38b12…` | **yes, md5 matches** |
+| ToeJam & Earl | unstable | v0.5.4 (Mar 2026), IgnisUmbrae/TJE-Archipelago, setup guide | `68K RAM`, `MD CART` | `.aptje` → **`.bin`** | REV00, md5 `0a6af20d…` | yes ("USA, Europe, Korea") |
+| Sonic the Hedgehog | **stable** | sonic_1-v0.1.1 (Aug 2025), kaithar/Archipelago | mostly **`SRAM`**, plus `68K RAM` | `.aps1` | Rev 0 or Rev 1 | yes (`1bc674be…`) |
+| Streets of Rage | unstable | v0.1.5 | `68K RAM`, `MD CART`, **`SRAM`** | | REV00 | not checked |
+| Sonic 3 & Knuckles | unstable | v0.1.0 (Nov 2026) | `68K RAM` | `.aps3k` | S&K with S3 appended | the lock-on set is in the test library, not checked |
+| Landstalker | core | | Windows-only client attaching to the emulator | | | out of reach (CATALOG.md) |
+
+**DS** (all BizHawk Client, system `NDS`):
+
+| Game | Sheet | Release | Domains read | Patch → ROM | Base ROM | In the test library | Controls |
+|---|---|---|---|---|---|---|---|
+| **Pokémon Platinum** | stable | v0.2.2 (Sep 2026), ljtpetersen/platinum_archipelago | `ARM9 System Bus` (pointers into main RAM, from `0x023DFFFC`), `ROM` | `.applatinum` → `.nds` | USA Rev 0 or Rev 1 | **yes, USA Rev 1** (128 MB) | buttons; the touch-screen watch is optional |
+| **Castlevania: Dawn of Sorrow** | stable | 3.1.1 (29 Nov 2026), PinkSwitch/Archipelago | `Main RAM`, `ROM` | `.apcvdos` | USA, md5 `cc0f25b8…` | **yes, md5 matches** | buttons, except drawing Magic Seals to finish bosses: turn on the world's "no drawing seals" option |
+| Castlevania: Portrait of Ruin | stable | 2.0.1 (29 Nov 2026), same repo | `Main RAM`, `ROM` | `.apcvpor` | USA, md5 `2edd5754…` | no: the test library has the Europe ROM | buttons |
+| Sonic Rush | stable | 0.2.3 | `Main RAM` | `.aprush` | USA | not checked | the playfield spans both screens |
+| Phantom Hourglass, Pokémon Ranger | stable | | `Main RAM` (+`ROM`) | | | | touch-only: poor fits |
+
+Most DS worlds want Archipelago 0.6.7 or newer; the download's 0.6.8 is fine. The Genesis ones say 0.6.1+.
+
+### Picks
+
+- **Genesis: Shining in the Darkness and Phantasy Star II.** Both read only the two domains the bridge already
+  maps for Genesis Plus GX, both patch to `.gen` (which the launcher routes), and the test library's ROMs match. Both are
+  marked unstable on the sheet, as is every Genesis world but Sonic; Shining in the Darkness has a setup guide,
+  Phantasy Star II does not.
+- **DS: Pokémon Platinum and Castlevania: Dawn of Sorrow.** Both stable, playable on buttons, ROMs in the test library. Dawn
+  of Sorrow reads `Main RAM`; Platinum reads `ARM9 System Bus`, of which the bridge maps the main-RAM part
+  (`0x02000000`-`0x023FFFFF`), which is where its pointers lead. If Platinum ever reads outside it (ITCM, shared
+  WRAM), the bridge logs the miss: that is the first thing to look for in `bridge.log` if its client stalls.
+- Not picked: ToeJam & Earl (its `.bin` output is not routed, below; a third Genesis game once that is fixed), Sonic the
+  Hedgehog and Streets of Rage (`SRAM`, below), Portrait of Ruin (Europe ROM only).
+
+### What the launcher and bridge already do, and what a new game would need
+
+- `launch.sh` sends a ROM ending in `.md`, `.gen` or `.smd` to RetroArch with `genesis_plus_gx` and the bridge,
+  and `.nds` to `melondsds` and the bridge. `bridge/systems.py` has `GEN` (`68K RAM` byte-swapped from the
+  core's 16-bit words, `MD CART` from the ROM file) and `NDS` (`Main RAM`, the main-RAM part of
+  `ARM9 System Bus`, `ROM` from the file). All of this was checked on PC with memory self-tests only; no Genesis
+  or DS game has joined a room, and neither core has run on a handheld.
+- Community games need their `.apworld` in `Droidipelago/apworlds`, as for any community world.
+- **`.bin` Genesis ROMs are not routed.** `.bin` is left out of the launcher's table on purpose (it is also a
+  PS1 extension), and the bridge's `system_for_rom` would pick PSX for it. A world whose result is `.bin`
+  (ToeJam & Earl) would need the launcher to choose by patch type (`*.aptje) BRIDGE_CORE=genesis_plus_gx`, the
+  way `.apzl` is handled) and to pass `--system GEN` to `ra_bridge.py`. Not needed for the two picks.
+- **`SRAM` is not reachable on Genesis Plus GX.** The core registers no memory map, and RetroArch's
+  `READ_CORE_RAM` covers system RAM only, so there is nothing to map a BizHawk `SRAM` domain to. Sonic the
+  Hedgehog (the only stable Genesis world) and Streets of Rage depend on it. Ways round, none built: a core
+  that registers save RAM in its memory map (PicoDrive registers none either), a small patch to Genesis Plus
+  GX's libretro memory map (a core we would then build and pin ourselves), or the bridge reading the `.srm`
+  file, which is only written every 10 s and cannot take writes. Worth a line in COMPATIBILITY.md as "not
+  possible yet".
+- A game that needs `Z80 RAM`, `VRAM` or `M68K BUS` (Genesis), or `ARM7` memory or save data (DS), needs more
+  table work in `systems.py` (bridge/README.md lists the likely gaps).
+
+### DS: the two-screen problem
+
+DroidDeck shows one X display on the handheld's main screen, and the Thor's second screen is not part of it
+(SECOND-SCREEN.md: the second screen gets the companion app). So the DS's two screens have to share one, and
+the touch screen has to be reachable without touch where possible. melonDS DS (pinned 1.4.0) has the options
+for that, set per game in its core-options file the same way Gauntlet Legends' are (part 3):
+
+- `melonds_number_of_screen_layouts` (1-8) and `melonds_screen_layout1` … `melonds_screen_layout8`, each one of
+  `top-bottom`, `bottom-top`, `left-right`, `right-left`, `top`, `bottom`, `hybrid-top`, `hybrid-bottom`,
+  `flipped-hybrid-top`, `flipped-hybrid-bottom`, `rotate-left`, `rotate-right`. The core's "Next Layout" input
+  cycles through the configured ones.
+- `melonds_hybrid_ratio` (up to 3) and `melonds_hybrid_small_screen` (`one` / `both`) for the hybrid layouts:
+  one screen large and the other small beside it, which suits a 16:9 screen.
+- `melonds_touch_mode` (`auto`, `joystick`, …), `melonds_show_cursor`, `melonds_cursor_timeout` and the
+  `melonds_joystick_cursor_*` options: touch the bottom screen with a stick-driven cursor, since DroidDeck's
+  touch goes to the X display, which may or may not map onto the DS screen in a hybrid layout (to check).
+
+A reasonable default to try, not built: two layouts, `hybrid-top` (ratio 2 or 3, small screen `both`) and
+`top-bottom`, with "Next Layout" on a free button (L3 and R3 are taken by pause and the menu), and the joystick
+cursor on the right stick. Platinum and Dawn of Sorrow mostly need the top screen; the bottom screen shows
+the map or menus.
+
+## 2. GameCube and PS2
+
+The question is only "is this fast enough under translation to be worth building". Nothing gets packaged,
+pinned or licensed until the answer is yes; the build and pinning notes below are for that later step.
+
+### Emulators
+
+| | Option | Delivery for x86-64 Linux | Licence | How it would be pinned |
+|---|---|---|---|---|
+| GameCube | **standalone Dolphin** (first choice) | no official Linux binary. Flathub (bubblewrap sandbox, unlikely to work under FEX), the unofficial pkgforge-dev AppImage, or a build from a release tag (2609 / 2609b) | GPL-2.0-or-later | build from the source tag with the Debian 11 toolchain like snes9x-nwa (`build/04x-dolphin.sh`, `dolphin.lock`), source published with releases (GPL); or an AppImage by tag + sha256 for the measurement only |
+| | libretro `dolphin` core | buildbot nightly `dolphin_libretro.so.zip` (6 MB), rebased on upstream in Oct 2025 | GPL-2.0-or-later | like the other cores: `cores.lock` sha256, zip kept in the pinned-cores tarball |
+| PS2 | **standalone PCSX2 2.x** | official Qt6 AppImage on GitHub releases | GPL-3.0-or-later (parts LGPL) | AppImage by release tag + sha256, or source build; GPL source with releases |
+| | libretro `pcsx2` (LRPS2) | buildbot nightly `pcsx2_libretro.so.zip` (3.5 MB) | GPL-3.0 | `cores.lock` |
+
+Why the standalone builds come first: every Archipelago client for these systems reads the emulator from
+outside.
+
+- **GameCube clients use dolphin-memory-engine (DME).** On Linux it looks for a process named `dolphin-emu`
+  (or a few variants) and Dolphin's shared memory `/dev/shm/dolphin-emu*`. The libretro core runs inside a
+  process called `retroarch`; upstream DME has a `DME_DOLPHIN_PROCESS_NAME` override, but whether the Python
+  binding has it and whether the core makes the same shared memory is unverified. Standalone Dolphin is the
+  route the worlds support.
+- **PCSX2 worlds use PINE** (PCSX2's IPC socket, slot 28011 for the worlds found). LRPS2 shows no sign of
+  PINE, so standalone PCSX2.
+- **PS2 needs the player's BIOS** (LRPS2: `system/pcsx2/bios/`; PCSX2: its bios folder). It can never be in
+  the download; the player would add it like a ROM. GameCube needs no IPL.
+- Both are JIT emulators: their x86 code is translated again by FEX, and both rely on fastmem
+  (SIGSEGV-handled memory access), which is expensive under FEX. PCSX2 wants SSE4.1 and prefers AVX2; FEX has
+  had AVX/AVX2 since FEX-2407, but which FEX DroidDeck carries, and whether it reports AVX, has to be read on
+  the handheld (`grep -o -E 'avx2?|sse4_1' /proc/cpuinfo | sort -u` inside the session). Dolphin needs GL 3.3 or
+  Vulkan; what DroidDeck offers is also to be read on the device (`glxinfo -B` if present, or Dolphin's and
+  RetroArch's logs).
+- No published fps for either under FEX or box64 was found. Native ARM Dolphin and NetherSX2 run most games at
+  full speed on this chip, which gives the ceiling, not the expectation.
+
+### Test games
+
+| System | Game | World | Client route | Disc in the test library |
+|---|---|---|---|---|
+| GameCube | The Wind Waker | core (`tww`) | Dolphin + DME; the US ISO patched by the TWW AP build of wwrando | yes, `.rvz` (needs converting to ISO with `dolphin-tool convert` for the patcher; the measurement can use the RVZ) |
+| GameCube | Metroid Prime | community (MetroidAPrime) | Dolphin + DME; randomprime-patched ISO | yes, `.rvz` |
+| PS2 | Ratchet & Clank: Going Commando | community (APRac2) | PCSX2 with PINE on slot 28011; US v1.01 (SCUS-97268) only | yes, `.chd` (revision not checked) |
+| PS2 | Sly Cooper and the Thievius Raccoonus | community fork (Sly 1) | PCSX2 PINE | yes, `.chd` |
+
+Jak and Daxter is the PS2 core game, but it runs as a PC port (OpenGOAL), not in an emulator: it belongs to
+the PC-games workstream (3), and is the cheaper way to "a PS2 game" if PCSX2 turns out too slow.
+
+### Measurement (no room, no client)
+
+The first pass only answers the speed question, so it needs no patching and no Archipelago at all:
+
+1. Put the emulator on the handheld **outside** the Droidipelago folder (a program file in it makes DroidDeck
+   copy the whole folder: AGENTS.md), for example under the session's home, with the disc image beside it.
+2. Read `/proc/cpuinfo` flags and the GL version in the session (above), and write them down.
+3. Dolphin: The Wind Waker, then Metroid Prime, at 1x native, default settings (JIT, GL backend; Vulkan if GL
+   fails). Play from boot to the first controllable scene and 60 s beyond. Record Dolphin's own fps/VPS
+   overlay (Graphics > Show FPS) and `ctl pacing`, and whether sound stutters.
+4. PCSX2: Ratchet & Clank 2 and Sly Cooper, 1x native, default settings, the player's BIOS. Same readings
+   (PCSX2's OSD shows fps and speed %).
+5. Only if one passes the bar above: the client half (DME or PINE reaching the emulator under FEX, a solo
+   seed, one item), then packaging.
+
+## 3. Gauntlet Legends: audio crackle and 57.7 fps
+
+Gauntlet Legends runs in RetroArch's Mupen64Plus-Next (pinned `3.0-Vulkan 8623e49`) with its own client. The
+launcher already writes a game-specific core-options file, `~/.config/retroarch/config/Mupen64Plus-Next/<ROM
+name>.opt`, with `mupen64plus-CountPerOp = "1"`, which the game's client needs. That setting is the likely
+cause of the slowdown: with one count per instruction the emulated CPU does about twice the work per frame of
+the default (0, which the core treats as 2). It stays; the candidates below claw the time back elsewhere.
+
+### Candidates
+
+Core options (names and values from `libretro_core_options.h` at the pinned commit; the default is in
+brackets). Each goes in the same per-game `.opt` file.
+
+| Option | Try | Why |
+|---|---|---|
+| `mupen64plus-43screensize` | `320x240` [`640x480`] | native resolution; half the pixels for GLideN64 |
+| `mupen64plus-EnableNativeResFactor` | keep `0` | a factor overrides the screen size |
+| `mupen64plus-ThreadedRenderer` | `True` [`False`] | GLideN64 renders on its own thread, off the emulation thread |
+| `mupen64plus-FrameDuping` | `True` | repeats a frame when the core is late instead of stalling |
+| `mupen64plus-EnableFBEmulation` | `False` | frame-buffer emulation off: faster, may break some effects; watch the HUD and menus |
+| `mupen64plus-EnableCopyColorToRDRAM` / `EnableCopyDepthToRDRAM` | `Off` / `Off` | read-backs from the GPU are slow on mobile drivers |
+| `mupen64plus-rdp-plugin` | keep `gliden64`; `angrylion` only as a check (software, far slower) | `parallel` needs Vulkan (`video_driver = vulkan`), which DroidDeck may not have |
+| `mupen64plus-rsp-plugin` | keep `hle`; `cxd4` only if sound is wrong in HLE | `cxd4` is LLE and costs CPU |
+| `mupen64plus-cpucore` | keep `dynamic_recompiler` | the interpreters are far slower |
+| `mupen64plus-virefresh` | `Auto` [`Auto`]; `1500` as an experiment | fewer cycles per VI: faster, but can change game speed; check the client still behaves |
+| `mupen64plus-Framerate` | `Original` [`Original`]; `Fullspeed` as an experiment | |
+| `mupen64plus-MultiSampling`, `-FXAA` | keep `0` | |
+
+RetroArch settings (in a per-game config the launcher appends, see below; the defaults are what the
+launcher's `retroarch.cfg` leaves to RetroArch):
+
+| Setting | Try | Why |
+|---|---|---|
+| `audio_latency` | `96`, then `128` [64] | the first thing to try for crackle: a deeper buffer rides out late frames |
+| `audio_driver` | read which one the log shows; try `pulse` and `alsathread` | some drivers underrun more under translation |
+| `audio_rate_control_delta` | `0.01`-`0.02` [0.005] | lets dynamic rate control stretch audio further when frames come late |
+| `audio_resampler_quality` | `1` (lowest) [3] | the sinc resampler costs CPU |
+| `video_threaded` | `true` [false] | video on its own thread; hides stalls at a little latency |
+| `video_max_swapchain_images` | `2` / `3` | presentation timing |
+| `video_frame_delay`, `run_ahead_enabled` | keep `0` / `false` | both cost frames |
+| `fps_show`, `statistics_show` | `true` while testing only | readings (above) |
+
+Order of trying: resolution 320x240 + ThreadedRenderer (largest expected gain), then FrameDuping, then
+frame-buffer options, then the audio settings one at a time. If none moves it, `angrylion` once to see whether
+the GPU path or the CPU is the limit (if angrylion is barely slower, the CPU and CountPerOp are the limit).
+
+### How the launcher would apply them
+
+`launch-retroarch.sh` already has the right hook: the `CLIENT = gl` block that writes CountPerOp. It would grow
+into a small per-game table:
+
+- **Core options:** one line per option into the same per-game `.opt`, each replaced in place the way
+  CountPerOp is now (delete the key, append the value). Only the keys the launcher owns are forced; anything
+  else a player sets in RetroArch's menu for that game stays. A ROM-named `.opt` applies to that game only, so
+  Castlevania 64 keeps the defaults.
+- **RetroArch settings:** a file `$RDATA/tune-gl.cfg` written by the launcher and added to the command line
+  (`--appendconfig "base|tune"` takes several files joined with `|`; today `RA_APPEND` holds the imported
+  player settings). An appended config wins over `retroarch.cfg` for that run only, so other games keep
+  theirs, and `config_save_on_exit` does not write it back. `ra_import.py` does not take audio or video timing
+  settings from a player's own `retroarch.cfg`, so nothing collides.
+- For the test session, the same two files can be written by hand on the handheld (or with `RA_TUNE=` pointing
+  to a test `.cfg` if the launcher gets that small hook first), so no rebuild is needed between tries. The
+  `.opt` file is read at core start: quit and start the game again after each change, or change the option in
+  RetroArch's Quick Menu (Core Options), which writes the same file.
+
+## 4. SNES games under 60 fps: RetroArch against snes9x-nwa
+
+### Routing
+
+Checked in `launch.sh` (origin/main, 4 Dec 2026): every SNES game whose ROM ends in `.sfc`/`.smc` gets
+`CLIENT=sni`, and `SNES_EMULATOR=snes9x` (in `Droidipelago/settings.conf`, or in the game's own
+`Droidipelago/<patch name>.conf`) then sets `EMU=snes9x`. The launcher log's first lines show it:
+`client=sni emulator=snes9x`.
+
+| Game | Patch | Goes through | Notes for the snes9x run |
+|---|---|---|---|
+| Lufia II Ancient Cave | `.apl2ac` | patch → `.sfc` → SNI | none |
+| A Link to the Past | `.aplttp` | same | Japan 1.0 base ROM |
+| SMZ3 | `.apsmz3` | same (two-ROM patch) | 6 MB combined ROM (ExHiROM); Snes9x supports it, check SNI reads its SRAM |
+| EarthBound | `.apeb` | same | none |
+| Final Fantasy Mystic Quest | game file, `ROM=` | the ROM made on the website, `.sfc` | none |
+| Secret of Evermore (59.9 already) | `.apsoe` | SNI + ap-soeclient | not needed, but a quick check that ap-soeclient reaches snes9x-nwa through SNI is cheap |
+
+Use the per-game `.conf` (`SNES_EMULATOR=snes9x` in `Droidipelago/<patch name>.conf`) rather than
+`settings.conf`, so the reference games stay where they are. Saves are separate per emulator
+(`retroarch/saves` against `snes9x/saves` in the game's data folder), so a game moved to snes9x-nwa starts
+from a new save unless the save is copied across; for the test that is fine.
+
+### Side-by-side plan
+
+For each game: the same patch, the same scene, RetroArch then snes9x-nwa, one after the other in one sitting,
+with the reference game (Super Metroid in RetroArch, KDL3 in snes9x-nwa) measured at the start.
+
+| Game | Scene to measure |
+|---|---|
+| Lufia II | the first floor of the Ancient Cave, walking (not the menu where 53.5 was read), plus the menu once to compare with the sweep |
+| A Link to the Past | Hyrule overworld outside Link's house, walking |
+| SMZ3 | the starting game's first room (the seed decides which) and its overworld |
+| EarthBound | Onett at night, walking, then one battle |
+| Mystic Quest | Hill of Destiny / first battle |
+
+Record per game and emulator: pacing fps, the emulator's own fps, sound (clean / crackle), the client joined,
+an item received (only if the room is up; not needed for the fps comparison).
+
+**Decision rule:** a game moves to snes9x-nwa by default (its patch type joins the `NEEDS_SNES9X` list in
+`launch.sh`, or a softer "prefers snes9x" list that `SNES_EMULATOR=retroarch` still overrides) if snes9x-nwa
+is at least 1 fps faster in play with nothing broken. If the difference is inside the reference games' spread,
+leave it in RetroArch and record "no difference". Lufia II is the one where a real gain is plausible; the four
+at ~58 may turn out to be the presentation effect above.
+
+## ROMs and files needed
+
+Checked against the library on the project's PC (4 Dec 2026). The player's own copies; none of these go in the
+repo or the download.
+
+| Part | Game | Needed | Have |
+|---|---|---|---|
+| 1 | Shining in the Darkness | USA/Europe `.md`, md5 `522b689a…` | yes, matches |
+| 1 | Phantasy Star II | USA/Europe Rev A, md5 `0fa38b12…` | yes, matches |
+| 1 | Pokémon Platinum | USA Rev 0 or 1 `.nds` | yes, Rev 1 |
+| 1 | Castlevania: Dawn of Sorrow | USA, md5 `cc0f25b8…` | yes, matches |
+| 1 (not picked) | ToeJam & Earl | REV00, md5 `0a6af20d…` | yes, "USA, Europe, Korea" matches (in a second library folder) |
+| 1 (not picked) | Castlevania: Portrait of Ruin | USA, md5 `2edd5754…` | **missing** (only Europe) |
+| 2 | The Wind Waker, Metroid Prime | GameCube discs (RVZ is fine for speed; the TWW patcher needs an ISO) | yes, RVZ |
+| 2 | Ratchet & Clank: Going Commando | US v1.01 (SCUS-97268) | a CHD; revision **not checked** |
+| 2 | Sly Cooper and the Thievius Raccoonus | PS2 disc | yes, CHD |
+| 2 | PS2 BIOS | the player's own dump | yes, in the BIOS folder |
+| 3 | Gauntlet Legends | US `.z64` | yes (already used in the core sweep) |
+| 4 | Lufia II, A Link to the Past (Japan 1.0), Super Metroid, EarthBound | as in COMPATIBILITY.md | yes (core sweep copies) |
+| 4 | Mystic Quest | ROM made on ap.ffmqrando.net, with its game file | the one from the core sweep, if still on the Thor; otherwise the maintainer makes a new one |
+| refs | Kirby's Dream Land 3 | USA | yes |
+
+## Seeds and YAMLs
+
+Generated multiworlds and patch files are never committed; they live in the build area (`$APBUILD`, outside
+the repo), in `consoles-tuning/`:
+
+| Folder | What |
+|---|---|
+| `archipelago/` | a private copy of the staged Archipelago 0.6.8, so `stage/` (which becomes the download) never gets community worlds or ROMs in it |
+| `yamls/` | core-world YAMLs: A Link to the Past, EarthBound, Lufia II, Gauntlet Legends (the game's default-options template, slot names `Ct<Game>`), SMZ3 (the core sweep's) |
+| `out/core/` | **generated**: one five-slot multiworld from those (`.aplttp`, `.apeb`, `.apl2ac`, `.apgl`, `.apsmz3`), Archipelago 0.6.8 |
+| `apworlds/` | the four community worlds, from each project's release page: Shining in the Darkness 0.0.4, Phantasy Star II phst2-0.1.3, Pokémon Platinum v0.2.2, Dawn of Sorrow 3.1.1 |
+| `yamls-community/` | one YAML each, default options except Dawn of Sorrow's `disable_boss_seals: true` |
+| `gen-community.sh` | generates the Genesis/DS multiworld into `out/community/`; **not run yet** (decision 2) |
+
+The SNES and Gauntlet Legends parts can also reuse the core sweep's rooms (`sweep/out-g*`), since blocks 1
+and 2 only need the games to start. Mystic Quest needs its website ROM and game file either way.
+
+## Test plan for the handheld session
+
+For the session that has the Thor. Cheapest and most certain first; GameCube and PS2 last because they need
+programs installed outside the download. Each block ends in a row of the results table below.
+
+**0. Set up (about 20 min).**
+
+1. Droidipelago from `origin/main` (no launcher change is needed for anything up to block 3). Note the runtime
+   id.
+2. Copy into `Droidipelago/roms`: the ROMs listed under "ROMs and files needed". Into `Droidipelago/apworlds`:
+   the four community `.apworld` files. Into `Droidipelago/patches`: the patches from the test multiworld(s).
+   `touch` each patch on the device after `adb push` (push keeps the PC's mtime, and the newest patch is the
+   one that plays), or name it with `GAME=` in `settings.conf`.
+3. `settings.conf`: `SERVER=` only if the room is not the one in the patch; `NOTIFY_ITEMS=1` (default).
+4. Turn on frame-rate display for the session (RetroArch: `fps_show = "true"` in `Droidipelago/retroarch/
+   retroarch.cfg` if the player-config import is used, otherwise in RetroArch's menu, On-Screen Display >
+   Notifications > Display Statistics). Remove it afterwards.
+5. Record the references: Super Metroid (RetroArch) and Kirby's Dream Land 3 (snes9x-nwa), 60 s of play each,
+   `ctl pacing` and on-screen fps.
+
+**1. SNES side by side (about 70 min).** For each of Lufia II, A Link to the Past, SMZ3, EarthBound, Mystic
+Quest: play the scene in the table in part 4 in RetroArch (no `.conf`), make a save state there, quit; write
+`SNES_EMULATOR=snes9x` into `Droidipelago/<patch name>.conf`, start again in snes9x-nwa, play to the same spot
+(states do not carry between emulators), measure. Check the launcher log says `emulator=snes9x`, SNI attached
+(`emunwa://`), the client joined. Delete the `.conf` afterwards.
+
+**2. Gauntlet Legends (about 45 min).** Baseline 60 s in the first level with sound (crackle count, pacing,
+on-screen fps). Then, one change at a time, quitting between each, in the order in part 3: 320x240 +
+ThreadedRenderer; + FrameDuping; frame-buffer options off; `audio_latency` 96 then 128; audio driver;
+`audio_rate_control_delta`; `video_threaded`. Core options through Quick Menu > Core Options (written to the
+per-game `.opt`); RetroArch settings through the menu with "Save Game Overrides" so only this game gets them.
+After the best combination: send one item to check the client still works with it.
+
+**3. Genesis and DS (about 75 min).** Shining in the Darkness, Phantasy Star II, Pokémon Platinum, Dawn of
+Sorrow, in that order. Each: patch from the player's ROM, starts (launcher log `core=genesis_plus_gx bridge=1`
+or `core=melondsds bridge=1`), the client joins, one item arrives from another slot (a script connected as an
+unplayed slot reporting a check, as in the core sweep), fps. For DS: try the layouts in part 1 from Quick
+Menu > Core Options and write down which reads best, whether touch reaches the bottom screen in each, and
+melonDS DS's renderer setting. For any failure, keep `bridge.log` and `retroarch.log`.
+
+**4. GameCube and PS2 speed (about 70 min, only with the maintainer's go-ahead to install them).** As in part 2:
+emulators outside the Droidipelago folder, CPU flags and GL version first, then 60 s per game.
+
+**Results table** (one row per game and setting; becomes the COMPATIBILITY.md rows):
+
+| Game | Emulator / setting | pacing fps | emulator fps | sound | client joined | item | notes |
+|---|---|---|---|---|---|---|---|
+
+**Thor time in all: about 4.5 to 5 hours**, which fits two sittings: blocks 0-2 (about 2.5 h) and blocks 3-4.
+Block 4 is the one that can be dropped if time runs short.
+
+## Decisions for the maintainer
+
+1. **Where the test room lives.** Upload the generated multiworld(s) to archipelago.gg (as in the core sweep),
+   or host the room on the PC or the handheld itself. Blocks 1 and 2 only need the game to run; blocks 1 and
+   3 need a room for "joined" and "item".
+2. **Community-world seeds.** Generating the Genesis and DS seed runs the four community `.apworld` files'
+   code. That step was not run during the preparation; either the maintainer generates it, or allows it to run in the
+   build area.
+3. **Installing Dolphin and PCSX2 on the Thor for block 4**, outside the Droidipelago folder, from an
+   unofficial AppImage (Dolphin) and the official AppImage (PCSX2), measurement only.
+4. **Whether to keep Genesis "experimental"** in the player guide if both picks work: they are community worlds
+   marked unstable, so a pass says more about the bridge than about the games.
+5. **Default for a faster SNES game:** a hard switch to snes9x-nwa (like KDL3 and Yoshi's Island) or a soft
+   preference that `SNES_EMULATOR=retroarch` can still undo.
