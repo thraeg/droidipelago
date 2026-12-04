@@ -1,0 +1,30 @@
+diff --git a/src/levelblit.c b/src/levelblit.c
+index 27ba0f8..f75c08d 100644
+--- a/src/levelblit.c
++++ b/src/levelblit.c
+@@ -2339,7 +2339,7 @@ void ActivateTile(unsigned char tile, int x, int y)
+       break;
+     case 28:
+     case 29:
+-    case 30:
++    case 30:;
+       int storeoffset = tile - 28;
+       if (CostFactor(storeoffset) < 0) return;
+       if (player_gems >= UpgradePrice(storeoffset)) {
+@@ -2576,14 +2576,14 @@ void SpecialTile(int x, int y)
+         sprintf(message, "Press ENTER to teleport between checkpoints.");
+       }
+       break;
+-    case 26:
++    case 26:;
+       int chestnum = GetNextItemIndex(IS_CHESTS) + 1;
+       if (chestnum > 0) sprintf(message, "Press ENTER to open the storage chest [#%d]", chestnum);
+       else sprintf(message, "Press ENTER to open the storage chest [extra]");
+       break;
+     case 28:
+     case 29:
+-    case 30:
++    case 30:;
+       int offset = tile - 28;
+       if (CostFactor(IS_ALPHA + offset) < 0) {
+         sprintf(message, "%s cache is empty", cache_names[offset]);

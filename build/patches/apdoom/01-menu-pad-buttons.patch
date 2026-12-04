@@ -1,0 +1,62 @@
+--- a/src/doom/m_menu.c
++++ b/src/doom/m_menu.c
+@@ -2470,6 +2470,16 @@
+     {
+         // Simulate key presses from joystick events to interact with the menu.
+ 
++        // Droidipelago: in the menus a gamepad's A always chooses (and answers yes) and B always goes
++        // back (and answers no), whatever the fire and use buttons are mapped to for play.
++        if ((menuactive) && joybfire >= 0 && joybuse >= 0)
++        {
++            int pad_a = ev->data1 & 1, pad_b = ev->data1 & 2;
++            ev->data1 &= ~((1 << joybfire) | (1 << joybuse));
++            if (pad_a) ev->data1 |= 1 << joybfire;
++            if (pad_b) ev->data1 |= 1 << joybuse;
++        }
++
+         if (menuactive)
+         {
+             if (JOY_GET_DPAD(ev->data6) != JOY_DIR_NONE)
+--- a/src/doom/level_select.c
++++ b/src/doom/level_select.c
+@@ -455,7 +455,8 @@
+ #define JOY_BUTTON_MAPPED(x) ((x) >= 0)
+ #define JOY_BUTTON_PRESSED(x) (JOY_BUTTON_MAPPED(x) && (ev->data1 & (1 << (x))) != 0)
+ 
+-            if (JOY_BUTTON_PRESSED(joybfire)) level_select_nav_enter();
++            // Droidipelago: a gamepad's A enters the level too, as it chooses in the menus.
++            if (JOY_BUTTON_PRESSED(joybfire) || (ev->data1 & 1)) level_select_nav_enter();
+ 
+             if (JOY_BUTTON_PRESSED(joybprevweapon)) level_select_prev_episode();
+             else if (JOY_BUTTON_PRESSED(joybnextweapon)) level_select_next_episode();
+--- a/src/heretic/mn_menu.c
++++ b/src/heretic/mn_menu.c
+@@ -2029,6 +2029,16 @@
+     {
+         // Simulate key presses from joystick events to interact with the menu.
+ 
++        // Droidipelago: in the menus a gamepad's A always chooses (and answers yes) and B always goes
++        // back (and answers no), whatever the fire and use buttons are mapped to for play.
++        if ((MenuActive || askforquit) && joybfire >= 0 && joybuse >= 0)
++        {
++            int pad_a = event->data1 & 1, pad_b = event->data1 & 2;
++            event->data1 &= ~((1 << joybfire) | (1 << joybuse));
++            if (pad_a) event->data1 |= 1 << joybfire;
++            if (pad_b) event->data1 |= 1 << joybuse;
++        }
++
+         if (MenuActive)
+         {
+             if (JOY_GET_DPAD(event->data6) != JOY_DIR_NONE)
+--- a/src/heretic/level_select.c
++++ b/src/heretic/level_select.c
+@@ -412,7 +412,8 @@
+ #define JOY_BUTTON_MAPPED(x) ((x) >= 0)
+ #define JOY_BUTTON_PRESSED(x) (JOY_BUTTON_MAPPED(x) && (ev->data1 & (1 << (x))) != 0)
+ 
+-            if (JOY_BUTTON_PRESSED(joybfire)) level_select_nav_enter();
++            // Droidipelago: a gamepad's A enters the level too, as it chooses in the menus.
++            if (JOY_BUTTON_PRESSED(joybfire) || (ev->data1 & 1)) level_select_nav_enter();
+ 
+             if (JOY_BUTTON_PRESSED(joybprevweapon)) level_select_prev_episode();
+             else if (JOY_BUTTON_PRESSED(joybnextweapon)) level_select_next_episode();

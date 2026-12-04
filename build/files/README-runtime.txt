@@ -39,6 +39,9 @@ WHAT THIS IS
   Should work, untried:   Game Gear.
   Experimental:           Genesis / Mega Drive, Nintendo DS (wired up, not yet tried with a real
                           multiworld on a handheld; DS may be slow).
+  PC games:               Meritous, which comes with Droidipelago (no ROM needed; see "Meritous"
+                          below), and APQuest, which is part of Archipelago itself; DOOM, DOOM II,
+                          Heretic, VVVVVV and Aquaria, with your own game data (see below).
   Not yet:        other systems.
   Each game played so far, and what it needs (a particular ROM version, say), is listed at
       https://github.com/thraeg/droidipelago/blob/main/docs/COMPATIBILITY.md
@@ -94,6 +97,88 @@ WHERE YOUR FILES GO
     SLOT is your player name in the room, SERVER the address shown on the room page, ROOM the room
     page itself (optional; it lets a paused room be woken). This file then plays the part of the patch
     file: the newest of all patch files and such text files is what starts.
+
+  Meritous: a PC game that comes with Droidipelago
+    Meritous needs no ROM: the game itself is part of Droidipelago. Its room page offers no patch
+    file, so create a text file in Droidipelago/patches instead, for example "Meritous.txt",
+    containing:
+        GAME=meritous
+        SLOT=YourName
+        SERVER=archipelago.gg:12345
+    (plus  PASSWORD=...  if the room has a password, and  ROOM=  as above if you like). The title
+    screen says "AP Enabled"; start a new game and it joins the room by itself. Your save is kept
+    under this text file's name, so for a new multiworld make a new text file with a new name.
+    Buttons: D-pad or left stick to move, A to attack (hold it to charge), B to activate (chests,
+    shops, checkpoints), X to use an artifact, Y for the map, Start to pause, Select for the quit
+    question, L1 for help. The game's music is not included (where most of it came from, its terms
+    are unclear), so the game plays without music.
+
+  DOOM, DOOM II and Heretic: PC games that need your own game data
+    Droidipelago brings the game program (APDOOM); you bring the game's data file from your own copy
+    of the game (Steam, GOG or the original disks), and put it in Droidipelago/roms:
+        The Ultimate DOOM:   DOOM.WAD   (the version with a fourth episode; the 1993 shareware or
+                             registered three-episode DOOM.WAD is not enough)
+        DOOM II:             DOOM2.WAD
+        Heretic:             HERETIC.WAD
+    In a Steam install they are in the game's folder (for DOOM and DOOM II also in its "base"
+    folder). Then create a text file in Droidipelago/patches, for example "Doom.txt", containing:
+        GAME=doom
+        SLOT=YourName
+        SERVER=archipelago.gg:12345
+    with  GAME=doom2  or  GAME=heretic  for the other two (plus  PASSWORD=  and  ROOM=  as above).
+    If your data file has another name, add a line  ROM=the file name . The game joins the room by
+    itself; your progress is kept under this text file's name. Play starts on a map of the levels:
+    the ones your items have unlocked can be entered with A. Each level also has a pick-up that
+    takes you back to that map when you walk over it.
+    Buttons: left stick to move and strike sideways, right stick to turn, right trigger (R2) to fire,
+    A to use (open doors, press switches), L1 to run, X and Y for the previous and next weapon,
+    Select for the map, Start for the menu (in it, A chooses and B goes back). In Heretic, B uses the selected
+    item and the D-pad's left and right pick it. These buttons can be changed in the game's own menu.
+
+  VVVVVV: a PC game that needs your own game data
+    Droidipelago brings the game program (V6AP); you bring data.zip, the game's graphics and music,
+    from your own copy of VVVVVV (Steam, GOG or itch.io: it is in the game's folder). Put it in
+    Droidipelago/roms, or in a folder named VVVVVV inside it. Then create a text file in
+    Droidipelago/patches, for example "VVVVVV.txt", containing:
+        GAME=vvvvvv
+        SLOT=YourName
+        SERVER=archipelago.gg:12345
+    (plus  PASSWORD=  and  ROOM=  as above). The game joins the room by itself; your progress is kept
+    under this text file's name.
+    Buttons: D-pad or left stick to move, A to flip, X to talk or use, Y for the map, R1 to restart
+    from the last checkpoint, B for the pause menu (quit the game from there). Start does nothing.
+
+  Aquaria: a PC game that needs your own game data
+    Droidipelago brings the game program (the Aquaria randomizer); you bring the game's own files from
+    your copy of Aquaria (Steam, GOG or Humble). Make a folder named Aquaria in Droidipelago/roms and
+    copy into it the game's folders: data, gfx, mus, sfx, scripts, vox and any others (about 220 MB).
+    Copy only folders, not the game's program files (on Linux "aquaria" and files ending in .so; on
+    Windows files ending in .exe or .dll): they are not needed, and with a Linux program file inside
+    the Droidipelago folder DroidDeck would copy the whole folder, games and all, every time it starts.
+    Then create a text file in Droidipelago/patches, for example "Aquaria.txt", containing:
+        GAME=aquaria
+        SLOT=YourName
+        SERVER=archipelago.gg:12345
+    (plus  PASSWORD=  and  ROOM=  as above). If your folder has another name, add a line
+    ROM=the folder name . The game joins the room by itself, and keeps a save for each room and slot.
+    Buttons: left stick to aim, A to swim and to choose, B to sing or use, X to go back to Naija's
+    normal form, Start for the world map, pressing the left stick in (L3) for the menu. In menus the
+    stick moves a pointer slowly; touching the screen is quicker. Its "Quit Game" goes back to the
+    title screen; choose Exit there to end the session. The menu's "?" shows the randomizer's own
+    list of what you have found.
+
+  APQuest: a small game that is part of Archipelago itself
+    APQuest needs nothing added: it comes with Archipelago, and so with Droidipelago. Create a text
+    file in Droidipelago/patches, for example "APQuest.txt", containing:
+        GAME=apquest
+        SLOT=YourName
+        SERVER=archipelago.gg:12345
+    (plus  PASSWORD=  and  ROOM=  as above). The game opens in its own window, already connected,
+    with tabs along the top: "APQuest" is the game, the others are the room's messages and hints.
+    Buttons: D-pad or left stick to move one square, A to act (open a chest, then A again to pick up
+    what is in it; fight). Touching a square of the map walks there. Touching a tab at the top takes
+    the buttons away from the game (it turns dim): touch the map to give them back. The game has no
+    quit button and no button quits it: end it from DroidDeck's own menu.
 
 
 ONE-TIME SETUP (about 20 minutes, mostly waiting)
@@ -157,6 +242,11 @@ PLAYING
   different: clicking the right stick (R3) leaves full screen and shows a menu bar at the top, which
   you use by touching the screen. File has Save State, Load State (ten slots each) and Quit. Click
   the right stick again to go back to full screen. L3 pauses as usual.
+
+  Meritous is not an emulated game and has none of this: Start pauses it, and Select asks whether to
+  quit. It saves when you activate one of its save points (B). DOOM, DOOM II, Heretic, VVVVVV and
+  Aquaria have no such menu either: they have their own menus (Start in DOOM and Heretic, B in VVVVVV,
+  L3 in Aquaria), and quitting the game from its menu ends the session. APQuest has neither.
 
   The room connection looks after itself:
     - archipelago.gg pauses a room nobody has used for two hours. Droidipelago opens the room's web
@@ -349,6 +439,22 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
 
   The tracker runs on the handheld next to the game, which costs a little battery. Only games that run
   already in Droidipelago can use it: a pack does not make a game playable.
+
+
+OPTIONAL: DROIDDECK CONTROLLER PROFILES
+---------------------------------------
+
+  You do not need these for the games Droidipelago runs today: their buttons are already set up, and
+  the emulators keep their own button settings for each game.
+
+  DroidDeck can turn controller buttons into keyboard keys (or a mouse, or its on-screen keyboard).
+  That helps with a game that only understands a keyboard, or for typing.
+    - To make one: DroidDeck's Setup > Controller, "+ New profile", then "Physical controller", and
+      give each button the key it should press. Buttons you leave alone stay normal controller buttons.
+    - To use it: during a game, swipe in from the right edge to open the session menu and choose it
+      under "Profile".
+    - It stays chosen for every game you start afterwards, Droidipelago or Steam, until you choose
+      "Auto" there again. Set it back when you are done, or the next game may lose buttons.
 
 
 OPTIONAL: YOUR OWN RETROARCH SETTINGS (GAMES THAT RUN IN RETROARCH)

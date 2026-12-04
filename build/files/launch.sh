@@ -20,7 +20,8 @@ fi
 is_patch() { grep -E '\.ap[a-z0-9]+$' | grep -Ev '\.(apsave|apworld|apk)$'; }
 # A few games are played from the unmodified ROM and have no patch file. For those the player writes a small
 # text file in Droidipelago/patches instead (a "game file") with SLOT=, SERVER= and ROM= lines. The newest
-# of all patch files and game files is the game that starts.
+# of all patch files and game files is the game that starts. A game file with a GAME= line instead of ROM=
+# starts one of the PC games built into the runtime (launch-pcgame.sh), which join the room themselves.
 is_gamefile() { case "$1" in *.txt) grep -q '^SLOT=' "$1" 2>/dev/null ;; *) return 1 ;; esac; }
 gf() { sed -n "s/^$1=//p" "$GAMEFILE" | tr -d '\r' | head -1; }
 PATCH=$(ls "$PKG"/game/* 2>/dev/null | is_patch | head -1)
@@ -61,6 +62,7 @@ if [ -n "$GAMEFILE" ]; then
   v=$(gf PASSWORD); [ -n "$v" ] && PASSWORD=$v
   v=$(gf ROOM); [ -n "$v" ] && ROOM=$v
 fi
+PCGAME=; [ -n "$GAMEFILE" ] && PCGAME=$(gf GAME | tr 'A-Z' 'a-z' | tr -d ' ')
 
 # ---- saves and logs live outside the package so removing/updating the app keeps them
 DATA=${XDG_DATA_HOME:-$HOME/.local/share}/archipelago-android/$NAME
@@ -125,8 +127,72 @@ This .apworld file in Droidipelago/apworlds is damaged or incomplete. Get it aga
   cp -f "$w" "$AP/custom_worlds/" && echo "== installed $(basename "$w")"
 done
 
-# ---- the game: either a ready-patched ROM, or an Archipelago patch file to apply to the player's own ROM
-if [ -n "$GAMEFILE" ]; then
+# ---- the game: either a ready-patched ROM, or an Archipelago patch file to apply to the player's own ROM,
+# or a PC game from the runtime
+ROM=
+if [ -n "$PCGAME" ]; then
+  case "$PCGAME" in
+    meritous) [ -x "$APP/meritous/meritous" ] || stop_early "$(basename "$GAMEFILE")
+
+Meritous is not in this copy of Droidipelago's runtime. Download Droidipelago again (a newer version) and replace the whole Droidipelago folder, keeping your own patches and roms folders." ;;
+    doom|doom2|heretic)
+      [ -x "$APP/apdoom/crispy-doom" ] || stop_early "$(basename "$GAMEFILE")
+
+APDOOM (for DOOM, DOOM II and Heretic) is not in this copy of Droidipelago's runtime. Download Droidipelago again (a newer version) and replace the whole Droidipelago folder, keeping your own patches and roms folders."
+      # The game's own data file (the IWAD) from the player's copy of the game: the name in ROM=, or the
+      # usual one. Any upper or lower case.
+      case "$PCGAME" in doom) IWADNAME=DOOM.WAD; GTITLE="The Ultimate DOOM" ;; doom2) IWADNAME=DOOM2.WAD; GTITLE="DOOM II" ;; heretic) IWADNAME=HERETIC.WAD; GTITLE="Heretic" ;; esac
+      WANT=$(gf ROM); [ -n "$WANT" ] || WANT=$IWADNAME
+      for d in "$SHARED/roms" "$SHARED"; do
+        f=$(ls "$d" 2>/dev/null | grep -ixF "$WANT" | head -1)
+        [ -n "$f" ] && [ -f "$d/$f" ] && { IWAD=$d/$f; break; }
+      done
+      [ -n "${IWAD:-}" ] || stop_early "$(basename "$GAMEFILE")
+
+$GTITLE needs its game data file, $WANT, from your own copy of the game (Steam, GOG or the original disks). Copy it into the Droidipelago/roms folder.$([ "$PCGAME" = doom ] && echo " It must be The Ultimate DOOM: the version with a fourth episode.")" ;;
+    vvvvvv|v6)
+      PCGAME=vvvvvv
+      [ -x "$APP/v6ap/VVVVVV" ] || stop_early "$(basename "$GAMEFILE")
+
+VVVVVV is not in this copy of Droidipelago's runtime. Download Droidipelago again (a newer version) and replace the whole Droidipelago folder, keeping your own patches and roms folders."
+      # The game's graphics and music, data.zip, from the player's copy: the name in ROM=, or data.zip in
+      # roms/VVVVVV or in roms. Any upper or lower case.
+      WANT=$(gf ROM)
+      for d in "$SHARED/roms/$(ls "$SHARED/roms" 2>/dev/null | grep -ixF vvvvvv | head -1)" "$SHARED/roms" "$SHARED"; do
+        f=$(ls "$d" 2>/dev/null | grep -ixF "${WANT:-data.zip}" | head -1)
+        [ -n "$f" ] && [ -f "$d/$f" ] && { IWAD=$d/$f; break; }
+      done
+      [ -n "${IWAD:-}" ] || stop_early "$(basename "$GAMEFILE")
+
+VVVVVV needs its data file, ${WANT:-data.zip}, from your own copy of the game (Steam, GOG or itch.io: it is in the game's folder). Copy it into the Droidipelago/roms folder, or into a folder named VVVVVV inside it." ;;
+    aquaria)
+      [ -x "$APP/aquaria/aquaria_randomizer" ] || stop_early "$(basename "$GAMEFILE")
+
+Aquaria is not in this copy of Droidipelago's runtime. Download Droidipelago again (a newer version) and replace the whole Droidipelago folder, keeping your own patches and roms folders."
+      # The game's own folder from the player's copy (with data, gfx, mus, sfx and so on inside): the folder
+      # named in ROM=, or one named Aquaria, in roms. Any upper or lower case.
+      WANT=$(gf ROM); WANT=${WANT:-Aquaria}
+      for d in "$SHARED/roms" "$SHARED"; do
+        f=$(ls "$d" 2>/dev/null | grep -ixF "$WANT" | head -1)
+        [ -n "$f" ] && [ -d "$d/$f" ] && ls "$d/$f" | grep -qix data && ls "$d/$f" | grep -qix gfx && { IWAD=$d/$f; break; }
+      done
+      [ -n "${IWAD:-}" ] || stop_early "$(basename "$GAMEFILE")
+
+Aquaria needs the game's own files from your copy of the game (Steam, GOG or Humble). Copy the whole game folder, the one with the data, gfx, mus and sfx folders in it, into the Droidipelago/roms folder and name it $WANT." ;;
+    apquest)
+      # APQuest is a game inside Archipelago itself (worlds/apquest); nothing to add.
+      [ -d "$AP/worlds/apquest/client" ] || stop_early "$(basename "$GAMEFILE")
+
+APQuest is not in this copy of Droidipelago's runtime. Download Droidipelago again (a newer version) and replace the whole Droidipelago folder, keeping your own patches and roms folders." ;;
+    *) stop_early "$(basename "$GAMEFILE")
+
+GAME=$(gf GAME) is not a game Droidipelago can start this way. The games that use a GAME= line are: Meritous (GAME=meritous), DOOM (GAME=doom), DOOM II (GAME=doom2), Heretic (GAME=heretic), VVVVVV (GAME=vvvvvv), Aquaria (GAME=aquaria) and APQuest (GAME=apquest)." ;;
+  esac
+  [ -n "$SLOT" ] || stop_early "$(basename "$GAMEFILE")
+
+This game file needs a line  SLOT=<your name>  with your name in the room (the slot name from your settings file)."
+  echo "== game file $(basename "$GAMEFILE"): slot=$SLOT game=$PCGAME${IWAD:+ data=$(basename "$IWAD")}"
+elif [ -n "$GAMEFILE" ]; then
   # No patching: the ROM named in the game file is played as it is.
   WANT=$(gf ROM)
   ROM=$(ls -d "$SHARED/roms/$WANT" "$SHARED/$WANT" 2>/dev/null | head -1)
@@ -166,7 +232,7 @@ $WHY"
 else
   ROM=$(ls "$PKG"/game/* 2>/dev/null | grep -Ev '\.(archipelago|apsave|txt|zip|conf)$' | head -1)
 fi
-if [ -z "$ROM" ] || [ ! -f "$ROM" ]; then
+if [ -z "$PCGAME" ] && { [ -z "$ROM" ] || [ ! -f "$ROM" ]; }; then
   if [ -d "$PKG/game" ]; then stop_early "No game was found in this folder ($PKG/game)."
   else stop_early "No Archipelago patch file was found.
 
@@ -193,6 +259,9 @@ case "$(echo "${PATCH:-}" | tr 'A-Z' 'a-z')" in
   *.apzl) [ -n "$CLIENT" ] || CLIENT=zillion; BRIDGE_CORE=genesis_plus_gx ;;
   *.apgl) [ -n "$CLIENT" ] || CLIENT=gl ;;
 esac
+# A PC game joins the room itself; Archipelago's text client joins the same slot beside it, for the companion
+# page (messages, hints, chat) and the room-connection loop below.
+[ -n "$PCGAME" ] && { CLIENT=text; EMU=pcgame; }
 # Which Archipelago client the game uses: SNES games go through SNI, everything else here is BizHawk Client.
 if [ -z "$CLIENT" ]; then
   case "$(echo "$ROM" | tr 'A-Z' 'a-z')" in *.sfc|*.smc) CLIENT=sni ;; *) CLIENT=bizhawk ;; esac
@@ -216,7 +285,7 @@ if [ -z "$EMU" ]; then
 fi
 [ "$EMU" = retroarch ] && [ "$NEEDS_SNES9X" = 1 ] && echo "!! $(basename "$PATCH"): this game's guide says it does not work in RetroArch (SNES_EMULATOR=retroarch is set)"
 BRIDGE=0; [ "$CLIENT" = bizhawk ] && [ "$EMU" = retroarch ] && BRIDGE=1
-echo "== rom=$(basename "$ROM") client=$CLIENT emulator=$EMU${BRIDGE_CORE:+ core=$BRIDGE_CORE bridge=$BRIDGE}"
+echo "== ${PCGAME:+game=$PCGAME }rom=$([ -n "$ROM" ] && basename "$ROM") client=$CLIENT emulator=$EMU${BRIDGE_CORE:+ core=$BRIDGE_CORE bridge=$BRIDGE}"
 
 # x86-64 libraries shipped in the payload come first; the system's C library and GPU drivers are used as-is.
 export LD_LIBRARY_PATH="$BIZ/dll:$BIZ:$APP/runtime/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -330,6 +399,7 @@ case "$(echo "${PATCH:-}" | tr 'A-Z' 'a-z')" in
   *.apsoe) [ "$CLIENT" = sni ] && { CLIENT_EXE=$APP/soeclient/soeclient; CLIENT_NAME="Secret of Evermore client (ap-soeclient)"; } ;;
 esac
 [ "$CLIENT" = zillion ] && CLIENT_CMD=(ZillionClient.py)
+[ "$CLIENT" = text ] && { CLIENT_CMD=(CommonClient.py); CLIENT_NAME="Text Client (the game joins the room itself)"; }
 # The Gauntlet Legends client's status check is changed to one RetroArch survives (patch_ap.py, patch 8).
 if [ "$CLIENT" = gl ]; then
   # (Run this way it has no log of its own until one is set up, as the Archipelago launcher would.)
@@ -462,7 +532,7 @@ reconnect() {
       continue                                 # one more round, so the client can notice and reconnect itself
     fi
     OK=$(grep -n '^Connected$\|has joined' "$LOGS/client.log" 2>/dev/null | tail -1 | cut -d: -f1)
-    BAD=$(grep -n 'Connection refused by the server\|no active multiworld server connection' "$LOGS/client.log" 2>/dev/null | tail -1 | cut -d: -f1)
+    BAD=$(grep -n 'Connection refused by the server\|no active multiworld server connection\|Connect call failed' "$LOGS/client.log" 2>/dev/null | tail -1 | cut -d: -f1)
     if [ -n "$BAD" ] && [ "$BAD" -gt "${OK:-0}" ]; then
       wake_room; nap 5
       # Usually a room archipelago.gg paused and is still starting: not an error yet.
@@ -523,8 +593,20 @@ if [ "${AP_PANEL:-1}" != 0 ] && [ "${TRACKER:-1}" != 0 ] && [ -x "$APP/poptracke
   PIDS+=($!)
 fi
 
+# Whether the X display takes connections yet (right after a restart it may not).
+x_ready() {
+  "$PY" - <<'PYEOF' 2>/dev/null
+import ctypes, ctypes.util, sys
+x = ctypes.CDLL(ctypes.util.find_library("X11") or "libX11.so.6")
+x.XOpenDisplay.restype = ctypes.c_void_p
+x.XOpenDisplay.argtypes = [ctypes.c_char_p]
+sys.exit(0 if x.XOpenDisplay(None) else 1)
+PYEOF
+}
+
 if [ "$EMU" = retroarch ]; then . "$APP/launch-retroarch.sh"; fi
 if [ "$EMU" = snes9x ]; then . "$APP/launch-snes9x.sh"; fi
+if [ "$EMU" = pcgame ]; then . "$APP/launch-pcgame.sh"; fi
 
 # ---- BizHawk settings: created once, then BizHawk keeps them (controller remaps etc. persist)
 CFG=$DATA/bizhawk/config.ini
@@ -616,15 +698,6 @@ fi
 # Two start-up failures happen now and then on the handheld: BizHawk hangs before opening its window, or it
 # starts while the display is not accepting programs yet ("x11 not available") and shows an error box instead
 # of the game. Both are cured by starting it again, so that is done here without the player doing anything.
-x_ready() {
-  "$PY" - <<'PYEOF' 2>/dev/null
-import ctypes, ctypes.util, sys
-x = ctypes.CDLL(ctypes.util.find_library("X11") or "libX11.so.6")
-x.XOpenDisplay.restype = ctypes.c_void_p
-x.XOpenDisplay.argtypes = [ctypes.c_char_p]
-sys.exit(0 if x.XOpenDisplay(None) else 1)
-PYEOF
-}
 cd "$BIZ" || exit 1
 ATTEMPT=0; MAX_ATTEMPTS=${START_ATTEMPTS:-5}
 while :; do

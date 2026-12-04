@@ -1,0 +1,10 @@
+# Source tarballs build/04e-meritous.sh builds Meritous from: <file> <sha256>
+# GitHub's archives of FelicitusNeko/meritous-ap at its v1.4.2 commit, and of the git submodules it names at
+# that commit (valijson's own test submodules are not needed). The patches applied on top are in
+# build/patches/meritous-ap/.
+meritous-ap-f5cc7ff0b5c9e5509b6d369eed50670ea432a02d.tar.gz f55771b3e9e6d4b23d3a182e204494eb0b8bf316f66c2a2b2fea38596680d797
+apclientpp-4ab7ba634809459196f476d3a485ddb076d62565.tar.gz a83373a4e739e7b3e4baedc83b438b605c630589391ec2e69b1ef91db9426938
+json-3cca3ad21012e289d34970e2e3060d255494c548.tar.gz 35ea9e9f45d10603b61882d39a73d9de49375bc11d80c9c5524de266360c4279
+valijson-4edda758546436462da479bb8c8514f8a95c35ad.tar.gz e6d4634e6d472b889ec9f75eaaa558976f2fcec0dafbe84cbbc2d710559e6c41
+websocketpp-4dfe1be74e684acca19ac1cf96cce0df9eac2a2d.tar.gz e13856269ac86d6b127b378c0a76fa388bc600379a737c578932fcceee00e0ad
+wswrap-47438193ec50427ee28aadf294ba57baefd9f3f1.tar.gz 708a8b88b6db3c5581d63ff3c571f9877e392b1947a0ee285817cbd79482a1c5

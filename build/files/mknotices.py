@@ -1,7 +1,7 @@
 """Writes LICENSES.txt, the third-party notice shipped at the top of the Droidipelago folder.
 
 usage: mknotices.py <out file> <cores.lock> <debian packages file> KEY=VALUE...
-  KEY=VALUE: BIZHAWK, AP, RA, SNI, PYTHON versions; SNES9X and SOECLIENT are "<tag> <commit>".
+  KEY=VALUE: BIZHAWK, AP, RA, SNI, PYTHON versions; SNES9X, SOECLIENT and MERITOUS are "<tag> <commit>"; APDOOM, V6AP, AQUARIA are commits.
   debian packages file: lines "package version" for everything copied out of the Debian build root.
 """
 import sys
@@ -29,8 +29,8 @@ add("This folder contains other people's software, passed on unchanged except wh
 add("keeps its own licence. The full licence texts are in the \"licenses\" folder next to this file, and")
 add("more are inside the runtime archives (runtime/*.tar.gz) next to the programs they belong to.")
 add("")
-add("THIS DOWNLOAD IS FREE AND MUST STAY FREE. Some parts (Genesis Plus GX, snes9x-nwa, and several of the")
-add("emulator cores inside BizHawk such as Snes9x) may only be passed on non-commercially. Do not sell this")
+add("THIS DOWNLOAD IS FREE AND MUST STAY FREE. Some parts (Genesis Plus GX, snes9x-nwa, V6AP, and several of")
+add("the emulator cores inside BizHawk such as Snes9x) may only be passed on non-commercially. Do not sell this")
 add("folder or include it in anything that is sold.")
 add("")
 add("No games, ROMs, BIOS files or community .apworld files are included.")
@@ -99,6 +99,58 @@ if v.get("SOECLIENT"):
          "https://github.com/black-sliver/ap-soeclient/tree/%s" % soe_commit,
          "Built by Droidipelago from that commit (tag %s), unchanged, as the console program its\n"
          "build-native.sh makes, for x86-64 Linux (build/04d-soeclient.sh)." % soe_tag)
+if v.get("MERITOUS"):
+    mer_tag, mer_commit = v["MERITOUS"].split()
+    part("Meritous, Archipelago edition (meritous-ap)", mer_tag,
+         "GPL-3.0 (licenses/Meritous-LICENSE.txt). Compiled into it: apclientpp and wswrap (MIT),\n"
+         "               nlohmann json (MIT), valijson (BSD-2-Clause), websocketpp (BSD-3-Clause), whose\n"
+         "               texts are licenses/Meritous-*.txt, and Asio from Debian (listed below).",
+         "https://github.com/FelicitusNeko/meritous-ap/tree/%s" % mer_commit,
+         "Built by Droidipelago from that commit (tag %s) for x86-64 Linux, with two changes: a fix\n"
+         "for Debian 11's compiler and gamepad support (the patches are build/patches/meritous-ap/ in\n"
+         "Droidipelago's repository, https://github.com/thraeg/droidipelago, and are attached to each\n"
+         "release with the source). The game's music is not included (build/04e-meritous.sh says why).\n"
+         "SDL 2, SDL_image, SDL_mixer, OpenSSL and the other libraries it needs are from Debian." % mer_tag)
+if v.get("APDOOM"):
+    part("APDOOM (Crispy DOOM and Crispy Heretic with Archipelago)", v["APDOOM"][:12],
+         "GPL-2.0 or later (licenses/APDOOM-COPYING.txt); with APCpp, Daivuk's fork, under GPL-3.0\n"
+         "               (licenses/APDOOM-APCpp-LICENSE.txt), the combination is GPL-3.0. Compiled into it:\n"
+         "               IXWebSocket (BSD-3-Clause) and JsonCpp (MIT), whose texts are\n"
+         "               licenses/APDOOM-*.txt.",
+         "https://github.com/Daivuk/apdoom/tree/%s  (APCpp: https://github.com/Daivuk/APCpp)" % v["APDOOM"],
+         "Built by Droidipelago from that commit for x86-64 Linux, without its map-generator tool, and\n"
+         "with one change: on a gamepad, A chooses and B goes back in the menus and the level select\n"
+         "(build/patches/apdoom/ in Droidipelago's repository, attached to each release with the\n"
+         "source). APDOOM.WAD and APHERETIC.WAD are APDOOM's own. No DOOM, DOOM II or Heretic game data\n"
+         "is included; the player adds their own. SDL 2, SDL_mixer, SDL_net, libsamplerate, OpenSSL\n"
+         "and the other libraries it needs are from Debian.")
+if v.get("V6AP"):
+    part("V6AP (VVVVVV with Archipelago)", v["V6AP"][:12],
+         "VVVVVV Source Code License v1.0 (licenses/V6AP-LICENSE.txt): may be passed on, changed or not,\n"
+         "               only non-commercially. VVVVVV is the copyright of Terry Cavanagh, and this is a changed\n"
+         "               version based on the VVVVVV source code (N00byKing's Archipelago fork). Compiled into it\n"
+         "               or packed with it: APCpp (LGPL-2.1), IXWebSocket (BSD-3-Clause), JsonCpp (MIT),\n"
+         "               FAudio, PhysicsFS, TinyXML-2 and LodePNG (zlib), c-hashmap (BSD-3-Clause), SheenBidi\n"
+         "               (Apache-2.0) and SDL 2 (zlib), whose texts are licenses/V6AP-*.txt.",
+         "https://github.com/N00byKing/VVVVVV/tree/%s" % v["V6AP"],
+         "Built by Droidipelago from that commit, unchanged, for x86-64 Linux, with SDL 2.30.9 built\n"
+         "from its release tarball (build/04g-v6ap.sh). Its fonts and translations come from the same\n"
+         "source. VVVVVV's graphics and music (data.zip) are not included; the player adds their own.\n"
+         "OpenSSL and the X11 helper libraries it needs are from Debian.")
+if v.get("AQUARIA"):
+    part("Aquaria randomizer (tioui/Aquaria_Randomizer)", v["AQUARIA"][:12],
+         "GPL-2.0 (licenses/Aquaria-COPYING.txt) for the engine and the randomizer; the game's own data\n"
+         "               is not under it (licenses/Aquaria-CONTENT-LICENSE.txt) and is not included. Compiled\n"
+         "               into it: apclientpp and wswrap (MIT), nlohmann json (MIT), valijson (BSD-2-Clause),\n"
+         "               websocketpp (BSD-3-Clause) and Asio (Boost Software License), whose texts are\n"
+         "               licenses/Aquaria-*.txt, and the engine's own helper libraries (ExternalLibs in the\n"
+         "               source, each with its notice there).",
+         "https://github.com/tioui/Aquaria_Randomizer/tree/%s" % v["AQUARIA"],
+         "Built by Droidipelago from that commit for x86-64 Linux, unchanged, without its wxWidgets\n"
+         "launcher window (build/04h-aquaria.sh). randomizer_files, usersettings.xml and cacert.pem\n"
+         "come from the same source, as in the project's own releases. No Aquaria game data is\n"
+         "included; the player adds their own. SDL 2, OpenAL, Lua 5.1, Ogg/Vorbis, FreeType, FTGL,\n"
+         "libpng and OpenSSL are from Debian.")
 if v.get("POPTRACKER"):
     part("PopTracker", v["POPTRACKER"], "GPL-3.0 (licenses/PopTracker-LICENSE.txt; fonts and images: PopTracker-assets.txt)",
          "https://github.com/black-sliver/PopTracker/releases/tag/v%s  (the full-source tarball)" % v["POPTRACKER"],
@@ -127,10 +179,12 @@ add("")
 add("GETTING THE SOURCE CODE")
 add("-----------------------")
 add("")
-add("  Every program above is an unchanged build made by its own project (Archipelago, PopTracker and")
-add("  snes9x-nwa are the exceptions, see above), so the matching source code is the upstream source at")
-add("  the version or commit listed. The PopTracker, SDL and snes9x-nwa source tarballs that were built")
-add("  are also attached to each Droidipelago release, next to the download.")
+add("  Every program above is an unchanged build made by its own project (Archipelago, PopTracker,")
+add("  snes9x-nwa, ap-soeclient, Meritous, APDOOM, V6AP and the Aquaria randomizer are the exceptions,")
+add("  see above), so the matching source code is the upstream source at the version or commit listed.")
+add("  The PopTracker, SDL, snes9x-nwa, Meritous, APDOOM, V6AP and Aquaria randomizer source tarballs")
+add("  that were built, and Droidipelago's Meritous and APDOOM patches, are also attached to each")
+add("  Droidipelago release, next to the download.")
 add("  If one of those addresses stops working and you need the source for a GPL or LGPL part of this")
 add("  download, ask whoever gave you this download; they are required to help you get it.")
 add("")

@@ -17,7 +17,7 @@ Status as of 3 Dec 2026, with `v0.3-test`. "In a release" means a player can get
 |---|---|---|---|---|
 | 1 | Core catalog sweep | no | - | **Done** ([CATALOG.md](CATALOG.md)) |
 | 2 | Bridge in real play | yes | - | **In progress**: MGS drop fixed, Castlevania 64 played; in `v0.3-test` |
-| 3 | PC games: feasibility | partly | 1 | **In progress**: verdicts written, Meritous played in a room on a handheld; not merged |
+| 3 | PC games: feasibility | partly | 1 | **In progress**: verdicts written; Meritous and APDOOM in the download and played in a room on a handheld; kinds B and C designed, not built; not merged |
 | 4 | Trackers (PopTracker and game-specific) | partly | 1 | **Done**, in `v0.2-test` |
 | 5 | Second screen | yes | 4 helps | **Done**, in `v0.2-test` (companion app attached to the release) |
 | 6 | Reproducible build and CI | no | - | **Done**: releases are built and published by the workflow |
@@ -86,6 +86,19 @@ the biggest step up in coverage, and the least explored.
 
 **Done when:** a written verdict per kind (`docs/PC-GAMES.md`), at least one PC game played in a room on a
 handheld, and a plan for how the player supplies the game (they own it; nothing copyrighted ships).
+
+Verdicts per kind, what DroidDeck offers (ARM64 Proton, native Linux games under FEX, GOG/Epic/itch stores) and
+the plan for supplying games are in [PC-GAMES.md](PC-GAMES.md). Open-source ports and standalone games that
+Droidipelago can build and ship are the most promising kind. Meritous was built for Debian 11 from source and
+joined a room on PC and on the AYN Thor, with an item received (23 fps of its 30). A patch adds gamepad support
+(works on the Thor). APDOOM (DOOM, Heretic), V6AP (VVVVVV) and the Aquaria randomizer also joined a room on
+the Thor; Daxanadu (Faxanadu) draws only a black screen there. Meritous and APDOOM (DOOM, DOOM II, Heretic, with the
+player's own WAD) now ship in the download, started from a game file; both were tested that way on PC and on the
+Thor. V6AP (VVVVVV) and the Aquaria randomizer followed the same route and were tested the same way. Store games with mods run through DroidDeck's own Steam or
+stores today; PC-GAMES.md sketches how Droidipelago could install the mod and connect it (a Steam launch-options
+wrapper, a Decky plugin, or DroidDeck's "Start without Steam"), not built yet. DroidDeck's controller profiles (buttons
+to keys) are global rather than per game; what they can and cannot do for ports and emulated games is in
+[CONTROLLER-PROFILES.md](CONTROLLER-PROFILES.md).
 
 ## 4. Trackers
 
@@ -198,7 +211,7 @@ handheld.
 **Done when:** a launcher-only fix reaches a handheld as a small download with no full unpack.
 
 **Status (3 Dec 2026): done on PC and the AYN Thor; not yet through a real release.** The runtime is five
-reproducible layers (`python`, `bizhawk`, `retroarch`, `helpers`, `launcher`; `build/layers.py`), and
+reproducible layers (`python`, `bizhawk`, `retroarch`, `helpers`, `pcgames`, `launcher`; `build/layers.py`), and
 `Droidipelago.sh` unpacks only those whose id changed. The release job attaches `layers.txt` and a
 `Droidipelago-update-from-<previous tag>.zip` holding only the changed layers. On the Thor a launcher-only change
 came as a 0.6 MB update and unpacked one 82 KB layer in under a second, after an update from v0.3-test as

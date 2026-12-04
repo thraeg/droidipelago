@@ -5,7 +5,7 @@
    Linux's ephemeral range, so while nothing is listening a connect attempt will sooner or later be given
    the same number as its own source port and "succeed" by connecting to itself. Everything the client sends
    is then echoed back, int("VERSION") raises, and the watcher task dies for good. Seen on slow starts.
-(2-9 are explained where they are applied.)
+(2-10 are explained where they are applied.)
 """
 import pathlib
 import sys
@@ -259,3 +259,53 @@ elif fs.count(old9) == 1:
     print("patch_ap: Zillion client connects once it has found the game")
 else:
     sys.exit("patch_ap: Zillion client main() no longer matches; review the patch")
+
+# 10. APQuest: gamepad input. APQuest's whole game is a window of its client, which reads only the keyboard
+#     (WASD or the arrow keys, Space). On a handheld that is started from a game file (GAME=apquest), so its
+#     pad is added: the D-pad (a hat) and the left stick move one square per push, A (button 0) is Space.
+#     The client's own rule stands: input goes to the game only while its view has the focus.
+f = root / "worlds" / "apquest" / "client" / "custom_views.py"
+fs = f.read_text(encoding="utf-8")
+old10a = '''        Window.bind(on_key_down=self._on_keyboard_down)
+'''
+new10a = '''        Window.bind(on_key_down=self._on_keyboard_down)
+        # Droidipelago patch_ap.py (10): gamepad
+        self._dp_axes = {}
+        Window.bind(on_joy_hat=self._dp_joy_hat, on_joy_axis=self._dp_joy_axis,
+                    on_joy_button_down=self._dp_joy_button)
+'''
+old10b = '''    def _on_keyboard_down(self, _: Any, keycode_int: int, _2: Any, keycode: str, _4: Any) -> bool:
+'''
+new10b = '''    def _dp_joy_hat(self, _: Any, _stick: int, _hat: int, value: Any) -> bool:
+        x, y = value
+        if self.focused and (x or y):
+            self.input_function(Input.RIGHT if x > 0 else Input.LEFT if x < 0 else Input.UP if y > 0 else Input.DOWN)
+        return False
+
+    def _dp_joy_axis(self, _: Any, _stick: int, axis: int, value: int) -> bool:
+        # Axis 0 is the left stick across, 1 down; one push past halfway is one step, until it comes back.
+        if axis > 1:
+            return False
+        v = value / 32767.0
+        if abs(v) < 0.3:
+            self._dp_axes[axis] = 0
+        elif abs(v) > 0.6 and not self._dp_axes.get(axis) and self.focused:
+            self._dp_axes[axis] = 1
+            self.input_function((Input.RIGHT if v > 0 else Input.LEFT) if axis == 0 else
+                                (Input.DOWN if v > 0 else Input.UP))
+        return False
+
+    def _dp_joy_button(self, _: Any, _stick: int, button: int) -> bool:
+        if self.focused and button == 0:
+            self.input_function(Input.ACTION)
+        return False
+
+    def _on_keyboard_down(self, _: Any, keycode_int: int, _2: Any, keycode: str, _4: Any) -> bool:
+'''
+if "patch_ap.py (10)" in fs:
+    print("patch_ap: APQuest gamepad already present")
+elif fs.count(old10a) == 1 and fs.count(old10b) == 1:
+    f.write_text(fs.replace(old10a, new10a).replace(old10b, new10b), encoding="utf-8")
+    print("patch_ap: added APQuest gamepad")
+else:
+    sys.exit("patch_ap: APQuest custom_views.py no longer matches; review the patch")
