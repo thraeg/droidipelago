@@ -1,0 +1,232 @@
+# Windows games from Steam under DroidDeck's Proton (kind C): proof of concept
+
+Kind C in [PC-GAMES.md](PC-GAMES.md) is a Windows game with an Archipelago mod, run under DroidDeck's ARM64
+Proton with FEX. Kind B (Hollow Knight and Stardew Valley, Linux builds under FEX) already works on the AYN
+Thor ([PC-GAMES.md](PC-GAMES.md), "Hollow Knight and Stardew Valley from Steam"). This page picks the first kind C
+games, records what was tried on a PC under Wine, and plans the test on the Thor. **Nothing here has run on a
+handheld yet.**
+
+Researched and tested 4 Dec 2026: Archipelago 0.6.8 (the version Droidipelago pins), Wine 9.0 in WSL (Ubuntu
+24.04) with no Steam client, the games' Windows builds from Steam.
+
+## The nine candidates
+
+These are the kind C games in the player's Steam library. Install sizes are Steam's figures or measured;
+"weight" is a judgement for a Snapdragon 8 Gen 2 under FEX.
+
+| Game | Mod loader | External tools the guide uses | Runtime | Size, weight | How the room is entered |
+|---|---|---|---|---|---|
+| **Undertale** | none: Archipelago's Undertale Client patches `data.win` (bsdiff in the world) | none; the client is in Archipelago | none | 157 MB; 2D GameMaker, 32-bit, Direct3D 9 | the client joins; the game asks for a save slot and talks to the client through files in `%LOCALAPPDATA%\UNDERTALE` |
+| **Wargroove** (+ Double Trouble, free DLC) | none: Archipelago's Wargroove Client writes the mod and campaign into `%APPDATA%\Chucklefish\Wargroove` | none; the client is in Archipelago | none | 355 MB; 2D, Direct3D 11 | the client joins; the game talks to it through files in `<game>\AP` |
+| Noita | Noita's own mod system; mod 1.5.0 (MIT) ships a 32-bit `lua-apclientpp.dll` | none | none | 1.6 GB; 2D but every pixel simulated: heavy on the CPU | Options, Mod Settings (stored in Noita's compressed `save00` files); "unsafe mods" must be allowed by hand |
+| Blasphemous | BepInEx 5 in BrandenEK's ModdingTools (no licence file) + 7 mods (MIT); the Linux build cannot connect (its websocket library has no TLS), so Windows build under Proton | the Mod Installer (.NET, Windows) or a manual unzip | none | 4 GB; 2D Unity | a menu on a new save; kept in the save |
+| Inscryption | BepInEx 5 (`BepInExPack_Inscryption` 5.4.2306) + ArchipelagoMod 1.0.3 (MIT), Thunderstore | r2modman / Thunderstore app, or a manual unzip | none | 3 GB; light 3D Unity | a menu on a new save; kept in `ArchipelagoSaveFiles/<save>/ArchipelagoData.json` (prefillable) |
+| Bomb Rush Cyberfunk | BepInEx 5.4.22 + ModLocalizer 1.0.1 + BRC-Archipelago 1.0.6 (MIT) | r2modman, or a manual unzip | none | 6 to 10 GB; stylised 3D Unity | buttons beside the save files |
+| Muse Dash | MelonLoader 0.7.x (Apache-2.0) + ArchipelagoMuseDash 1.5.39 (MIT) | MelonLoader.Installer.exe, or a manual unzip | .NET 6 desktop runtime in the prefix; IL2CPP: the first start downloads Cpp2IL and generates assemblies | 3 to 5 GB; 2D, but a rhythm game: timing-sensitive under translation | a button on the title screen |
+| A Hat in Time | the Workshop mod 3026842601 (Steam Workshop only) + the AHIT Client (Python, in Archipelago) | Steam: the `tcplink` beta branch and the Workshop | none | about 15 GB; 3D Unreal Engine 3 | the client proxies the room on localhost; the game connects on a new save |
+| Dark Souls III | ModEngine2 (3.x) or ModEngine3 (4.x) + the client DLL (MIT) | **DS3Randomizer.exe (.NET), mandatory since client 3.0** ("static randomizer", once per room); the guide says it must run under plain Wine, not Proton | .NET 6, VC++ | about 25 GB + DLC; heavy 3D | the client's console (3.x) or an overlay (4.x); Steam must be running and online |
+
+Dark Souls III has no plain-mod route left. The 2.x client was a lone `dinput8.dll` with no randomizer exe, but
+it needs a downpatched game and an old world. The current world accepts only static-randomizer clients
+`>=3.0.0-beta.24 <3.1.0`. So it stays kind D (a separate Windows tool), and it is also the heaviest game of the nine.
+
+## The picks: Undertale and Wargroove
+
+| | Undertale | Wargroove | Why not the others (first) |
+|---|---|---|---|
+| Mod loader to install | none | none | BepInEx / MelonLoader games add a loader, DLL overrides, and for some a .NET runtime in the prefix |
+| Files to download | none: the patch is in Archipelago 0.6.8, already in the runtime | none: the mod and campaign are in Archipelago 0.6.8 | Blasphemous: 8 zips; BRC: 3; Inscryption: 2 from Thunderstore; A Hat in Time: Workshop only |
+| Client | Archipelago's own, run by Droidipelago on the Linux side (like the text client today) | the same | the BepInEx/MelonLoader mods connect from inside the game |
+| Install | 157 MB | 355 MB | 1.6 to 25 GB |
+| Graphics | 2D, Direct3D 9 | 2D, Direct3D 11 | Noita is CPU-heavy; BRC, A Hat in Time and DS3 are 3D |
+| Runs without the Steam client (tested under Wine) | **yes** (prints "SteamInit failed" and carries on; the patched copy has no `steam_api.dll`, as `/auto_patch` makes it) | **no**: SteamAPI_Init fails, it opens `steam://run/607050` and quits (exit code 53), with or without `steam_appid.txt` | untested |
+| Route ([PC-GAMES.md](PC-GAMES.md), "Three routes") | 3: Droidipelago's tile, "Start without Steam" (`droiddeck-proton-run`) | 1: started by Steam, Droidipelago's client beside it | |
+
+The two picks test what kind C has in common: a Windows game under DroidDeck's Proton whose data Droidipelago
+must reach inside the Wine prefix. They also test both routes. Undertale runs without Steam, and Wargroove needs
+the Steam client running, which is the question Hollow Knight left open: is Steam's memory affordable beside a
+light game?
+
+Undertale leaves Archipelago's core after 0.6.8 ([CATALOG.md](CATALOG.md)): its author now releases it as a
+separate `.apworld`. While Droidipelago pins 0.6.8 this changes nothing; once past it, its patch and client come
+from that `.apworld` (check its licence then).
+
+Next after these, for the BepInEx route (`WINEDLLOVERRIDES="winhttp=n,b"`): Inscryption (two packages, a
+prefillable connection file, light 3D) or Blasphemous (2D, but 8 zips and no licence on ModdingTools). Whether
+either runs without the Steam client is not known.
+
+## Tested on PC (Wine 9.0, no Steam client)
+
+Steam's Windows installs were copied into WSL. Wine ran with a fresh prefix, drawing into Xvfb through Mesa's
+llvmpipe (Mesa's 32-bit GL is needed for Undertale). A local room was generated from one Undertale and one
+Wargroove slot and hosted with Archipelago 0.6.8's `MultiServer.py`, and the clients ran from Archipelago 0.6.8's
+source with its requirements, through `build/files/proton_client.py`.
+
+**Undertale: works end to end except a check from play.**
+
+- `steam_mods.py prepare undertale` built the patched copy: links to Steam's install, `data.win` patched,
+  `steam_api.dll` left out, and `Custom Sprites/Which Character.txt`. Without that last file the patched game
+  stops on entering the first room ("File is not opened for reading" in `obj_mainchara`).
+- The client joined the room, with its save folder pointed into the prefix.
+- The game asked "What save slot?" (a Windows input box, default 1) and played the intro. In the first room it
+  showed "(You feel like doing NEUTRAL.)", read from the client's `neutral.route`.
+- A `/send` of Monster Candy from the server showed in game as "(You got a Monster Candy)".
+- The game writes its own files (`undertalefile1.ini`, `spots.mine`) in the same folder.
+- No check was sent from play. The nearest checks are in the Ruins (the candy bowl, `Candy 1`), a few minutes in.
+
+**Wargroove: the client works, the game needs Steam.**
+
+- The client joined, wrote the mod (`mods/ArchipelagoMod/*.dat`) and the campaign (`save/campaign-c40a…cmp`)
+  into the prefix's `AppData/Roaming/Chucklefish/Wargroove`, and its exchange files into `<game>/AP`
+  (`AP_settings.json`, `commander.json`, `seed*`).
+- A `/send` of a Spearman became `AP_52000.item` there.
+- The game itself never got past SteamAPI_Init without a Steam client (above). On DroidDeck it has to be
+  started by Steam, with the client beside it.
+- Under `--nogui`, Archipelago 0.6.8's Wargroove client crashes on joining (`self.ui.update_tracker()` with no
+  window); `proton_client.py` gives it a window that does nothing.
+- It ignored SIGTERM and needed SIGKILL: the launcher's stop must check this.
+
+## What Droidipelago adds (edited, tested on PC only)
+
+- **`build/files/proton_client.py`** (shipped beside `steam_mods.py`): starts Archipelago's Undertale or Wargroove
+  client with the paths it needs on Linux:
+  - Undertale: the save folder `<prefix user>/AppData/Local/UNDERTALE`. Its client otherwise uses a literal
+    `%localappdata%`, which Linux does not expand; `/savepath` is the manual fix in its guide. Also the room from
+    `--connect` (its `main()` ignores the command line) and the slot from `AP_SLOT`.
+  - Wargroove: `appdata` set to `<prefix user>/AppData/Roaming` (the client reads that variable, and on Linux it
+    has no other name), the `root_directory` setting set to the game's folder, the slot from `AP_SLOT`, and the
+    no-window fix.
+
+  `<prefix user>` is `<library>/steamapps/compatdata/<appid>/pfx/drive_c/users/steamuser`: Proton's user is
+  always `steamuser`.
+- **`steam_mods.py prepare undertale <work> <Archipelago folder>`**: builds `<work>/undertale` and prints
+  `UNDERTALE.exe` in it.
+  - It checks that the install is the Windows build (`wrong-build` if Steam was set to "Linux x86 (FEX)" for it)
+    and that `data.win` is the 1.08 one the patch is made for (sha256 `b718f822…`).
+  - Like the Hollow Knight copy, it is rebuilt only when the Steam build, `data.win` or the patch changes.
+  - `steam-setup` refuses Undertale: DroidDeck's Steam gives a game with a Windows build its Proton by default,
+    so there is nothing to set.
+- Not built yet: the `GAME=undertale` and `GAME=wargroove` branches in `launch.sh` and `launch-pcgame.sh`. Their
+  shape depends on the first Thor question below.
+
+Licences: nothing new is downloaded or bundled. Undertale's patch and Wargroove's mod and campaign files are
+part of Archipelago 0.6.8's worlds (MIT), which the runtime already ships and lists. The game files stay the
+player's own; the patched `data.win` is made on the device from the player's copy, as `/auto_patch` does.
+
+### Where each file goes
+
+| | Undertale (own patched copy, route 3) | Wargroove (Steam's install, route 1) |
+|---|---|---|
+| Game started | `~/.local/share/archipelago-android/steam/undertale/UNDERTALE.exe` | Steam's own `steamapps/common/Wargroove/win64_bin/wargroove64.exe` |
+| Prefix | `compatdata/391540` (Steam's own, so the saves are where Steam's copy keeps them) or a Droidipelago one (see Q2 below) | `compatdata/607050` (Steam's) |
+| Written by the client | `pfx/drive_c/users/steamuser/AppData/Local/UNDERTALE/*.item, *.route, …` | `…/AppData/Roaming/Chucklefish/Wargroove/mods/ArchipelagoMod/`, `…/save/campaign-c40a6e5b0cdf86ddac03b276691c483d.cmp`, and `<game>/AP/` |
+| Player's own data at risk | none: the guide says the Archipelago copy does not overwrite vanilla saves | `save/playerProgress` holds all campaigns' progress; back it up before the first run, as the guide says |
+
+### DroidDeck's per-game settings
+
+Neither game needs a DLL override, a mod loader, .NET or a FEX preset of its own as far as the PC shows. Start
+with DroidDeck's defaults (Proton `DroidDeck-Proton-11-14.2` on the Thor, DXVK) and change one thing at a time
+only if a game fails:
+
+- Undertale: 32-bit, Direct3D 9 (DXVK's d3d9 or WineD3D). DroidDeck 0.7.0 fixed 32-bit games' load address.
+- Wargroove: 64-bit, Direct3D 11 (DXVK).
+
+## The launch, once the Thor answers two questions
+
+**Q1. Can `launch.sh`, which runs under FEX, start `droiddeck-proton-run`?** `droiddeck-fex` failed when called
+from inside FEX (Hollow Knight). If `droiddeck-proton-run` does too, Undertale is handed over the way SNI is.
+`Droidipelago.sh` runs natively, so it starts a small loop that waits for a request file from `launch.sh` (exe,
+prefix, working folder) and runs `droiddeck-proton-run --prefix <id> <exe>` natively. It writes the exit code
+back. The plan then becomes:
+
+```
+launch.sh (FEX):  steam_mods.py prepare undertale <work> $AP           -> the patched copy
+                  proton_client.py undertale <prefix user> --connect $SERVER --nogui   (as the client)
+                  start request -> Droidipelago.sh (ARM): droiddeck-proton-run --prefix <id> <copy>/UNDERTALE.exe
+```
+
+**Q2. Which prefix does `droiddeck-proton-run --prefix <id>` use?** If `<id>` maps to `compatdata/<id>` in Steam's
+library, `--prefix 391540` shares Steam's prefix and saves. If Steam has never started Undertale, that prefix does
+not exist yet, and the first run makes it.
+
+**Wargroove (route 1)** cannot be started by Droidipelago at all, because its exe needs the Steam client. So:
+
+- first test: the tester starts it from Steam, and the client runs from the Linux side through adb (`tools/dd.sh`
+  `nat`, which needs no session);
+- if that works and memory allows it: a launch option `…/ap-steam-wrap wargroove %command%` that starts
+  `proton_client.py` beside the game (PC-GAMES.md, route 1).
+
+## Thor test plan
+
+Before starting, make sure no other test is using the Thor.
+
+**The device's owner (about 15 minutes of hands-on, mostly waiting for downloads):**
+
+1. DroidDeck: turn on Debugging tools and wireless debugging.
+2. In DroidDeck's Steam, install **Undertale** and **Wargroove** on internal storage, and leave Compatibility at
+   its default (Proton). That is 0.5 GB in all. Keep the screen on while it downloads. Check that Wargroove's
+   Double Trouble DLC is installed with it (it is free).
+3. Start each game from Steam once, to the title screen, then quit. That makes both prefixes and Wargroove's
+   AppData folder. Then close Steam.
+
+**Tester, Undertale (about 45 minutes):**
+
+4. Host a local room (one Undertale and one Wargroove slot) on the PC and reach it from the Thor with `adb reverse`,
+   as the group B test did.
+5. Copy `steam_mods.py` and `proton_client.py` into a test folder on the device and run `prepare undertale`
+   through `nat`, timing it.
+6. **Q1:** start `droiddeck-proton-run --prefix 391540 <copy>/UNDERTALE.exe`, first from `nat` (native) and
+   then from inside `droiddeck-fex run --mode on`. Record which works, and whether DroidDeck shows the game (a
+   script session is needed for a window; `droiddeck-script-run` as `dd.sh` `start_app` does).
+7. Start `proton_client.py undertale` under `droiddeck-fex`, with `AP_SLOT` set, and check that the slot joins.
+8. **Owner:** play: the save-slot box (default 1: A or Enter, or touch), the intro, the name, then into the
+   Ruins to the candy bowl. The tester sends an item with `/send` and checks it shows in game. The owner takes the
+   candy, and the room logs `Candy 1` as checked.
+9. Measure (below), then quit the game and stop the client.
+
+**Tester and owner, Wargroove (about 45 minutes):**
+
+10. Back up `playerProgress` and `playerProgress.bak` from `compatdata/607050/…/Chucklefish/Wargroove/save` (via
+    `nat`).
+11. Start `proton_client.py wargroove <prefix user> <Steam's Wargroove folder>` under `droiddeck-fex` through
+    `nat`. Check that it joins and writes the mod and campaign files.
+12. **Owner:** open Steam and start Wargroove from it, then go to Story, Campaign, Custom, Archipelago, and play
+    the first level to its end (a check). The tester sends a Spearman and checks it in game.
+13. Measure (below) with the Steam client running: this is the number that decides route 1.
+14. Clean up: stop the client and the room, put the backups back if the campaign files changed anything,
+    remove the test folder, set the screen timeout back, and remove `adb reverse`.
+
+Steps 4 to 9 need no Steam action from the tester. Every Steam action (installs, starting Wargroove) is the
+account owner's: the tester never signs in to Steam or uses the account.
+
+## Timing and memory plan (as for Hollow Knight)
+
+- **Start:** from the start command to DroidDeck's first frame (`ctl state`, `firstFrame`), and to the title
+  screen. For Undertale this also covers the patched copy's first build (`prepare undertale` log) and Proton's first
+  start in a new prefix.
+- **Frame rate:** DroidDeck's `pacing`, 30 s each: Undertale in the Ruins and in a battle; Wargroove on a map,
+  and during the enemy turn.
+- **Memory**, sampled every 15 s, from cheap counters only. Do not read `smaps_rollup` or `dumpsys meminfo`
+  during play: that stalled Hollow Knight.
+  - `/proc/meminfo` MemAvailable;
+  - `/sys/class/kgsl/kgsl/page_alloc` (GPU memory, ordinary RAM on these chips);
+  - `ps` resident size of the game's FEX process, `wineserver`, the client (`proton_client.py`) and, for
+    Wargroove, Steam's processes (`steam`, `steamwebhelper`) and DroidDeck's Android app.
+- **Low-memory kills:** `logcat` lines from `lowmemorykiller` during each run. A kill of DroidDeck itself fails the
+  route.
+- Compare with Hollow Knight: about 2.4 GB for the game, and 0.45 GB for Droidipelago's helpers with the
+  tracker open.
+
+## Estimate of Thor time
+
+About 2 hours with the Thor to ourselves:
+
+| Part | Time |
+|---|---|
+| The owner's setup (installs, first starts) | 15 minutes, mostly downloads |
+| Undertale | 45 minutes, of which about 15 are the owner playing to the candy bowl |
+| Wargroove | 45 minutes, of which about 20 are the owner playing the first level |
+| Clean-up | 15 minutes |
+
+Q1 is the largest unknown. If `droiddeck-proton-run` cannot be started from the script session at all, Undertale
+falls back to route 1 like Wargroove (started from Steam, with the client beside it). That adds about half an hour.

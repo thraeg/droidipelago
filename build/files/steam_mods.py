@@ -2,6 +2,7 @@
 (steam_mods.lock) and builds a modded copy of the game that only Droidipelago starts.
 
 usage: steam_mods.py prepare <game> <work folder>        prints the program to start (exit 0), or an error line
+       steam_mods.py prepare undertale <work folder> <Archipelago folder>
        steam_mods.py steam-setup <game> <work folder>   sets Steam up to download the version the mods need
        steam_mods.py hk-settings <server> <slot> [password]
 
@@ -11,9 +12,15 @@ Steam's own install stays as Steam left it: playing the game from Steam is still
 update or "Verify integrity" cannot break the mods, and the mod versions stay the pinned ones. The copy is
 rebuilt when the game's Steam build or the pinned mods change.
 
+Undertale (a Windows game, run under DroidDeck's Proton) has no mod to download: its copy is the Windows build
+with data.win patched by the bsdiff patch in Archipelago's own Undertale world, as the Undertale client's
+/auto_patch makes it, and without steam_api.dll (so that it runs without Steam, as /auto_patch also leaves it).
+
 Errors are printed as one line "ERROR <code> <detail>" (exit 2), for launch-pcgame.sh to turn into a message:
   not-installed   the game is in no Steam library on this device
   wrong-branch    Hollow Knight is not on its 1.5.78.11833 branch (the mods need it)
+  wrong-build     Undertale's install is not the Windows build the patch is for (Steam set to "Linux x86 (FEX)"
+                  for it, or another version)
   download        a mod could not be downloaded (no network?)
   checksum        a download did not match its sha256
 
@@ -50,7 +57,13 @@ GAMES = {
     # game: Steam app id, the program to start in the modded copy
     "hollowknight": ("367520", "hollow_knight.x86_64"),
     "stardew": ("413150", "StardewModdingAPI"),
+    "undertale": ("391540", "UNDERTALE.exe"),
 }
+# Games whose Windows build runs under Proton: steam-setup does not apply to them (DroidDeck's Steam gives a
+# game with a Windows build its Proton by default).
+PROTON_GAMES = {"undertale"}
+# Undertale's Windows data.win from Steam (version 1.08), the file Archipelago 0.6.8's patch.bsdiff is made for
+UNDERTALE_DATA = "b718f8223a5bb31979ffeed10be6140c857b882fc0d0462b89d6287ae38c81c7"
 HK_BRANCH = "1.5.78.11833"
 # Steam's install folder names (installdir) and display names, for the seed install record
 STEAM_NAMES = {"hollowknight": "Hollow Knight", "stardew": "Stardew Valley"}
@@ -217,6 +230,47 @@ def unity_version(data_folder):
         return ""
     m = re.search(rb"(\d{4}\.\d+\.\d+[abfp]\d+)", head)
     return m.group(1).decode() if m else ""
+
+
+def prepare_undertale(work, ap):
+    appid, program = GAMES["undertale"]
+    inst = find_install(appid)
+    data = os.path.join(inst["folder"], "data.win")
+    if not os.path.isfile(os.path.join(inst["folder"], program)) or not os.path.isfile(data):
+        raise Fail("wrong-build", "no UNDERTALE.exe and data.win (the Linux build?)")
+    patch = os.path.join(ap, "worlds", "undertale", "data", "patch.bsdiff")
+    dst = os.path.join(work, "undertale")
+    stamp = json.dumps(dict(folder=inst["folder"], build=inst["buildid"], data=sha256(data),
+                            patch=sha256(patch)), sort_keys=True)
+    stamp_file = os.path.join(dst, ".droidipelago-mods")
+    if os.path.isfile(stamp_file) and open(stamp_file, encoding="utf-8").read() == stamp:
+        log(f"== undertale: patched copy up to date (Steam build {inst['buildid']})")
+        print(os.path.join(dst, program))
+        return
+    if json.loads(stamp)["data"] != UNDERTALE_DATA:
+        raise Fail("wrong-build", f"data.win {json.loads(stamp)['data'][:12]} is not the Windows 1.08 one")
+    import bsdiff4
+    log(f"== undertale: building the patched copy from {inst['folder']} (Steam build {inst['buildid']})")
+    shutil.rmtree(dst, ignore_errors=True)
+    tmp = dst + ".new"
+    shutil.rmtree(tmp, ignore_errors=True)
+    link_copy(inst["folder"], tmp, real=set())
+    for name in ("data.win", "steam_api.dll"):
+        os.remove(os.path.join(tmp, name))
+    with open(data, "rb") as f, open(patch, "rb") as p:
+        patched = bsdiff4.patch(f.read(), p.read())
+    with open(os.path.join(tmp, "data.win"), "wb") as f:
+        f.write(patched)
+    # The patched game reads which sprites to draw the player with from this file, and stops with "File is not
+    # opened for reading" on entering the first room without it (/auto_patch writes the same).
+    os.makedirs(os.path.join(tmp, "Custom Sprites"))
+    with open(os.path.join(tmp, "Custom Sprites", "Which Character.txt"), "w") as f:
+        f.write("// Put the folder name of the sprites you want to play as, make sure it is the only line "
+                "other than this one.\nfrisk")
+    with open(os.path.join(tmp, ".droidipelago-mods"), "w", encoding="utf-8") as f:
+        f.write(stamp)
+    os.rename(tmp, dst)
+    print(os.path.join(dst, program))
 
 
 def prepare(game, work):
@@ -466,9 +520,11 @@ def hk_settings(server, slot, password=""):
 
 def main(argv):
     try:
-        if len(argv) >= 3 and argv[0] == "prepare" and argv[1] in GAMES:
+        if len(argv) >= 4 and argv[0] == "prepare" and argv[1] == "undertale":
+            prepare_undertale(argv[2], argv[3])
+        elif len(argv) >= 3 and argv[0] == "prepare" and argv[1] in GAMES and argv[1] != "undertale":
             prepare(argv[1], argv[2])
-        elif len(argv) >= 3 and argv[0] == "steam-setup" and argv[1] in GAMES:
+        elif len(argv) >= 3 and argv[0] == "steam-setup" and argv[1] in GAMES and argv[1] not in PROTON_GAMES:
             steam_setup(argv[1], argv[2])
         elif len(argv) >= 3 and argv[0] == "hk-settings":
             hk_settings(*argv[1:4])
