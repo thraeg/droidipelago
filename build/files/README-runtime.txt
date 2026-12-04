@@ -268,23 +268,23 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
     - "Messages" and "Tracker" at the top of the app switch between the client's messages and the
       tracker. The line under them changes with what you are looking at (the message filters, or the
       tracker's buttons).
-    - Two views: "PopTracker" (the pack's map and items) and "Room tracker" (your room's own tracker
-      page on archipelago.gg: items and checks for any game, no pack needed, needs internet). Without a
-      pack you get the room tracker.
+    - Two views, chosen with the pair of buttons right under "Tracker": "Pop" (PopTracker: the pack's
+      map and items) and "Room" (your room's own tracker page on archipelago.gg: items and checks for
+      any game, no pack needed, needs internet). Without a pack you get the room tracker.
     - Tap the tracker as you would click it on a PC: tabs, map spots, items. A tap leaves the pointer
       where you tapped, so the tracker shows what it shows when the mouse rests there (a map spot's list
       of checks, for example).
-    - A right click (in many packs it switches an item or a check off again): press "Right click" in
-      the tracker's line, and every tap is a right click until you press it again. Or hold a finger on
+    - A right click (in many packs it switches an item or a check off again): press the button with the
+      mouse on it in the tracker's line, and every tap is a right click until you press it again. Or hold a finger on
       the tracker for half a second for one right click.
     - Zoom with two fingers, like a photo; then move around with one finger. "Fit" shows all of it
       again. Not zoomed in, dragging up or down scrolls inside the tracker.
     - It starts about half a minute after the game, once the game is running.
     - It updates by itself as you play (the picture every 10 seconds, at once after a tap). It joins
-      the room as a tracker, so the room's other players see "tracking" next to your name. The word at
-      the right of the tracker's line says whether PopTracker is connected to the room ("tracking").
+      the room as a tracker, so the room's other players see "tracking" next to your name. The dot in
+      the tracker's line says whether PopTracker is connected to the room: green when it is, red when not.
     - PopTracker's own menu bar (loading packs, saving state, its settings) is left out: Droidipelago
-      does that part. If the tracker ever looks stuck or wrong, press "Restart" to start it afresh.
+      does that part. If the tracker ever looks stuck or wrong, press the round-arrow button to start it afresh.
 
   Settings (each on its own line in  Droidipelago/settings.conf ):
       TRACKER=0               no tracker at all

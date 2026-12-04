@@ -339,7 +339,18 @@ header a { color: var(--accent); flex: none; }
               padding: 4px 10px; font: inherit; font-size: 14px; }
 .bar button.on { background: var(--accent); color: #000; }
 .bar span { color: var(--dim); font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
-#tconn { margin-left: auto; } #tconn.up { color: var(--item); } #tconn.down { color: var(--bad); }
+/* Tracker bar: the left part (#tnav) is free for buttons that move around in PopTracker; on the right, the
+   tracker's state, its tools, and which tracker (Pop or Room), lined up under the Tracker button (lineUp). */
+#tnav { flex: 1; min-width: 0; display: flex; gap: 4px; overflow: hidden; }
+#tconn { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 50%; margin: 0 4px; background: var(--dim); }
+#tconn.up { background: var(--item); } #tconn.down { background: var(--bad); } #tconn[hidden] { display: none; }
+.bar button.icon { padding: 2px 8px; line-height: 0; }
+.bar button.icon svg { width: 18px; height: 18px; }
+#tsel { display: flex; flex: none; }
+#tsel button { flex: 1 1 0; min-width: 0; padding: 4px 0; border-radius: 0; overflow: hidden; font-size: 13px; }
+#tsel button:first-child { border-radius: 6px 0 0 6px; } #tsel button:last-child { border-radius: 0 6px 6px 0; }
+#tsel button + button { border-left: 0; }
+#tsel button[hidden] + button, #tsel button:has(+ button[hidden]) { border-radius: 6px; border-left: 1px solid #444c56; }
 nav { display: flex; gap: 4px; }
 form button, .quick button, #fs { background: #2d333b; color: var(--text); border: 1px solid #444c56;
          border-radius: 6px; padding: 6px 10px; font: inherit; }
@@ -378,10 +389,16 @@ body:not(.tracker) #tv { display: none; }
 <div class="bar" id="cbar"><nav><button data-f="all" class="on">All</button><button data-f="item">Items</button><button
  data-f="hint">Hints</button></nav></div>
 <div id="log"></div>
-<div id="tv"><div class="bar" id="tbar"><button id="vpt">PopTracker</button><button id="vweb">Room tracker</button><button
- id="rbtn" title="While on, every tap is a right click (it switches tracker items off)" hidden>Right click</button><button
- id="fit" hidden>Fit</button><button id="trst" title="Start PopTracker again" hidden>Restart</button><span
- id="thint"></span><span id="tconn"></span></div><div id="tmsg">Starting the tracker...</div><div
+<div id="tv"><div class="bar" id="tbar"><div id="tnav"></div><span id="tconn" role="img"></span><button
+ id="fit" hidden>Fit</button><button id="rbtn" class="icon" title="Right click: while on, every tap is a right click (it switches tracker items off)"
+ aria-label="Right click" hidden><svg viewBox="0 0 16 20" aria-hidden="true"><rect x="1.5"
+ y="1.5" width="13" height="17" rx="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 1.5V9M1.5
+ 9h13" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.8 2.3a5.7 5.7 0 0 1 5 5.9H8.8z"
+ fill="currentColor"/></svg></button><button id="trst" class="icon" title="Restart PopTracker" aria-label="Restart PopTracker"
+ hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3" fill="none"
+ stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M15.5 2.5v4h-4" fill="none" stroke="currentColor"
+ stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div id="tsel"><button id="vpt"
+ title="PopTracker: the map and item tracker">Pop</button><button id="vweb" title="The room's own tracker on its web page">Room</button></div></div><div id="tmsg">Starting the tracker...</div><div
  id="tbox"><img id="ti" alt="" draggable="false" hidden></div><iframe id="tweb" title="Room tracker" hidden></iframe></div>
 <div id="err"></div>
 <div class="quick"><button data-q="!hint ">!hint</button><button data-q="!status">!status</button><button
@@ -528,7 +545,7 @@ document.getElementById('f').onsubmit = async e => {
 //   pack: items and checks, no map. Needs internet; loaded once, the site's page keeps itself up to date.
 const tb = document.getElementById('tb'), ti = document.getElementById('ti'), tmsg = document.getElementById('tmsg'),
       tbox = document.getElementById('tbox'), tweb = document.getElementById('tweb'), fitb = document.getElementById('fit'),
-      vpt = document.getElementById('vpt'), vweb = document.getElementById('vweb'), thint = document.getElementById('thint'),
+      vpt = document.getElementById('vpt'), vweb = document.getElementById('vweb'), tsel = document.getElementById('tsel'),
       views = document.getElementById('views'), vmsg = document.getElementById('vmsg'),
       trst = document.getElementById('trst'), tconn = document.getElementById('tconn'), rbtn = document.getElementById('rbtn');
 // "Right click" on: every tap is a right click until it is pressed again (a long press is one right click too).
@@ -551,10 +568,11 @@ function show() {
   const pt = mode === 'pt' && tinfo.width;
   tbox.hidden = !pt; ti.hidden = !pt; tweb.hidden = mode !== 'web';
   fitb.hidden = !pt || z <= 1.01; trst.hidden = !pt; rbtn.hidden = !pt;
-  thint.textContent = pt && z <= 1.01 ? 'two fingers: zoom' : '';
   // PopTracker's own connection light is in its menu bar, which is not shown (ap_tracker.py, MENU_BAR).
-  tconn.textContent = pt ? (tinfo.ap ? 'tracking' : 'not connected') : '';
-  tconn.className = pt ? (tinfo.ap ? 'up' : 'down') : '';
+  tconn.hidden = !pt; tconn.className = tinfo.ap ? 'up' : 'down';
+  tconn.title = tinfo.ap ? 'PopTracker is tracking the room' : 'PopTracker is not connected to the room';
+  tconn.setAttribute('aria-label', tconn.title);
+  lineUp();
   tmsg.textContent = mode === 'web' ? (tinfo.problem && !tinfo.busy ? tinfo.problem : '') :
                      (tinfo.problem || (tinfo.width ? '' : 'Starting the tracker...'));
   tmsg.hidden = !tmsg.textContent;
@@ -628,9 +646,17 @@ function place() {
   ty = h <= bh ? (bh - h) / 2 : Math.min(0, Math.max(bh - h, ty));
   ti.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + s + ')';
   fitb.hidden = mode !== 'pt' || z <= 1.01;
-  thint.textContent = mode === 'pt' && z <= 1.01 ? 'two fingers: zoom' : '';
 }
 addEventListener('resize', place);
+addEventListener('resize', lineUp);
+// Pop and Room sit right under the Tracker button and share its width, so they read as its two kinds.
+function lineUp() {
+  if (!document.body.classList.contains('tracker')) return;
+  const r = tb.getBoundingClientRect(), bar = tsel.parentElement.getBoundingClientRect();
+  if (!r.width) return;
+  tsel.style.width = r.width + 'px';
+  tsel.style.marginRight = Math.max(0, bar.right - 10 - r.right) + 'px';
+}
 function at(e) {
   const r = ti.getBoundingClientRect();
   return {x: Math.floor((e.clientX - r.left) * ti.naturalWidth / r.width),

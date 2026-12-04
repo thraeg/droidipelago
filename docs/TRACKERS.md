@@ -139,7 +139,7 @@ ap_panel.py ◄── companion page: GET /api/tracker/frame  (BMP of PopTracker
   0.2 s for three seconds after a tap or after the tab is opened.
 - Taps go back through XTest (`libXtst`, bundled). A tap is a left click where it lands and leaves the
   pointer there, so PopTracker shows its hover pop-ups (a map spot's checks). A long press (450 ms) is a right
-  click, and so is every tap while the bar's "Right click" button is on: packs switch items and checks off with a
+  click, and so is every tap while the bar's right-click button (a mouse icon) is on: packs switch items and checks off with a
   right click, and a toggle is easier to find than a long press and quicker for several items in a row. The
   companion app turns off the WebView's own long press, which otherwise cancelled the touch at about 500 ms,
   before the page's timer. Two fingers zoom the picture (up to 8 times, around the point between them) and move it; zoomed
@@ -155,7 +155,7 @@ ap_panel.py ◄── companion page: GET /api/tracker/frame  (BMP of PopTracker
   pack was not even in its "Recents"), with no way back on a touch screen. The page server now cuts those
   rows from the picture and adds them to every tap's height, so no tap lands there. The menu bar also
   held PopTracker's green/red "AP" light. Instead, `ap_tracker.py` reads "APClient: Server connected /
-  disconnected" from PopTracker's log, and the page shows "tracking" or "not connected" in its tracker
+  disconnected" from PopTracker's log, and the page shows a green or red dot in its tracker
   bar. For that, PopTracker's output must reach the log line by line. Into a file, C's stdio buffers it
   (the connected line could stay unwritten), so PopTracker runs with coreutils' `libstdbuf.so` preloaded
   and `_STDBUF_O=L` (what `stdbuf -oL` does; the library is bundled from Debian 11). A pseudo-terminal

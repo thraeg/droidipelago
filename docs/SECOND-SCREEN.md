@@ -368,6 +368,14 @@ Droidipelago in a folder on the SD card, started from DroidDeck's tile):
   takes every touch on the bottom screen, the app's included; it has to be switched off in Android's
   accessibility settings. A password field's hint was drawn in monospace; the app now keeps the normal font.
 
+**The tracker's bar.** The line under Messages / Tracker in the Tracker view keeps its left part free, for buttons
+that move around in PopTracker. On the right: a dot for PopTracker's connection to the room (green, red),
+"Fit" when zoomed in, icon buttons for right click (a mouse) and restarting PopTracker (a round arrow), each
+with a tooltip and an accessible name, and the choice of tracker as "Pop" and "Room", side by side right under
+the Tracker button and half its width each (`lineUp()` in the page measures the button), so they read as its
+two kinds. The "two fingers: zoom" reminder is gone; the player guide says it. Tested on PC with the page in
+headless Edge at the Thor's bottom-screen size.
+
 **More commands.** The page's command buttons end with "More", a list that opens upwards over the messages:
 the room's `!players`, `!remaining`, `!checked`, `!hint_location`, `!alias`, `!countdown`, `!release` and
 `!collect`, and the client's `/items`, `/locations`, `/item_groups`, `/location_groups` and `/help` (the commands
