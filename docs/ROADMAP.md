@@ -24,7 +24,7 @@ Status as of 3 Dec 2026, with `v0.3-test`. "In a release" means a player can get
 | 7 | Core-game systems sweep | yes | 1 | **Done**, in `v0.3-test`: 26 of 27 core games ([COMPATIBILITY.md](COMPATIBILITY.md)) |
 | 8 | Upstream version tracking | no | 6 helps | **In progress**, together with 9 |
 | 9 | Smaller, layered updates | partly | 6 | **In progress**, together with 8 |
-| 10 | In-game quality of life | yes | - | **In progress**: the companion app's no-game tabs (play next, room, settings, room tracker), tested on the Thor; not merged |
+| 10 | In-game quality of life | yes | - | **In progress**: the companion app's no-game tabs (play next, room, settings, room tracker), tested on the Thor; merged, not released |
 | 11 | More handhelds and first-run polish | yes | - | **In progress**: first-run polish in `v0.3-test`; no new handhelds yet |
 | 12 | Licences and project health | no | - | Not started |
 | 13 | Standalone Snes9x (NWA) for SNES games RetroArch can't run | partly | - | **Done**, in `v0.2-test`; items received in both games in `v0.3-test` testing |
@@ -218,14 +218,16 @@ layers to the same bytes is seen only then.
   item history, so the player does not have to edit `settings.conf` or file names. Today the app only shows
   the page `ap_panel.py` serves while a game runs.
 
-Status: the companion app (version 0.2, branch `companion-qol`, not merged or released) has native tabs that
+Status: the companion app (version 0.2, merged, not released) has native tabs that
 work with no game running: **Play next** chooses the patch file or game file (`GAME=` in `settings.conf`, read
 by `launch.sh`; no-ROM cases Y and Z), **Room** sets the address, password and room page per game
 (`<game>.conf`, or the game file itself) and shows the room's own tracker (items received and hints, from
 archipelago.gg's public API), and **Settings** edits the common `settings.conf` options with plain labels. The
 folder is reached through Android's folder picker, with no storage permission. PopTracker's right click (which
 switches items off) now works in the app, by long press or a "Right click" toggle. Tested on the AYN Thor from
-DroidDeck's tile; details and the design choices are in SECOND-SCREEN.md ("Without a game"). Left: hints and
+DroidDeck's tile; details and the design choices are in SECOND-SCREEN.md ("Without a game"). PopTracker for a
+game file (which has no patch file to name the game) now asks the room for the slot's game (TRACKERS.md),
+tested against a local room on PC, not yet on a handheld. Left: hints and
 items in the BizHawk menu and RetroArch games, `!hint` and chat with no game running (a text-client connection,
 written up there), and a release of the app signed with the project's key.
 

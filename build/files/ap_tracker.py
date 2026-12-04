@@ -678,6 +678,62 @@ def patch_meta(patch: str) -> dict:
         return {}
 
 
+def room_game(server: str, slot: str, password: str = "", timeout: float = 15) -> str:
+    """The game a slot plays, asked of the room itself: for a game file, which has no patch file to read it
+    from. It connects the way PopTracker does, as a tracker (it sends nothing and takes no items), reads the
+    slot's game from the room's answer and leaves. "" when the room cannot be reached or does not know the
+    slot. A room with one game only needs no slot name."""
+    if not server or server in ("local", "auto"):
+        return ""
+    try:
+        from websockets.sync.client import connect
+    except Exception as e:
+        log(f"tracker: no websockets to ask the room for the game: {e}")
+        return ""
+    addr = re.sub(r"^\w+://", "", server.strip()).rstrip("/")
+    tries = [server] if re.match(r"^wss?://", server) else [f"wss://{addr}", f"ws://{addr}"]
+    for url in tries:
+        try:
+            ssl_ctx = None
+            if url.startswith("wss://"):
+                import ssl
+                try:
+                    import certifi
+                    ssl_ctx = ssl.create_default_context(cafile=certifi.where())
+                except Exception:
+                    ssl_ctx = ssl.create_default_context()
+            with connect(url, ssl=ssl_ctx, open_timeout=timeout, close_timeout=2, max_size=None) as ws:
+                deadline = time.time() + timeout
+                sent = False
+                while time.time() < deadline:
+                    for cmd in json.loads(ws.recv(timeout=max(deadline - time.time(), 0.1))):
+                        kind = cmd.get("cmd")
+                        if kind == "RoomInfo":
+                            games = [g for g in cmd.get("games", []) if g != "Archipelago"]
+                            if len(set(games)) == 1:
+                                return games[0]
+                            if not slot:
+                                return ""
+                            ws.send(json.dumps([{
+                                "cmd": "Connect", "game": "", "name": slot, "password": password or None,
+                                "uuid": "droidipelago-tracker-lookup", "items_handling": 0,
+                                "tags": ["Tracker"], "slot_data": False,
+                                "version": cmd.get("version") or {"major": 0, "minor": 6, "build": 0},
+                            }]))
+                            sent = True
+                        elif kind == "Connected":
+                            me = (cmd.get("slot_info") or {}).get(str(cmd.get("slot")), {})
+                            return me.get("game", "")
+                        elif kind == "ConnectionRefused":
+                            log(f"tracker: the room refused the game lookup: {cmd.get('errors')}")
+                            return ""
+                if not sent:
+                    return ""
+        except Exception as e:
+            log(f"tracker: asking {url} for the game: {type(e).__name__}: {e}")
+    return ""
+
+
 # ---- the page's side: the screen as a picture, and taps --------------------------------------------------------
 
 def info(logs: str) -> dict:
@@ -901,6 +957,15 @@ def main() -> int:
     game = meta.get("game", "")
     slot = opt.get("--slot") or meta.get("player_name", "")
     server = opt.get("--server", "")
+    if not game and server:
+        # A game file has no patch file to read the game from: ask the room (it may still be waking up).
+        publish(problem="Asking the room which game this is ...", busy=True)
+        for attempt in range(6):
+            game = room_game(server, slot, opt.get("--password", ""))
+            if game or not alive():
+                break
+            time.sleep(10)
+        log(f"tracker: the room says the game is {game!r}")
     dirs = opt["--packs"]
     base.update(game=game, slot=slot)
     found, count = choose_pack(dirs, game)
