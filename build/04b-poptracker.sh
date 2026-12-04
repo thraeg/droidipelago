@@ -69,6 +69,14 @@ grep -q 'SDL_Delay(1); // let the kernel' src/uilib/ui.cpp && sed -i 's|SDL_Dela
 # here can install an update anyway: skip the check.
 grep -q '    _packManager->checkForUpdate(_pack, \[\]' src/poptracker.cpp &&
   sed -i 's|    _packManager->checkForUpdate(_pack, \[\]|    if (false) _packManager->checkForUpdate(_pack, []|' src/poptracker.cpp
+# When the pack's layout is replaced while running (the companion page's tracker views, docs/TRACKER-VIEWS.md),
+# PopTracker keeps the old layout's minimum size, so its window could only ever grow. Start the new layout's
+# minimum from nothing, so the window fits a smaller view once ap_tracker.py has made it smaller.
+grep -q '^    _layoutRefs.clear();\$' src/ui/trackerview.cpp &&
+  sed -i 's|^    _layoutRefs.clear();\$|    _layoutRefs.clear();\n    _minSize = {0,0}; // Droidipelago: let a smaller layout shrink the window|' src/ui/trackerview.cpp
+# ... and lower the window's minimum size before resizing it: SDL holds a resize to the old minimum.
+grep -q '^                resize(newSize);\$' src/ui/trackerwindow.cpp &&
+  perl -0pi -e 's/(\n\s*)resize\(newSize\);(\s*)setMinSize\(newSize\);/\$1setMinSize(newSize);\$2resize(newSize);/' src/ui/trackerwindow.cpp
 LDFLAGS='-Wl,-rpath,\$ORIGIN/lib' meson setup -Dbuildtype=release -Dauto-lto=false -Dwerror=false build >/dev/null
 meson compile -C build poptracker
 "

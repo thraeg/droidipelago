@@ -115,7 +115,12 @@ ap_panel.py ◄── companion page: GET /api/tracker/frame  (BMP of PopTracker
 ```
 
 - `ap_tracker.py` (started by `launch.sh` unless `TRACKER=0` or `AP_PANEL=0`) chooses the pack (next
-  section). The slot comes from the patch file (or `SLOT=`), the server and password from the launcher. It writes PopTracker's settings so no first-run question appears, with
+  section). The slot and game come from the patch file (or `SLOT=`), the server and password from the launcher.
+  A game file has no patch file, so `ap_tracker.py` asks the room which game the slot plays (`room_game`):
+  it connects the way PopTracker does, with the `Tracker` tag, no items and no game, reads the slot's game
+  from `Connected`'s `slot_info` (or from `RoomInfo` alone when the room has one game), and leaves. It tries
+  `wss://` then `ws://`, and again every 10 s for a minute while a sleeping room wakes. Before this, a game
+  file gave the tracker no game at all, and it reported no pack for `''` (Final Fantasy on the Thor). It writes PopTracker's settings so no first-run question appears, with
   software rendering and 3 frames a second, and with PopTracker's SNES connection pointed at a dead
   loopback port (below). It restarts PopTracker if it exits (five times at most), restarts
   it on the new address when the launcher notes "the room's address is now ...", and stops it and Xvfb
@@ -138,8 +143,11 @@ ap_panel.py ◄── companion page: GET /api/tracker/frame  (BMP of PopTracker
   translation; about 3 MB over loopback, only when the picture changed). The page asks every 10 s, every
   0.2 s for three seconds after a tap or after the tab is opened.
 - Taps go back through XTest (`libXtst`, bundled). A tap is a left click where it lands and leaves the
-  pointer there, so PopTracker shows its hover pop-ups (a map spot's checks). A long press is a right
-  click. Two fingers zoom the picture (up to 8 times, around the point between them) and move it; zoomed
+  pointer there, so PopTracker shows its hover pop-ups (a map spot's checks). A long press (450 ms) is a right
+  click, and so is every tap while the bar's right-click button (a mouse icon) is on: packs switch items and checks off with a
+  right click, and a toggle is easier to find than a long press and quicker for several items in a row. The
+  companion app turns off the WebView's own long press, which otherwise cancelled the touch at about 500 ms,
+  before the page's timer. Two fingers zoom the picture (up to 8 times, around the point between them) and move it; zoomed
   in, one finger moves it, otherwise a vertical drag turns the wheel. "Fit" shows the whole window again.
   The zoom is done by the page on the picture it already has, so it costs PopTracker and the game
   nothing. The same safety rules as the rest of the page apply: loopback
@@ -152,7 +160,7 @@ ap_panel.py ◄── companion page: GET /api/tracker/frame  (BMP of PopTracker
   pack was not even in its "Recents"), with no way back on a touch screen. The page server now cuts those
   rows from the picture and adds them to every tap's height, so no tap lands there. The menu bar also
   held PopTracker's green/red "AP" light. Instead, `ap_tracker.py` reads "APClient: Server connected /
-  disconnected" from PopTracker's log, and the page shows "tracking" or "not connected" in its tracker
+  disconnected" from PopTracker's log, and the page shows a green or red dot in its tracker
   bar. For that, PopTracker's output must reach the log line by line. Into a file, C's stdio buffers it
   (the connected line could stay unwritten), so PopTracker runs with coreutils' `libstdbuf.so` preloaded
   and `_STDBUF_O=L` (what `stdbuf -oL` does; the library is bundled from Debian 11). A pseudo-terminal
@@ -178,7 +186,7 @@ ap_panel.py ◄── companion page: GET /api/tracker/frame  (BMP of PopTracker
   ("Randomizer", "Tracker", "AP", "Map", "The": "Minish Cap Randomizer" matches "The Minish Cap",
   "VARIA Randomizer (Super Metroid)" matches "Super Metroid"), or when its `package_uid` is a known pack
   for the game. Several for one game: the newest file, as with patch files. `TRACKER_PACK=<file name>`
-  picks one regardless. Only for a game file that names no game is "the only pack in the folder" used;
+  picks one regardless. Only when the game is still unknown (a game file whose room could not be asked) is "the only pack in the folder" used;
   otherwise a pack for another game is never used (on the Thor, before this rule, Minish Cap got the
   Super Metroid pack).
 - **Known packs, downloaded when missing:** `build/files/tracker_packs.json` lists 242 packs for 232 games
@@ -309,6 +317,8 @@ drag on the touch screen, packs other than Emerald, Circle of the Moon and Super
   world's `game =` string and add them. Also a way to refresh the list without a new release.
 - **Regions instead of zoom:** PopTracker layouts are trees of docks, tabs and groups, and a pack's
   `layouts/*.json` would let the page offer "items" / "map" buttons that zoom to one part. Packs name
-  and nest them differently, so this needs per-pack hints; zoom works for all of them.
+  and nest them differently, so this needs per-pack hints; zoom works for all of them. Prototyped in
+  [TRACKER-VIEWS.md](TRACKER-VIEWS.md): view buttons on the page, switched at runtime through PopTracker's user
+  overrides and found from the layouts without per-pack hints (tested on PC with Emerald).
 - **Universal Tracker** for games with no pack (a list of what is in logic), supplied by the player.
 - A native ARM build of PopTracker would save the translation cost; it needs arm64 libraries in the build.

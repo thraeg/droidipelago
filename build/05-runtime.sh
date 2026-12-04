@@ -1,7 +1,9 @@
 #!/bin/bash
 # Run as root. Builds the game-independent runtime payload once:
 #   BizHawk + Archipelago + relocatable Python + Mono + the x86-64 libraries they need.
-# Output: ~/apbuild/payload/{payload.tar.gz,payload.id,busybox,Archipelago-Runtime.zip}
+# Output: ~/apbuild/payload/{layers/,payload.id,Droidipelago.zip,busybox,tree/}: the runtime tree, packed into
+# one archive per layer by build/layers.py (layers/layers.txt names them; payload.id is the start of that
+# file's sha256, one id for the whole runtime).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$(dirname "$0")/../tools/env.sh"
@@ -156,13 +158,14 @@ cp "$HERE/files/patch_any.py" "$HERE/files/rom_match.py" "$OUT/"
 cp "$HERE/files/launch-retroarch.sh" "$OUT/launch-retroarch.sh"
 cp "$HERE/files/launch-snes9x.sh" "$OUT/launch-snes9x.sh"
 cp "$HERE/files/launch-pcgame.sh" "$OUT/launch-pcgame.sh"
+cp "$HERE/files/savesync.sh" "$OUT/savesync.sh"
 cp "$HERE/files/s9x_config.py" "$OUT/s9x_config.py"
 cp "$HERE/files/ra_import.py" "$OUT/ra_import.py"
 cp "$HERE/files/wake_room.py" "$OUT/wake_room.py"
 cp "$HERE/files/ap_status.py" "$OUT/ap_status.py"
 cp "$HERE/files/ap_panel.py" "$OUT/ap_panel.py"
 cp "$HERE/files/ap_tracker.py" "$HERE/files/tracker_packs.json" "$OUT/"
-cp "$HERE/files/msgbox.py" "$OUT/msgbox.py"
+cp "$HERE/files/msgbox.py" "$HERE/files/check_update.py" "$OUT/"
 mkdir -p "$OUT/bridge" && cp "$HERE/../bridge/ra_bridge.py" "$HERE/../bridge/systems.py" "$OUT/bridge/"
 # The same file modes whatever the checkout gave (git stores these as 644; a Windows drive shows 755).
 chmod 644 "$OUT"/*.py "$OUT"/*.lua "$OUT"/bridge/*.py; chmod 755 "$OUT"/*.sh
@@ -180,16 +183,20 @@ echo "== payload"
 for f in "$OUT"/runtime/python/bin/*; do
   [ -f "$f" ] && [ ! -L "$f" ] && head -c 2 "$f" | grep -q '#!' && sed -i '1s|^#!.*/python3[0-9.]*$|#!/usr/bin/env python3|' "$f"
 done
-tar -C "$OUT" --owner=0 --group=0 --numeric-owner -czf "$B/payload/payload.tar.gz" .
-sha256sum "$B/payload/payload.tar.gz" | cut -c1-16 > "$B/payload/payload.id"
+# One reproducible archive per layer (build/layers.py): a layer whose files did not change keeps its id, and a
+# handheld that already has it does not unpack it again.
+python3 "$HERE/layers.py" pack "$OUT" "$B/payload/layers"
+sha256sum "$B/payload/layers/layers.txt" | cut -c1-16 > "$B/payload/payload.id"
 # The one download every player gets: one "Droidipelago" folder, which the player unzips anywhere on the
 # handheld (the top of internal storage is suggested). Droidipelago.sh sits at the top of it, next to labelled
 # folders for the player's own files; its name is the tile's name in DroidDeck. The folder must not
 # contain any program (ELF) files: DroidDeck would then copy the whole folder, ROMs included, into its own
 # storage instead of running the script where it is.
 Z=$B/payload/zip/Droidipelago; R=$Z/runtime; rm -rf "$B/payload/zip"
-mkdir -p "$R" "$Z/roms" "$Z/patches" "$Z/apworlds" "$Z/retroarch" "$Z/trackers"
-cp "$B/payload/payload.tar.gz" "$B/payload/payload.id" "$R/"
+mkdir -p "$R" "$Z/roms" "$Z/patches" "$Z/apworlds" "$Z/retroarch" "$Z/trackers" "$Z/saves"
+cp "$B"/payload/layers/* "$R/"
+# Which release this is (CI sets it on a tag): what a player looks at to choose the right small update.
+[ -n "${DROIDIPELAGO_RELEASE:-}" ] && echo "$DROIDIPELAGO_RELEASE" > "$R/release.txt"
 cp "$HERE/files/README-runtime.txt" "$Z/README.txt"
 
 # Licences: the texts for every part, and LICENSES.txt naming each part, its version and where its source is.
@@ -240,7 +247,8 @@ echo "Put the patch file from your Archipelago room page (P3_YourName_....ap...)
 echo "Only for community (unofficial) games: put the game's .apworld file in this folder. See README.txt in the Droidipelago folder." > "$Z/apworlds/ONLY FOR COMMUNITY GAMES - APWORLD FILES GO HERE.txt"
 echo "Optional, for a tracker on the companion page: put the PopTracker pack for your game here (the .zip from the pack's download page, as it is). See README.txt in the Droidipelago folder." > "$Z/trackers/OPTIONAL - POPTRACKER PACKS GO HERE.txt"
 echo "Optional, for games that run in RetroArch: put the retroarch.cfg from your Android RetroArch in this folder to carry over its look-and-feel settings. See README.txt in the Droidipelago folder." > "$Z/retroarch/OPTIONAL - YOUR RETROARCH.CFG GOES HERE.txt"
+echo "Droidipelago keeps a copy of your saves here, one folder per game, so you can back them up or move them to another handheld. Quit the game before copying. See \"Your saves\" in README.txt in the Droidipelago folder." > "$Z/saves/YOUR SAVES ARE COPIED HERE.txt"
 find "$Z" -type f -exec chmod 644 {} +; chmod 755 "$Z/Droidipelago.sh"
 ( cd "$B/payload/zip" && rm -f ../Archipelago-Runtime.zip ../Droidipelago.zip && python3 "$HERE/files/mkzip.py" ../Droidipelago.zip Droidipelago )
 chown -R "$BUILD_USER:$BUILD_GROUP" "$B/payload"
-du -sh "$OUT" "$B/payload/payload.tar.gz"; cat "$B/payload/payload.id"
+du -sh "$OUT" "$B/payload/layers"; cat "$B/payload/payload.id"

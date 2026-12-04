@@ -29,32 +29,41 @@ printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nROM=dummy.pce\n' > "$W/M unsup
 printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=nonesuch\n' > "$W/N unknown game.txt"
 printf 'SLOT=Player\nGAME=meritous\n' > "$W/O meritous no server.txt"
 printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=doom\n' > "$W/P doom no wad.txt"
-printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=VVVVVV\n' > "$W/W vvvvvv no data.txt"
-printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=aquaria\n' > "$W/X aquaria no game.txt"
+printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=VVVVVV\n' > "$W/B vvvvvv no data.txt"
+printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=aquaria\n' > "$W/C aquaria no game.txt"
 echo dummy > "$W/dummy.chd"; echo dummy > "$W/dummy.pce"
 mkdir "$W/garbage" "$W/empty" "$W/badworld" "$W/core" "$W/community"
 head -c 30000 /dev/urandom > "$W/garbage/P1_Player_xxxxxxxx.apsm"
 : > "$W/empty/P1_Player_xxxxxxxx.apsm"
 head -c 40000 /dev/urandom > "$W/badworld/tmc.apworld"
 # A patch file that reads as a real one (only its archipelago.json), for a core game and a community game.
-mkpatch() {  # mkpatch <file> <game>
+mkpatch() {  # mkpatch <file> <game> [patch format version]
   "$PY" -c 'import json, sys, zipfile
 with zipfile.ZipFile(sys.argv[1], "w") as z:
     z.writestr("archipelago.json", json.dumps({"game": sys.argv[2], "player_name": "Player", "player": 1,
-                                               "server": "archipelago.gg:12345", "compatible_version": 5, "version": 6}))' "$1" "$2"
+                                               "server": "archipelago.gg:12345", "compatible_version": int(sys.argv[3]), "version": 6}))' "$1" "$2" "${3:-5}"
+}
+# An .apworld that says it needs a far newer Archipelago (only its manifest and an empty module: it never loads).
+mkworld() {  # mkworld <file> <game> <minimum Archipelago version>
+  "$PY" -c 'import json, sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "w") as z:
+    z.writestr("tmc/archipelago.json", json.dumps({"game": sys.argv[2], "minimum_ap_version": sys.argv[3],
+                                                   "compatible_version": 7, "version": 7}))
+    z.writestr("tmc/__init__.py", "")' "$1" "$2" "$3"
 }
 
 PASS=0; FAIL=0; RESULTS=
-run() {  # run <letter> <description> <expected text> [patch|-] [rom|-] [apworld|-] [game file|-]
-  local L=$1 DESC=$2 EXPECT=$3 P=${4:--} R=${5:--} A=${6:--} G=${7:--}
+run() {  # run <letter> <description> <expected text> [patch|-] [rom|-] [apworld|-] [game file|-] [settings.conf line]
+  local L=$1 DESC=$2 EXPECT=$3 P=${4:--} R=${5:--} A=${6:--} G=${7:--} CONF=${8:-}
   case " $WANT " in *" all "*|*" $L "*) ;; *) return ;; esac
   rm -rf "$S"/patches/* "$S"/roms/* "$S"/apworlds/* "$S"/logs "$S"/settings.conf 2>/dev/null
   find "$D" -mindepth 1 -maxdepth 1 ! -name runtime -exec rm -rf {} + 2>/dev/null
   rm -f "$D"/runtime/archipelago/custom_worlds/*.apworld 2>/dev/null
-  [ "$P" != - ] && cp "$P" "$S/patches/"
+  [ "$P" != - ] && { cp "$P" "$S/patches/"; touch -d '-1 minute' "$S/patches/$(basename "$P")"; }
   [ "$R" != - ] && cp "$R" "$S/roms/"
   [ "$A" != - ] && cp "$A" "$S/apworlds/"
   [ "$G" != - ] && { cp "$G" "$S/patches/"; touch "$S/patches/$(basename "$G")"; }
+  [ -n "$CONF" ] && echo "$CONF" > "$S/settings.conf"
   echo; echo "######## $L. $DESC"
   local START=$(date +%s)
   env -i DISPLAY="${DISPLAY:-}" HOME=/root PATH=/usr/bin:/bin TERM=xterm AP_SELFTEST=300 \
@@ -80,11 +89,16 @@ run A "nothing added at all" "No Archipelago patch file was found"
 [ -x "$PY" ] || { echo "the runtime was not unpacked; stopping"; exit 99; }
 mkpatch "$W/core/P1_Player_xxxxxxxx.apsm" "Super Metroid"
 mkpatch "$W/community/P1_Player_xxxxxxxx.aptmc" "The Minish Cap"
+mkdir "$W/newer" "$W/newworld"
+mkpatch "$W/newer/P1_Player_xxxxxxxx.apsm" "Super Metroid" 99
+mkworld "$W/newworld/tmc.apworld" "The Minish Cap" 9.9.9
 run Q "core-game patch, no ROM at all" "ROM not found for Super Metroid" "$W/core/P1_Player_xxxxxxxx.apsm"
 run R "community patch, no apworld" "is a community game" "$W/community/P1_Player_xxxxxxxx.aptmc"
 run S "patch file is garbage, no ROM" "This patch file is damaged or incomplete (30000 bytes)" "$W/garbage/P1_Player_xxxxxxxx.apsm"
 run T "patch file is empty (0 bytes), no ROM" "This patch file is damaged or incomplete (0 bytes)" "$W/empty/P1_Player_xxxxxxxx.apsm"
 run U "damaged apworld file" "This .apworld file in Droidipelago/apworlds is damaged" "$W/community/P1_Player_xxxxxxxx.aptmc" - "$W/badworld/tmc.apworld"
+run W "patch file from a newer Archipelago" "made by a newer Archipelago than this Droidipelago can read" "$W/newer/P1_Player_xxxxxxxx.apsm"
+run X "apworld that needs a newer Archipelago" "tmc.apworld (for 'The Minish Cap') needs Archipelago 9.9.9 or newer" "$W/community/P1_Player_xxxxxxxx.aptmc" - "$W/newworld/tmc.apworld"
 run J "game file names a ROM that is not there" "'mgs1.chd' was not found there" - - - "$W/J missing rom.txt"
 run K "game file without a ROM line" "This game file needs a line  ROM=" - - - "$W/K no rom line.txt"
 run L "game file without a SERVER line" "No room address is set for this game" - "$W/dummy.chd" - "$W/L no server.txt"
@@ -92,8 +106,12 @@ run M "game file for an unsupported system" "this system is not supported yet" -
 run N "game file names a game the runtime does not have" "is not a game Droidipelago can start this way" - - - "$W/N unknown game.txt"
 run O "Meritous game file without a SERVER line" "No room address is set for this game" - - - "$W/O meritous no server.txt"
 run P "DOOM game file, no DOOM.WAD" "needs its game data file, DOOM.WAD" - - - "$W/P doom no wad.txt"
-run W "VVVVVV game file, no data.zip" "needs its data file, data.zip" - - - "$W/W vvvvvv no data.txt"
-run X "Aquaria game file, no game folder" "needs the game's own files" - - - "$W/X aquaria no game.txt"
+run B "VVVVVV game file, no data.zip" "needs its data file, data.zip" - - - "$W/B vvvvvv no data.txt"
+run C "Aquaria game file, no game folder" "needs the game's own files" - - - "$W/C aquaria no game.txt"
+# GAME= in settings.conf (the companion app's "play next" choice) starts that file although a game file is newer,
+# and is ignored when the file it names is gone.
+run Y "GAME= picks the older patch file" "ROM not found for Super Metroid" "$W/core/P1_Player_xxxxxxxx.apsm" - - "$W/J missing rom.txt" "GAME='P1_Player_xxxxxxxx.apsm'"
+run Z "GAME= names a missing file: newest starts" "'mgs1.chd' was not found there" "$W/core/P1_Player_xxxxxxxx.apsm" - - "$W/J missing rom.txt" "GAME=gone.apsm"
 
 # The folder may be anywhere (Download, an SD card), not only at the top of internal storage: the patch file
 # must be found in the folder the script is in. /root/Storage stays, without a Droidipelago folder in it.

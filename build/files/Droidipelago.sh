@@ -22,31 +22,113 @@ RT=${XDG_DATA_HOME:-$HOME/.local/share}/archipelago-android/runtime
 ARCH=$(uname -m)
 BB=$HERE/busybox; [ "$ARCH" = aarch64 ] && BB=$HERE/busybox-arm64      # only in per-game folders
 
-# Problems this early cannot use the runtime's own message screen: log them, and show them if the device's
-# Linux happens to have a dialog program.
+# Problems this early may come before the runtime is unpacked. They are logged, and shown on screen with the
+# runtime's own message screen when an earlier runtime is still unpacked, or else with a dialog program if
+# the device's Linux happens to have one.
 say() {
   echo "!! $*"
   mkdir -p "$HERE/logs" 2>/dev/null && echo "$(date) $*" >> "$HERE/logs/start-problem.txt" 2>/dev/null
+  local py=$RT/runtime/python/bin/python3
+  if [ -x "$py" ] && [ -f "$RT/msgbox.py" ]; then
+    if [ "$ARCH" = aarch64 ] && [ -x /usr/local/bin/droiddeck-fex ]; then
+      ( unset DD_BINFMT; export FEX_SILENTLOG=${FEX_SILENTLOG:-1}
+        /usr/local/bin/droiddeck-fex run --mode on -- "$py" "$RT/msgbox.py" "$*" ) 2>/dev/null | grep -q '^msgbox: shown' && return 0
+    elif [ "$ARCH" != aarch64 ]; then
+      "$py" "$RT/msgbox.py" "$*" 2>/dev/null | grep -q '^msgbox: shown' && return 0
+    fi
+  fi
   if command -v zenity >/dev/null 2>&1; then zenity --error --width=700 --title=Droidipelago --text="$*" 2>/dev/null
   elif command -v xmessage >/dev/null 2>&1; then echo "$*" | fold -s -w 70 | xmessage -center -file - 2>/dev/null; fi
   return 0
 }
+# What was unpacked when, kept in the player's logs folder (a few lines per update) for whoever helps them.
+note() {
+  echo "== $*"
+  mkdir "$HERE/logs" 2>/dev/null; echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$HERE/logs/runtime-updates.txt" 2>/dev/null
+  return 0
+}
+untar() {  # untar <archive> <folder>: the system's tar, else the busybox a per-game folder carries
+  tar xzf "$1" -C "$2" 2>/dev/null || { chmod +x "$BB" 2>/dev/null; "$BB" tar xzf "$1" -C "$2"; }
+}
 
-# Where a runtime payload may be: in this folder's runtime/ (the download), or on internal storage (an older
+# Where the runtime may be: in this folder's runtime/ (the download), or on internal storage (an older
 # per-game folder, which has none of its own).
 SRC=
 for d in "$HERE" "$HERE/runtime" /root/Storage/Droidipelago/runtime /root/Storage/Download/Droidipelago/runtime \
          /storage/emulated/0/Droidipelago/runtime /sdcard/Droidipelago/runtime; do
-  [ -f "$d/payload.tar.gz" ] && { SRC=$d; break; }
+  [ -f "$d/layers.txt" ] || [ -f "$d/payload.tar.gz" ] && { SRC=$d; break; }
 done
 
-if [ -n "$SRC" ]; then
+# The runtime comes in layers (Python and Archipelago, BizHawk, RetroArch, the other programs, the launcher
+# scripts), each an archive named in runtime/layers.txt with an id that changes only when the layer does. A
+# layer is unpacked only when the unpacked one has another id, so an update that changes only the launcher
+# scripts unpacks a few hundred kilobytes. $RT/.layers/<name> holds the unpacked layer's id, and
+# <name>.roots the folders and files it put in $RT, which are removed before the new one goes in.
+L=$RT/.layers
+unpack_layer() {  # unpack_layer <name> <id> <archive>
+  local name=$1 id=$2 file=$3 new=$RT/.new r t0=$SECONDS
+  rm -f "$L/$name"; rm -rf "$new"; mkdir -p "$new" || return 1
+  untar "$SRC/$file" "$new" || { rm -rf "$new"; return 1; }
+  # What this layer holds at the top of $RT; runtime/ is shared by several layers, so its subfolders count.
+  ( cd "$new" && for e in $(ls -A); do
+      if [ "$e" = runtime ]; then for r in $(ls -A runtime); do echo "runtime/$r"; done; else echo "$e"; fi
+    done ) > "$new.roots"
+  for r in $(cat "$L/$name.roots" "$new.roots" 2>/dev/null | sort -u); do rm -rf "${RT:?}/$r"; done
+  mkdir -p "$RT/runtime"
+  for r in $(cat "$new.roots"); do mv "$new/$r" "$RT/$r" || return 1; done
+  mv "$new.roots" "$L/$name.roots"; rm -rf "$new"
+  echo "$id" > "$L/$name"
+  note "unpacked $name $id from $file in $((SECONDS - t0)) s"
+}
+if [ -n "$SRC" ] && [ -f "$SRC/layers.txt" ]; then
+  # An older runtime unpacked from one single archive (payload.id) is replaced as a whole.
+  [ -f "$RT/.payload.id" ] && { note "replacing the runtime $(cat "$RT/.payload.id") unpacked from a single archive"; rm -rf "$RT"; }
+  mkdir -p "$L" || exit 1
+  NEED=; MISSING=; WANTED=
+  while read -r name id file size; do
+    case "$name" in ""|\#*) continue ;; esac
+    WANTED="$WANTED $name"
+    [ "$(cat "$L/$name" 2>/dev/null)" = "$id" ] && continue
+    NEED="$NEED $name:$id:$file"
+    [ -f "$SRC/$file" ] || MISSING="$MISSING $name"
+  done < "$SRC/layers.txt"
+  if [ -n "$MISSING" ]; then
+    BASE=$(cat "$SRC/update-base.txt" 2>/dev/null)
+    say "Droidipelago could not finish updating: part of the update is missing (${MISSING# }).${BASE:+ This small update only works on top of Droidipelago $BASE, and that is not the version that was here.} Download the full Droidipelago.zip from the releases page and unzip it over this Droidipelago folder (your ROMs, patch files and settings stay), then start this again."
+    exit 3
+  fi
+  for n in $NEED; do
+    IFS=: read -r name id file <<< "$n"
+    unpack_layer "$name" "$id" "$file" || {
+      rm -rf "$RT/.new" "$RT/.new.roots"
+      say "Droidipelago could not unpack part of its runtime ($SRC/$file). The file may be incomplete, or the device may be out of storage space (about 600 MB is needed). Unzip Droidipelago.zip again over this Droidipelago folder, then start this again."
+      exit 3
+    }
+  done
+  # A layer a newer runtime no longer has is removed, and so are archives that layers.txt does not name:
+  # those an update replaced, and the single archive of a runtime from before the layers.
+  for f in "$L"/*.roots; do
+    [ -f "$f" ] || continue
+    name=$(basename "$f" .roots)
+    case " $WANTED " in *" $name "*) continue ;; esac
+    for r in $(cat "$f"); do rm -rf "${RT:?}/$r"; done; rm -f "$f" "$L/$name"
+    note "removed the $name layer, which this version no longer has"
+  done
+  if [ -n "$NEED" ]; then
+    for f in "$SRC"/*.tar.gz; do
+      [ -f "$f" ] || continue
+      grep -q " $(basename "$f") " "$SRC/layers.txt" || { note "removed $(basename "$f"), which this version no longer uses"; rm -f "$f"; }
+    done
+    rm -f "$SRC/payload.id"
+    note "runtime up to date${SRC:+ ($(cat "$SRC/release.txt" 2>/dev/null || echo "no release name"))}: $(grep -v '^#' "$SRC/layers.txt" | while read -r n i f z; do printf '%s ' "$n=$i"; done)"
+  fi
+elif [ -n "$SRC" ]; then
+  # A runtime in one single archive (payload.tar.gz), as in older downloads and per-game folders.
   WANT=$(cat "$SRC/payload.id" 2>/dev/null)
   if [ ! -f "$RT/launch.sh" ] || [ "$(cat "$RT/.payload.id" 2>/dev/null)" != "$WANT" ]; then
     echo "== unpacking Archipelago runtime $WANT from $SRC (one time)"
     rm -rf "$RT" "$RT.tmp"; mkdir -p "$RT.tmp" || exit 1
-    chmod +x "$BB" 2>/dev/null
-    if tar xzf "$SRC/payload.tar.gz" -C "$RT.tmp" 2>/dev/null || "$BB" tar xzf "$SRC/payload.tar.gz" -C "$RT.tmp"; then
+    if untar "$SRC/payload.tar.gz" "$RT.tmp"; then
       echo "$WANT" > "$RT.tmp/.payload.id"; mv "$RT.tmp" "$RT"
     else
       rm -rf "$RT.tmp"; say "Droidipelago could not unpack its runtime ($SRC/payload.tar.gz). The file may be incomplete, or the device may be out of storage space (about 600 MB is needed). Copy the Droidipelago/runtime folder from the download again."; exit 3
@@ -55,7 +137,7 @@ if [ -n "$SRC" ]; then
 fi
 
 if [ ! -f "$RT/launch.sh" ]; then
-  say "Droidipelago's runtime was not found. Unzip Droidipelago.zip again and keep the whole Droidipelago folder together: the runtime folder must sit next to Droidipelago.sh, with payload.tar.gz inside it. Then start this again."
+  say "Droidipelago's runtime was not found. Unzip Droidipelago.zip again and keep the whole Droidipelago folder together: the runtime folder must sit next to Droidipelago.sh, with layers.txt and the .tar.gz files inside it. Then start this again."
   exit 3
 fi
 

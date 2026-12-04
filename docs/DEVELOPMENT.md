@@ -16,7 +16,7 @@ Download and an SD card work too). `launch.sh` takes the player's files from the
 
 | Folder | What goes in it |
 |---|---|
-| `runtime/` | the shared payload (unpacked on first start) |
+| `runtime/` | the runtime in layers: `layers.txt` and one archive per layer, unpacked on first start and after that only the layers whose id changed (see Layered runtime and updates); `release.txt` names the release |
 | `Droidipelago.sh` | at the top of the folder; the only thing added in DroidDeck (Desktop tab > + > Script). The folder holds no program (ELF) files, so DroidDeck links to it and runs the script in place, natively, instead of copying the folder (DroidDeck's `UserApps.planScript`: any ELF file in the first four levels means a copy). The tile is named after the file, hence the name. The tile stores the folder and the file name, so a newer `Droidipelago.sh` in the same folder is used without adding the tile again |
 | `retroarch/` | optional and manual only: if the player puts their own `retroarch.cfg` here, `ra_import.py` takes an allowlist of look-and-feel settings from it. Nothing is searched for elsewhere |
 | `roms/` | the player's own ROMs (matched by checksum, zips fine) |
@@ -29,6 +29,93 @@ the world file is missing. `Droidipelago/settings.conf` (SERVER=, PASSWORD=) ove
 `build/09-test-generic.sh <patch> <rom> [frames] [apworld ...]` tests this in the clean chroot. The player guide
 is `build/files/README-runtime.txt` (shipped as `Droidipelago/README.txt`). Per-game folders from
 `06-package.sh` still work. Tested on the Thor with The Minish Cap (community world `tmc.apworld`).
+
+## Layered runtime and updates
+
+The runtime is shipped in five layers, so that an update unpacks (and, with the small update download, carries)
+only what changed. `build/layers.py` packs them from the runtime tree `05-runtime.sh` builds:
+
+| Layer | What is in it | Size (gzip) |
+|---|---|---|
+| `python` | `runtime/python` and `archipelago` (with `patch_ap.py` applied, pyevermizer and zilliandomizer) | 81 MB |
+| `bizhawk` | `bizhawk`, `runtime/mono` and the x86-64 libraries in `runtime/lib` | 132 MB |
+| `retroarch` | `retroarch` with its cores and libraries | 18 MB |
+| `helpers` | `snes9x`, `poptracker`, `sni`, `soeclient` | 39 MB |
+| `pcgames` | the PC games built here: `meritous`, `apdoom`, `v6ap`, `aquaria` and their shared `pcgames/lib` | not yet measured |
+| `launcher` | everything else at the top of the tree: `launch.sh`, the Python helpers, `apmenu.lua`, `bridge/` | 0.1 MB |
+
+Each layer is `runtime/<name>-<id>.tar.gz`, listed in `runtime/layers.txt` (`name id file bytes`). The archives
+are reproducible: entries sorted, one fixed file time (2026-01-01), owner root, no time in the gzip header. The id
+is the start of the archive's sha256, so it changes exactly when a file in the layer changes. A new top-level
+folder under `runtime/` that no layer names stops the build (`LAYERS` in `layers.py`); any other new top-level
+file or folder goes into `launcher`. `dist/payload.id` is now the start of the sha256 of `layers.txt`: one id
+for the whole runtime, used in the release notes. On a tag, CI writes the tag to `runtime/release.txt`, which is
+how a player can tell which version they have.
+
+On the handheld `Droidipelago.sh` reads `layers.txt` and compares each id with
+`~/.local/share/archipelago-android/runtime/.layers/<name>`. A layer whose id differs is unpacked into
+`runtime/.new`; the folders and files it held before (`.layers/<name>.roots`, with `runtime/` counted one level
+deeper because three layers share it) are removed and the new ones moved in; the id is written last, so a cut-off
+unpack is redone on the next start. Then it removes layers the manifest no longer names, and any `.tar.gz` in the
+folder's `runtime/` that `layers.txt` does not name (archives an update replaced, and the `payload.tar.gz` of a
+download from before the layers). A runtime unpacked from a single `payload.tar.gz` (`.payload.id`, every release
+up to v0.3-test) is replaced as a whole the first time. Each step is logged in the player's
+`Droidipelago/logs/runtime-updates.txt`. Per-game folders with a `payload.tar.gz` and no `layers.txt` still unpack
+the old way.
+
+If a layer that has to be unpacked is missing (a small update put on a version other than the one it is for),
+nothing is changed and the player is told to get the full download. That message, like the other early ones in
+`Droidipelago.sh`, is shown with the still-unpacked runtime's own `msgbox.py` (under `droiddeck-fex` on ARM),
+so it reaches the screen on handhelds without zenity; the old dialog fallback stays for a first start.
+
+**The small update.** `build/layers.py update <full zip> <earlier layers.txt> <earlier tag> <out zip>` writes the
+same `Droidipelago` folder as the full zip minus the layer archives the earlier release already had, plus
+`runtime/update-base.txt` naming that release. The release job does this against the newest earlier release that
+has a `layers.txt` asset, checks it with `tools/check-zip.py --update`, and attaches it as
+`Droidipelago-update-from-<earlier tag>.zip` when it is under three quarters of the full zip. Each release also
+gets its `layers.txt` as an asset, for the next one to compare with and for the update check below. The first
+layered release has nothing to compare with and gets no small update.
+
+What decides the update's size is whether CI rebuilds the unchanged layers to the same bytes. The upstream
+downloads are pinned and identical; the programs built from source (PopTracker, snes9x-nwa, ap-soeclient) are kept
+in an Actions cache keyed on their lock files and build scripts, so a compiler run does not change `helpers`
+between releases. If that cache has expired, `helpers` is rebuilt and goes into the update (39 MB). The `python`
+layer comes from pinned wheels with `__pycache__` removed; two builds from the same staging gave the same ids,
+but two CI runs from nothing have not been compared yet (the first layered release will show it).
+
+Tested 3 Dec 2026: two `--chroot` builds from the same staging gave identical ids for all five layers; a build that
+changed only `launch.sh`, `ap_status.py` and the new `check_update.py` changed only `launcher`, and its update zip
+was 0.6 MB (82 KB of it the layer; the rest `Droidipelago.sh`, the licence texts and placeholders). 13/13 no-ROM
+cases passed on each build. On the AYN Thor (SD-card folder, DroidDeck 0.7.11), from v0.3-test as published
+(single archive, unpacked in about 8 s): the layered download unzipped over it replaced that runtime and unpacked
+all five layers in 5 s, removed the old `payload.tar.gz`, and Castlevania: Circle of the Moon (BizHawk) started
+and joined its room. The launcher-only update on top unpacked only `launcher` (under a second), removed the
+replaced archive, and the same game started and joined; so did Super Metroid (RetroArch with the native SNI from
+`helpers`; RetroArch's first start crashed during audio setup before loading anything, the known cold-start case
+the launcher restarts it for). A manifest naming a missing layer showed the "only works on top of ..." message
+full screen through the old runtime's message screen.
+
+**Optional update notice: implemented, off by default.** With `UPDATE_CHECK=1` in `settings.conf`, `launch.sh`
+runs `check_update.py` in the background: it reads GitHub's public release list for the newest release that has a
+`layers.txt`, compares its ids with the unpacked layers, and if any differs writes "Droidipelago <tag> is
+available ..." into the client's messages (seen on the companion page) and, for games in RetroArch, shows it once
+as a notification (`ap_status.py`). Nothing identifies the player: two plain HTTPS requests with a fixed user
+agent. It never downloads or installs anything. Not covered: games in BizHawk show it only on the companion page
+(the in-game menu shows the connection status line). Tested on PC against a simulated newer release, and on the
+Thor, where it reported correctly that no release has layers yet.
+
+**DroidDeck's GitHub install tab: not a replacement for the zip today.** Read in DroidDeck's source
+(`UserApps.kt`, `AppImageManager.kt`, main at 2 Dec 2026): the tab takes only `.AppImage` assets, from the newest
+of a repository's last 15 releases (a full release before a pre-release, an aarch64 build before an x86 one),
+downloads it into the app's cache, extracts its squashfs into DroidDeck's own storage
+(`/opt/appimages/user/<id>/app`) and runs its `AppRun`; "update" downloads and extracts the whole AppImage again.
+For Droidipelago that would mean: an AppImage of about 270 MB downloaded in full and unpacked in full on every
+update (the opposite of the layers); the program living in DroidDeck's storage, so the player's ROMs, patch files
+and settings would need a separate folder on shared storage; and an aarch64 AppImage runtime, because SNI must
+start natively before the launcher goes under translation. It would save the player one unzip and give a tile
+without "Add > Script". Worth revisiting if DroidDeck learns to install a zip or a script folder from a release,
+or as a tiny aarch64 "installer" AppImage whose `AppRun` downloads the changed layers itself (that would also
+need the layer download and checksum checks this project does not have yet).
 
 ## Licences of what the download passes on
 
@@ -64,10 +151,14 @@ message. The five that need no ROM or room (nothing added and the four game-file
 `tools/test-norom.sh`, with five new ones built from made-up patch files, and run on every build (see
 Building); `test-failures.sh` keeps the eleven that need your own ROMs and patch files. On the Thor the message was
 seen on screen for the missing-ROM game-file case; closing it by tap was not confirmed there, and the
-screenshot tool only captured DroidDeck's overlay. Not covered: an .apworld that is a valid zip but fails to load, a patch
-made by a newer Archipelago than the bundled one, and the two messages from `Droidipelago.sh` before the runtime is
-unpacked (those only show if the device has zenity or xmessage; they are also written to
-`Droidipelago/logs/start-problem.txt`).
+screenshot tool only captured DroidDeck's overlay. A patch file in a newer format than the bundled Archipelago reads,
+and an `.apworld` whose `minimum_ap_version` is newer (or `maximum_ap_version` older) than the bundled
+Archipelago, stop with a message naming both versions (`patch_any.py`; no-ROM cases W and X). Not covered: an
+.apworld that is a valid zip but fails to load for another reason, a core game added in a newer Archipelago (the
+"community game" message then says it may be that), and a patch made by a newer Archipelago in the same format.
+The messages from `Droidipelago.sh` before the runtime is unpacked go through an earlier unpacked runtime's
+message screen when there is one (seen on the Thor for a missing layer); on a first start they only show if the
+device has zenity or xmessage. They are also written to `Droidipelago/logs/start-problem.txt`.
 
 ## Building
 
@@ -91,16 +182,18 @@ What `build.sh` does:
    only keeps its latest build.
 2. `02-stage.sh`: unpacks them and installs Archipelago's Python packages at the exact versions in
    `python-constraints.txt`.
-3. `05-runtime.sh`: the payload and `Droidipelago.zip`. Mono and the bundled libraries come from a Debian 11
+3. `05-runtime.sh`: the runtime tree, packed into its layers by `build/layers.py`, and `Droidipelago.zip`. Mono and the bundled libraries come from a Debian 11
    system with `donor-setup.sh` applied: the `build` image (where the build runs, `DONOR=` empty) or the
    `$APCHROOT/bullseye` chroot (`04-chroot.sh`).
-4. Checks: `tools/check-zip.py` (one `Droidipelago` folder with the expected files and no ELF file outside
-   `runtime/payload.tar.gz`; with `--ref <zip>` the file list and `Droidipelago.sh`/`README.txt` against an earlier
-   build), `tools/check-private.sh` (see below), and `tools/test-norom.sh`.
+4. Checks: `tools/check-zip.py` (one `Droidipelago` folder with the expected files, `layers.txt` and every
+   layer archive it names, and no ELF file outside those archives; with `--ref <zip>` the file list, archives
+   compared by layer name, and `Droidipelago.sh`/`README.txt` against an earlier build), `tools/check-private.sh` (see below), and `tools/test-norom.sh`.
 5. `tools/test-norom.sh` runs the unpacked download in a clean Debian 11 system (`clean-setup.sh`: the `clean`
-   image, or the `$APCHROOT/clean` chroot) through ten failure cases that need no ROM or room: nothing added, a
-   made-up core-game patch with no ROM, a community patch with no apworld, garbage and empty patch files, a
-   damaged apworld, and the four game-file cases. Each must stop with exit code 2, the expected text, a screen
+   image, or the `$APCHROOT/clean` chroot) through fifteen failure cases that need no ROM or room: nothing added,
+   a made-up core-game patch with no ROM, a community patch with no apworld, garbage and empty patch files, a
+   damaged apworld, a patch file in a newer format and an apworld that needs a newer Archipelago (W, X), the four
+   game-file cases, `GAME=` in `settings.conf` choosing an older patch file and naming one that is gone (Y, Z),
+   and the folder moved elsewhere. Each must stop with exit code 2, the expected text, a screen
    picture (`dist/messages-norom/`) and logs copied to the player's folder. In Docker the message must also
    reach a virtual X display, which runs in its own `xvfb` container so its libraries stay out of the clean one;
    on the WSL path the same display is an Xvfb run in the `bullseye` chroot, so no message pops up on the
@@ -118,8 +211,10 @@ line `!bizhawk/gamedb/` in the same file skips such paths. The `v0.1-test` paylo
 
 What is not pinned, so a rebuild can still differ from an earlier one: the Debian 11 packages (Mono and the
 libraries) come from the live bullseye archive; bullseye's support ended in 2026, so they no longer change, but
-the build will need `archive.debian.org` once Debian moves bullseye there. The payload id, file times and
-the order inside the tarball differ on every build. The `build` image is pinned by digest.
+the build will need `archive.debian.org` once Debian moves bullseye there. The layer archives themselves are
+reproducible (fixed file times and order), so the same files give the same layer ids; the programs built from
+source may differ from one compiler run to the next (see Layered runtime and updates). The `build` image is pinned
+by digest.
 
 Mono is Debian 11's own 6.8.0.105. Until December 2026 the scripts said 6.12 from the Mono project's repository,
 but apt rejected that repository's key and the setup fell back to Debian's package without saying so: every
@@ -138,7 +233,7 @@ bash build/01-download.sh                 # the pinned upstream files, checksums
 bash build/02-stage.sh                    # unpack + pip install Archipelago requirements (constrained)
 sudo bash build/04-chroot.sh              # Debian 11 chroot with Mono (library donor)
 sudo bash build/04c-snes9x.sh             # snes9x-nwa, compiled from a pinned commit in that chroot
-sudo bash build/05-runtime.sh             # the download: runtime payload + Droidipelago.zip
+sudo bash build/05-runtime.sh             # the download: runtime layers + Droidipelago.zip
 sudo bash tools/export-dist.sh            # copy it to dist/
 
 # Older per-game packaging, still working. Solo test seed from a yaml:
@@ -163,6 +258,88 @@ older per-game packaging `~/apbuild/package/<name>.zip`.
 games). Community games: put the `.apworld` in `~/apbuild/stage/archipelago/custom_worlds/` for generation and
 patching, and pass `APWORLDS="path/to/x.apworld"` to `06-package.sh` so the game folder carries it to the device.
 Games with no patch file (unpatched ROM) need `SLOT=<player name>` on `06-package.sh`.
+
+## Moving to new upstream versions
+
+`python3 tools/upstream-versions.py` compares every pin with the newest upstream release (it changes nothing).
+On 3 Dec 2026 it found Archipelago 0.6.8, BizHawk 2.11.1, RetroArch 1.22.2, SNI v0.0.103, PopTracker 0.36.0,
+ap-soeclient v0.6.0 and snes9x-nwa all current; only python-build-standalone had a newer build (20261201, the
+same CPython 3.12.16), which is not worth a runtime change on its own. So "move to the current Archipelago
+release" needed no move: 0.6.8 is still the newest (released 4 Oct 2026; nothing newer, not even a release
+candidate). The procedure below was followed as far as it applies (steps 1, 2 and the checks of 7): the next
+release is the first that needs the rest.
+
+Archipelago (and the clients bundled with it):
+
+1. In `build/01-download.sh` set `AP_VER` and the sha256 of the new source archive. Read the release notes for
+   client, `BizHawkClient`/`_bizhawk`, `SNIClient`, `CommonClient`, `Utils`, `worlds/Files.py` and patch-format
+   changes, and for the core-game list (`docs/COMPATIBILITY.md` lists the games tested).
+2. Check the randomizers Archipelago installs on demand: `worlds/soe/requirements.txt` (pyevermizer: the wheel name
+   and sha256 in `01-download.sh`) and `worlds/zillion/requirements.txt` (`ZILLIANDOMIZER_COMMIT`). A new core
+   game with a `requirements.txt` of its own needs the same treatment, or its world does not load.
+3. Python packages: stage once without `-c python-constraints.txt` (edit `02-stage.sh` locally), check that the
+   client starts, then replace the lines in `python-constraints.txt` with `pip freeze` (minus pip and the kivymd
+   line). Keep `setuptools<81` while any world imports `pkg_resources`.
+4. `build/files/patch_ap.py` must still apply: every patch stops the build with "no longer matches; review the
+   patch" when its target text changed. For each one, read whether upstream fixed the problem itself (then drop
+   the patch) or moved the code (then re-anchor it). What they touch: (1) `worlds/_bizhawk/__init__.py`
+   self-connection guard; (2) `CommonClient.py` slot name from `AP_SLOT`; (3) `Utils.py` no file choosers when
+   `AP_HEADLESS`; (4) `worlds/_bizhawk/context.py` game-watcher reconnect; (5) the TLoZ, MMBN3, Adventure and OoT
+   connectors and clients on 127.0.0.1; (6) `MMBN3Client.py` base-ROM check; (7) `AdventureClient.py` ready-made
+   ROM; (8) `worlds/gl/GauntletLegendsClient.py` VERSION instead of GET_STATUS (keep this one, or its equivalent,
+   whatever else changes: GET_STATUS crashes RetroArch); (9) `worlds/zillion/client.py` connects once the game is
+   found.
+5. The `deprecate()` trap: `Utils.deprecate()` raises instead of warning unless Python runs optimized. The
+   official release is built with `optimize=1`; Droidipelago sets `PYTHONOPTIMIZE=1` in both `Droidipelago.sh` and
+   `launch.sh`. Keep both: a new Archipelago that deprecates more of its API would otherwise break community
+   worlds that still call it, and not on a developer PC that runs from source with `-O` forgotten. Test with an
+   older community `.apworld` (ActRaiser's calls `Utils.get_options()`).
+6. What else reads Archipelago from outside, and must be checked by hand:
+   - `patch_any.py`: `AutoWorldRegister.world_types`, `settings.UserFilePath` defaults, `Patch.create_rom_file`,
+     `worlds.Files.container_version` and the apworld manifest keys (`minimum_ap_version`,
+     `maximum_ap_version`), `worlds.adventure.Rom.AdventureDeltaPatch`, `Utils.tuplize_version`.
+   - Client entry points in `launch.sh`: `BizHawkClient.py`, `SNIClient.py`, `ZillionClient.py`,
+     `Zelda1Client.py`, `MMBN3Client.py`, `AdventureClient.py`, `worlds.ladx.LinksAwakeningClient.launch`
+     (`--no-magpie` stays off while it crashes the client), `worlds.gl.GauntletLegendsClient.launch` with
+     `Utils.init_logging`.
+   - Log lines the launcher and helpers match (a reworded message silently breaks them): `Connected`,
+     `has joined`, `Connection refused by the server`, `no active multiworld server connection`,
+     `Lost connection to the multiworld server`, `Failed to connect to the multiworld server`,
+     `Connecting to Archipelago server at`, the `sent ... to ... (...)` / `found their ...` item lines, and
+     `Lost connection to BizHawk` (`launch.sh`, `ap_status.py`, `ap_panel.py`).
+   - The client restart behaviour: `launch.sh` runs every client under a restart loop and kills it explicitly
+     at exit (a client left over grabs the next game's connector), reads input from a named pipe (a client that
+     hits end-of-file busy-loops), and re-sends `/connect` after sleep or a refused connection. Check that a new
+     client still exits when killed, still takes `/connect` on its input, and still reconnects by itself after a
+     dropped connection; and that the Zillion client still disconnects and reconnects as its slot (patch 9).
+   - `bridge/ra_bridge.py` answers `VERSION` with `SCRIPT_VERSION = 1`, the BizHawk connector protocol version
+     `BizHawkClient` insists on; if `data/lua/connector_bizhawk_generic.lua` changes its version or requests, the
+     bridge must follow.
+   - `ap-soeclient` (Secret of Evermore) speaks the Archipelago network protocol itself: check that it still
+     connects to a room generated by the new version, or move `soeclient.lock` to a newer release.
+7. Build (`build.sh`), then the tests: the no-ROM cases (automatic), `tools/test-failures.sh`,
+   `09-test-generic.sh` with one core game, `tools/test-snes9x.sh`, and on a handheld the core-game sweep: generate
+   rooms with the new version and run every game in `COMPATIBILITY.md` through its three checks (patched,
+   started and joined, an item received), updating the table. If that is too much for one pass, run one game per
+   system and client route (BizHawk: a GBA, GB, NES and Atari 2600 game, TLoZ/MMBN3/LADX/Adventure for the
+   per-patch clients; RetroArch with SNI; snes9x-nwa; the N64 bridge; Zillion and Gauntlet Legends clients;
+   SoE's ap-soeclient) and list the rest as not retested.
+8. Write in the release notes which Archipelago it bundles: a patch file or `.apworld` from a newer Archipelago
+   is refused with a message that names both versions (no-ROM cases W and X).
+
+BizHawk: `BIZHAWK_VER` and sha256; `LastWrittenFrom` is taken from the new version by itself; check that
+`apmenu.lua` and the connector scripts still load, the Mono version still runs it (Debian 11's 6.8), and that the
+config keys `launch.sh` writes (`PreferredCores`, `HotkeyBindings`, `SkipSuperuserPrivsCheck`) still exist.
+Then every BizHawk system in `COMPATIBILITY.md`. RetroArch: `RA_VER` and sha256; the network commands the bridge
+and `ap_status.py` use (`READ_CORE_MEMORY`/`READ_CORE_RAM`, `WRITE_CORE_MEMORY`/`WRITE_CORE_RAM`, `VERSION`, `SHOW_MSG`), and whether GET_STATUS still
+crashes it. Cores: `build/cores.lock` says how (`UPDATE_CORES=1`); test the games that use the core, attach the new
+pinned zips to the release and change its `# pinned zips:` line. SNI, PopTracker, snes9x-nwa, ap-soeclient:
+their lock or pin and the games that use them (`tools/test-snes9x.sh` for snes9x-nwa, a tracker pack with
+`tools/test-tracker.sh` for PopTracker). Any change of a bundled part also means `mknotices.py` and the licence
+texts (AGENTS.md, Licences).
+
+A version move changes the `python` layer (and others for other parts), so its release's small update carries
+that layer: about 81 MB for Archipelago, 132 MB for BizHawk.
 
 ## Driving a device over adb
 

@@ -19,7 +19,7 @@ rm -rf "$OUT"; mkdir -p "$OUT/game"
 # busybox unpacks the runtime on first use. Having programs in the folder makes DroidDeck copy it into
 # its own storage, and having an ARM one next to the x86 one makes DroidDeck run Droidipelago.sh natively.
 cp "$PL/busybox" "$PL/busybox-arm64" "$OUT/"
-[ "${FULL:-0}" = 1 ] && cp "$PL/payload.tar.gz" "$PL/payload.id" "$OUT/"
+[ "${FULL:-0}" = 1 ] && cp "$PL"/layers/* "$OUT/"
 cp "$HERE/files/Droidipelago.sh" "$OUT/Droidipelago.sh"
 [ -f "$HERE/files/icon.png" ] && cp "$HERE/files/icon.png" "$OUT/icon.png"
 cp "$HERE/files/README.txt" "$OUT/README.txt"
