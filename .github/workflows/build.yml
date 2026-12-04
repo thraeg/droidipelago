@@ -1,6 +1,8 @@
 # Builds Droidipelago.zip with the same command as a local build (build/build.sh --docker), checks it and runs
 # the tests that need no ROM, room or handheld. On a tag starting with "v" it also publishes a new release with
-# the zip and the pinned RetroArch cores. It never changes an existing release.
+# the zip, the pinned RetroArch cores and the runtime's layers.txt, plus a small update zip for players who have
+# the release before it (the layers that changed since then, build/layers.py). It never changes an existing
+# release.
 #
 # Repository secret (optional, never committed): PRIVATE_PATTERNS, one fixed string per line (user names, room
 # ids, device addresses, players' names) that must not appear in the tracked files or the download. Pull
@@ -35,10 +37,36 @@ jobs:
           key: dl-${{ hashFiles('build/01-download.sh', 'build/cores.lock') }}
           restore-keys: dl-
 
+      # The programs built from source (snes9x-nwa, PopTracker, ap-soeclient), kept while their pinned sources
+      # and build scripts stay the same: a compiler can give slightly different files on every build, which
+      # would change the "helpers" layer and so the size of every update.
+      - name: Cache programs built from source
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/apbuild/stage/poptracker
+            ${{ runner.temp }}/apbuild/stage/snes9x
+            ${{ runner.temp }}/apbuild/stage/soeclient
+          key: built-${{ hashFiles('build/04b-poptracker.sh', 'build/poptracker.lock', 'build/04c-snes9x.sh', 'build/snes9x.lock', 'build/04d-soeclient.sh', 'build/soeclient.lock', 'build/Dockerfile', 'build/donor-setup.sh') }}
+
+      # The PC games built from source (Meritous, APDOOM, V6AP, the Aquaria randomizer), the same way, for the
+      # "pcgames" layer.
+      - name: Cache PC games built from source
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/apbuild/stage/meritous
+            ${{ runner.temp }}/apbuild/stage/apdoom
+            ${{ runner.temp }}/apbuild/stage/v6ap
+            ${{ runner.temp }}/apbuild/stage/aquaria
+          key: pcgames-${{ hashFiles('build/04e-meritous.sh', 'build/meritous.lock', 'build/patches/meritous-ap/**', 'build/04f-apdoom.sh', 'build/apdoom.lock', 'build/04g-v6ap.sh', 'build/v6ap.lock', 'build/04h-aquaria.sh', 'build/aquaria.lock', 'build/lib-source.sh', 'build/Dockerfile', 'build/donor-setup.sh') }}
+
       - name: Build, check and test
         env:
           APBUILD_VOLUME: ${{ runner.temp }}/apbuild
           PRIVATE_PATTERNS: ${{ secrets.PRIVATE_PATTERNS }}
+          # On a tag: its name goes in the download (runtime/release.txt), so players can tell which version they have.
+          DROIDIPELAGO_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
         run: bash build/build.sh --docker
 
       - name: Keep the build
@@ -51,6 +79,7 @@ jobs:
           path: |
             dist/Droidipelago.zip
             dist/payload.id
+            dist/layers.txt
             dist/pinned-cores/pinned-retroarch-cores.tar.gz
             dist/poptracker-sources/
             dist/snes9x-sources/
@@ -84,7 +113,18 @@ jobs:
             exit 1
           fi
           ID=$(cat dist/payload.id)
-          bash tools/release-notes.sh "$TAG" "$ID" "$GITHUB_SHA" > notes.md
+          # The small update: the layers that changed since the newest earlier release, for players who have
+          # that one. Releases from before the layers have no layers.txt and get none.
+          PREV=$(gh release list --limit 30 --json tagName,createdAt --jq "[.[] | select(.tagName != \"$TAG\")] | sort_by(.createdAt) | last | .tagName // empty")
+          UPDATE=
+          if [ -n "$PREV" ] && gh release download "$PREV" --pattern layers.txt --dir prev 2>/dev/null; then
+            UPDATE=dist/Droidipelago-update-from-$PREV.zip
+            python3 build/layers.py update dist/Droidipelago.zip prev/layers.txt "$PREV" "$UPDATE"
+            python3 tools/check-zip.py --update "$UPDATE"
+            # Only worth offering when it is clearly smaller than the full download.
+            if [ "$(stat -c %s "$UPDATE")" -gt "$(( $(stat -c %s dist/Droidipelago.zip) * 3 / 4 ))" ]; then rm -f "$UPDATE"; UPDATE=; fi
+          fi
+          bash tools/release-notes.sh "$TAG" "$ID" "$GITHUB_SHA" dist/layers.txt "$UPDATE" "$PREV" > notes.md
           PRE=; case "$TAG" in *-*) PRE=--prerelease ;; esac
           gh release create "$TAG" --verify-tag --title "Droidipelago $TAG" --notes-file notes.md $PRE \
-            dist/Droidipelago.zip dist/pinned-cores/pinned-retroarch-cores.tar.gz dist/poptracker-sources/* dist/snes9x-sources/* dist/meritous-sources/* dist/apdoom-sources/* dist/v6ap-sources/* dist/aquaria-sources/*
+            dist/Droidipelago.zip dist/layers.txt ${UPDATE:+"$UPDATE"} dist/pinned-cores/pinned-retroarch-cores.tar.gz dist/poptracker-sources/* dist/snes9x-sources/* dist/meritous-sources/* dist/apdoom-sources/* dist/v6ap-sources/* dist/aquaria-sources/*
