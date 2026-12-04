@@ -76,7 +76,8 @@ or two on a black screen; after that a game starts in under a minute, full scree
 room.
 
 - **The newest patch file decides what starts.** To play another game or a new multiworld, drop its patch file
-  into `patches` (and its ROM into `roms`). Nothing needs adding in DroidDeck again.
+  into `patches` (and its ROM into `roms`). Nothing needs adding in DroidDeck again. To go back to an older one,
+  choose it in the companion app (below) or name it with `GAME=` in `settings.conf`.
 - **Click the right stick** for the menu (save and load states, quit, connection status) and **the left stick**
   to pause.
 - **The room connection looks after itself.** If the handheld sleeps or the room was paused, it reconnects
@@ -97,6 +98,10 @@ Chrome warns that the file "might be harmful", as it does for any app from outsi
 "Continue", then "Install".
 It waits for a game and connects by itself. During a game, close DroidDeck's own bottom-screen menu with its X
 to see it. `README.txt` explains typing and the controller.
+
+The app also works with no game running, on any handheld: after you pick your Droidipelago folder once, it
+chooses which game plays next, sets a game's room address and password, shows your room's tracker (items
+received and hints), and changes the settings in `settings.conf`, so nothing needs editing by hand.
 
 If your game's setup guide recommends a PopTracker pack, put the pack's `.zip` in `Droidipelago/trackers`: the
 app then gets a **Tracker** button showing PopTracker (included), already following your room and slot.

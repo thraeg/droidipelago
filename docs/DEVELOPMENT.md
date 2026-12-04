@@ -188,10 +188,11 @@ What `build.sh` does:
    layer archive it names, and no ELF file outside those archives; with `--ref <zip>` the file list, archives
    compared by layer name, and `Droidipelago.sh`/`README.txt` against an earlier build), `tools/check-private.sh` (see below), and `tools/test-norom.sh`.
 5. `tools/test-norom.sh` runs the unpacked download in a clean Debian 11 system (`clean-setup.sh`: the `clean`
-   image, or the `$APCHROOT/clean` chroot) through thirteen failure cases that need no ROM or room: nothing added,
+   image, or the `$APCHROOT/clean` chroot) through fifteen failure cases that need no ROM or room: nothing added,
    a made-up core-game patch with no ROM, a community patch with no apworld, garbage and empty patch files, a
    damaged apworld, a patch file in a newer format and an apworld that needs a newer Archipelago (W, X), the four
-   game-file cases, and the folder moved elsewhere. Each must stop with exit code 2, the expected text, a screen
+   game-file cases, `GAME=` in `settings.conf` choosing an older patch file and naming one that is gone (Y, Z),
+   and the folder moved elsewhere. Each must stop with exit code 2, the expected text, a screen
    picture (`dist/messages-norom/`) and logs copied to the player's folder. In Docker the message must also
    reach a virtual X display, which runs in its own `xvfb` container so its libraries stay out of the clean one;
    on the WSL path the same display is an Xvfb run in the `bullseye` chroot, so no message pops up on the

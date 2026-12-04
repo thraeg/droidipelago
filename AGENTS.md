@@ -24,7 +24,7 @@ to build and tested it on real handhelds. Keep both statements when editing thos
 | `build/files/` | Everything that ships: `Droidipelago.sh` (entry point, runs natively on ARM), `launch.sh` and `launch-retroarch.sh` (run under x86 translation), helpers (`patch_any.py`, `wake_room.py`, `msgbox.py`, `ap_status.py`, `ap_panel.py`, `ap_tracker.py` with `tracker_packs.json`, `apmenu.lua`, `hidewin.py`, `ra_import.py`), `patch_ap.py` (patches applied to Archipelago at build time), `README-runtime.txt` (the player guide, shipped as `README.txt`). |
 | `build/files/licenses/`, `build/files/mknotices.py`, `build/cores.lock` | Licence texts, the generator for `LICENSES.txt`, and the pinned RetroArch cores. |
 | `bridge/` | `ra_bridge.py` + `systems.py`: speaks BizHawk's connector protocol to the Archipelago client and RetroArch's network commands to the emulator. Has its own README. |
-| `companion/` | The Droidipelago Companion Android app: a WebView of the page `ap_panel.py` serves, for a handheld's second screen. Built by `tools/build-companion.sh`; shipped as a separate release asset, not in the zip. |
+| `companion/` | The Droidipelago Companion Android app: a WebView of the page `ap_panel.py` serves, for a handheld's second screen, plus native tabs that work with no game running (game to play next, room, settings; they edit `settings.conf` and `<game>.conf` in the player's folder). Built by `tools/build-companion.sh`; shipped as a separate release asset, not in the zip. |
 | `tools/` | Test, check and device helpers. `env.sh` is sourced by everything; `dd.sh` drives a handheld over adb; `check-zip.py`, `check-private.sh` and `test-norom.sh` are the checks `build.sh` and CI run. |
 | `dist/` | Git-ignored. Built zip, unpacked copy, test screenshots. |
 
@@ -43,7 +43,7 @@ bash build/build.sh --ref <earlier Droidipelago.zip>       # also compare the fi
 
 `build.sh` runs `01-download.sh`, `02-stage.sh`, `04b-poptracker.sh`, `04c-snes9x.sh`, `04d-soeclient.sh` and `05-runtime.sh` (and `04-chroot.sh` on the WSL path), then
 `tools/check-zip.py` (layout, no ELF files outside the layer archives), `tools/check-private.sh` (tracked files and
-payload) and `tools/test-norom.sh` (13 failure cases that need no ROM, in a clean Debian 11 system with a
+payload) and `tools/test-norom.sh` (15 failure cases that need no ROM, in a clean Debian 11 system with a
 virtual display). Output: `dist/Droidipelago.zip`, `dist/payload.id`, `dist/layers.txt`, `dist/unzipped/`,
 `dist/pinned-cores/pinned-retroarch-cores.tar.gz`, `dist/poptracker-sources/` (the GPL source of the PopTracker
 build), `dist/snes9x-sources/` (the snes9x-nwa source it was built from), `dist/messages-norom/`. The steps still run one by one

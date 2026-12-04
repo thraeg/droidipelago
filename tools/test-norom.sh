@@ -48,16 +48,17 @@ with zipfile.ZipFile(sys.argv[1], "w") as z:
 }
 
 PASS=0; FAIL=0; RESULTS=
-run() {  # run <letter> <description> <expected text> [patch|-] [rom|-] [apworld|-] [game file|-]
-  local L=$1 DESC=$2 EXPECT=$3 P=${4:--} R=${5:--} A=${6:--} G=${7:--}
+run() {  # run <letter> <description> <expected text> [patch|-] [rom|-] [apworld|-] [game file|-] [settings.conf line]
+  local L=$1 DESC=$2 EXPECT=$3 P=${4:--} R=${5:--} A=${6:--} G=${7:--} CONF=${8:-}
   case " $WANT " in *" all "*|*" $L "*) ;; *) return ;; esac
   rm -rf "$S"/patches/* "$S"/roms/* "$S"/apworlds/* "$S"/logs "$S"/settings.conf 2>/dev/null
   find "$D" -mindepth 1 -maxdepth 1 ! -name runtime -exec rm -rf {} + 2>/dev/null
   rm -f "$D"/runtime/archipelago/custom_worlds/*.apworld 2>/dev/null
-  [ "$P" != - ] && cp "$P" "$S/patches/"
+  [ "$P" != - ] && { cp "$P" "$S/patches/"; touch -d '-1 minute' "$S/patches/$(basename "$P")"; }
   [ "$R" != - ] && cp "$R" "$S/roms/"
   [ "$A" != - ] && cp "$A" "$S/apworlds/"
   [ "$G" != - ] && { cp "$G" "$S/patches/"; touch "$S/patches/$(basename "$G")"; }
+  [ -n "$CONF" ] && echo "$CONF" > "$S/settings.conf"
   echo; echo "######## $L. $DESC"
   local START=$(date +%s)
   env -i DISPLAY="${DISPLAY:-}" HOME=/root PATH=/usr/bin:/bin TERM=xterm AP_SELFTEST=300 \
@@ -97,6 +98,10 @@ run J "game file names a ROM that is not there" "'mgs1.chd' was not found there"
 run K "game file without a ROM line" "This game file needs a line  ROM=" - - - "$W/K no rom line.txt"
 run L "game file without a SERVER line" "No room address is set for this game" - "$W/dummy.chd" - "$W/L no server.txt"
 run M "game file for an unsupported system" "this system is not supported yet" - "$W/dummy.pce" - "$W/M unsupported.txt"
+# GAME= in settings.conf (the companion app's "play next" choice) starts that file although a game file is newer,
+# and is ignored when the file it names is gone.
+run Y "GAME= picks the older patch file" "ROM not found for Super Metroid" "$W/core/P1_Player_xxxxxxxx.apsm" - - "$W/J missing rom.txt" "GAME='P1_Player_xxxxxxxx.apsm'"
+run Z "GAME= names a missing file: newest starts" "'mgs1.chd' was not found there" "$W/core/P1_Player_xxxxxxxx.apsm" - - "$W/J missing rom.txt" "GAME=gone.apsm"
 
 # The folder may be anywhere (Download, an SD card), not only at the top of internal storage: the patch file
 # must be found in the folder the script is in. /root/Storage stays, without a Droidipelago folder in it.

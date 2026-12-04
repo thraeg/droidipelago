@@ -339,7 +339,30 @@ header a { color: var(--accent); flex: none; }
               padding: 4px 10px; font: inherit; font-size: 14px; }
 .bar button.on { background: var(--accent); color: #000; }
 .bar span { color: var(--dim); font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
-#tconn { margin-left: auto; } #tconn.up { color: var(--item); } #tconn.down { color: var(--bad); }
+/* Tracker bar: the left part (#tnav) is free for buttons that move around in PopTracker; on the right, the
+   tracker's state, its tools, and which tracker (Pop or Room), lined up under the Tracker button (lineUp). */
+#tnav { flex: 1; min-width: 0; display: flex; gap: 4px; overflow: hidden; }
+#tconn { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 50%; margin: 0 4px; background: var(--dim); }
+#tconn.up { background: var(--item); } #tconn.down { background: var(--bad); } #tconn[hidden] { display: none; }
+.bar button.icon { padding: 2px 8px; line-height: 0; }
+.bar button.icon svg { width: 18px; height: 18px; }
+#tsel { display: flex; flex: none; }
+#tsel button { flex: 1 1 0; min-width: 0; padding: 4px 0; border-radius: 0; overflow: hidden; font-size: 13px; }
+#tsel button:first-child { border-radius: 6px 0 0 6px; } #tsel button:last-child { border-radius: 0 6px 6px 0; }
+#tsel button + button { border-left: 0; }
+/* No PopTracker pack: Pop stays in its place, but black with a dashed outline, and cannot be chosen. The
+   outline is drawn with gradients rather than a dashed border, whose dashes and gaps are too short to see at
+   this size: 5 px dashes, 3 px gaps, 2 px thick. */
+#tsel button:disabled { color: var(--dim); cursor: default; border-color: transparent; border-right: 0;
+  background-color: #000;
+  background-image: repeating-linear-gradient(90deg, #8b949e 0 5px, transparent 5px 8px),
+                    repeating-linear-gradient(90deg, #8b949e 0 5px, transparent 5px 8px),
+                    repeating-linear-gradient(180deg, #8b949e 0 5px, transparent 5px 8px),
+                    repeating-linear-gradient(180deg, #8b949e 0 5px, transparent 5px 8px);
+  background-size: 100% 2px, 100% 2px, 2px 100%, 2px 100%;
+  background-position: 0 0, 0 100%, 0 0, 100% 0; background-repeat: no-repeat;
+  background-origin: border-box; }
+#tsel button[hidden] + button, #tsel button:has(+ button[hidden]) { border-radius: 6px; border-left: 1px solid #444c56; }
 nav { display: flex; gap: 4px; }
 form button, .quick button, #fs { background: #2d333b; color: var(--text); border: 1px solid #444c56;
          border-radius: 6px; padding: 6px 10px; font: inherit; }
@@ -347,7 +370,18 @@ form button, .quick button, #fs { background: #2d333b; color: var(--text); borde
        white-space: pre-wrap; word-break: break-word; }
 #log div { padding: 1px 0; }
 .item { color: var(--item); } .hint { color: var(--hint); } .note { color: var(--note); }
-.quick { display: flex; gap: 4px; padding: 4px 10px 0; flex-wrap: wrap; }
+.quick { display: flex; gap: 4px; padding: 4px 10px 0; flex-wrap: wrap; position: relative; }
+.quick #more.on { background: var(--accent); color: #000; }
+/* The other commands: a list that opens upwards from the More button, over the messages. */
+#cmds { position: absolute; left: 10px; right: 10px; bottom: 100%; max-height: 60vh; overflow-y: auto;
+        background: var(--panel); border: 1px solid #444c56; border-radius: 6px; padding: 4px 0;
+        box-shadow: 0 -4px 16px #000a; z-index: 5; }
+#cmds h4 { margin: 6px 12px 2px; font-size: 13px; color: var(--dim); font-weight: 600; }
+#cmds button { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--text);
+               padding: 7px 12px; font: inherit; }
+#cmds button:active { background: #2d333b; }
+#cmds b { font-family: ui-monospace, monospace; font-weight: 600; }
+#cmds span { color: var(--dim); font-size: 14px; }
 form { display: flex; gap: 6px; padding: 6px 10px 8px; }
 input { flex: 1; min-width: 0; background: #0d1117; color: var(--text); border: 1px solid #444c56;
         border-radius: 6px; padding: 8px; font: inherit; }
@@ -356,8 +390,18 @@ input { flex: 1; min-width: 0; background: #0d1117; color: var(--text); border: 
 #tbox { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: none; }
 #ti { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; user-select: none;
       -webkit-user-select: none; max-width: none; }
-#tweb { flex: 1; min-height: 0; border: 0; background: #fff; width: 100%; }
-#tmsg { padding: 12px; color: var(--dim); max-width: 36em; }
+/* The room's tracker page (archipelago.gg's WebHost) keeps its logo header fixed at the top, 110 px tall, or 220
+   px on a screen up to 768 px wide (its base.css). A page from another site cannot be restyled, so the frame
+   is moved up by that much inside a box that cuts it off (--cut, set in the script). */
+#twebbox { flex: 1; min-height: 0; position: relative; overflow: hidden; background: #fff; }
+#twebbox[hidden] { display: none; }
+#tweb { position: absolute; left: 0; top: calc(-1 * var(--cut, 0px)); width: 100%; height: calc(100% + var(--cut, 0px));
+        border: 0; background: #fff; }
+#tmsg { display: flex; align-items: flex-start; gap: 8px; padding: 12px; color: var(--dim); max-width: 36em; }
+#tmsg[hidden] { display: none; }
+#tmsgt { flex: 1; }
+#tmsgx { flex: none; background: none; border: 0; color: var(--dim); font: inherit; font-size: 22px; line-height: 1;
+         padding: 0 4px; cursor: pointer; }
 body.tracker #log, body.tracker .quick, body.tracker #f, body.tracker #cbar { display: none; }
 body:not(.tracker) #tv { display: none; }
 </style></head><body>
@@ -367,14 +411,23 @@ body:not(.tracker) #tv { display: none; }
 <div class="bar" id="cbar"><nav><button data-f="all" class="on">All</button><button data-f="item">Items</button><button
  data-f="hint">Hints</button></nav></div>
 <div id="log"></div>
-<div id="tv"><div class="bar" id="tbar"><button id="vpt">PopTracker</button><button id="vweb">Room tracker</button><button
- id="fit" hidden>Fit</button><button id="trst" title="Start PopTracker again" hidden>Restart</button><span
- id="thint"></span><span id="tconn"></span></div><div id="tmsg">Starting the tracker...</div><div
- id="tbox"><img id="ti" alt="" draggable="false" hidden></div><iframe id="tweb" title="Room tracker" hidden></iframe></div>
+<div id="tv"><div class="bar" id="tbar"><div id="tnav"></div><span id="tconn" role="img"></span><button
+ id="fit" hidden>Fit</button><button id="rbtn" class="icon" title="Right click: while on, every tap is a right click (it switches tracker items off)"
+ aria-label="Right click" hidden><svg viewBox="0 0 16 20" aria-hidden="true"><rect x="1.5"
+ y="1.5" width="13" height="17" rx="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 1.5V9M1.5
+ 9h13" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.8 2.3a5.7 5.7 0 0 1 5 5.9H8.8z"
+ fill="currentColor"/></svg></button><button id="trst" class="icon" title="Restart PopTracker" aria-label="Restart PopTracker"
+ hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3" fill="none"
+ stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M15.5 2.5v4h-4" fill="none" stroke="currentColor"
+ stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div id="tsel"><button id="vpt"
+ title="PopTracker: the map and item tracker">Pop</button><button id="vweb" title="The room's own tracker on its web page">Room</button></div></div><div id="tmsg"><span id="tmsgt">Starting the tracker...</span><button
+ id="tmsgx" title="Close this note" aria-label="Close this note">&#x2715;</button></div><div
+ id="tbox"><img id="ti" alt="" draggable="false" hidden></div><div id="twebbox" hidden><iframe id="tweb" title="Room tracker"></iframe></div></div>
 <div id="err"></div>
 <div class="quick"><button data-q="!hint ">!hint</button><button data-q="!status">!status</button><button
  data-q="/missing">/missing</button><button data-q="/received">/received</button><button
- data-q="!help">!help</button></div>
+ data-q="!help">!help</button><button id="more" aria-expanded="false">More &#x25BE;</button><div
+ id="cmds" hidden></div></div>
 <form id="f"><input id="t" autocomplete="off" placeholder="!hint item, or a chat message"><button>Send</button></form>
 <script>
 const log = document.getElementById('log'), input = document.getElementById('t'), err = document.getElementById('err');
@@ -455,9 +508,43 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   filter = b.dataset.f; document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
   for (const d of log.children) show(d); log.scrollTop = log.scrollHeight;
 });
-document.querySelectorAll('.quick button').forEach(b => b.onclick = () => {
-  if (b.dataset.q.endsWith(' ')) { input.value = b.dataset.q; input.focus(); } else send(b.dataset.q);
-});
+// The other commands, under More. One that needs a name, or that cannot be undone (!release, !collect), is
+// put in the text box instead of being sent, to be finished or confirmed with Send.
+const COMMANDS = [
+  ['Asked of the room', [
+    ['!players', 'who is in the room'],
+    ['!remaining', 'your items still out in the world (if the room allows it)'],
+    ['!checked', 'the locations you have checked'],
+    ['!hint_location ', 'what is at a location: type its name'],
+    ['!alias ', 'your name in the chat: type it'],
+    ['!countdown 10', 'a countdown for everyone in the room', true],
+    ['!release', 'give out all the items still in your world (cannot be undone)', true],
+    ['!collect', 'take all your items from the other worlds now', true]]],
+  ['Answered on the handheld', [
+    ['/items', 'every item name in this game'],
+    ['/locations', 'every location name in this game'],
+    ['/item_groups', 'names that stand for several items, for !hint'],
+    ['/location_groups', 'names that stand for several locations'],
+    ['/help', "the client's own commands"]]]];
+const more = document.getElementById('more'), cmds = document.getElementById('cmds');
+function quick(q, edit) {
+  if (edit || q.endsWith(' ')) { input.value = q; input.focus(); } else send(q);
+}
+for (const [title, list] of COMMANDS) {
+  const h = document.createElement('h4'); h.textContent = title; cmds.append(h);
+  for (const [q, what, edit] of list) {
+    const b = document.createElement('button'), c = document.createElement('b'), d = document.createElement('span');
+    c.textContent = q.trim(); d.textContent = ' ' + what; b.append(c, d);
+    b.onclick = () => { openCmds(false); quick(q, edit); };
+    cmds.append(b);
+  }
+}
+function openCmds(on) {
+  cmds.hidden = !on; more.classList.toggle('on', on); more.setAttribute('aria-expanded', on);
+}
+more.onclick = e => { e.stopPropagation(); openCmds(cmds.hidden); };
+document.addEventListener('pointerdown', e => { if (!cmds.hidden && !cmds.contains(e.target) && e.target !== more) openCmds(false); });
+document.querySelectorAll('.quick > button[data-q]').forEach(b => b.onclick = () => quick(b.dataset.q));
 async function send(text) {
   try {
     const r = await fetch('/api/send', {method: 'POST', headers: {'X-Droidipelago': '1', 'Content-Type':
@@ -474,23 +561,32 @@ document.getElementById('f').onsubmit = async e => {
 };
 // ---- Tracker tab. Two views:
 // - PopTracker (ap_tracker.py) as a picture of its window. A tap is a left click where it lands (the pointer
-//   stays there, so PopTracker shows its hover pop-ups), a long press a right click. Two fingers zoom and
+//   stays there, so PopTracker shows its hover pop-ups), a long press a right click, and so is every tap while
+//   the "Right click" button is on (PopTracker switches items off with a right click). Two fingers zoom and
 //   move the picture; zoomed in, one finger moves it too, otherwise dragging up or down turns the wheel.
 // - The room's own tracker page from the website the room is on (archipelago.gg), for any game, with no
 //   pack: items and checks, no map. Needs internet; loaded once, the site's page keeps itself up to date.
+const tmsgt = document.getElementById('tmsgt'), twebbox = document.getElementById('twebbox');
+let closedNote = '';
+document.getElementById('tmsgx').onclick = () => { closedNote = tmsgt.textContent; tmsg.hidden = true; };
+document.documentElement.style.setProperty('--cut', (screen.width <= 768 ? 220 : 110) + 'px');
 const tb = document.getElementById('tb'), ti = document.getElementById('ti'), tmsg = document.getElementById('tmsg'),
       tbox = document.getElementById('tbox'), tweb = document.getElementById('tweb'), fitb = document.getElementById('fit'),
-      vpt = document.getElementById('vpt'), vweb = document.getElementById('vweb'), thint = document.getElementById('thint'),
+      vpt = document.getElementById('vpt'), vweb = document.getElementById('vweb'), tsel = document.getElementById('tsel'),
       views = document.getElementById('views'), vmsg = document.getElementById('vmsg'),
-      trst = document.getElementById('trst'), tconn = document.getElementById('tconn');
+      trst = document.getElementById('trst'), tconn = document.getElementById('tconn'), rbtn = document.getElementById('rbtn');
+// "Right click" on: every tap is a right click until it is pressed again (a long press is one right click too).
+let rightTaps = false;
+rbtn.onclick = () => { rightTaps = !rightTaps; rbtn.classList.toggle('on', rightTaps); };
 let tinfo = {}, frameAt = '', fastUntil = 0, frameTimer = 0, fetching = false, roomPage = '', mode = '', webAt = 0;
 let z = 1, tx = 0, ty = 0;                // zoom (1 = whole window fits) and where the picture sits
 function tracker(t) {
   tinfo = t; roomPage = document.getElementById('room').href || '';
   const web = /^https:\/\/[^/]+\/room\/[^/?#]+/.test(roomPage);
   views.hidden = !(t.width || t.problem || (t.slot && web));
-  vpt.hidden = !t.width && !t.busy; vweb.hidden = !web;
-  if (!mode || (mode === 'pt' && vpt.hidden) || (mode === 'web' && vweb.hidden)) mode = t.width || t.busy ? 'pt' : 'web';
+  vpt.disabled = !t.width && !t.busy; vweb.hidden = !web;
+  vpt.title = vpt.disabled ? 'PopTracker: no tracker pack for this game' : 'PopTracker: the map and item tracker';
+  if (!mode || (mode === 'pt' && vpt.disabled) || (mode === 'web' && vweb.hidden)) mode = t.width || t.busy ? 'pt' : 'web';
   show();
   if (views.hidden && document.body.classList.contains('tracker')) view(false);
 }
@@ -498,15 +594,17 @@ function show() {
   const on = document.body.classList.contains('tracker');
   vpt.classList.toggle('on', mode === 'pt'); vweb.classList.toggle('on', mode === 'web');
   const pt = mode === 'pt' && tinfo.width;
-  tbox.hidden = !pt; ti.hidden = !pt; tweb.hidden = mode !== 'web';
-  fitb.hidden = !pt || z <= 1.01; trst.hidden = !pt;
-  thint.textContent = pt && z <= 1.01 ? 'two fingers: zoom' : '';
+  tbox.hidden = !pt; ti.hidden = !pt; twebbox.hidden = mode !== 'web';
+  fitb.hidden = !pt || z <= 1.01; trst.hidden = !pt; rbtn.hidden = !pt;
   // PopTracker's own connection light is in its menu bar, which is not shown (ap_tracker.py, MENU_BAR).
-  tconn.textContent = pt ? (tinfo.ap ? 'tracking' : 'not connected') : '';
-  tconn.className = pt ? (tinfo.ap ? 'up' : 'down') : '';
-  tmsg.textContent = mode === 'web' ? (tinfo.problem && !tinfo.busy ? tinfo.problem : '') :
+  tconn.hidden = !pt; tconn.className = tinfo.ap ? 'up' : 'down';
+  tconn.title = tinfo.ap ? 'PopTracker is tracking the room' : 'PopTracker is not connected to the room';
+  tconn.setAttribute('aria-label', tconn.title);
+  lineUp();
+  const note = mode === 'web' ? (tinfo.problem && !tinfo.busy ? tinfo.problem : '') :
                      (tinfo.problem || (tinfo.width ? '' : 'Starting the tracker...'));
-  tmsg.hidden = !tmsg.textContent;
+  // A note the player closed stays closed until it says something else.
+  tmsgt.textContent = note; tmsg.hidden = !note || note === closedNote;
   if (on && mode === 'web' && !tweb.getAttribute('src') && Date.now() - webAt > 30000) loadWeb();
 }
 async function loadWeb() {
@@ -577,9 +675,17 @@ function place() {
   ty = h <= bh ? (bh - h) / 2 : Math.min(0, Math.max(bh - h, ty));
   ti.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + s + ')';
   fitb.hidden = mode !== 'pt' || z <= 1.01;
-  thint.textContent = mode === 'pt' && z <= 1.01 ? 'two fingers: zoom' : '';
 }
 addEventListener('resize', place);
+addEventListener('resize', lineUp);
+// Pop and Room sit right under the Tracker button and share its width, so they read as its two kinds.
+function lineUp() {
+  if (!document.body.classList.contains('tracker')) return;
+  const r = tb.getBoundingClientRect(), bar = tsel.parentElement.getBoundingClientRect();
+  if (!r.width) return;
+  tsel.style.width = r.width + 'px';
+  tsel.style.marginRight = Math.max(0, bar.right - 10 - r.right) + 'px';
+}
 function at(e) {
   const r = ti.getBoundingClientRect();
   return {x: Math.floor((e.clientX - r.left) * ti.naturalWidth / r.width),
@@ -610,7 +716,7 @@ tbox.addEventListener('pointerdown', e => {
   if (fingers.size > 2) return;
   const p = at(e);
   touch = {p, y: e.clientY, x: e.clientX, tx, ty, drag: false, sent: 0, done: !inside(p)};
-  if (!touch.done) touch.timer = setTimeout(() => { if (touch && !touch.drag && !touch.done) { touch.done = true; press(p, 3); } }, 600);
+  if (!touch.done) touch.timer = setTimeout(() => { if (touch && !touch.drag && !touch.done) { touch.done = true; press(p, 3); } }, 450);
 });
 tbox.addEventListener('pointermove', e => {
   if (!fingers.has(e.pointerId)) return;
@@ -636,7 +742,7 @@ function lift(e) {
   if (fingers.size < 2) pinch = null;
   if (!touch || fingers.size) { if (!fingers.size) touch = null; return; }
   clearTimeout(touch.timer);
-  if (e.type === 'pointerup' && !touch.done && !touch.drag) press(touch.p, 1);
+  if (e.type === 'pointerup' && !touch.done && !touch.drag) press(touch.p, rightTaps ? 3 : 1);
   touch = null;
 }
 tbox.addEventListener('pointerup', lift);
