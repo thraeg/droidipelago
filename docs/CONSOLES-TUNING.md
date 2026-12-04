@@ -377,11 +377,12 @@ the repo), in `consoles-tuning/`:
 | `apworlds/` | the four community worlds, from each project's release page: Shining in the Darkness 0.0.4, Phantasy Star II phst2-0.1.3, Pokémon Platinum v0.2.2, Dawn of Sorrow 3.1.1 |
 | `yamls-community/` | one YAML each, default options except Dawn of Sorrow's `disable_boss_seals: true` and Shining in the Darkness's `goal: strength` |
 | `out/community/` | **generated** by `gen-community.sh`: a four-slot multiworld (`.apsitd`, `.apphst2`, `.applatinum`, `.apcvdos`) |
-| `apworlds-gcps2/`, `gen-gcps2.sh` | Ratchet & Clank 2 (APRac2 v0.6.4) and Metroid Prime (MetroidAPrime v0.5.0) for block 4, with The Wind Waker; **not generated yet** |
+| `apworlds-gcps2/`, `out/gcps2/` | Ratchet & Clank 2 (APRac2 v0.6.4) and Metroid Prime (MetroidAPrime v0.5.0); **generated** by `gen-gcps2.sh` with The Wind Waker: a three-slot multiworld (`.aptww`, `.aprac2`, `.apmp1`) |
+| `pylib/` | `dolphin-memory-engine` 1.3.1, which Metroid Prime's world imports even to generate; on `PYTHONPATH` for generation only, so the staged Python (the download's) is unchanged |
 | `rooms.md` | the two rooms' addresses (private) |
 
-Both generated multiworlds are uploaded to archipelago.gg, one room each (4 Dec 2026). The core room's page
-offers its patches with the room address in them. The community room's page cannot offer patches for
+All three generated multiworlds are uploaded to archipelago.gg, one room each (4 Dec 2026). The core room's page
+offers its patches with the room address in them. The community and GameCube/PS2 rooms' pages cannot offer patches for
 community games, so its patches come from the generated zip and carry no address: give each game
 `SERVER=archipelago.gg:<port>` in its `Droidipelago/<patch name>.conf`.
 
@@ -435,8 +436,9 @@ unplayed slot reporting a check, as in the core sweep), fps. For DS: try the lay
 Menu > Core Options and write down which reads best, whether touch reaches the bottom screen in each, and
 melonDS DS's renderer setting. For any failure, keep `bridge.log` and `retroarch.log`.
 
-**4. GameCube and PS2 (about 90 min).** Needs the third seed generated (`gen-gcps2.sh`) and uploaded first, for
-the client half. As in part 2: CPU flags and GL version first; Dolphin and PCSX2 in the
+**4. GameCube and PS2 (about 90 min).** The client half uses the third room (The Wind Waker, Ratchet & Clank 2,
+Metroid Prime). Each client in the session also needs `dolphin-memory-engine` (GameCube) in its Python, which the
+download does not have yet. As in part 2: CPU flags and GL version first; Dolphin and PCSX2 in the
 session, 60 s per game alone, then with the client joined; then ARMSX2 with PINE on and the R&C2 client in
 DroidDeck.
 
@@ -453,8 +455,8 @@ Block 4 is the one that can be dropped if time runs short.
 Taken 4 Dec 2026:
 
 1. **Test rooms on archipelago.gg.** Done for the core and community seeds.
-2. **Community worlds may be generated in the build area.** Done for the four Genesis/DS worlds; the two
-   GameCube/PS2 worlds (`gen-gcps2.sh`) wait for the same go-ahead.
+2. **Community worlds may be generated in the build area.** Done for the four Genesis/DS worlds and the two
+   GameCube/PS2 worlds.
 3. **GameCube and PS2:** the Android emulators are known to run well; what matters is whether the PC builds
    are fast enough inside the Droidipelago session with their clients, or whether the Android builds can be
    connected to the clients instead. Part 2 is written that way; ARMSX2 has a route, Dolphin for Android
