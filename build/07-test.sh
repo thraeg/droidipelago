@@ -25,9 +25,9 @@ APPDIR=$C/opt/droiddeck-apps/test/files
 rm -rf "$C/opt/droiddeck-apps"; if [ "${KEEP:-0}" != 1 ]; then rm -rf "$C/root/.local/share/archipelago-android" "$C/root/Storage"; fi
 mkdir -p "$APPDIR"; cp -r "$PKG/." "$APPDIR/"
 # The shared runtime, where a player would have copied it on internal storage (skipped for FULL packages).
-if [ ! -f "$PKG/payload.tar.gz" ] && [ "${NORUNTIME:-0}" != 1 ]; then
+if [ ! -f "$PKG/layers.txt" ] && [ "${NORUNTIME:-0}" != 1 ]; then
   mkdir -p "$C/root/Storage/Droidipelago/runtime"
-  cp -u "$B/payload/payload.tar.gz" "$B/payload/payload.id" "$C/root/Storage/Droidipelago/runtime/"
+  cp -u "$B"/payload/layers/* "$C/root/Storage/Droidipelago/runtime/"
 fi
 # ROMS=<folder>: the player's own ROM folder on internal storage (for game folders that carry a patch file).
 if [ -n "${ROMS:-}" ]; then mkdir -p "$C/root/Storage/Droidipelago/roms"; cp -u "$ROMS"/* "$C/root/Storage/Droidipelago/roms/"; fi

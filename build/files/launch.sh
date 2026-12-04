@@ -24,9 +24,21 @@ is_patch() { grep -E '\.ap[a-z0-9]+$' | grep -Ev '\.(apsave|apworld|apk)$'; }
 is_gamefile() { case "$1" in *.txt) grep -q '^SLOT=' "$1" 2>/dev/null ;; *) return 1 ;; esac; }
 gf() { sed -n "s/^$1=//p" "$GAMEFILE" | tr -d '\r' | head -1; }
 PATCH=$(ls "$PKG"/game/* 2>/dev/null | is_patch | head -1)
-FROM_SHARED=0; GAMEFILE=
+FROM_SHARED=0; GAMEFILE=; CHOSEN=; CHOSEN_GONE=
 if [ -z "$PATCH" ] && [ ! -d "$PKG/game" ] && [ -n "$SHARED" ]; then
-  while IFS= read -r f; do
+  # GAME=<file name> in settings.conf (written by the companion app, or by hand) picks a patch file or game file
+  # in Droidipelago/patches instead of the newest. If that file is gone, the newest one starts after all.
+  CHOSEN=$( [ -f "$SHARED/settings.conf" ] && . "$SHARED/settings.conf" > /dev/null 2>&1; printf '%s' "${GAME:-}" )
+  CHOSEN=${CHOSEN##*/}
+  if [ -n "$CHOSEN" ]; then
+    for f in "$SHARED/patches/$CHOSEN" "$SHARED/$CHOSEN"; do
+      [ -f "$f" ] || continue
+      if echo "$f" | is_patch > /dev/null; then PATCH=$f; break; fi
+      case "$f" in "$SHARED"/patches/*) is_gamefile "$f" && { GAMEFILE=$f; break; } ;; esac
+    done
+    [ -n "$PATCH$GAMEFILE" ] || CHOSEN_GONE=$CHOSEN
+  fi
+  [ -z "$PATCH$GAMEFILE" ] && while IFS= read -r f; do
     if echo "$f" | is_patch > /dev/null; then PATCH=$f; break; fi
     case "$f" in "$SHARED"/patches/*) is_gamefile "$f" && { GAMEFILE=$f; break; } ;; esac
   done < <(ls -td "$SHARED"/patches/* "$SHARED"/* 2>/dev/null)
@@ -54,10 +66,23 @@ fi
 DATA=${XDG_DATA_HOME:-$HOME/.local/share}/archipelago-android/$NAME
 LOGS=$DATA/logs
 mkdir -p "$LOGS" "$DATA/save" "$DATA/bizhawk" || { DATA=$PKG/data; LOGS=$DATA/logs; mkdir -p "$LOGS" "$DATA/save" "$DATA/bizhawk"; }
+# The last start's logs are kept in logs/previous (one start back), so a start that went wrong can still be read
+# after the player has tried again.
+rm -rf "$LOGS/previous"; mkdir "$LOGS/previous" 2>/dev/null && mv "$LOGS"/*.log "$LOGS/previous/" 2>/dev/null
 rm -f "$LOGS"/*.log "$LOGS/.stop" "$LOGS/status.txt" "$LOGS/panel.url" "$LOGS/tracker.json"
 exec > >(tee "$LOGS/launcher.log") 2>&1
 echo "== $(date) $NAME  server=$SERVER  data=$DATA  shared=${SHARED:-none}"
 echo "== $(uname -m) $(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-unknown os}") user=$(id -un 2>/dev/null)"
+# The same in Droidipelago/logs/<game>: this start's logs at the top, the start before in previous/ (plain mkdir:
+# see sync_logs below).
+if [ -n "$SHARED" ]; then
+  mkdir "$SHARED" 2>/dev/null; mkdir "$SHARED/logs" 2>/dev/null; mkdir "$SHARED/logs/$NAME" 2>/dev/null
+  mkdir "$SHARED/logs/$NAME/previous" 2>/dev/null
+  rm -f "$SHARED/logs/$NAME"/*.log "$SHARED/logs/$NAME"/*.png "$SHARED/logs/$NAME/previous"/* 2>/dev/null
+  cp "$LOGS"/previous/*.log "$SHARED/logs/$NAME/previous/" 2>/dev/null
+fi
+if [ -n "$CHOSEN_GONE" ]; then echo "!! GAME=$CHOSEN_GONE in settings.conf: that file is not in Droidipelago/patches; playing the newest one instead"
+elif [ -n "$CHOSEN" ]; then echo "== playing $CHOSEN, chosen with GAME= in settings.conf"; fi
 
 PY=$APP/runtime/python/bin/python3
 # Run Archipelago optimized, as its official release build does (setup.py "optimize": 1). Without it
@@ -461,6 +486,16 @@ STATUS_ARGS=(); [ "$EMU" = retroarch ] && STATUS_ARGS=(--retroarch)
 # (NOTIFY_ITEMS=0 in settings.conf turns off the RetroArch notifications for items sent and received.)
 AP_SERVER=$SERVER NOTIFY_ITEMS=${NOTIFY_ITEMS:-1} "$PY" "$APP/ap_status.py" "$LOGS" "${STATUS_ARGS[@]}" > "$LOGS/status.log" 2>&1 &
 PIDS+=($!)
+
+# ---- optional, off unless UPDATE_CHECK=1 in settings.conf: is there a newer Droidipelago release? One line in
+# the client's messages (on the companion page) and, for games in RetroArch, one notification (ap_status.py).
+# check_update.py asks GitHub's public release list and sends nothing about the player or the game.
+if [ "${UPDATE_CHECK:-0}" = 1 ]; then
+  ( out=$("$PY" "$APP/check_update.py" "$APP" 2>/dev/null | grep '^update: ' | tail -1)
+    echo "== $out"
+    case "$out" in *" is available "*) echo "== ${out#update: }" >> "$LOGS/client.log" ;; esac ) &
+  PIDS+=($!)
+fi
 
 # ---- a web page with the client's messages and a box for hints and chat, on 127.0.0.1 only, for a second
 # screen or a browser beside the game (ap_panel.py, docs/SECOND-SCREEN.md; AP_PANEL=0 in settings.conf: off)

@@ -18,6 +18,9 @@ sends to someone, finds for themself, or gets from someone, taken from the room'
 works the same for every game. Items that arrive in a burst are shown as one notification with counts.
 Items sent to this player while the client was disconnected arrive without an announcement and are not shown.
 
+With --retroarch, a "Droidipelago ... is available" line from the launcher's optional update check
+(UPDATE_CHECK=1, check_update.py) is shown once as well, after the first connection status.
+
 Only RetroArch's SHOW_MSG command is ever sent. Asking RetroArch for its state with GET_STATUS crashed it on
 the handheld, and nothing is sent while it is still loading the game. A notification lasts a few seconds;
 sending the same one again before it ends stacks a second copy, so it is not kept on screen permanently.
@@ -51,6 +54,7 @@ FOUND = re.compile(r"^(.+?) found their (.+) \((.+)\)$")
 JOINED = re.compile(r"^(.+?) \(Team #\d+\) playing .+ has joined")
 ADDRESS = re.compile(r"Connecting to Archipelago server at wss?://([^/\s]+)")
 NEW_ADDRESS = re.compile(r"^== the room's address is now (\S+)")
+UPDATE = re.compile(r"^== (Droidipelago \S+ is available)")
 DOWN = ("Lost connection to the multiworld server", "Connection refused by the server",
         "no active multiworld server connection", "Failed to connect to the multiworld server")
 
@@ -144,7 +148,7 @@ def items_message():
 
 def read(raw, now):
     global state, address, ever_connected, lost_at, back_at, back_checks, woke_at, slot, slot_next
-    global items_first, items_last
+    global items_first, items_last, update_note
     line = ANSI.sub("", raw.decode("utf-8", "replace")).rstrip()
     if not line or line[0].isspace() or line.startswith("Traceback") or line.startswith("["):
         return
@@ -159,6 +163,10 @@ def read(raw, now):
             items.append(note)
             items_last = now
             return
+    m = UPDATE.match(line)
+    if m:
+        update_note = m.group(1) + " (see its release page)"
+        return
     m = ADDRESS.search(line)
     if m:
         address = m.group(1)
@@ -192,6 +200,7 @@ def read(raw, now):
 
 pos = 0
 written = None
+update_note = None          # from the optional update check, shown once
 ra_seen = None              # when RetroArch was seen ready (its log names the command port)
 ra_log_size = 0             # its log starts again from nothing when the launcher restarts RetroArch
 ra_shown, ra_shown_at = None, 0.0
@@ -244,6 +253,10 @@ while not os.path.exists(STOP):
                 on_screen(line)
                 print(time.strftime("%H:%M:%S"), "shown in RetroArch", flush=True)
                 ra_shown, ra_shown_at = line, now
+            if update_note and ra_shown is not None and now - ra_shown_at >= 8:
+                on_screen(update_note)
+                print(time.strftime("%H:%M:%S"), "shown in RetroArch:", update_note, flush=True)
+                update_note = False
             if items and (now - items_last >= BATCH_QUIET or now - items_first >= BATCH_MAX):
                 msg = items_message()
                 on_screen(msg)

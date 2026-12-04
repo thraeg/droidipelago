@@ -24,7 +24,7 @@ Status as of 3 Dec 2026, with `v0.3-test`. "In a release" means a player can get
 | 7 | Core-game systems sweep | yes | 1 | **Done**, in `v0.3-test`: 26 of 27 core games ([COMPATIBILITY.md](COMPATIBILITY.md)) |
 | 8 | Upstream version tracking | no | 6 helps | **In progress**, together with 9 |
 | 9 | Smaller, layered updates | partly | 6 | **In progress**, together with 8 |
-| 10 | In-game quality of life | yes | - | Not started (the companion page covers hints and chat in a game) |
+| 10 | In-game quality of life | yes | - | **In progress**: the companion app's no-game tabs (play next, room, settings, room tracker), tested on the Thor; merged, not released |
 | 11 | More handhelds and first-run polish | yes | - | **In progress**: first-run polish in `v0.3-test`; no new handhelds yet |
 | 12 | Licences and project health | no | - | Not started |
 | 13 | Standalone Snes9x (NWA) for SNES games RetroArch can't run | partly | - | **Done**, in `v0.2-test`; items received in both games in `v0.3-test` testing |
@@ -174,6 +174,16 @@ Archipelago is pinned at 0.6.8 and BizHawk at 2.11.1.
 
 **Done when:** the procedure exists and has been followed once.
 
+**Status (3 Dec 2026): done, with the move itself still to come.** The procedure is in DEVELOPMENT.md ("Moving to
+new upstream versions"): Archipelago step by step (each `patch_ap.py` patch, the `deprecate()` trap, the
+randomizers it installs on demand, what else reads Archipelago from outside, the client restart behaviour, the
+SoE client, the tests and the core-game sweep with `COMPATIBILITY.md` as its table), then BizHawk, RetroArch,
+cores and the other bundled programs. `tools/upstream-versions.py` compares every pin with upstream. A patch file
+in a newer format, or an `.apworld` that needs a newer (or older) Archipelago, now stops with a message naming
+both versions (no-ROM cases W and X). Followed on 3 Dec: Archipelago 0.6.8 is still the newest release (and
+BizHawk, RetroArch, SNI, PopTracker, snes9x-nwa and ap-soeclient are current too), so there was nothing to move
+to and no core-game retest; the next Archipelago release is the first real run of steps 3-7.
+
 ## 9. Smaller, layered updates
 
 Every build changes the payload id, so every update is a full 229 MB download and a full unpack on the
@@ -186,6 +196,17 @@ handheld.
   the manual unzip.
 
 **Done when:** a launcher-only fix reaches a handheld as a small download with no full unpack.
+
+**Status (3 Dec 2026): done on PC and the AYN Thor; not yet through a real release.** The runtime is five
+reproducible layers (`python`, `bizhawk`, `retroarch`, `helpers`, `launcher`; `build/layers.py`), and
+`Droidipelago.sh` unpacks only those whose id changed. The release job attaches `layers.txt` and a
+`Droidipelago-update-from-<previous tag>.zip` holding only the changed layers. On the Thor a launcher-only change
+came as a 0.6 MB update and unpacked one 82 KB layer in under a second, after an update from v0.3-test as
+published (DEVELOPMENT.md, "Layered runtime and updates"). The update notice is in, off by default
+(`UPDATE_CHECK=1`). DroidDeck's GitHub tab: not a replacement today (AppImages only, a full download and unpack
+on every update); the verdict is in DEVELOPMENT.md. Left: the first layered release gets no small update (nothing
+to compare with), so the small update first appears on the release after it, and whether CI rebuilds unchanged
+layers to the same bytes is seen only then.
 
 ## 10. In-game quality of life
 
@@ -200,6 +221,19 @@ handheld.
   up or switching rooms (address, slot, password), choosing the patch file to play, and the room's hints and
   item history, so the player does not have to edit `settings.conf` or file names. Today the app only shows
   the page `ap_panel.py` serves while a game runs.
+
+Status: the companion app (version 0.2, merged, not released) has native tabs that
+work with no game running: **Play next** chooses the patch file or game file (`GAME=` in `settings.conf`, read
+by `launch.sh`; no-ROM cases Y and Z), **Room** sets the address, password and room page per game
+(`<game>.conf`, or the game file itself) and shows the room's own tracker (items received and hints, from
+archipelago.gg's public API), and **Settings** edits the common `settings.conf` options with plain labels. The
+folder is reached through Android's folder picker, with no storage permission. PopTracker's right click (which
+switches items off) now works in the app, by long press or a "Right click" toggle. Tested on the AYN Thor from
+DroidDeck's tile; details and the design choices are in SECOND-SCREEN.md ("Without a game"). PopTracker for a
+game file (which has no patch file to name the game) now asks the room for the slot's game (TRACKERS.md),
+tested against a local room on PC, not yet on a handheld. Left: hints and
+items in the BizHawk menu and RetroArch games, `!hint` and chat with no game running (a text-client connection,
+written up there), and a release of the app signed with the project's key.
 
 ## 11. More handhelds and first-run polish
 

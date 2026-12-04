@@ -56,10 +56,13 @@ WHERE YOUR FILES GO
                                  (see "Your saves" below)
 
   1. The patch file: the source of truth
-    The newest patch file in Droidipelago/patches is the game that starts. Nothing else chooses the
-    game: the patch file says which game it is, which player you are and which room to join, and
-    therefore which ROM (and, for a community game, which .apworld) has to be present. To play a
-    different game or a new multiworld, put its patch file in the folder; older ones can stay.
+    The newest patch file in Droidipelago/patches is the game that starts. The patch file says which
+    game it is, which player you are and which room to join, and therefore which ROM (and, for a
+    community game, which .apworld) has to be present. To play a different game or a new multiworld,
+    put its patch file in the folder; older ones can stay.
+    To play an older one again, choose it under "Play next" in the Droidipelago Companion app (see
+    below), or put its file name in settings.conf, as in  GAME=P3_YourName_xxxxxxxx.aptmc . That file
+    then starts every time, even after you add newer ones, until you choose another or remove the line.
 
     To get it: on your room page on archipelago.gg, find the row with your name and tap "Download
     Patch File". You get a small file named like  P3_YourName_xxxxxxxx.aptmc  (the ending differs per
@@ -221,7 +224,9 @@ TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
   On a handheld with a second screen (AYN Thor, Retroid Pocket Duo) the Droidipelago Companion app shows
   the Archipelago client on the bottom screen while you play on the top one: items sent and received,
   hints, chat, whether you are connected, and buttons for !hint, !status, /missing, /received and !help,
-  plus a box for typing a hint request or a chat message. "Room page" opens your room's page in
+  plus a box for typing a hint request or a chat message. "More" opens a list of the other commands,
+  each with a line saying what it does; one that needs a name (like !hint_location) or cannot be
+  undone (!release, !collect) is put in the box instead, so you finish it or confirm it with Send. "Room page" opens your room's page in
   your browser. With a PopTracker pack for your game, it also shows that tracker (see below).
 
   Install it once:
@@ -234,8 +239,9 @@ TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
 
   Using it:
     - Open "Droidipelago Companion" on the bottom screen, the same way you open any app there. You can
-      open it before or after starting a game: until a game is running it says "Waiting for a
-      Droidipelago game", then it connects by itself. You can leave it open between games.
+      open it before or after starting a game: once a game is running it switches to its "Game" tab
+      and shows the game by itself (until then that tab says "No game is running"). You can leave it
+      open between games.
     - During a game DroidDeck puts its own menu on the bottom screen, on top of the app. Close it with
       its X button (top left of the bottom screen) to see the app. If it shows another mode (Terminal,
       for example), press X twice.
@@ -249,6 +255,28 @@ TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
       answered by the room, so they only work while it says "Connected to the room". While it says
       "waiting for the game to connect", give it a moment. Commands starting with / are answered on the
       handheld and always work.
+
+  Without a game: the app's other tabs (they work on one-screen handhelds too)
+    The first time you open "Play next", "Room" or "Settings", the app asks for your Droidipelago
+    folder: press "Choose the Droidipelago folder", open the folder you unzipped (the one with
+    Droidipelago.sh in it) in Android's folder picker, press "Use this folder", then "Allow". The app
+    can then read and change that folder only.
+    While a game runs, the game's page fills the screen and the tabs are hidden: press the button with
+    three lines, next to Messages and Tracker, to show them, and "Game" (or the button again) to hide
+    them.
+    - Play next: which of your patch files (and game files) starts the next time you open the
+      Droidipelago tile. "The newest file" is the usual way; picking another one keeps it until you
+      pick again. "Add a game that has no patch file" makes the small text file described under
+      "Games that have no patch file" for you.
+    - Room: the room address and password for the game that plays next, and your room's page. Leave
+      the address empty to use the one in the patch file. "Show the room tracker" shows the items you
+      have received and the hints for your slot, from your room's page on archipelago.gg (needs
+      internet; works without starting the game).
+    - Settings: every setting from settings.conf described in this guide, with a switch or a choice
+      each.
+    Everything is saved in plain files in the Droidipelago folder (settings.conf, and a <game>.conf
+    file for a game's own room settings), so you can still change them by hand. Changes are used the
+    next time a game starts.
 
   Without the app: set DroidDeck's bottom screen to Terminal and type  ap  for the same messages as
   plain text, where you can type hints and chat too.
@@ -286,20 +314,29 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
     - "Messages" and "Tracker" at the top of the app switch between the client's messages and the
       tracker. The line under them changes with what you are looking at (the message filters, or the
       tracker's buttons).
-    - Two views: "PopTracker" (the pack's map and items) and "Room tracker" (your room's own tracker
-      page on archipelago.gg: items and checks for any game, no pack needed, needs internet). Without a
-      pack you get the room tracker.
+    - Two views, chosen with the pair of buttons right under "Tracker": "Pop" (PopTracker: the pack's
+      map and items) and "Room" (your room's own tracker page on archipelago.gg: items and checks for
+      any game, no pack needed, needs internet). Without a pack you get the room tracker, "Pop" is
+      shown in black with a dashed outline, and the note saying so can be closed with its X.
+    - With PopTracker, the left of the tracker's line has a button for each part of the pack ("All",
+      "Map", "Items" and so on): a part shown on its own fills the screen. A part with tabs of its own
+      (a map per region, say) has a "..." after it with a list of them, and if the one you pick has
+      tabs of its own, another "..." appears after it. The picture waits for the new
+      part to be ready, a second or two.
     - Tap the tracker as you would click it on a PC: tabs, map spots, items. A tap leaves the pointer
       where you tapped, so the tracker shows what it shows when the mouse rests there (a map spot's list
-      of checks, for example). Hold a finger on it for a moment for a right click.
+      of checks, for example).
+    - A right click (in many packs it switches an item or a check off again): press the button with the
+      mouse on it in the tracker's line, and every tap is a right click until you press it again. Or hold a finger on
+      the tracker for half a second for one right click.
     - Zoom with two fingers, like a photo; then move around with one finger. "Fit" shows all of it
-      again. Not zoomed in, dragging up or down scrolls inside the tracker.
+      again (it is greyed out while you are not zoomed in). Not zoomed in, dragging up or down scrolls inside the tracker.
     - It starts about half a minute after the game, once the game is running.
     - It updates by itself as you play (the picture every 10 seconds, at once after a tap). It joins
-      the room as a tracker, so the room's other players see "tracking" next to your name. The word at
-      the right of the tracker's line says whether PopTracker is connected to the room ("tracking").
+      the room as a tracker, so the room's other players see "tracking" next to your name. The dot in
+      the tracker's line says whether PopTracker is connected to the room: green when it is, red when not.
     - PopTracker's own menu bar (loading packs, saving state, its settings) is left out: Droidipelago
-      does that part. If the tracker ever looks stuck or wrong, press "Restart" to start it afresh.
+      does that part. If the tracker ever looks stuck or wrong, press the round-arrow button to start it afresh.
 
   Settings (each on its own line in  Droidipelago/settings.conf ):
       TRACKER=0               no tracker at all
@@ -333,11 +370,23 @@ IF SOMETHING GOES WRONG
 -----------------------
 
   Logs appear in  Droidipelago/logs/<game name>/  while a game runs. launcher.log is the one to read
-  first, or to send to whoever is helping you.
+  first, or to send to whoever is helping you. The logs of the start before are kept in the
+  "previous" folder inside it, so if a start went wrong and you tried again, they are still there.
 
   To use a room address other than the one inside the patch file, create a text file
   Droidipelago/settings.conf  containing:   SERVER=archipelago.gg:12345
-  (and PASSWORD=... if the room has one).
+  (and PASSWORD=... if the room has one). That applies to every game. For one game only, put the same
+  lines in a file named after its patch file, with .conf in place of the patch file's ending: for
+  P3_YourName_xxxxxxxx.aptmc that is  Droidipelago/P3_YourName_xxxxxxxx.conf . The companion app's
+  Room tab writes that file for you.
+
+  More settings for settings.conf, each on its own line (the companion app's Settings tab has them all):
+      WAKE_ROOM=0             never open the room's page to wake a paused room
+      SNES_EMULATOR=snes9x    play SNES games in Snes9x instead of RetroArch (or =retroarch to use
+                              RetroArch even for the two games that normally use Snes9x); only if a
+                              game does not work
+      FEX_LOG=1               keep the x86 translation's own notes in the logs, for looking into a
+                              crash (the logs get much longer)
 
   If your patch file did not come from the room page (or you renamed it), add the room page's address
   to the same file, so a paused room can be woken:   ROOM=https://archipelago.gg/room/xxxxxxxx
@@ -345,9 +394,22 @@ IF SOMETHING GOES WRONG
   To keep the game running with the screen off (so it never disconnects, at the cost of battery), set
   "Background behavior" to "Never" in DroidDeck's session settings.
 
-  To update, replace Droidipelago.sh and the runtime folder in your Droidipelago folder with the ones
-  from a newer download. Your roms, patches and saves are not touched, and the tile uses the new files
-  by itself. A tile added from Play.sh (versions up to v0.2-test) needs adding again once: remove it
-  from DroidDeck's Desktop tab, delete Play.sh, and add Droidipelago.sh as in step 6 of ONE-TIME SETUP.
+  To update, unzip the new download over your Droidipelago folder and let it replace the files that
+  are already there. Your roms, patches, settings and saves are not touched, and the tile uses the new
+  files by itself. Each release page has two downloads:
+      Droidipelago.zip                        the whole thing; always works.
+      Droidipelago-update-from-<version>.zip  much smaller, but only for when you have exactly that
+                                              version. Yours is written in Droidipelago/runtime/release.txt
+                                              (from the version after v0.3-test on).
+  If you put the small one on another version, Droidipelago says so on screen and changes nothing:
+  then get Droidipelago.zip. The first start after an update unpacks only the parts that changed (a
+  few seconds) and deletes the old files it no longer needs. Coming from v0.3-test or older, the first
+  update has to be the full Droidipelago.zip.
+  To be told when there is a newer version, put the line  UPDATE_CHECK=1  in settings.conf: when a
+  game starts, Droidipelago asks GitHub for its newest release and, if yours is older, says so on the
+  companion page (and on the game screen for games in RetroArch). Nothing about you or your game is
+  sent, and nothing is downloaded. It is off unless you turn it on.
+  A tile added from Play.sh (versions up to v0.2-test) needs adding again once: remove it from
+  DroidDeck's Desktop tab, delete Play.sh, and add Droidipelago.sh as in step 6 of ONE-TIME SETUP.
   The tile points at the folder where it was added: after moving the Droidipelago folder, remove the
   tile and add it again the same way.

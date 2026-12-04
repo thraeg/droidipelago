@@ -278,3 +278,121 @@ Still open:
 - A rebuilt `Droidipelago.zip` with this in it, and the APK on the release page. The player guide section
   ("TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP" in `README-runtime.txt`) and a short section in
   `README.md` are written.
+
+### Without a game: Play next, Room and Settings (workstream 10)
+
+Since app version 0.2 (`versionCode` 2) the app has a tab bar: **Game** (the page above, unchanged, with a dot
+while a game runs) and three native screens that work with no game running, on one-screen handhelds too.
+While a game runs and the Game tab is shown, the tab bar is hidden so the page keeps the whole screen; the app
+adds a menu button (three lines) to the page's top line, next to Messages / Tracker, that shows it, and choosing
+Game hides it again. The button is put in by the app when the page has loaded (`MENU_BUTTON` in
+`MainActivity.java`, calling the page bridge's `menu()`), not by `ap_panel.py`, so it works with the page of any
+launcher version.
+
+**How the app reaches the Droidipelago folder.** The folder can be anywhere (internal storage, Download, an SD
+card), so the app cannot assume a path. The options were:
+
+| Option | Permission | Verdict |
+|---|---|---|
+| Storage Access Framework: the player picks the folder once (`ACTION_OPEN_DOCUMENT_TREE`), the app keeps a persisted grant | none in the manifest; Android's picker asks once, for that folder only | **chosen** |
+| `MANAGE_EXTERNAL_STORAGE` ("All files access") | a settings page with a warning about access to all files | too broad for three text files, and the scariest prompt Android has |
+| A small helper served by the launcher | none | only works while a game runs, which is exactly when these screens are not needed |
+
+SAF works on SD cards and in Download: Android refuses only the top of a volume and of Download as the picked
+folder, and `Droidipelago` is one level below. The picker opens at `primary:Droidipelago`, where the guide
+suggests unzipping. The app refuses a folder without `Droidipelago.sh` (or `patches` and `roms`) and lets go of
+its grant. Files are written with mode `"wt"` (plain `"w"` does not truncate on some Android versions), and a
+new `.conf` file is created as `application/octet-stream`, or Android's storage provider would append `.txt`.
+The only manifest permission is still `INTERNET`.
+
+**How the launcher picks up the choices.** Only plain files it already reads, so a player without the app can
+do the same by hand:
+
+- *Which game plays next:* `GAME=<file name>` in `settings.conf` (new). `launch.sh` reads it, by sourcing
+  `settings.conf` in a subshell, before it looks for the newest file; it must be a patch file or game file in
+  `patches/` (or a patch file at the top of the folder). If that file is gone, the newest one starts and
+  `launcher.log` says so. The app's "The newest file (automatic)" removes the line. The trade-off: a chosen file
+  keeps winning after the player adds a newer patch file; the app and the guide say so, and the choice is one
+  tap to undo. No-ROM cases Y and Z test both paths.
+- *The room:* for a patch file, `SERVER=`, `PASSWORD=` and `ROOM=` in `<game>.conf` at the top of the folder,
+  which `launch.sh` already sourced after `settings.conf` (`<game>` is the patch file's name without its
+  ending, with the launcher's character rules). An empty field removes the line, so the patch file's own
+  address applies again. The slot is part of the patch file and is shown, not edited. For a game file (a `.txt`
+  in `patches/`) the same lines are edited in the file itself, which the launcher reads with `sed`, so values are
+  written unquoted there. Saving a game file changes its date, which makes it the newest file.
+- *Settings:* the options in the player guide (`NOTIFY_ITEMS`, `WAKE_ROOM`, `SNES_EMULATOR`, `AP_PANEL`,
+  `TRACKER`, `TRACKER_DOWNLOAD`, `TRACKER_PACK`, `TRACKER_VARIANT`, `TRACKER_SIZE`, `UPDATE_CHECK`, `FEX_LOG`),
+  each with a plain label and a line of help. A value equal to the launcher's default removes its line.
+
+The app edits these files line by line (`Conf.java`): other lines and comments stay, a key's new value goes on
+the line bash would use (the last one; in a game file the first, as `head -1` does), and a value with spaces or
+quotes is written in single quotes. Every save re-reads the file first, so a hand edit made meanwhile is kept.
+Changes are used at the next game start; a running game is not touched.
+
+**Hints and items with no game running.** Two ways were weighed:
+
+- *Join the room as a text client.* The Archipelago protocol over a WebSocket, with the `TextOnly` tag: hints
+  come from the data storage key `_read_hints_<team>_<slot>`, items from `ReceivedItems`, and names from the
+  data package. It would also allow hint requests and chat with no game running. Android's framework has no
+  WebSocket client (a hidden WebView's JavaScript `WebSocket` would do), and it needs the room's password and
+  a data package per game. Not done; a good next step if players want `!hint` without starting the game.
+- *Read the room's own tracker* (done). `https://<host>/api/room_status/<room id>` (public, no login) gives the
+  tracker's id and the slot list; the Room tab then shows
+  `https://<host>/generic_tracker/<tracker>/0/<slot>` in a WebView: items received in order, and hints for the
+  slot. The room id comes from `ROOM=` or the patch file's name (as `wake_room.py` finds it); the slot number
+  from the patch file's `archipelago.json`, or by name from the room's slot list. It works while the room is
+  paused, and does not wake it. The API also gives the room's current port, which the tab shows.
+
+**Right click on the tracker.** Packs switch items and checks off with a right click. The page's long press
+did that, but in the app the WebView's own long press (text selection, about 500 ms) cancelled the touch
+before the page's 600 ms timer. The app now turns off the WebView's long press, the page fires at 450 ms, and
+the tracker's line has a "Right click" toggle: while it is on, every tap is a right click. Tested on PC in a
+browser (taps and long presses with and without the toggle, through the page's refresh).
+
+**Tested on the AYN Thor** (3 Dec 2026, debug build `org.droidipelago.companion.debug` on the bottom screen,
+Droidipelago in a folder on the SD card, started from DroidDeck's tile):
+
+- Choosing the folder: Android's picker, with the SD card's `Droidipelago` folder; no permission prompt beyond it.
+- Play next: picking an older patch file (Circle of the Moon) wrote `GAME=` to `settings.conf`, and starting the
+  tile played that game, with "chosen with GAME= in settings.conf" in `launcher.log`, although a newer patch
+  file was in `patches/`. When the game started, the app switched to the Game tab by itself.
+- Room: the address saved to `<game>.conf` (`SERVER=localhost:38281`, no `.txt` added to the name); clearing
+  the field and saving removed the line. "Show the room tracker" showed the slot's received items and its
+  locations from archipelago.gg, with the room's current port.
+- Settings: switching "Wake a paused room" off and choosing RetroArch for SNES games wrote `WAKE_ROOM=0` and
+  `SNES_EMULATOR=retroarch`; putting them back removed both lines. The tracker pack list showed the packs in
+  `trackers/`.
+- Tracker right click, in the Game tab's PopTracker view of a running game: a tap switched an item on, a tap
+  with "Right click" on switched it off, and with the toggle off a long press switched it off as well.
+- Found on the way: an Android accessibility service that covers the screen (NeoStation's, when switched on)
+  takes every touch on the bottom screen, the app's included; it has to be switched off in Android's
+  accessibility settings. A password field's hint was drawn in monospace; the app now keeps the normal font.
+
+**The tracker's bar.** The line under Messages / Tracker in the Tracker view keeps its left part free, for buttons
+that move around in PopTracker. On the right: a dot for PopTracker's connection to the room (green, red),
+"Fit" when zoomed in, icon buttons for right click (a mouse) and restarting PopTracker (a round arrow), each
+with a tooltip and an accessible name, and the choice of tracker as "Pop" and "Room", side by side right under
+the Tracker button and half its width each (`lineUp()` in the page measures the button), so they read as its
+two kinds. Without a PopTracker pack, Pop stays in its place, disabled, black with a dashed outline, and the
+note saying why has an X that closes it until it says something else. The "two fingers: zoom" reminder is
+gone; the player guide says it.
+
+The room's tracker page (archipelago.gg's WebHost) has its logo header fixed at the top: 110 px tall, and 220
+px on a screen up to 768 px wide (its `base.css`), which is the Thor's bottom screen; it cannot be scrolled
+away. The page cannot restyle a page from another site, so the frame sits in a box that cuts off that many
+pixels at its top (`--cut`). If the site changes its header, this needs changing too. In the app's Room tab,
+where the app owns the WebView, the header is simply hidden with a style the app adds. Tested on PC with the page in
+headless Edge at the Thor's bottom-screen size.
+
+**More commands.** The page's command buttons end with "More", a list that opens upwards over the messages:
+the room's `!players`, `!remaining`, `!checked`, `!hint_location`, `!alias`, `!countdown`, `!release` and
+`!collect`, and the client's `/items`, `/locations`, `/item_groups`, `/location_groups` and `/help` (the commands
+of Archipelago 0.6.8, minus `!admin`, `!getitem` and the client's `/connect`, `/disconnect`, `/exit` and `/ready`,
+which the launcher looks after or the page refuses). A command that needs a name, and `!countdown`, `!release` and
+`!collect`, go into the text box rather than being sent, so a stray tap cannot release a world. It is in
+`ap_panel.py`, so it reaches players with the runtime, not with the app. Tested on PC in a browser (choices sent
+or put in the box as listed, closed by a tap outside it).
+
+**Focus.** The native screens have text fields, so on those tabs the window stays focusable; the player taps
+the game screen to give the controller back, as after typing on the page. Back on the Game tab, the window
+becomes unfocusable again once the game is the top activity, as before.

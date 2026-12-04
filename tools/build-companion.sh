@@ -36,8 +36,18 @@ echo "== build-tools $(basename "$BT"), $(basename "$(dirname "$JAR")"), $("$JAV
 
 W=dist/companion-build
 rm -rf "$W"; mkdir -p "$W/gen" "$W/classes" "$W/dex"
+# A build signed with the debug key is a separate app (org.droidipelago.companion.debug, "Droidipelago Companion
+# (test)"), so it installs next to the released app instead of clashing with its signature.
+MANIFEST=companion/AndroidManifest.xml
+if [ -z "${COMPANION_KEYSTORE:-}" ]; then
+  MANIFEST=$W/AndroidManifest.xml
+  sed -e 's/package="org.droidipelago.companion"/package="org.droidipelago.companion.debug"/' \
+      -e 's/android:name="\.MainActivity"/android:name="org.droidipelago.companion.MainActivity"/' \
+      -e 's/android:label="Droidipelago Companion"/android:label="Droidipelago Companion (test)"/' \
+      companion/AndroidManifest.xml > "$MANIFEST"
+fi
 "$(x aapt2)" compile --dir companion/res -o "$W/res.zip"
-"$(x aapt2)" link -I "$JAR" --manifest companion/AndroidManifest.xml --java "$W/gen" \
+"$(x aapt2)" link -I "$JAR" --manifest "$MANIFEST" --java "$W/gen" --custom-package org.droidipelago.companion \
   --min-sdk-version 26 --target-sdk-version 34 -o "$W/unsigned.apk" "$W/res.zip"
 javac -Xlint:-options -source 11 -target 11 -encoding UTF-8 -cp "$JAR" -d "$W/classes" \
   $(find companion/src "$W/gen" -name '*.java')
@@ -57,7 +67,7 @@ else
     keytool -genkeypair -keystore "$KS" -storepass android -keypass android -alias androiddebugkey \
       -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" >/dev/null
   fi
-  echo "== signing with the debug key (testing only)"
+  echo "== signing with the debug key (testing only; package org.droidipelago.companion.debug)"
 fi
 # The password goes through the environment: on Windows apksigner is a .bat, and cmd mangles & ! % ^ and
 # friends in its arguments. In tools/local.env, put a password with such characters in single quotes.
