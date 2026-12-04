@@ -531,6 +531,18 @@ final class Screens {
                         a.openOutside(r.getUrl());
                         return true;
                     }
+
+                    // The site's logo header is fixed at the top and takes a third of this view on a small
+                    // screen: hide it (and the room it leaves at the top of the page).
+                    @Override
+                    public void onPageCommitVisible(WebView view, String url) {
+                        view.evaluateJavascript(HIDE_SITE_HEADER, null);
+                    }
+
+                    @Override
+                    public void onPageFinished(WebView view, String url) {
+                        view.evaluateJavascript(HIDE_SITE_HEADER, null);
+                    }
                 });
                 w.loadUrl(u);
                 box.addView(w, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(560)));
@@ -538,6 +550,11 @@ final class Screens {
             });
         });
     }
+
+    static final String HIDE_SITE_HEADER = "(function(){if(document.getElementById('dd-noheader'))return;"
+        + "var s=document.createElement('style');s.id='dd-noheader';s.textContent='#base-header{display:none!important}"
+        + "html{padding-top:8px!important;scroll-padding-top:0!important}';"
+        + "(document.head||document.documentElement).appendChild(s);})();";
 
     static String get(String url) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();

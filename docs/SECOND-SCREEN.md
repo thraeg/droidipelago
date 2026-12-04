@@ -373,7 +373,15 @@ that move around in PopTracker. On the right: a dot for PopTracker's connection 
 "Fit" when zoomed in, icon buttons for right click (a mouse) and restarting PopTracker (a round arrow), each
 with a tooltip and an accessible name, and the choice of tracker as "Pop" and "Room", side by side right under
 the Tracker button and half its width each (`lineUp()` in the page measures the button), so they read as its
-two kinds. The "two fingers: zoom" reminder is gone; the player guide says it. Tested on PC with the page in
+two kinds. Without a PopTracker pack, Pop stays in its place, disabled, black with a dotted outline, and the
+note saying why has an X that closes it until it says something else. The "two fingers: zoom" reminder is
+gone; the player guide says it.
+
+The room's tracker page (archipelago.gg's WebHost) has its logo header fixed at the top: 110 px tall, and 220
+px on a screen up to 768 px wide (its `base.css`), which is the Thor's bottom screen; it cannot be scrolled
+away. The page cannot restyle a page from another site, so the frame sits in a box that cuts off that many
+pixels at its top (`--cut`). If the site changes its header, this needs changing too. In the app's Room tab,
+where the app owns the WebView, the header is simply hidden with a style the app adds. Tested on PC with the page in
 headless Edge at the Thor's bottom-screen size.
 
 **More commands.** The page's command buttons end with "More", a list that opens upwards over the messages:

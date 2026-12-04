@@ -350,6 +350,8 @@ header a { color: var(--accent); flex: none; }
 #tsel button { flex: 1 1 0; min-width: 0; padding: 4px 0; border-radius: 0; overflow: hidden; font-size: 13px; }
 #tsel button:first-child { border-radius: 6px 0 0 6px; } #tsel button:last-child { border-radius: 0 6px 6px 0; }
 #tsel button + button { border-left: 0; }
+/* No PopTracker pack: Pop stays in its place, but black with a dotted outline, and cannot be chosen. */
+#tsel button:disabled { background: #000; color: var(--dim); border: 1px dotted #8b949e; cursor: default; }
 #tsel button[hidden] + button, #tsel button:has(+ button[hidden]) { border-radius: 6px; border-left: 1px solid #444c56; }
 nav { display: flex; gap: 4px; }
 form button, .quick button, #fs { background: #2d333b; color: var(--text); border: 1px solid #444c56;
@@ -378,8 +380,18 @@ input { flex: 1; min-width: 0; background: #0d1117; color: var(--text); border: 
 #tbox { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: none; }
 #ti { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; user-select: none;
       -webkit-user-select: none; max-width: none; }
-#tweb { flex: 1; min-height: 0; border: 0; background: #fff; width: 100%; }
-#tmsg { padding: 12px; color: var(--dim); max-width: 36em; }
+/* The room's tracker page (archipelago.gg's WebHost) keeps its logo header fixed at the top, 110 px tall, or 220
+   px on a screen up to 768 px wide (its base.css). A page from another site cannot be restyled, so the frame
+   is moved up by that much inside a box that cuts it off (--cut, set in the script). */
+#twebbox { flex: 1; min-height: 0; position: relative; overflow: hidden; background: #fff; }
+#twebbox[hidden] { display: none; }
+#tweb { position: absolute; left: 0; top: calc(-1 * var(--cut, 0px)); width: 100%; height: calc(100% + var(--cut, 0px));
+        border: 0; background: #fff; }
+#tmsg { display: flex; align-items: flex-start; gap: 8px; padding: 12px; color: var(--dim); max-width: 36em; }
+#tmsg[hidden] { display: none; }
+#tmsgt { flex: 1; }
+#tmsgx { flex: none; background: none; border: 0; color: var(--dim); font: inherit; font-size: 22px; line-height: 1;
+         padding: 0 4px; cursor: pointer; }
 body.tracker #log, body.tracker .quick, body.tracker #f, body.tracker #cbar { display: none; }
 body:not(.tracker) #tv { display: none; }
 </style></head><body>
@@ -398,8 +410,9 @@ body:not(.tracker) #tv { display: none; }
  hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3" fill="none"
  stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M15.5 2.5v4h-4" fill="none" stroke="currentColor"
  stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div id="tsel"><button id="vpt"
- title="PopTracker: the map and item tracker">Pop</button><button id="vweb" title="The room's own tracker on its web page">Room</button></div></div><div id="tmsg">Starting the tracker...</div><div
- id="tbox"><img id="ti" alt="" draggable="false" hidden></div><iframe id="tweb" title="Room tracker" hidden></iframe></div>
+ title="PopTracker: the map and item tracker">Pop</button><button id="vweb" title="The room's own tracker on its web page">Room</button></div></div><div id="tmsg"><span id="tmsgt">Starting the tracker...</span><button
+ id="tmsgx" title="Close this note" aria-label="Close this note">&#x2715;</button></div><div
+ id="tbox"><img id="ti" alt="" draggable="false" hidden></div><div id="twebbox" hidden><iframe id="tweb" title="Room tracker"></iframe></div></div>
 <div id="err"></div>
 <div class="quick"><button data-q="!hint ">!hint</button><button data-q="!status">!status</button><button
  data-q="/missing">/missing</button><button data-q="/received">/received</button><button
@@ -543,6 +556,10 @@ document.getElementById('f').onsubmit = async e => {
 //   move the picture; zoomed in, one finger moves it too, otherwise dragging up or down turns the wheel.
 // - The room's own tracker page from the website the room is on (archipelago.gg), for any game, with no
 //   pack: items and checks, no map. Needs internet; loaded once, the site's page keeps itself up to date.
+const tmsgt = document.getElementById('tmsgt'), twebbox = document.getElementById('twebbox');
+let closedNote = '';
+document.getElementById('tmsgx').onclick = () => { closedNote = tmsgt.textContent; tmsg.hidden = true; };
+document.documentElement.style.setProperty('--cut', (screen.width <= 768 ? 220 : 110) + 'px');
 const tb = document.getElementById('tb'), ti = document.getElementById('ti'), tmsg = document.getElementById('tmsg'),
       tbox = document.getElementById('tbox'), tweb = document.getElementById('tweb'), fitb = document.getElementById('fit'),
       vpt = document.getElementById('vpt'), vweb = document.getElementById('vweb'), tsel = document.getElementById('tsel'),
@@ -557,8 +574,9 @@ function tracker(t) {
   tinfo = t; roomPage = document.getElementById('room').href || '';
   const web = /^https:\/\/[^/]+\/room\/[^/?#]+/.test(roomPage);
   views.hidden = !(t.width || t.problem || (t.slot && web));
-  vpt.hidden = !t.width && !t.busy; vweb.hidden = !web;
-  if (!mode || (mode === 'pt' && vpt.hidden) || (mode === 'web' && vweb.hidden)) mode = t.width || t.busy ? 'pt' : 'web';
+  vpt.disabled = !t.width && !t.busy; vweb.hidden = !web;
+  vpt.title = vpt.disabled ? 'PopTracker: no tracker pack for this game' : 'PopTracker: the map and item tracker';
+  if (!mode || (mode === 'pt' && vpt.disabled) || (mode === 'web' && vweb.hidden)) mode = t.width || t.busy ? 'pt' : 'web';
   show();
   if (views.hidden && document.body.classList.contains('tracker')) view(false);
 }
@@ -566,16 +584,17 @@ function show() {
   const on = document.body.classList.contains('tracker');
   vpt.classList.toggle('on', mode === 'pt'); vweb.classList.toggle('on', mode === 'web');
   const pt = mode === 'pt' && tinfo.width;
-  tbox.hidden = !pt; ti.hidden = !pt; tweb.hidden = mode !== 'web';
+  tbox.hidden = !pt; ti.hidden = !pt; twebbox.hidden = mode !== 'web';
   fitb.hidden = !pt || z <= 1.01; trst.hidden = !pt; rbtn.hidden = !pt;
   // PopTracker's own connection light is in its menu bar, which is not shown (ap_tracker.py, MENU_BAR).
   tconn.hidden = !pt; tconn.className = tinfo.ap ? 'up' : 'down';
   tconn.title = tinfo.ap ? 'PopTracker is tracking the room' : 'PopTracker is not connected to the room';
   tconn.setAttribute('aria-label', tconn.title);
   lineUp();
-  tmsg.textContent = mode === 'web' ? (tinfo.problem && !tinfo.busy ? tinfo.problem : '') :
+  const note = mode === 'web' ? (tinfo.problem && !tinfo.busy ? tinfo.problem : '') :
                      (tinfo.problem || (tinfo.width ? '' : 'Starting the tracker...'));
-  tmsg.hidden = !tmsg.textContent;
+  // A note the player closed stays closed until it says something else.
+  tmsgt.textContent = note; tmsg.hidden = !note || note === closedNote;
   if (on && mode === 'web' && !tweb.getAttribute('src') && Date.now() - webAt > 30000) loadWeb();
 }
 async function loadWeb() {
