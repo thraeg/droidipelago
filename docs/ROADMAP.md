@@ -216,7 +216,8 @@ layers to the same bytes is seen only then.
 - Saves the player can reach: done, not yet released. `launch.sh` keeps a copy
   of each game's battery saves and save states in `Droidipelago/saves/<patch name>/`, brings a newer one in
   before the emulator starts, and copies out every 10 seconds and at exit (`docs/HANDOFF-SAVES.md`,
-  proposal 1). Still open there: the smaller fixes in proposal 2, and a handheld test of moving a save.
+  proposal 1; tested on PC and on a Thor). Still open there: the smaller fixes in proposal 2, and moving a
+  save between two handhelds.
 - Build some of these into the Droidipelago Companion app (`companion/`) for when no game is running: setting
   up or switching rooms (address, slot, password), choosing the patch file to play, and the room's hints and
   item history, so the player does not have to edit `settings.conf` or file names. Today the app only shows

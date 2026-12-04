@@ -203,10 +203,11 @@ YOUR SAVES
   To bring in a save from elsewhere (a PC emulator, say), quit the game, then put the file in the game's
   folder with the same name as the save file already there (start the game once first if the folder is
   empty, and save in-game once so the file exists). Games that run in RetroArch or Snes9x use the
-  ending .srm. The others (Game Boy, Game Boy Advance, NES and so on) run in BizHawk, which keeps two
-  files: <name>.SaveRAM, and <name>.AutoSaveRAM.SaveRAM, a copy it writes every few seconds. Replace
-  the <name>.SaveRAM one; Droidipelago then uses it for both. (When moving a whole folder to another
-  handheld, copy both files as they are.)
+  ending .srm. The others (Game Boy, Game Boy Advance, NES and so on) run in BizHawk. On a handheld its
+  save is usually named <name>.AutoSaveRAM.SaveRAM (a copy it writes every few seconds); there may be a
+  <name>.SaveRAM beside it. Replace the file that is there with yours, under the same name (if both are
+  there, replace <name>.SaveRAM); Droidipelago then uses it for both. (When moving a whole folder to
+  another handheld, copy all the files as they are.)
 
   When a save you brought in replaces the handheld's own, the old one is kept inside DroidDeck, and a
   file in your folder is never deleted: if Droidipelago has to replace a save in your folder that it did

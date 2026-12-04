@@ -6,14 +6,30 @@ one device and DroidDeck's debugging switch on the other. No player could do thi
 in the way and proposes how to make saves reachable.
 
 **Status:** proposal 1 is implemented (`build/files/savesync.sh`, called from `launch.sh`; the "Your saves"
-section of the player guide; tests `tools/test-savesync.sh` and `tools/test-saves.sh`). It is tested on PC
-only. Proposal 2 and the handheld checks under "Facts to verify" are still open. Found while testing:
-BizHawk keeps a second battery file, `<name>.AutoSaveRAM.SaveRAM`, and when it is newer than
-`<name>.SaveRAM` at start, BizHawk stops with a yes/no question about which to load (seen on PC as a
-start-up stall: `MainForm.LoadSaveRam` waiting in `ShowMessageBox2`). After a bring-in, both files therefore
-get the same content and date. A session DroidDeck ends without BizHawk closing probably leaves the
-AutoSaveRAM newer too, so the same question may already appear on a handheld after such a session; not
-checked. BizHawk also writes its own `<file>.bak`, so replaced internal files are kept as `.replaced`.
+section of the player guide; tests `tools/test-savesync.sh` and `tools/test-saves.sh`). Tested on PC (Super
+Metroid in RetroArch and in snes9x-nwa, The Minish Cap in BizHawk) and on an AYN Thor, from a player folder on
+the SD card (3 Dec 2026): Super Metroid in RetroArch and Pokemon Emerald in BizHawk. On the Thor, the first
+start copied out the saves of every game played before (16 games); a save changed in `Droidipelago/saves`
+and given an old date, as `adb push` leaves it, was brought in at the next start; and the save the emulator
+wrote afterwards still held the change, so the emulator loaded it. Proposal 2 and moving a save between two
+handhelds are still open.
+
+Found while testing:
+- BizHawk keeps a second battery file, `<name>.AutoSaveRAM.SaveRAM`, and when it is newer than
+  `<name>.SaveRAM` at start, BizHawk stops with a yes/no question about which to load (seen on PC as a
+  start-up stall: `MainForm.LoadSaveRam` waiting in `ShowMessageBox2`). After a bring-in, both files therefore
+  get the same content and date.
+- On a handheld BizHawk is never closed normally (DroidDeck ends the session), so its games there have only
+  `<name>.AutoSaveRAM.SaveRAM`, no `<name>.SaveRAM`. With only that file BizHawk started without the question
+  on the Thor, and a save brought in under that name was used. The player guide says to replace the file
+  that is there.
+- One Emerald start on the Thor stalled for 45 s and came up on the launcher's second attempt. The stall dump
+  shows BizHawk waiting in a dialog in `Program.SubMain`, before any save is loaded: the known start-up hang
+  the retry exists for, not the save question.
+- On the SD card's file system, a listing sometimes showed a copied-out save with its old date after the
+  content had changed. Copying in and out goes by checksums, so it was not affected; only the "no record:
+  the newer file wins" case reads dates.
+- BizHawk also writes its own `<file>.bak`, so replaced internal files are kept as `.replaced`.
 
 ## Where saves live today
 
