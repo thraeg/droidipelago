@@ -319,7 +319,8 @@ IF SOMETHING GOES WRONG
 -----------------------
 
   Logs appear in  Droidipelago/logs/<game name>/  while a game runs. launcher.log is the one to read
-  first, or to send to whoever is helping you.
+  first, or to send to whoever is helping you. The logs of the start before are kept in the
+  "previous" folder inside it, so if a start went wrong and you tried again, they are still there.
 
   To use a room address other than the one inside the patch file, create a text file
   Droidipelago/settings.conf  containing:   SERVER=archipelago.gg:12345

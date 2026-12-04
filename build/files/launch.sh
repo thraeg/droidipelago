@@ -66,10 +66,21 @@ fi
 DATA=${XDG_DATA_HOME:-$HOME/.local/share}/archipelago-android/$NAME
 LOGS=$DATA/logs
 mkdir -p "$LOGS" "$DATA/save" "$DATA/bizhawk" || { DATA=$PKG/data; LOGS=$DATA/logs; mkdir -p "$LOGS" "$DATA/save" "$DATA/bizhawk"; }
+# The last start's logs are kept in logs/previous (one start back), so a start that went wrong can still be read
+# after the player has tried again.
+rm -rf "$LOGS/previous"; mkdir "$LOGS/previous" 2>/dev/null && mv "$LOGS"/*.log "$LOGS/previous/" 2>/dev/null
 rm -f "$LOGS"/*.log "$LOGS/.stop" "$LOGS/status.txt" "$LOGS/panel.url" "$LOGS/tracker.json"
 exec > >(tee "$LOGS/launcher.log") 2>&1
 echo "== $(date) $NAME  server=$SERVER  data=$DATA  shared=${SHARED:-none}"
 echo "== $(uname -m) $(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-unknown os}") user=$(id -un 2>/dev/null)"
+# The same in Droidipelago/logs/<game>: this start's logs at the top, the start before in previous/ (plain mkdir:
+# see sync_logs below).
+if [ -n "$SHARED" ]; then
+  mkdir "$SHARED" 2>/dev/null; mkdir "$SHARED/logs" 2>/dev/null; mkdir "$SHARED/logs/$NAME" 2>/dev/null
+  mkdir "$SHARED/logs/$NAME/previous" 2>/dev/null
+  rm -f "$SHARED/logs/$NAME"/*.log "$SHARED/logs/$NAME"/*.png "$SHARED/logs/$NAME/previous"/* 2>/dev/null
+  cp "$LOGS"/previous/*.log "$SHARED/logs/$NAME/previous/" 2>/dev/null
+fi
 if [ -n "$CHOSEN_GONE" ]; then echo "!! GAME=$CHOSEN_GONE in settings.conf: that file is not in Droidipelago/patches; playing the newest one instead"
 elif [ -n "$CHOSEN" ]; then echo "== playing $CHOSEN, chosen with GAME= in settings.conf"; fi
 
