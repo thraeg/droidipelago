@@ -129,10 +129,11 @@ PYEOF
   ;;
 hollowknight|stardew)
   # A Steam game (x86-64) from the player's own copy, in the modded copy launch.sh had steam_mods.py build
-  # ($IWAD is its program), through DroidDeck's FEX. The Mono games these are need FEX's full memory-ordering
-  # emulation (TSO): without it MonoMod crashes or hangs while the mods load. steam_appid.txt in the copy
-  # keeps the game from asking Steam to restart it, so Steam's own client need not be running, which also
-  # leaves its memory to the game.
+  # ($IWAD is its program). This script already runs under DroidDeck's FEX, so the game starts directly
+  # (droiddeck-fex called from inside FEX cannot find FEX's own program). The Mono games these are need FEX's
+  # full memory-ordering emulation (TSO): without it MonoMod crashes or hangs while the mods load.
+  # steam_appid.txt in the copy keeps the game from asking Steam to restart it, so Steam's own client need
+  # not be running, which also leaves its memory to the game.
   GD=$(dirname "$IWAD")
   export FEX_TSOENABLED=1 FEX_VECTORTSOENABLED=1 FEX_MEMCPYSETTSOENABLED=1 FEX_HALFBARRIERTSOENABLED=1 FEX_X87REDUCEDPRECISION=0
   if [ "$PCGAME" = hollowknight ]; then
@@ -145,7 +146,8 @@ hollowknight|stardew)
     export SMAPI_NO_TERMINAL=true
     GAME_NAME="Stardew Valley"
   fi
-  GAME_CMD=("$FEXRUN" run --mode on -- "$IWAD")
+  # The runtime's Mono settings must not reach the game's own Mono: with them its mods hang while loading.
+  GAME_CMD=(env -u MONO_CFG_DIR -u MONO_GAC_PREFIX -u MONO_CRASH_NOFILE -u MONO_WINFORMS_XIM_STYLE "$IWAD")
   # Hollow Knight's Modding API caches its reflection data on several threads at once (Parallel.ForEach in
   # ReflectionHelper.CacheFields), which races under FEX even with TSO: the start hangs at "Constructing mod
   # ArchipelagoMod" and then crashes, most times. On one core it loads every time and still runs at the
@@ -155,8 +157,9 @@ hollowknight|stardew)
     CORE=$(taskset -pc $$ 2>/dev/null | sed 's/.*: //' | tr ',' '\n' | tail -1 | sed 's/.*-//')
     [ -n "$CORE" ] && { GAME_CMD=(taskset -c "$CORE" "${GAME_CMD[@]}"); echo "== Hollow Knight on core $CORE"; }
   fi
-  # (Nothing from the runtime's own lib folders: FEX and the game use the system's.)
-  GAME_LIBS=; GAME_PRELOAD=
+  # Nothing from the runtime's own lib folders, but DroidDeck's own (its Vulkan layer among them) must stay:
+  # without them the game's window aborts in Gamescope's Vulkan layer.
+  GAME_LIBS=$(printf '%s' "$LD_LIBRARY_PATH" | tr ':' '\n' | grep -v "^$APP/" | paste -sd:); GAME_PRELOAD=
   ;;
 apquest)
   # APQuest is a game inside Archipelago itself: its client's window (Kivy) is the whole game, with its own

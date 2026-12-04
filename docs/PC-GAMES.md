@@ -742,8 +742,9 @@ both games ran without trouble. That is the route Droidipelago now uses:
    unmodded game, and a Steam update cannot break the mods.
 3. **Droidipelago, each start** (`launch-pcgame.sh`): for Hollow Knight, write the room, slot and password
    into the mod's `ArchipelagoMod.GlobalSettings.json` (`MenuConnectionDetails`), so its Archipelago menu
-   starts filled in. Then start the copy's program through `droiddeck-fex run --mode on`, with the text
-   client beside it as for the other PC games.
+   starts filled in. Then start the copy's program directly (this script already runs under DroidDeck's
+   FEX), with the text client and the companion page beside it as for the other PC games; the tracker stays
+   off unless `settings.conf` turns it on.
 4. **The player:** Hollow Knight: a new save, **Archipelago** mode, **Start**. Stardew Valley: **New** farm,
    then type the room (`host:port`), slot and password in the three fields the mod adds; the save keeps
    them, so loading the farm later reconnects.
@@ -770,14 +771,21 @@ Each game file is the usual `SLOT=`, `SERVER=`, `PASSWORD=` with `GAME=hollowkni
   games it starts from Steam, so `launch-pcgame.sh` sets them for both games.
 - **`steam_appid.txt`.** Without it Hollow Knight asks Steam to restart it, which fails in a script session
   ("Steam requires user namespaces"). `steam_mods.py` writes it into the copy; SMAPI ships its own.
-- **Plain `droiddeck-fex run`, not its `steam waitforexitandrun` verb.** The Steam verb applies DroidDeck's
-  per-game fixes but leaves DroidDeck's "Starting the program" panel over the game.
+- **Started directly, not through `droiddeck-fex`.** By hand, `droiddeck-fex run --mode on` worked (its
+  `steam waitforexitandrun` verb left DroidDeck's panel over the game). From a Droidipelago build it cannot
+  work: `launch.sh` already runs under FEX, and `droiddeck-fex` called from there looks for FEX's program at a
+  path that does not exist inside FEX (`FileNotFoundError`). Started directly, the game runs under the same FEX.
 - **The screen must stay on while Steam downloads.** Steam sessions stop when the Thor sleeps, and a download
   pauses with them.
-- **No `LD_PRELOAD` and no runtime libraries** for `droiddeck-fex`: it is a Python script run by DroidDeck's
-  native (ARM) Python, so `launch-pcgame.sh`'s line-buffering helper and the runtime's own x86-64 libraries
-  must not reach it. Starting it from `launch.sh`, which itself runs under x86 translation, relies on FEX
-  handing a native program to the host; this is the first thing to check in a full run.
+- **The game's environment** (all found in the run from a build): no `LD_PRELOAD` and none of the runtime's
+  own library folders, but DroidDeck's own entries in `LD_LIBRARY_PATH` must stay. With the path emptied, the
+  game aborted in Gamescope's Vulkan layer (a `vkroots` assertion). The runtime's `MONO_CFG_DIR`,
+  `MONO_GAC_PREFIX`, `MONO_CRASH_NOFILE` and `MONO_WINFORMS_XIM_STYLE` must not reach the game's own Mono:
+  with them Hollow Knight hung at "Constructing mod". `launch-pcgame.sh` unsets them with `env -u`.
+- **Memory: the tracker is off for these games.** With the text client, the companion page and PopTracker
+  all running (each a Python process under FEX), Android's low-memory killer stopped DroidDeck as Hollow
+  Knight entered play. Without the tracker it ran with about 2.6 GB still free. There is no tracker pack
+  for either game yet, so `launch.sh` sets `TRACKER=0` for them unless `settings.conf` says otherwise.
 
 ### Saves and Steam Cloud
 
@@ -816,9 +824,12 @@ means changing its line in `steam_mods.lock` (version, sha256, URL).
 
 - The physical buttons: played by hand on the Thor for the checks; button mapping not written down yet.
 - Whether the game and the text client fit in memory together on 8 GB handhelds over a long session.
-- The launcher route (`launch.sh` and `launch-pcgame.sh` with `steam_mods.py`) is written but was tested only
-  in parts on the Thor (`steam_mods.py` itself, and the same `droiddeck-fex` command and settings by hand),
-  not yet through a Droidipelago build started from a game file.
+- From a Droidipelago build (runtime built from this branch, started from a game file on the Thor):
+  Hollow Knight reached the title screen in about 60 s with its menu filled in, joined the room, ran at about
+  79 fps in King's Pass and received an item (`!getitem Mantis_Claw`). Stardew Valley started with SMAPI
+  and StardewArchipelago loaded, and its text client joined; the game's own join (a new farm) was tested
+  only by hand. The fixes found in that run (direct start, environment, tracker off) were applied on the
+  device, then written into the launcher; the launcher as committed has not been rebuilt and run again.
 - Hollow Knight's current Steam build (Unity 6): when the Modding API supports it, drop the branch check.
 
 ## Next steps

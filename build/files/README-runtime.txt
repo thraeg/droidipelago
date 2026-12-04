@@ -203,6 +203,8 @@ WHERE YOUR FILES GO
     Your saves are the same ones Steam's copy uses, so pick a free save slot (Hollow Knight) and your
     normal saves stay as they are; Steam Cloud may upload the new save the next time you play from
     Steam.
+    The map tracker is off for these two games (there is no tracker for them yet, and the game needs
+    the memory); the messages and the companion page work as usual.
 
 
 ONE-TIME SETUP (about 20 minutes, mostly waiting)
