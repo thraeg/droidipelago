@@ -796,6 +796,27 @@ Each game file is the usual `SLOT=`, `SERVER=`, `PASSWORD=` with `GAME=hollowkni
   | Status (`ap_status.py`) | 23 |
   | Tracker, once its tab is opened: `ap_tracker.py` / PopTracker / Xvfb | 52 / 84 / 32 (a small pack) |
 
+  During 23 minutes of play from a build (4 Dec 2026; the tracker opened after 10 minutes, a borrowed pack so
+  PopTracker really ran), sampled every 15 s from cheap counters only:
+
+  | | Low | High |
+  |---|---|---|
+  | Hollow Knight resident | 1,180 MB | 1,234 MB |
+  | GPU memory, whole device (`/sys/class/kgsl/kgsl/page_alloc`; 73 MB before the game) | 1,018 MB | 1,201 MB |
+  | DroidDeck's Android app | 156 MB | 182 MB |
+  | Text client / PopTracker | 184 / 89 MB | 231 / 122 MB |
+  | Android's MemAvailable | 2,011 MB | 2,318 MB |
+
+  The game's GPU memory is ordinary RAM on these chips but does not show in its process size: the game
+  really takes about 2.4 GB, and everything Droidipelago adds about 0.45 GB with the tracker open. Android's
+  low-memory killer acted on free pages, not on MemAvailable: at 10:30, with MemAvailable still at 2 GB, it
+  killed 15 background apps (Play Store, keyboard, Chrome, launchers and others, 0.06 to 0.1 GB each),
+  and DroidDeck, in the foreground, was untouched. So on the Thor the limit is Android, DroidDeck and the game
+  themselves; the helpers are not what decides it. Measuring note: reading a process's `smaps_rollup` (or
+  `dumpsys meminfo`) every 15 s stalled the game (49 fps and 42% late frames against 90 fps and 17%), as
+  the FEX process has 56 GB of address space to walk; `/proc/meminfo`, `page_alloc` and `ps` cost nothing
+  noticeable.
+
   The text client is most of the helpers' cost: it imports all 89 bundled worlds at start
   (`from worlds import network_data_package, AutoWorldRegister`). A Python process under FEX costs about
   20 MB before it does anything (`ap_status.py`).
