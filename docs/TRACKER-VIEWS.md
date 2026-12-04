@@ -79,7 +79,7 @@ reloading the pack (which reconnects to the room and is announced there).
 ```
 ap_tracker.py                                   PopTracker ($HOME/PopTracker/user-override/<package_uid>/)
  ├─ before start: init.lua override, hook ──►    scripts/init.lua       the pack's own, wrapped, then our hook
- ├─ follows poptracker.log:                      droidipelago/hook.lua  reads view.txt 2-3 times a second
+ ├─ follows poptracker.log:                      droidipelago/hook.lua  reads view.txt 5 times a second
  │    'Loading layouts from "<file>"'            droidipelago/views/v<n>.json
  ├─ writes views/v<n>.json, one per part         droidipelago/view.txt  ◄── ap_panel.py: POST /api/tracker/view
  └─ publishes "views" in tracker.json                                        (resize the window, then write)
@@ -115,12 +115,33 @@ ap_tracker.py                                   PopTracker ($HOME/PopTracker/use
    view file defines only the root names the pack defines (so "All" can put every one back). Fewer than two
    parts: no views.
 
+   **Subviews.** A part that holds exactly one set of tabs (PopTracker's `tabbed`, found through references
+   and plain containers but not inside another set) also gets one view per tab, marked with `"parent"`: Super
+   Metroid's Full Map / Crateria / Brinstar / ..., Emerald's Hoenn / Encounters / Cities / Routes / Other /
+   Pokedex. `tabbed` is the one general way packs put named screens behind buttons, so no per-pack hints are
+   needed. A tab that holds tabs of its own (SMZ3's Map > Dungeons, Emerald's Cities > Western Cities >
+   Littleroot) gets views for those too, marked with the tab's view as `"parent"`, up to `SUB_DEPTH` (4)
+   levels below a part. The views are made level by level, and a set of tabs that would take the list past
+   `MAX_VIEWS` (200) is left out, so in a pack as deep as Emerald it is the deepest ones that go (they are
+   still there as PopTracker's own tab row). A subview shows the tab's content without the tab row.
+
 4. **Switching** (`set_view`, called by the page server). Resize PopTracker's X window first (Xlib
-   `XResizeWindow`; there is no window manager): to the starting size for All and maps, to 120x120 for the
-   rest. Wait 0.7 s (PopTracker draws three frames a second), then write `view.txt`. The new layout's minimum
-   size then makes PopTracker grow the window to exactly what that part needs, and the page shows the window
-   scaled to fit, so a small part fills the screen. Every PopTracker start resets `view.txt` (All), because
-   the window starts at the All size.
+   `XResizeWindow`; there is no window manager), to the view's size (`view_size`): for a part that is one map,
+   or a set of tabs whose first tab is one map, the map picture's own shape (read from the PNG or GIF header of
+   the `img` in the pack's map files, which `ap_tracker.py` finds from the `AddMaps` calls in its scripts),
+   as big as fits in the starting window, plus 22 px for a tab row; for other maps the starting size; for the
+   rest 120x120. So a map fills its window instead of sitting between black bars (PopTracker keeps a map's
+   shape inside whatever window it has). Wait 0.7 s (PopTracker draws three frames a second), then write
+   `view.txt`. The new layout's minimum size then makes PopTracker grow the window to exactly what that part
+   needs, and the page shows the window scaled to fit, so a small part fills the screen. `set_view` answers
+   only when PopTracker's log says it loaded the view's file and, if the window changes size, that it resized
+   (at most 0.8 s more), plus 0.35 s to draw; at most 4 s in all. Every PopTracker start resets `view.txt`
+   (All), because the window starts at the All size.
+
+   The views are worked out again whenever the pack loads layouts or the All window changes size, and only
+   from the All window: a resize while a part is shown (or during a switch: `set_view` marks one with
+   `logs/tracker.switching`) is that part's window, whose shape could make the other root (wide or tall) look
+   current. Without that, SMZ3's list changed under the player after each switch ("Both" came and went).
 
 5. **PopTracker change.** PopTracker only grows its window: `TrackerView::updateLayout` clears the widgets but
    keeps the old minimum size, and the window's "layout changed" handler resized the window before lowering
@@ -130,9 +151,22 @@ ap_tracker.py                                   PopTracker ($HOME/PopTracker/use
 
 6. **Page** (`ap_panel.py`). The tracker bar's free left part (`#tnav`) lists the views (All first; it scrolls
    sideways when they do not fit) while the PopTracker picture is shown; a tap posts `/api/tracker/view` (same header and host rules as the other posts)
-   and looks again quickly. The current view is read back from `view.txt`.
+   and looks again quickly. The current view is read back from `view.txt`. A view with subviews has a "…"
+   after it that opens their list; while a subview is shown, the "…" carries its name ("Crateria ▾"), and
+   when that subview has subviews of its own, another "…" follows it, and so on down to the view shown. The
+   right part's buttons are stretched to the bar's height, so they are as tall as the view buttons.
+   From the tap until the server's answer and the next new picture (or the same picture again), the picture
+   is hidden behind a spinner, so the window's in-between states (the new size with the old view in it) are
+   never shown; at most 6 s. The picture is cut from Xvfb's screen at the window's size as X reports it
+   (`window_size`), not the size in `tracker.json`, which follows PopTracker's log about a second late. When
+   the buttons do not all fit, the bar scrolls to the current one.
 
-**Cost.** One tiny file read about three times a second inside PopTracker, and a layout rebuild only on a tap.
+   The companion app keeps the page open from one game to the next, and the next game often answers on the
+   same address, so the app went on running the previous version's script. The server now gives the page a
+   version id (a checksum of the page) in the page and in every `/api/log` answer; a page that sees another
+   id reloads itself.
+
+**Cost.** One tiny file read five times a second inside PopTracker, and a layout rebuild only on a tap.
 PopTracker's CPU stayed at about 9% of a core in the PC test with views switching (the same as without).
 
 ## Tested on PC (2026-12-03)
@@ -169,14 +203,34 @@ AYN Thor (DroidDeck, x86 translation), Super Metroid through RetroArch and SNI o
   "the room's address is now" note from `client.log` before it starts PopTracker. Tested on the Thor: the
   tracker logged the move and PopTracker joined the new port.
 
+Later the same day, with subviews, map-shaped windows, the spinner and the greyed Fit, on the Thor:
+
+- **SMZ3** (`Dessyreqt_smz3-ap-tracker`): All, SM Items, Z3 Items, Boss Tokens/Dungeon Info, Prize Packs, Map,
+  and under Map: Both, Super Metroid, Link to the Past, Dungeons. Each switch showed only the finished view,
+  2.0 to 2.9 s after the tap (about a second more than before the spinner, which waits for PopTracker to
+  draw). The Super Metroid map got an 881x728 window instead of 1280x728 and filled the bottom screen.
+- **Super Metroid** (Cyb3RGER pack): only generated offline with these changes (Full Map, Crateria, Brinstar,
+  Norfair, Wrecked Ship and Maridia under Map; Full Map 869x728); not run on the Thor again.
+- **Emerald** on PC (`tools/test-tracker.sh`): Hoenn, Encounters, Cities, Routes, Other and Pokedex under Map;
+  the "..." list opens, closes on a second tap or a tap elsewhere, and shows "Cities ▾" while Cities is shown.
+  With subviews nested: Map > Cities > Western Cities > Littleroot > Professor Birch's Lab, each "..." opening
+  the next level's list and each switch 2.1 to 2.5 s; picking Eastern Cities from the second "..." dropped
+  the levels below it, and Map took the bar back to "Map | …". Every button on the bar measured 28.9 px tall
+  (the right-hand ones were 24 and 27.5 before). Offline, SMZ3 gives 34 views, Dungeons with its 13 dungeon
+  maps among them; Emerald stops at 200. Not run on the Thor.
+- Hover: a tap on a map spot shows its pop-up (Super Metroid's "Missile (Crateria gauntlet left)") and does
+  not mark it. That pack's items have no pop-ups.
+- The companion app showed the previous version's page until it was restarted (fixed above, by the page
+  reloading itself; tested on the Thor: after a new start the page reloaded with no restart of the app).
+
 Not tested: Circle of the Moon and Minish Cap at runtime (their views were only generated offline from the
 pack files: CotM Items / Map), packs with a variant-specific `init.lua`, a PopTracker restart while in a view,
 and the bottom screen in the companion app itself (the page was viewed from a PC).
 
 ## Left to do
 
-- **Map views on a portrait screen** are letterboxed: the map keeps its shape inside the 800x920 window. Ask
-  for a window with the page's shape for map views (the page knows its size), or wider.
+- **A map view on a page much wider or taller than the map** still has bars on the page (the window has the
+  map's shape; the page fits that window to its own shape). Zooming the page's picture to fill would cut the map off.
 - **Per-pack hints** in `tracker_packs.json` (`"views"`: rename, hide, order) for packs where the generic list
   is poor (Emerald's tab-switch grid).
 - **Offer the two PopTracker changes upstream.**

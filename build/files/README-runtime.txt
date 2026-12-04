@@ -272,6 +272,11 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
       map and items) and "Room" (your room's own tracker page on archipelago.gg: items and checks for
       any game, no pack needed, needs internet). Without a pack you get the room tracker, "Pop" is
       shown in black with a dashed outline, and the note saying so can be closed with its X.
+    - With PopTracker, the left of the tracker's line has a button for each part of the pack ("All",
+      "Map", "Items" and so on): a part shown on its own fills the screen. A part with tabs of its own
+      (a map per region, say) has a "..." after it with a list of them, and if the one you pick has
+      tabs of its own, another "..." appears after it. The picture waits for the new
+      part to be ready, a second or two.
     - Tap the tracker as you would click it on a PC: tabs, map spots, items. A tap leaves the pointer
       where you tapped, so the tracker shows what it shows when the mouse rests there (a map spot's list
       of checks, for example).
@@ -279,7 +284,7 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
       mouse on it in the tracker's line, and every tap is a right click until you press it again. Or hold a finger on
       the tracker for half a second for one right click.
     - Zoom with two fingers, like a photo; then move around with one finger. "Fit" shows all of it
-      again. Not zoomed in, dragging up or down scrolls inside the tracker.
+      again (it is greyed out while you are not zoomed in). Not zoomed in, dragging up or down scrolls inside the tracker.
     - It starts about half a minute after the game, once the game is running.
     - It updates by itself as you play (the picture every 10 seconds, at once after a tap). It joins
       the room as a tracker, so the room's other players see "tracking" next to your name. The dot in

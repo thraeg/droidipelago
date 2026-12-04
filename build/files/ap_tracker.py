@@ -268,7 +268,7 @@ local seen, wait = nil, 0
 ScriptHost:AddOnFrameHandler("droidipelago_view", function(elapsed)
     wait = wait - (elapsed or 0)
     if wait > 0 then return end
-    wait = 0.4
+    wait = 0.2
     local f = io.open("droidipelago/view.txt")
     if not f then return end
     local text = f:read("*all")
@@ -322,6 +322,15 @@ class PackFiles:
                 return f.read()
         except (KeyError, OSError):
             return None
+
+    def names(self) -> list:
+        """Every file of the pack, by the names PopTracker uses (variant copies under their variant folder)."""
+        if self.zip:
+            return [n[len(self.top):] for n in self.zip.namelist() if n.startswith(self.top) and not n.endswith("/")]
+        out = []
+        for d, _, files in os.walk(self.top or self.path):
+            out += [os.path.relpath(os.path.join(d, f), self.top or self.path).replace(os.sep, "/") for f in files]
+        return out
 
     def read(self, name: str):
         """(bytes, the name it was found under) or (None, "")."""
@@ -453,11 +462,95 @@ def view_parts(node, named: dict, context: str = "", refs: tuple = (), depth: in
     return []
 
 
+def image_size(data: bytes):
+    """(width, height) of a PNG or GIF, or None."""
+    if data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) >= 24:
+        return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+    if data[:6] in (b"GIF87a", b"GIF89a") and len(data) >= 10:
+        return int.from_bytes(data[6:8], "little"), int.from_bytes(data[8:10], "little")
+    return None
+
+
+def map_sizes(pf: PackFiles) -> dict:
+    """{map name: (width, height) of its picture}, from the map files the pack's scripts load."""
+    files = []
+    for n in pf.names():
+        if n.endswith(".lua"):
+            data = pf._raw(n) or b""
+            files += re.findall(r'AddMaps\s*\(\s*["\']([^"\']+)["\']', data.decode("utf-8", "replace"))
+    sizes = {}
+    for name in dict.fromkeys(files):
+        data, _ = pf.read(name)
+        maps = jsonc(data) if data is not None else None
+        for m in maps if isinstance(maps, list) else []:
+            if isinstance(m, dict) and isinstance(m.get("img"), str) and m.get("name"):
+                img, _ = pf.read(m["img"])
+                size = image_size(img) if img else None
+                if size and min(size) > 0:
+                    sizes[str(m["name"])] = size
+    return sizes
+
+
+SUB_DEPTH = 4                                 # levels of tabs inside tabs that get views of their own
+MAX_VIEWS = 200
+TAB_BAR = 22                                  # height of PopTracker's row of tab buttons over a tabbed part
+
+
+def _inner(node, named, depth=0):
+    """The node a part really is: through layout references and single-child containers and groups."""
+    while isinstance(node, dict) and depth < 12:
+        t = node.get("type")
+        if t == "layout" and isinstance(named.get(node.get("key")), dict):
+            node = named[node["key"]]
+        elif t in STRUCTURE + ("group",) and len(_children(node)) == 1:
+            node = _children(node)[0]
+        else:
+            return node
+        depth += 1
+    return node
+
+
+def _tab_sets(node, named, refs=(), depth=0) -> list:
+    """The sets of tabs in a part, through references and plain containers (not inside another set of tabs)."""
+    if not isinstance(node, dict) or depth > 12:
+        return []
+    t = node.get("type")
+    if t == "tabbed":
+        return [node]
+    if t == "layout":
+        key = node.get("key")
+        return [] if key in refs else _tab_sets(named.get(key), named, refs + (key,), depth + 1)
+    if t in STRUCTURE + ("group",):
+        return [s for c in _children(node) for s in _tab_sets(c, named, refs, depth + 1)]
+    return []
+
+
+def view_size(node, named: dict, maps: dict, start: tuple) -> list:
+    """The window size to ask for a part. One map (or tabs that start with one): the map's own shape, as big as
+    fits in the starting window, so the map fills the window. Other maps: the starting size. Anything else: a
+    small one (PopTracker then makes the window just big enough for that part)."""
+    inner, extra = _inner(node, named), 0
+    if isinstance(inner, dict) and inner.get("type") == "tabbed":
+        tabs = [t for t in inner.get("tabs") or [] if isinstance(t, dict)]
+        inner, extra = (_inner(tabs[0].get("content"), named) if tabs else None), TAB_BAR
+    if isinstance(inner, dict) and inner.get("type") == "map" and len(inner.get("maps") or []) == 1:
+        size = maps.get(str(inner["maps"][0]))
+        if size:
+            w, h = start[0], start[1] - extra
+            if w * size[1] > h * size[0]:
+                w = round(h * size[0] / size[1])
+            else:
+                h = round(w * size[1] / size[0])
+            return [max(w, SMALL), max(h, SMALL) + extra]
+    return list(start) if _has_map(node, named) else [SMALL, SMALL]
+
+
 def make_views(over: str, pf: PackFiles, files: list, width: int, height: int, start: tuple) -> list:
     """Write a layout file per part of the window's current root and return the page's list of views:
     [{"id", "title", "lines", "size"}], "All" first; [] when the window has fewer than two parts. "size" is
-    the window size to ask for: the starting one for All and maps, a small one for the rest (PopTracker
-    then makes the window just big enough for that part)."""
+    the window size to ask for (view_size). A part that is a set of tabs (PopTracker's "tabbed": the
+    general way packs put named screens behind buttons, such as one map per region) also gets one view per
+    tab, marked with "parent", and so on for tabs inside those tabs (SUB_DEPTH levels at most)."""
     named, root_files = loaded_layouts(pf, files)
     have = [r for r in ROOTS if r in named]
     if not have or not root_files:
@@ -470,14 +563,39 @@ def make_views(over: str, pf: PackFiles, files: list, width: int, height: int, s
         parts.append((title if n == 1 else f"{title} {n}", node))
     if len(parts) < 2:
         return []
+    try:
+        maps = map_sizes(pf)
+    except (OSError, ValueError, zipfile.BadZipFile):
+        maps = {}
     views = [{"id": "all", "title": "All", "lines": [f"layouts {f}" for f in root_files], "size": list(start)}]
-    for i, (title, node) in enumerate(parts, 1):
-        rel = f"{OURS}/views/v{i}.json"
+
+    def add(vid, title, node, parent=""):
+        rel = f"{OURS}/views/{vid}.json"
         # Only the root names the pack itself defines, so that "All" puts every one of them back.
         with open(os.path.join(over, *rel.split("/")), "w", encoding="utf-8", newline="\n") as f:
             json.dump({r: node for r in have}, f)
-        views.append({"id": f"v{i}", "title": title[:24], "lines": [f"layouts {rel}"],
-                      "size": list(start) if title.startswith("Map") else [SMALL, SMALL]})
+        v = {"id": vid, "title": title[:24], "lines": [f"layouts {rel}"], "size": view_size(node, named, maps, start)}
+        if parent:
+            v["parent"] = parent
+        views.append(v)
+
+    # Level by level, so that when a pack has more than MAX_VIEWS, it is the deepest ones that are left out.
+    level = []
+    for i, (title, node) in enumerate(parts, 1):
+        add(f"v{i}", title, node)
+        level.append((f"v{i}", node))
+    for _ in range(SUB_DEPTH):
+        below = []
+        for vid, node in level:
+            sets = _tab_sets(node, named)
+            tabs = sets[0].get("tabs") if len(sets) == 1 else None
+            tabs = [t for t in tabs or [] if isinstance(t, dict) and t.get("title") and isinstance(t.get("content"), dict)][:30]
+            if len(tabs) < 2 or len(views) + len(tabs) > MAX_VIEWS:
+                continue
+            for j, tab in enumerate(tabs, 1):
+                add(f"{vid}t{j}", str(tab["title"]), tab["content"], vid)
+                below.append((f"{vid}t{j}", tab["content"]))
+        level = below
     return views
 
 
@@ -490,22 +608,67 @@ def set_view(logs: str, view_id: str) -> str:
     # PopTracker only ever grows its window, when a new layout needs more room than the window has. So the
     # window gets the view's size first (small for a part that is not a map), and a frame later the view's
     # layout, which makes PopTracker grow the window to just what that part needs.
+    switching = os.path.join(logs, "tracker.switching")    # resizes until view.txt says so are not All's
+    open(switching, "w").close()
+    try:
+        return _switch(logs, t, view_id, view)
+    finally:
+        try:
+            os.remove(switching)
+        except OSError:
+            pass
+
+
+def _switch(logs, t, view_id, view) -> str:
     if view.get("size") and t.get("display"):
         problem = resize_window(t["display"], *view["size"])
         if not problem:
             time.sleep(0.7)                 # PopTracker draws three frames a second
+    ptlog = os.path.join(logs, "poptracker.log")
+    try:
+        pos = os.path.getsize(ptlog)
+    except OSError:
+        pos = -1
     write_view(t["override"], f"view {view_id} {time.time():.0f}\n" + "".join(l + "\n" for l in view["lines"]))
+    # Answer once PopTracker has loaded the view (its log says so, line by line) and had time to draw it, so
+    # that the page can keep the in-between pictures hidden. At most 4 s.
+    want = f'Loading layouts from "{view["lines"][-1].split(" ", 1)[1]}"'
+    end = time.time() + 4
+    while pos >= 0 and time.time() < end:
+        try:
+            with open(ptlog, "rb") as f:
+                f.seek(pos)
+                text = f.read()
+            at = text.find(want.encode())
+            if at >= 0:
+                # PopTracker then rebuilds the window, and resizes it if the view needs another size: wait
+                # for that (or 0.8 s), then a moment for it to draw.
+                upto = time.time() + 0.8
+                while time.time() < upto and b"Resizing..." not in text[at:]:
+                    time.sleep(0.1)
+                    with open(ptlog, "rb") as f:
+                        f.seek(pos)
+                        text = f.read()
+                time.sleep(0.35)
+                break
+        except OSError:
+            break
+        time.sleep(0.1)
     return ""
 
 
-def current_view(logs: str) -> str:
-    t = info(logs)
+def shown_view(over: str) -> str:
+    """The view view.txt asks for ("all" when it is empty)."""
     try:
-        with open(os.path.join(t.get("override", ""), OURS, "view.txt"), encoding="utf-8") as f:
+        with open(os.path.join(over, OURS, "view.txt"), encoding="utf-8") as f:
             first = f.readline().split()
         return first[1] if len(first) > 1 and first[0] == "view" else "all"
     except OSError:
         return "all"
+
+
+def current_view(logs: str) -> str:
+    return shown_view(info(logs).get("override", ""))
 
 
 def patch_meta(patch: str) -> dict:
@@ -614,7 +777,22 @@ def resize_window(display: str, width: int, height: int) -> str:
         return f"cannot resize the tracker's window: {e}"
 
 
-def _resize(display: str, width: int, height: int) -> str:
+def window_size(display: str):
+    """(width, height) of PopTracker's window, from the X server itself (tracker.json learns it from PopTracker's
+    log, about a second later), or None."""
+    with _xlock:
+        try:
+            if _open(display):
+                return None
+            best, size = _main_window()
+            return size if best else None
+        except OSError:
+            _x.clear()
+            return None
+
+
+def _main_window():
+    """PopTracker's window (the biggest one on its screen) and its (width, height); (0, None) if none."""
     import ctypes
     x11, d = _x["x11"], _x["dpy"]
     u, i, p = ctypes.c_ulong, ctypes.c_int, ctypes.c_void_p
@@ -628,15 +806,21 @@ def _resize(display: str, width: int, height: int) -> str:
     root, parent, kids, n = u(), u(), ctypes.POINTER(u)(), ctypes.c_uint()
     if not x11.XQueryTree(d, x11.XDefaultRootWindow(d), ctypes.byref(root), ctypes.byref(parent),
                           ctypes.byref(kids), ctypes.byref(n)):
-        return "cannot list the tracker's windows"
-    best, area = 0, 0
+        return 0, None
+    best, area, size = 0, 0, None
     for k in range(n.value):
         r, gx, gy, gw, gh, bw, dp = u(), i(), i(), ctypes.c_uint(), ctypes.c_uint(), ctypes.c_uint(), ctypes.c_uint()
         if x11.XGetGeometry(d, kids[k], ctypes.byref(r), ctypes.byref(gx), ctypes.byref(gy), ctypes.byref(gw),
                             ctypes.byref(gh), ctypes.byref(bw), ctypes.byref(dp)) and gw.value * gh.value > area:
-            best, area = kids[k], gw.value * gh.value
+            best, area, size = kids[k], gw.value * gh.value, (gw.value, gh.value)
     if n.value:
         x11.XFree(kids)
+    return best, size
+
+
+def _resize(display: str, width: int, height: int) -> str:
+    x11, d = _x["x11"], _x["dpy"]
+    best, _ = _main_window()
     if not best:
         return "PopTracker has no window yet"
     x11.XResizeWindow(d, best, max(1, int(width)), max(1, int(height)))
@@ -892,6 +1076,10 @@ def main() -> int:
                     f.write("n\n" * 2000)
                 if over:
                     write_view(over, "")        # every start shows the whole tracker (the window's size is set for it)
+                try:
+                    os.remove(os.path.join(logs, "tracker.switching"))
+                except OSError:
+                    pass
                 # Into a file, C's stdio would hold PopTracker's output back in a buffer, and the lines read below
                 # (window size, room connection) would arrive late or not at all: coreutils' stdbuf helper
                 # makes it write line by line, the way `stdbuf -oL` does.
@@ -903,7 +1091,7 @@ def main() -> int:
                                       stdout=open(ptlog, "a"), stderr=subprocess.STDOUT)
                 state = dict(display=display, fb=os.path.join(fbdir, "Xvfb_screen0"), width=w, height=h, pack=name,
                              game=game, pid=pt.pid, top=MENU_BAR, ap=False, override=over, views=[])
-                layout_files, views_due = [], False
+                layout_files, views_due, all_size = [], False, (w, h)
                 publish(**state)
                 open(seen, "a").close()
                 os.utime(seen, None)
@@ -925,7 +1113,11 @@ def main() -> int:
                     m = RESIZED.match(line)
                     if m and (int(m.group(1)), int(m.group(2))) != (state["width"], state["height"]):
                         state.update(width=int(m.group(1)), height=int(m.group(2)))
-                        views_due = True
+                        # The views come from the whole tracker's window: a part shown on its own has a window
+                        # of its own shape, which could make PopTracker's other root (wide or tall) look current.
+                        if not over or (shown_view(over) == "all" and
+                                        not os.path.exists(os.path.join(logs, "tracker.switching"))):
+                            views_due, all_size = True, (state["width"], state["height"])
                         publish(**state)
                     m = AP_STATE.match(line)
                     if m and state["ap"] != (m.group(1) == "connected"):
@@ -935,12 +1127,13 @@ def main() -> int:
             if over and views_due and not loading:
                 views_due = False
                 try:
-                    views = make_views(over, pf, layout_files, state["width"], state["height"], (w, h))
+                    views = make_views(over, pf, layout_files, all_size[0], all_size[1], (w, h))
                 except Exception as e:             # noqa: BLE001
                     views = []
                     log(f"tracker: no views ({e})")
                 if [v["title"] for v in views] != [v["title"] for v in state["views"]]:
-                    log("tracker: views " + ", ".join(v["title"] for v in views))
+                    log("tracker: views " + ", ".join(v["title"] + (" (in %s)" % v["parent"] if v.get("parent") else "")
+                                                      for v in views))
                 if views != state["views"]:
                     state["views"] = views
                     publish(**state)

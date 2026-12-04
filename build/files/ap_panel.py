@@ -30,6 +30,7 @@ import re
 import sys
 import threading
 import time
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -187,7 +188,7 @@ def tracker_state() -> dict:
     if t.get("display") and not t.get("problem"):
         out.update(width=t.get("width"), height=int(t.get("height", 0)) - int(t.get("top", 0)),
                    pack=t.get("pack", ""), ap=bool(t.get("ap")),
-                   views=[{"id": v.get("id"), "title": v.get("title")} for v in t.get("views") or []])
+                   views=[{k: v[k] for k in ("id", "title", "parent") if v.get(k)} for v in t.get("views") or []])
         if out["views"]:
             out["view"] = ap_tracker.current_view(LOGS)
     return out
@@ -238,7 +239,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(403, b"forbidden", "text/plain")
         path, _, query = self.path.partition("?")
         if path == "/":
-            return self.reply(200, PAGE.encode("utf-8"), "text/html; charset=utf-8")
+            return self.reply(200, PAGE.replace("__PAGE_ID__", PAGE_ID).encode("utf-8"), "text/html; charset=utf-8")
         if path == "/api/hello":
             return self.json({"droidipelago": "companion-page", "version": 1})
         if path == "/api/log":
@@ -249,7 +250,7 @@ class Handler(BaseHTTPRequestHandler):
                 start = -1
             lines, nxt = read_log(start)
             st, bad = status()
-            return self.json({"lines": lines, "next": nxt, "status": st, "bad": bad, "room": room_page,
+            return self.json({"lines": lines, "next": nxt, "status": st, "bad": bad, "room": room_page, "page": PAGE_ID,
                               "tracker": tracker_state()})
         if path == "/api/tracker/frame":
             t = ap_tracker.info(LOGS) if ap_tracker else {}
@@ -261,8 +262,9 @@ class Handler(BaseHTTPRequestHandler):
                 pass
             try:
                 have = query[5:] if query.startswith("have=") else ""
-                crc, bmp = ap_tracker.frame(t["fb"], int(t.get("width", 0)), int(t.get("height", 0)), have,
-                                            int(t.get("top", 0)))
+                # The window's size from X: tracker.json has it only a second later, after a change of view.
+                size = (ap_tracker.window_size(t["display"]) if t.get("display") else None) or                     (int(t.get("width", 0)), int(t.get("height", 0)))
+                crc, bmp = ap_tracker.frame(t["fb"], size[0], size[1], have, int(t.get("top", 0)))
             except (OSError, ValueError, IndexError):
                 return self.reply(503, b"tracker screen not ready", "text/plain")
             if bmp is None:
@@ -306,9 +308,10 @@ class Handler(BaseHTTPRequestHandler):
             if not t.get("display"):
                 return self.json({"error": "the tracker is not running"})
             try:
-                x = max(0, min(int(body["x"]), int(t["width"]) - 1))
+                w, h = ap_tracker.window_size(t["display"]) or (int(t["width"]), int(t["height"]))
+                x = max(0, min(int(body["x"]), w - 1))
                 top = int(t.get("top", 0))           # PopTracker's own menu bar is not shown and cannot be tapped
-                y = max(0, min(int(body["y"]), int(t["height"]) - top - 1)) + top
+                y = max(0, min(int(body["y"]), h - top - 1)) + top
                 button = int(body.get("button", 1))
             except (KeyError, ValueError, TypeError):
                 return self.json({"error": "bad request"}, 400)
@@ -351,11 +354,30 @@ header a { color: var(--accent); flex: none; }
    tracker's state, its tools, and which tracker (Pop or Room), lined up under the Tracker button (lineUp). */
 #tnav { flex: 1; min-width: 0; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
 #tnav button { flex: none; }
+/* The "..." of a view that has views of its own (one per tab of the pack's own tab set), and their list. */
+#tnav button.sub { padding: 4px 8px; }
+#vmenu { position: fixed; max-height: 60vh; overflow-y: auto; background: var(--panel); border: 1px solid #444c56;
+         border-radius: 6px; padding: 4px 0; box-shadow: 0 4px 16px #000a; z-index: 6; }
+#vmenu[hidden] { display: none; }
+#vmenu button { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--text);
+                padding: 8px 14px; font: inherit; }
+#vmenu button.on { color: var(--accent); }
+#vmenu button:active { background: #2d333b; }
+.bar button:disabled { color: var(--dim); border-color: #30363d; background: #22272e; }
+/* While PopTracker changes to another view: a spinner in place of the in-between pictures. */
+#tload { position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; margin: -18px 0 0 -18px;
+         border: 4px solid #444c56; border-top-color: var(--accent); border-radius: 50%;
+         animation: spin 0.8s linear infinite; pointer-events: none; }
+#tload[hidden] { display: none; }
+#tbox.loading #ti { visibility: hidden; }
+@keyframes spin { to { transform: rotate(360deg); } }
 #tconn { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 50%; margin: 0 4px; background: var(--dim); }
 #tconn.up { background: var(--item); } #tconn.down { background: var(--bad); } #tconn[hidden] { display: none; }
 .bar button.icon { padding: 2px 8px; line-height: 0; }
 .bar button.icon svg { width: 18px; height: 18px; }
 #tsel { display: flex; flex: none; }
+/* The right part's buttons as tall as the left part's (the icons and smaller text would make them shorter). */
+#tbar > button, #tsel { align-self: stretch; }
 #tsel button { flex: 1 1 0; min-width: 0; padding: 4px 0; border-radius: 0; overflow: hidden; font-size: 13px; }
 #tsel button:first-child { border-radius: 6px 0 0 6px; } #tsel button:last-child { border-radius: 0 6px 6px 0; }
 #tsel button + button { border-left: 0; }
@@ -421,7 +443,7 @@ body:not(.tracker) #tv { display: none; }
  data-f="hint">Hints</button></nav></div>
 <div id="log"></div>
 <div id="tv"><div class="bar" id="tbar"><div id="tnav"></div><span id="tconn" role="img"></span><button
- id="fit" hidden>Fit</button><button id="rbtn" class="icon" title="Right click: while on, every tap is a right click (it switches tracker items off)"
+ id="fit" hidden disabled>Fit</button><button id="rbtn" class="icon" title="Right click: while on, every tap is a right click (it switches tracker items off)"
  aria-label="Right click" hidden><svg viewBox="0 0 16 20" aria-hidden="true"><rect x="1.5"
  y="1.5" width="13" height="17" rx="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 1.5V9M1.5
  9h13" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.8 2.3a5.7 5.7 0 0 1 5 5.9H8.8z"
@@ -431,7 +453,7 @@ body:not(.tracker) #tv { display: none; }
  stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div id="tsel"><button id="vpt"
  title="PopTracker: the map and item tracker">Pop</button><button id="vweb" title="The room's own tracker on its web page">Room</button></div></div><div id="tmsg"><span id="tmsgt">Starting the tracker...</span><button
  id="tmsgx" title="Close this note" aria-label="Close this note">&#x2715;</button></div><div
- id="tbox"><img id="ti" alt="" draggable="false" hidden></div><div id="twebbox" hidden><iframe id="tweb" title="Room tracker"></iframe></div></div>
+ id="tbox"><img id="ti" alt="" draggable="false" hidden><div id="tload" hidden></div></div><div id="vmenu" hidden></div><div id="twebbox" hidden><iframe id="tweb" title="Room tracker"></iframe></div></div>
 <div id="err"></div>
 <div class="quick"><button data-q="!hint ">!hint</button><button data-q="!status">!status</button><button
  data-q="/missing">/missing</button><button data-q="/received">/received</button><button
@@ -441,6 +463,9 @@ body:not(.tracker) #tv { display: none; }
 <script>
 const log = document.getElementById('log'), input = document.getElementById('t'), err = document.getElementById('err');
 let from = -1, filter = 'all', stick = true;
+// The companion app keeps this page open from one game to the next, and the next game may answer on the same
+// address with a newer version of this page: load that one.
+const PAGE_ID = '__PAGE_ID__';
 // A line under the log for a few seconds: a send that failed, or a ! command the room did not answer.
 let notice = '', noticeUntil = 0, askedAt = 0, failed = 0;
 function say(text, ms) { notice = text; noticeUntil = Date.now() + (ms || 8000); err.textContent = text; }
@@ -459,6 +484,7 @@ async function poll() {
   try {
     const r = await fetch('/api/log?from=' + from);
     const j = await r.json();
+    if (j.page && j.page !== PAGE_ID) { location.reload(); return; }
     const end = stick;
     if (j.next < from) log.textContent = '';
     failed = 0;
@@ -584,7 +610,7 @@ const tb = document.getElementById('tb'), ti = document.getElementById('ti'), tm
       vpt = document.getElementById('vpt'), vweb = document.getElementById('vweb'), tsel = document.getElementById('tsel'),
       views = document.getElementById('views'), vmsg = document.getElementById('vmsg'),
       trst = document.getElementById('trst'), tconn = document.getElementById('tconn'), rbtn = document.getElementById('rbtn'),
-      tnav = document.getElementById('tnav');
+      tnav = document.getElementById('tnav'), tload = document.getElementById('tload');
 // "Right click" on: every tap is a right click until it is pressed again (a long press is one right click too).
 let rightTaps = false;
 rbtn.onclick = () => { rightTaps = !rightTaps; rbtn.classList.toggle('on', rightTaps); };
@@ -607,7 +633,7 @@ function show() {
   vpt.classList.toggle('on', mode === 'pt'); vweb.classList.toggle('on', mode === 'web');
   const pt = mode === 'pt' && tinfo.width;
   tbox.hidden = !pt; ti.hidden = !pt; twebbox.hidden = mode !== 'web';
-  fitb.hidden = !pt || z <= 1.01; trst.hidden = !pt; rbtn.hidden = !pt;
+  fitb.hidden = !pt; fitb.disabled = z <= 1.01; trst.hidden = !pt; rbtn.hidden = !pt;
   views2(pt ? tinfo.views || [] : []);
   // PopTracker's own connection light is in its menu bar, which is not shown (ap_tracker.py, MENU_BAR).
   tconn.hidden = !pt; tconn.className = tinfo.ap ? 'up' : 'down';
@@ -621,25 +647,81 @@ function show() {
   if (on && mode === 'web' && !tweb.getAttribute('src') && Date.now() - webAt > 30000) loadWeb();
 }
 // Parts of the tracker (ap_tracker.py, views; docs/TRACKER-VIEWS.md), as buttons in the bar's free left part:
-// a tap makes PopTracker show that part alone, in a window of its size, so the picture fills the screen.
+// a tap makes PopTracker show that part alone, in a window of its size, so the picture fills the screen. A part
+// that is a set of tabs in the pack (such as one map per region) has a "..." after it with one view per tab;
+// while one of those is shown, the "..." carries its name, and if that tab has tabs of its own, another "..."
+// follows it, and so on.
+const vmenu = document.getElementById('vmenu');
 function views2(list) {
-  const key = JSON.stringify(list) + '|' + (shownView || tinfo.view);
+  const cur = shownView || tinfo.view, key = JSON.stringify(list) + '|' + cur;
   if (key === tnav.dataset.key) return;
-  tnav.dataset.key = key; tnav.textContent = '';
-  for (const v of list) {
+  tnav.dataset.key = key; tnav.textContent = ''; vmenu.hidden = true;
+  const byId = {}, chain = new Set();
+  for (const v of list) byId[v.id] = v;
+  for (let v = byId[cur]; v && !chain.has(v.id); v = byId[v.parent]) chain.add(v.id);
+  const subOf = id => list.filter(v => v.parent === id);
+  // After a view with views of its own: its "..." (the one shown, by name, when it is one of them), and so on
+  // down to the view shown, which gets a "..." of its own when it has views below it.
+  const subs = id => {
+    const kids = subOf(id);
+    if (!kids.length) return;
+    const sel = kids.find(x => chain.has(x.id)), m = document.createElement('button');
+    m.className = 'sub' + (sel ? ' on' : ''); m.textContent = sel ? sel.title + ' \u25BE' : '\u2026';
+    m.title = byId[id].title + ': ' + kids.map(x => x.title).join(', ');
+    m.onclick = e => { e.stopPropagation(); menu(m, id, kids, cur); };
+    tnav.appendChild(m);
+    if (sel) subs(sel.id);
+  };
+  for (const v of list.filter(v => !v.parent)) {
     const b = document.createElement('button');
-    b.textContent = v.title; b.classList.toggle('on', v.id === (shownView || tinfo.view));
+    b.textContent = v.title; b.classList.toggle('on', chain.has(v.id));
     b.onclick = () => pickView(v.id);
     tnav.appendChild(b);
+    subs(v.id);
   }
+  requestAnimationFrame(showCurrent);
 }
+// When the buttons do not all fit, scroll the bar so the current view's button (or its "...") is in sight.
+function showCurrent() {
+  const on = [...tnav.querySelectorAll('button.on')].pop();
+  if (!on || !tnav.clientWidth) return;
+  const r = on.getBoundingClientRect(), box = tnav.getBoundingClientRect();
+  if (r.left < box.left) tnav.scrollLeft -= box.left - r.left + 8;
+  else if (r.right > box.right) tnav.scrollLeft += r.right - box.right + 8;
+}
+function menu(at, id, subs, cur) {
+  if (!vmenu.hidden && vmenu.dataset.at === id) { vmenu.hidden = true; return; }
+  vmenu.textContent = ''; vmenu.dataset.at = id;
+  for (const v of subs) {
+    const b = document.createElement('button');
+    b.textContent = v.title; b.classList.toggle('on', v.id === cur);
+    b.onclick = () => { vmenu.hidden = true; pickView(v.id); };
+    vmenu.appendChild(b);
+  }
+  const r = at.getBoundingClientRect();
+  vmenu.hidden = false;
+  vmenu.style.top = r.bottom + 4 + 'px';
+  vmenu.style.left = Math.max(4, Math.min(r.left, innerWidth - vmenu.offsetWidth - 4)) + 'px';
+}
+document.addEventListener('pointerdown', e => { if (!vmenu.hidden && !vmenu.contains(e.target) && !e.target.closest('#tnav .sub')) vmenu.hidden = true; }, true);
+// From a tap on a view until PopTracker has drawn it, the picture is hidden behind a spinner: the window first
+// takes the view's size with the old view in it, then the new view comes. The server answers once PopTracker
+// has drawn the view (set_view); the picture shows again with the next new one after that; at most 6 s.
+let loading = null;
+function loaded() { loading = null; tbox.classList.remove('loading'); tload.hidden = true; place(); }
 async function pickView(id) {
   shownView = id; views2(tinfo.views || []);
+  if (id !== tinfo.view) {
+    loading = {posted: false, still: 0, timer: setTimeout(loaded, 6000)};
+    tbox.classList.add('loading'); tload.hidden = false;
+  }
+  const l = loading;
   try {
     const r = await fetch('/api/tracker/view', {method: 'POST', headers: {'X-Droidipelago': '1',
       'Content-Type': 'application/json'}, body: JSON.stringify({id})});
-    const j = await r.json(); if (j.error) say(j.error);
-  } catch (e) { say('Could not reach the tracker.'); }
+    const j = await r.json(); if (j.error) { say(j.error); if (l === loading) { clearTimeout(l.timer); loaded(); } }
+  } catch (e) { say('Could not reach the tracker.'); if (l && l === loading) { clearTimeout(l.timer); loaded(); } }
+  if (l && l === loading) l.posted = true;
   z = 1; soon();
 }
 async function loadWeb() {
@@ -666,7 +748,7 @@ function keepFocus() {
 }
 function view(on) {
   document.body.classList.toggle('tracker', on); tb.classList.toggle('on', on); vmsg.classList.toggle('on', !on);
-  if (on) { show(); requestAnimationFrame(place); soon(); } else log.scrollTop = log.scrollHeight;   // (sized while hidden: fit again)
+  if (on) { show(); requestAnimationFrame(place); requestAnimationFrame(showCurrent); soon(); } else log.scrollTop = log.scrollHeight;   // (sized while hidden: fit again)
 }
 tb.onclick = () => view(true);
 vmsg.onclick = () => view(false);
@@ -687,18 +769,23 @@ async function frames() {
   if (document.body.classList.contains('tracker') && mode === 'pt' && tinfo.width && !document.hidden) {
     try {
       const r = await fetch('/api/tracker/frame?have=' + frameAt);
+      // (The server answers a change of view once PopTracker has drawn it: the next new picture is the view,
+      // or, if that came in already, the same picture again.)
+      const done = loading && loading.posted && (r.status === 200 || (r.status === 204 && ++loading.still >= 1));
       if (r.status === 200) {
         frameAt = r.headers.get('X-Frame') || '';
-        const url = URL.createObjectURL(await r.blob()), old = ti.src;
-        ti.onload = () => { if (old.startsWith('blob:')) URL.revokeObjectURL(old); place(); };
+        const url = URL.createObjectURL(await r.blob()), old = ti.src, l = done ? loading : null;
+        ti.onload = () => { if (old.startsWith('blob:')) URL.revokeObjectURL(old); place();
+                            if (l && l === loading) { clearTimeout(l.timer); loaded(); } };
         ti.src = url;
       }
+      else if (done) { clearTimeout(loading.timer); loaded(); }
     } catch (e) {}
   }
   // Every 10 s while nobody touches it (a tracker does not need more, and the game must not pay for it),
   // every 0.2 s for three seconds after a tap or after opening the tab.
   fetching = false;
-  frameTimer = setTimeout(frames, Date.now() < fastUntil ? 200 : 10000);
+  frameTimer = setTimeout(frames, Date.now() < fastUntil || loading ? 200 : 10000);
 }
 // The picture's size on screen: fit * z, kept inside the box (centred where it is smaller than the box).
 function fit() { return Math.min(tbox.clientWidth / (ti.naturalWidth || 1), tbox.clientHeight / (ti.naturalHeight || 1)); }
@@ -709,7 +796,7 @@ function place() {
   tx = w <= bw ? (bw - w) / 2 : Math.min(0, Math.max(bw - w, tx));
   ty = h <= bh ? (bh - h) / 2 : Math.min(0, Math.max(bh - h, ty));
   ti.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + s + ')';
-  fitb.hidden = mode !== 'pt' || z <= 1.01;
+  fitb.disabled = z <= 1.01;
 }
 addEventListener('resize', place);
 addEventListener('resize', lineUp);
@@ -786,6 +873,8 @@ frames();
 poll();
 </script></body></html>
 """
+PAGE_ID = "%08x" % zlib.adler32(PAGE.encode("utf-8"))      # changes with any change to the page
+
 
 
 def parent_alive() -> bool:
