@@ -434,7 +434,9 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
     - Two views, chosen with the pair of buttons right under "Tracker": "Pop" (PopTracker: the pack's
       map and items) and "Room" (your room's own tracker page on archipelago.gg: items and checks for
       any game, no pack needed, needs internet). Without a pack you get the room tracker, "Pop" is
-      shown in black with a dashed outline, and the note saying so can be closed with its X.
+      shown in black with a dashed outline, and the note saying so can be closed with its X. "Room"
+      looks the same when Droidipelago does not know your room's page (a room that is not on a
+      website such as archipelago.gg; ROOM= in settings.conf tells it).
     - With PopTracker, the left of the tracker's line has a button for each part of the pack ("All",
       "Map", "Items" and so on): a part shown on its own fills the screen. A part with tabs of its own
       (a map per region, say) has a "..." after it with a list of them, and if the one you pick has

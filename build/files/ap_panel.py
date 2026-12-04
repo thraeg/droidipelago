@@ -416,9 +416,9 @@ header a { color: var(--accent); flex: none; }
 #tsel button { flex: 1 1 0; min-width: 0; padding: 4px 0; border-radius: 0; overflow: hidden; font-size: 13px; }
 #tsel button:first-child { border-radius: 6px 0 0 6px; } #tsel button:last-child { border-radius: 0 6px 6px 0; }
 #tsel button + button { border-left: 0; }
-/* No PopTracker pack: Pop stays in its place, but black with a dashed outline, and cannot be chosen. The
-   outline is drawn with gradients rather than a dashed border, whose dashes and gaps are too short to see at
-   this size: 5 px dashes, 3 px gaps, 2 px thick. */
+/* No PopTracker pack (Pop) or no room page (Room): the button stays in its place, but black with a dashed
+   outline, and cannot be chosen. The outline is drawn with gradients rather than a dashed border, whose
+   dashes and gaps are too short to see at this size: 5 px dashes, 3 px gaps, 2 px thick. */
 #tsel button:disabled { color: var(--dim); cursor: default; border-color: transparent; border-right: 0;
   background-color: #000;
   background-image: repeating-linear-gradient(90deg, #8b949e 0 5px, transparent 5px 8px),
@@ -657,9 +657,13 @@ function tracker(t) {
   if (t.view === shownView) shownView = '';           // the server has it now (and knows when PopTracker restarts)
   const web = /^https:\/\/[^/]+\/room\/[^/?#]+/.test(roomPage);
   views.hidden = !(t.width || t.problem || t.startable || (t.slot && web));
-  vpt.disabled = !t.width && !t.busy && !t.startable; vweb.hidden = !web;
+  // Room without a room page (a room not on a WebHost such as archipelago.gg, and no ROOM= in settings.conf):
+  // shown, but disabled like Pop without a pack, so the player can see the view exists and why it is off.
+  vpt.disabled = !t.width && !t.busy && !t.startable; vweb.disabled = !web;
   vpt.title = vpt.disabled ? 'PopTracker: no tracker pack for this game' : 'PopTracker: the map and item tracker';
-  if (!mode || (mode === 'pt' && vpt.disabled) || (mode === 'web' && vweb.hidden)) mode = t.width || t.busy || t.startable ? 'pt' : 'web';
+  vweb.title = vweb.disabled ? 'Room: no room page is known for this room (set ROOM= in settings.conf)'
+                             : "The room's own tracker on its web page";
+  if (!mode || (mode === 'pt' && vpt.disabled) || (mode === 'web' && vweb.disabled)) mode = t.width || t.busy || t.startable ? 'pt' : 'web';
   show();
   if (views.hidden && document.body.classList.contains('tracker')) view(false);
 }
