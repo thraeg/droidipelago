@@ -219,7 +219,7 @@ handheld.
 **Done when:** a launcher-only fix reaches a handheld as a small download with no full unpack.
 
 **Status (3 Dec 2026): done on PC and the AYN Thor; not yet through a real release.** The runtime is five
-reproducible layers (`python`, `bizhawk`, `retroarch`, `helpers`, `launcher`; `build/layers.py`), and
+reproducible layers (`python`, `bizhawk`, `retroarch`, `helpers`, `pcgames`, `launcher`; `build/layers.py`), and
 `Droidipelago.sh` unpacks only those whose id changed. The release job attaches `layers.txt` and a
 `Droidipelago-update-from-<previous tag>.zip` holding only the changed layers. On the Thor a launcher-only change
 came as a 0.6 MB update and unpacked one 82 KB layer in under a second, after an update from v0.3-test as

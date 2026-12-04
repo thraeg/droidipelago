@@ -32,7 +32,7 @@ is `build/files/README-runtime.txt` (shipped as `Droidipelago/README.txt`). Per-
 
 ## Layered runtime and updates
 
-The runtime is shipped in five layers, so that an update unpacks (and, with the small update download, carries)
+The runtime is shipped in six layers, so that an update unpacks (and, with the small update download, carries)
 only what changed. `build/layers.py` packs them from the runtime tree `05-runtime.sh` builds:
 
 | Layer | What is in it | Size (gzip) |
@@ -41,7 +41,7 @@ only what changed. `build/layers.py` packs them from the runtime tree `05-runtim
 | `bizhawk` | `bizhawk`, `runtime/mono` and the x86-64 libraries in `runtime/lib` | 132 MB |
 | `retroarch` | `retroarch` with its cores and libraries | 18 MB |
 | `helpers` | `snes9x`, `poptracker`, `sni`, `soeclient` | 39 MB |
-| `pcgames` | the PC games built here: `meritous`, `apdoom`, `v6ap`, `aquaria` and their shared `pcgames/lib` | not yet measured |
+| `pcgames` | `meritous`, `apdoom`, `v6ap`, `aquaria` and their shared `pcgames/lib` (docs/PC-GAMES.md) | 23 MB |
 | `launcher` | everything else at the top of the tree: `launch.sh`, the Python helpers, `apmenu.lua`, `bridge/` | 0.1 MB |
 
 Each layer is `runtime/<name>-<id>.tar.gz`, listed in `runtime/layers.txt` (`name id file bytes`). The archives
@@ -79,7 +79,9 @@ layered release has nothing to compare with and gets no small update.
 What decides the update's size is whether CI rebuilds the unchanged layers to the same bytes. The upstream
 downloads are pinned and identical; the programs built from source (PopTracker, snes9x-nwa, ap-soeclient) are kept
 in an Actions cache keyed on their lock files and build scripts, so a compiler run does not change `helpers`
-between releases. If that cache has expired, `helpers` is rebuilt and goes into the update (39 MB). The `python`
+between releases. If that cache has expired, `helpers` is rebuilt and goes into the update (39 MB). The PC games
+built from source (Meritous, APDOOM, V6AP, the Aquaria randomizer) have a cache of their own the same way, for
+`pcgames`. The `python`
 layer comes from pinned wheels with `__pycache__` removed; two builds from the same staging gave the same ids,
 but two CI runs from nothing have not been compared yet (the first layered release will show it).
 

@@ -10,7 +10,8 @@ The runtime is split so that a handheld unpacks again only the parts that change
   bizhawk    BizHawk, Mono and the x86-64 libraries in runtime/lib
   retroarch  RetroArch with its cores and libraries
   helpers    the other programs: snes9x-nwa, PopTracker, SNI and ap-soeclient
-  pcgames    the open-source PC games built here: Meritous, APDOOM, V6AP, Aquaria and their shared libraries
+  pcgames    the PC games built from source (Meritous, APDOOM, V6AP, the Aquaria randomizer) and their shared
+             libraries
   launcher   Droidipelago's own scripts (launch.sh, the Python helpers, apmenu.lua, the bridge)
 
 pack writes <name>-<id>.tar.gz for each layer and layers.txt ("<name> <id> <file> <bytes>" per line). Each

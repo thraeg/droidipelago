@@ -49,6 +49,18 @@ jobs:
             ${{ runner.temp }}/apbuild/stage/soeclient
           key: built-${{ hashFiles('build/04b-poptracker.sh', 'build/poptracker.lock', 'build/04c-snes9x.sh', 'build/snes9x.lock', 'build/04d-soeclient.sh', 'build/soeclient.lock', 'build/Dockerfile', 'build/donor-setup.sh') }}
 
+      # The PC games built from source (Meritous, APDOOM, V6AP, the Aquaria randomizer), the same way, for the
+      # "pcgames" layer.
+      - name: Cache PC games built from source
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/apbuild/stage/meritous
+            ${{ runner.temp }}/apbuild/stage/apdoom
+            ${{ runner.temp }}/apbuild/stage/v6ap
+            ${{ runner.temp }}/apbuild/stage/aquaria
+          key: pcgames-${{ hashFiles('build/04e-meritous.sh', 'build/meritous.lock', 'build/patches/meritous-ap/**', 'build/04f-apdoom.sh', 'build/apdoom.lock', 'build/04g-v6ap.sh', 'build/v6ap.lock', 'build/04h-aquaria.sh', 'build/aquaria.lock', 'build/lib-source.sh', 'build/Dockerfile', 'build/donor-setup.sh') }}
+
       - name: Build, check and test
         env:
           APBUILD_VOLUME: ${{ runner.temp }}/apbuild
