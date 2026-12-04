@@ -115,7 +115,12 @@ ap_panel.py ◄── companion page: GET /api/tracker/frame  (BMP of PopTracker
 ```
 
 - `ap_tracker.py` (started by `launch.sh` unless `TRACKER=0` or `AP_PANEL=0`) chooses the pack (next
-  section). The slot comes from the patch file (or `SLOT=`), the server and password from the launcher. It writes PopTracker's settings so no first-run question appears, with
+  section). The slot and game come from the patch file (or `SLOT=`), the server and password from the launcher.
+  A game file has no patch file, so `ap_tracker.py` asks the room which game the slot plays (`room_game`):
+  it connects the way PopTracker does, with the `Tracker` tag, no items and no game, reads the slot's game
+  from `Connected`'s `slot_info` (or from `RoomInfo` alone when the room has one game), and leaves. It tries
+  `wss://` then `ws://`, and again every 10 s for a minute while a sleeping room wakes. Before this, a game
+  file gave the tracker no game at all, and it reported no pack for `''` (Final Fantasy on the Thor). It writes PopTracker's settings so no first-run question appears, with
   software rendering and 3 frames a second, and with PopTracker's SNES connection pointed at a dead
   loopback port (below). It restarts PopTracker if it exits (five times at most), restarts
   it on the new address when the launcher notes "the room's address is now ...", and stops it and Xvfb
@@ -181,7 +186,7 @@ ap_panel.py ◄── companion page: GET /api/tracker/frame  (BMP of PopTracker
   ("Randomizer", "Tracker", "AP", "Map", "The": "Minish Cap Randomizer" matches "The Minish Cap",
   "VARIA Randomizer (Super Metroid)" matches "Super Metroid"), or when its `package_uid` is a known pack
   for the game. Several for one game: the newest file, as with patch files. `TRACKER_PACK=<file name>`
-  picks one regardless. Only for a game file that names no game is "the only pack in the folder" used;
+  picks one regardless. Only when the game is still unknown (a game file whose room could not be asked) is "the only pack in the folder" used;
   otherwise a pack for another game is never used (on the Thor, before this rule, Minish Cap got the
   Super Metroid pack).
 - **Known packs, downloaded when missing:** `build/files/tracker_packs.json` lists 242 packs for 232 games
