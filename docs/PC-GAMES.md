@@ -706,16 +706,13 @@ Steam library, installed by DroidDeck's Steam on internal storage with compatibi
 | Steam build | 1.5.78.11833 beta branch ("Previous version"), Linux depot | 1.6.15, Linux depot |
 | Mods | Modding API 77, Archipelago 0.12.0, ItemChanger, MenuChanger, Benchwarp, QoL, Vasi | SMAPI 4.5.2, StardewArchipelago 7.4.28 |
 | Joined the room | yes (`Client(0.5.0)`) | yes (`Client(0.6.1)`) |
-| Item received | yes: `!getitem Mothwing_Cloak`, logged by the mod as received | sent (`!getitem Progressive Hoe`); not yet seen in game (StardewArchipelago delivers it by mail the next morning) |
-| Check sent from play | **not yet** (see below) | **not yet** (see below) |
-| Frame rate | 118 fps on screen at 120 Hz (DroidDeck `pacing`, 30 s in King's Pass) | 59.9 fps (the game's own 60 fps cap), 3 % of frames off cadence |
+| Item received | yes: `!getitem Mothwing_Cloak`, logged by the mod as received | yes: Hollow Knight's check sent it a Burnt Trap, which went off in game (`Executing Trap Burnt_Trap`) |
+| Check sent from play | yes: King's Pass lifeblood cocoon (`Lifeblood_Cocoon-King's_Pass`), played by hand | yes: Willy's bamboo pole cutscene (`Bamboo Pole Cutscene`), played by hand |
+| Frame rate | 118 fps on screen at 120 Hz (DroidDeck `pacing`, 30 s in King's Pass) | 59.9 fps on the farm-house screen (the game's own 60 fps cap), about 52 fps out on the map |
 | Controls | DroidDeck's virtual pad: menus, walking, attack all work | d-pad and A work in menus, dialogue and on the farm; the new-farm screen's text fields need typing (done here with DroidDeck's text input) |
 
-**Why no check yet:** both games joined and took an item, so the connection works both ways at the protocol
-level, but a location check needs real play: in Hollow Knight the first ones are past King's Pass (the
-Lifeblood cocoon, or Dirtmouth's stag station), and in Stardew Valley a quest, a purchase such as the
-Training Rod, or a skill level. Driving that blind over `adb` was not worth it; a few minutes of hands-on play
-closes it.
+Both games were then played by hand on the Thor until each sent a check: Hollow Knight's reached Stardew Valley
+as a trap, so items crossed between the two games through the room as well as from the server's `!getitem`.
 
 ### The route that works: a modded copy, started outside Steam (route 3)
 
@@ -755,6 +752,17 @@ Each game file is the usual `SLOT=`, `SERVER=`, `PASSWORD=` with `GAME=hollowkni
 
 ### What it took (each found on the Thor)
 
+- **Hollow Knight on one CPU core.** Even with TSO, most starts hung at "Constructing mod ArchipelagoMod"
+  and crashed a few minutes later (segfault, exit 139). The crash is in the Modding API's
+  `ReflectionHelper.CacheFields`, which fills its cache with `Parallel.ForEach`: a race under FEX. The first
+  test's start was lucky. With the game pinned to one core (`taskset -c`), it loaded every time, in about
+  40 s, and still ran at 118 fps. `launch-pcgame.sh` pins it to the highest core the session may use: asking
+  for core 7 sometimes failed with "Invalid argument", when Android had the session on its small cores.
+  Stardew Valley needs no pin.
+- **DroidDeck's "Starting the program" panel goes when the game shows its first frame**
+  (`SessionActivity`'s first-frame listener). A game that hangs before drawing leaves the panel up, which
+  looks like a slow load; the session's logs show the hang.
+
 - **FEX's full memory-ordering emulation.** Hollow Knight's mods crash in MonoMod while the Archipelago
   mod is constructed (segfault) without TSO, and hang at "Loading Global Settings" with only
   `FEX_TSOENABLED=1`. With `FEX_TSOENABLED=1 FEX_VECTORTSOENABLED=1 FEX_MEMCPYSETTSOENABLED=1
@@ -773,15 +781,19 @@ Each game file is the usual `SLOT=`, `SERVER=`, `PASSWORD=` with `GAME=hollowkni
 
 ### Saves and Steam Cloud
 
-Outside Steam, both games keep saves where Steam's copy does, so they share them:
+Outside Steam, both games keep saves where Steam's copy does, so they share them. Their options are shared
+too. On the Thor, Hollow Knight came up in Korean in both copies: its language is in its Unity preferences
+(`~/.config/unity3d/Team Cherry/Hollow Knight/prefs`, `M2H_lastLanguage`, base64 `KO`), chosen on its first
+start, probably by its system-language guess in a session with no `LANG` (DroidDeck's Steam is set to
+English). The game's own Settings, Game, Language changes it for both.
+
+Save locations:
 
 - Hollow Knight: `~/.config/unity3d/Team Cherry/Hollow Knight/user<N>.dat`. An Archipelago save sits beside
   the player's own saves, in any free slot. Steam Auto-Cloud uploads it the next time Steam starts the game:
   harmless, but it is there. The mod's settings file is in the same folder.
 - Stardew Valley: `~/.config/StardewValley/Saves/<farm>_<id>`. The room's address is inside the save. SMAPI
   backs up saves into the copy's `save-backups` folder, and logs to `~/.config/StardewValley/ErrorLogs/SMAPI-latest.txt`.
-
-The game's language and options are shared too (they are in the same folders).
 
 ### Licences: nothing bundled
 
@@ -802,8 +814,7 @@ means changing its line in `steam_mods.lock` (version, sha256, URL).
 
 ### Still open
 
-- A location check from play in each game (a few minutes by hand; then fill in the table above).
-- The physical buttons: the test drove DroidDeck's virtual pad over `adb`, not the Thor's own buttons.
+- The physical buttons: played by hand on the Thor for the checks; button mapping not written down yet.
 - Whether the game and the text client fit in memory together on 8 GB handhelds over a long session.
 - The launcher route (`launch.sh` and `launch-pcgame.sh` with `steam_mods.py`) is written but was tested only
   in parts on the Thor (`steam_mods.py` itself, and the same `droiddeck-fex` command and settings by hand),

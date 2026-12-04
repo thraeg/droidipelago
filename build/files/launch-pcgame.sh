@@ -146,6 +146,15 @@ hollowknight|stardew)
     GAME_NAME="Stardew Valley"
   fi
   GAME_CMD=("$FEXRUN" run --mode on -- "$IWAD")
+  # Hollow Knight's Modding API caches its reflection data on several threads at once (Parallel.ForEach in
+  # ReflectionHelper.CacheFields), which races under FEX even with TSO: the start hangs at "Constructing mod
+  # ArchipelagoMod" and then crashes, most times. On one core it loads every time and still runs at the
+  # screen's 120 fps on the Thor. The core: the highest this process may use now (Android sometimes limits a
+  # session to its small cores, and asking for one outside that set fails).
+  if [ "$PCGAME" = hollowknight ] && command -v taskset >/dev/null 2>&1; then
+    CORE=$(taskset -pc $$ 2>/dev/null | sed 's/.*: //' | tr ',' '\n' | tail -1 | sed 's/.*-//')
+    [ -n "$CORE" ] && { GAME_CMD=(taskset -c "$CORE" "${GAME_CMD[@]}"); echo "== Hollow Knight on core $CORE"; }
+  fi
   # (Nothing from the runtime's own lib folders: FEX and the game use the system's.)
   GAME_LIBS=; GAME_PRELOAD=
   ;;
