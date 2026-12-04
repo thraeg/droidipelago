@@ -212,7 +212,10 @@ if [ -x "$NATPY" ] && "$NATPY" -c 'import sys, http.server, socket; sys.exit(sys
     AP_SERVER=$SERVER NOTIFY_ITEMS=$NOTIFY "$NATPY" "$RT/ap_status.py" "$LOGS" "${SA[@]}" > "$LOGS/status.log" 2>&1 &
     [ "$PANEL" = 1 ] && { "$NATPY" "$RT/ap_panel.py" "$LOGS" "$HELPERS_PID" > "$LOGS/panel.log" 2>&1 & }
     echo "$("$NATPY" -V 2>&1) ($NATPY)" > "$AP_NATIVE_REQ/ack"
-    wait; rm -rf "$AP_NATIVE_REQ" ) > "/tmp/ap-native-$$.log" 2>&1 &
+    # They stop on the launcher's .stop file. If the launcher is killed instead (it then cannot write that file),
+    # they are stopped here: ap_status.py does not watch the launcher itself.
+    while [ -n "$(jobs -pr)" ] && kill -0 "$HELPERS_PID" 2>/dev/null; do sleep 2; done
+    kill $(jobs -pr) 2>/dev/null; wait; rm -rf "$AP_NATIVE_REQ" ) > "/tmp/ap-native-$$.log" 2>&1 &
   export AP_NATIVE_PID=$!
   echo "== native helpers waiting to start (pid $AP_NATIVE_PID)"
 fi
