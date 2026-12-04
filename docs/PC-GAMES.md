@@ -497,7 +497,7 @@ launcher does not check for this: by the time it runs, DroidDeck has already cop
 Not tested: a location check by playing, sound, the physical buttons, screen-off and resume, a room on
 archipelago.gg, a password, and the Windows or GOG copies of either game (the test used Linux copies).
 
-## APQuest in the launcher (tested on PC)
+## APQuest in the launcher (tested on PC and on the AYN Thor)
 
 APQuest is a game inside Archipelago: its client window (Kivy) is the whole game, with its own connection to
 the room, so it needs nothing built and nothing from the player. `GAME=apquest` in a game file starts it from
@@ -525,8 +525,27 @@ cases all passed; the build log shows "patch_ap: added APQuest gamepad"):
   room showed the slot joined twice (text client "viewing", game "playing"). Closing the game ended the
   session with exit 0.
 
-Not tested: the Thor (busy with another session at the time), its physical buttons, touch, playing to a
-check. The game has no quit button of its own; how a player leaves it on the handheld is still to be checked.
+**Tested on the AYN Thor**, 4 Dec 2026, through the "Droidipelago sd" tile with payload `4460673996514edd`
+and a one-slot room hosted on the Thor (inputs from `droiddeckctl`'s virtual pad and touch, not the physical
+buttons):
+
+- The room answered after 8 to 16 s and APQuest started on the first attempt, both times. Its window was
+  full screen (1280x720 output, focused). Kivy drew through zink on Turnip (OpenGL 4.6).
+- The game starts with the buttons on it (`game_started` calls `force_focus`). The pad's D-pad moved the
+  player one square per press. A opened a chest (it then shows its item) and a second A picked the item up:
+  the room logged "Q1 sent Sword to Q1 (Top Middle Chest)". A Shield sent from the room's console appeared in
+  the inventory.
+- Touch: touching a square walks there (the game's own tap-to-move). Touching outside the map's screen (the
+  tab row) takes focus away and dims the map; touching the map gives it back. The guide says so.
+- B, Start, Select, X, Y, L1 and R1 do nothing, so nothing quits it by accident, and nothing quits it at all:
+  the player ends it from DroidDeck. A quit button (Select, with a confirmation) would be a small addition to
+  patch 10, once Select's raw button number on DroidDeck's pad is known.
+- Two things seen, not explained: a few screenshots taken while nothing changed on screen came back black
+  (the next ones were fine, and a human has not watched it), and the game's `LD_PRELOAD` of
+  `snes9x/lib/libstdbuf.so` was refused on the Thor ("cannot open shared object file") though the file is in
+  the payload, so its log is not line-buffered there.
+
+Not tested: the physical buttons and stick, sound, playing to the goal, screen-off and resume.
 
 ## The other kind A games: Celeste 64, sm64ex, OpenGOAL
 
@@ -695,8 +714,8 @@ interop assemblies on the first start.
 1. **Aquaria's menu button:** the game's menu is on L3 and its pointer crawls under the stick. Map the
    menu to Select in the settings the launcher writes, once Select's button number on DroidDeck's pad is
    known.
-2. **Hands-on with the physical buttons**, for Meritous, DOOM, Heretic, VVVVVV, Aquaria and APQuest (which has
-   not been on the Thor at all yet: button numbers, full screen, touch, how to leave it): a location check by playing,
+2. **Hands-on with the physical buttons**, for Meritous, DOOM, Heretic, VVVVVV, Aquaria and APQuest (APQuest:
+   a quit on Select, and why `libstdbuf` is not preloaded on the Thor): a location check by playing,
    sound, screen-off and resume, a room on archipelago.gg, DOOM II. Then offer the Meritous gamepad patch and
    the APDOOM menu patch upstream.
 3. **The APDOOM start-up crash** (one start of seven): find out whether it is the music path.

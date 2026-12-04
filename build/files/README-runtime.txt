@@ -170,8 +170,10 @@ WHERE YOUR FILES GO
         SERVER=archipelago.gg:12345
     (plus  PASSWORD=  and  ROOM=  as above). The game opens in its own window, already connected,
     with tabs along the top: "APQuest" is the game, the others are the room's messages and hints.
-    Buttons: D-pad or left stick to move, A to act (open chests, fight). Touching the screen works
-    for the tabs. The game has no quit button: end it the way you end any program in DroidDeck.
+    Buttons: D-pad or left stick to move one square, A to act (open a chest, then A again to pick up
+    what is in it; fight). Touching a square of the map walks there. Touching a tab at the top takes
+    the buttons away from the game (it turns dim): touch the map to give them back. The game has no
+    quit button and no button quits it: end it from DroidDeck's own menu.
 
 
 ONE-TIME SETUP (about 20 minutes, mostly waiting)
