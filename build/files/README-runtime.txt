@@ -178,7 +178,9 @@ TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
   On a handheld with a second screen (AYN Thor, Retroid Pocket Duo) the Droidipelago Companion app shows
   the Archipelago client on the bottom screen while you play on the top one: items sent and received,
   hints, chat, whether you are connected, and buttons for !hint, !status, /missing, /received and !help,
-  plus a box for typing a hint request or a chat message. "Room page" opens your room's page in
+  plus a box for typing a hint request or a chat message. "More" opens a list of the other commands,
+  each with a line saying what it does; one that needs a name (like !hint_location) or cannot be
+  undone (!release, !collect) is put in the box instead, so you finish it or confirm it with Send. "Room page" opens your room's page in
   your browser. With a PopTracker pack for your game, it also shows that tracker (see below).
 
   Install it once:

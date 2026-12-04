@@ -368,6 +368,15 @@ Droidipelago in a folder on the SD card, started from DroidDeck's tile):
   takes every touch on the bottom screen, the app's included; it has to be switched off in Android's
   accessibility settings. A password field's hint was drawn in monospace; the app now keeps the normal font.
 
+**More commands.** The page's command buttons end with "More", a list that opens upwards over the messages:
+the room's `!players`, `!remaining`, `!checked`, `!hint_location`, `!alias`, `!countdown`, `!release` and
+`!collect`, and the client's `/items`, `/locations`, `/item_groups`, `/location_groups` and `/help` (the commands
+of Archipelago 0.6.8, minus `!admin`, `!getitem` and the client's `/connect`, `/disconnect`, `/exit` and `/ready`,
+which the launcher looks after or the page refuses). A command that needs a name, and `!countdown`, `!release` and
+`!collect`, go into the text box rather than being sent, so a stray tap cannot release a world. It is in
+`ap_panel.py`, so it reaches players with the runtime, not with the app. Tested on PC in a browser (choices sent
+or put in the box as listed, closed by a tap outside it).
+
 **Focus.** The native screens have text fields, so on those tabs the window stays focusable; the player taps
 the game screen to give the controller back, as after typing on the page. Back on the Game tab, the window
 becomes unfocusable again once the game is the top activity, as before.

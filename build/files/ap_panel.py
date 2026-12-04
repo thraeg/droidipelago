@@ -347,7 +347,18 @@ form button, .quick button, #fs { background: #2d333b; color: var(--text); borde
        white-space: pre-wrap; word-break: break-word; }
 #log div { padding: 1px 0; }
 .item { color: var(--item); } .hint { color: var(--hint); } .note { color: var(--note); }
-.quick { display: flex; gap: 4px; padding: 4px 10px 0; flex-wrap: wrap; }
+.quick { display: flex; gap: 4px; padding: 4px 10px 0; flex-wrap: wrap; position: relative; }
+.quick #more.on { background: var(--accent); color: #000; }
+/* The other commands: a list that opens upwards from the More button, over the messages. */
+#cmds { position: absolute; left: 10px; right: 10px; bottom: 100%; max-height: 60vh; overflow-y: auto;
+        background: var(--panel); border: 1px solid #444c56; border-radius: 6px; padding: 4px 0;
+        box-shadow: 0 -4px 16px #000a; z-index: 5; }
+#cmds h4 { margin: 6px 12px 2px; font-size: 13px; color: var(--dim); font-weight: 600; }
+#cmds button { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--text);
+               padding: 7px 12px; font: inherit; }
+#cmds button:active { background: #2d333b; }
+#cmds b { font-family: ui-monospace, monospace; font-weight: 600; }
+#cmds span { color: var(--dim); font-size: 14px; }
 form { display: flex; gap: 6px; padding: 6px 10px 8px; }
 input { flex: 1; min-width: 0; background: #0d1117; color: var(--text); border: 1px solid #444c56;
         border-radius: 6px; padding: 8px; font: inherit; }
@@ -375,7 +386,8 @@ body:not(.tracker) #tv { display: none; }
 <div id="err"></div>
 <div class="quick"><button data-q="!hint ">!hint</button><button data-q="!status">!status</button><button
  data-q="/missing">/missing</button><button data-q="/received">/received</button><button
- data-q="!help">!help</button></div>
+ data-q="!help">!help</button><button id="more" aria-expanded="false">More &#x25BE;</button><div
+ id="cmds" hidden></div></div>
 <form id="f"><input id="t" autocomplete="off" placeholder="!hint item, or a chat message"><button>Send</button></form>
 <script>
 const log = document.getElementById('log'), input = document.getElementById('t'), err = document.getElementById('err');
@@ -456,9 +468,43 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   filter = b.dataset.f; document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
   for (const d of log.children) show(d); log.scrollTop = log.scrollHeight;
 });
-document.querySelectorAll('.quick button').forEach(b => b.onclick = () => {
-  if (b.dataset.q.endsWith(' ')) { input.value = b.dataset.q; input.focus(); } else send(b.dataset.q);
-});
+// The other commands, under More. One that needs a name, or that cannot be undone (!release, !collect), is
+// put in the text box instead of being sent, to be finished or confirmed with Send.
+const COMMANDS = [
+  ['Asked of the room', [
+    ['!players', 'who is in the room'],
+    ['!remaining', 'your items still out in the world (if the room allows it)'],
+    ['!checked', 'the locations you have checked'],
+    ['!hint_location ', 'what is at a location: type its name'],
+    ['!alias ', 'your name in the chat: type it'],
+    ['!countdown 10', 'a countdown for everyone in the room', true],
+    ['!release', 'give out all the items still in your world (cannot be undone)', true],
+    ['!collect', 'take all your items from the other worlds now', true]]],
+  ['Answered on the handheld', [
+    ['/items', 'every item name in this game'],
+    ['/locations', 'every location name in this game'],
+    ['/item_groups', 'names that stand for several items, for !hint'],
+    ['/location_groups', 'names that stand for several locations'],
+    ['/help', "the client's own commands"]]]];
+const more = document.getElementById('more'), cmds = document.getElementById('cmds');
+function quick(q, edit) {
+  if (edit || q.endsWith(' ')) { input.value = q; input.focus(); } else send(q);
+}
+for (const [title, list] of COMMANDS) {
+  const h = document.createElement('h4'); h.textContent = title; cmds.append(h);
+  for (const [q, what, edit] of list) {
+    const b = document.createElement('button'), c = document.createElement('b'), d = document.createElement('span');
+    c.textContent = q.trim(); d.textContent = ' ' + what; b.append(c, d);
+    b.onclick = () => { openCmds(false); quick(q, edit); };
+    cmds.append(b);
+  }
+}
+function openCmds(on) {
+  cmds.hidden = !on; more.classList.toggle('on', on); more.setAttribute('aria-expanded', on);
+}
+more.onclick = e => { e.stopPropagation(); openCmds(cmds.hidden); };
+document.addEventListener('pointerdown', e => { if (!cmds.hidden && !cmds.contains(e.target) && e.target !== more) openCmds(false); });
+document.querySelectorAll('.quick > button[data-q]').forEach(b => b.onclick = () => quick(b.dataset.q));
 async function send(text) {
   try {
     const r = await fetch('/api/send', {method: 'POST', headers: {'X-Droidipelago': '1', 'Content-Type':
