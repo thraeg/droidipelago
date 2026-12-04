@@ -373,7 +373,7 @@ that move around in PopTracker. On the right: a dot for PopTracker's connection 
 "Fit" when zoomed in, icon buttons for right click (a mouse) and restarting PopTracker (a round arrow), each
 with a tooltip and an accessible name, and the choice of tracker as "Pop" and "Room", side by side right under
 the Tracker button and half its width each (`lineUp()` in the page measures the button), so they read as its
-two kinds. Without a PopTracker pack, Pop stays in its place, disabled, black with a dotted outline, and the
+two kinds. Without a PopTracker pack, Pop stays in its place, disabled, black with a dashed outline, and the
 note saying why has an X that closes it until it says something else. The "two fingers: zoom" reminder is
 gone; the player guide says it.
 

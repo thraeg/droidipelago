@@ -350,8 +350,18 @@ header a { color: var(--accent); flex: none; }
 #tsel button { flex: 1 1 0; min-width: 0; padding: 4px 0; border-radius: 0; overflow: hidden; font-size: 13px; }
 #tsel button:first-child { border-radius: 6px 0 0 6px; } #tsel button:last-child { border-radius: 0 6px 6px 0; }
 #tsel button + button { border-left: 0; }
-/* No PopTracker pack: Pop stays in its place, but black with a dotted outline, and cannot be chosen. */
-#tsel button:disabled { background: #000; color: var(--dim); border: 1px dotted #8b949e; cursor: default; }
+/* No PopTracker pack: Pop stays in its place, but black with a dashed outline, and cannot be chosen. The
+   outline is drawn with gradients rather than a dashed border, whose dashes and gaps are too short to see at
+   this size: 5 px dashes, 3 px gaps, 2 px thick. */
+#tsel button:disabled { color: var(--dim); cursor: default; border-color: transparent; border-right: 0;
+  background-color: #000;
+  background-image: repeating-linear-gradient(90deg, #8b949e 0 5px, transparent 5px 8px),
+                    repeating-linear-gradient(90deg, #8b949e 0 5px, transparent 5px 8px),
+                    repeating-linear-gradient(180deg, #8b949e 0 5px, transparent 5px 8px),
+                    repeating-linear-gradient(180deg, #8b949e 0 5px, transparent 5px 8px);
+  background-size: 100% 2px, 100% 2px, 2px 100%, 2px 100%;
+  background-position: 0 0, 0 100%, 0 0, 100% 0; background-repeat: no-repeat;
+  background-origin: border-box; }
 #tsel button[hidden] + button, #tsel button:has(+ button[hidden]) { border-radius: 6px; border-left: 1px solid #444c56; }
 nav { display: flex; gap: 4px; }
 form button, .quick button, #fs { background: #2d333b; color: var(--text); border: 1px solid #444c56;

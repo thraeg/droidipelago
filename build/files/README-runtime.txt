@@ -271,7 +271,7 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
     - Two views, chosen with the pair of buttons right under "Tracker": "Pop" (PopTracker: the pack's
       map and items) and "Room" (your room's own tracker page on archipelago.gg: items and checks for
       any game, no pack needed, needs internet). Without a pack you get the room tracker, "Pop" is
-      shown in black with a dotted outline, and the note saying so can be closed with its X.
+      shown in black with a dashed outline, and the note saying so can be closed with its X.
     - Tap the tracker as you would click it on a PC: tabs, map spots, items. A tap leaves the pointer
       where you tapped, so the tracker shows what it shows when the mouse rests there (a map spot's list
       of checks, for example).
