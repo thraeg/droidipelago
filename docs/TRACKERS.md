@@ -312,6 +312,8 @@ drag on the touch screen, packs other than Emerald, Circle of the Moon and Super
   world's `game =` string and add them. Also a way to refresh the list without a new release.
 - **Regions instead of zoom:** PopTracker layouts are trees of docks, tabs and groups, and a pack's
   `layouts/*.json` would let the page offer "items" / "map" buttons that zoom to one part. Packs name
-  and nest them differently, so this needs per-pack hints; zoom works for all of them.
+  and nest them differently, so this needs per-pack hints; zoom works for all of them. Prototyped in
+  [TRACKER-VIEWS.md](TRACKER-VIEWS.md): view buttons on the page, switched at runtime through PopTracker's user
+  overrides and found from the layouts without per-pack hints (tested on PC with Emerald).
 - **Universal Tracker** for games with no pack (a list of what is in logic), supplied by the player.
 - A native ARM build of PopTracker would save the translation cost; it needs arm64 libraries in the build.

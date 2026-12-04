@@ -186,7 +186,10 @@ def tracker_state() -> dict:
     out = {k: t[k] for k in ("slot", "game", "problem", "busy") if t.get(k)}
     if t.get("display") and not t.get("problem"):
         out.update(width=t.get("width"), height=int(t.get("height", 0)) - int(t.get("top", 0)),
-                   pack=t.get("pack", ""), ap=bool(t.get("ap")))
+                   pack=t.get("pack", ""), ap=bool(t.get("ap")),
+                   views=[{"id": v.get("id"), "title": v.get("title")} for v in t.get("views") or []])
+        if out["views"]:
+            out["view"] = ap_tracker.current_view(LOGS)
     return out
 
 
@@ -280,7 +283,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed_host() or self.headers.get(HEADER) != "1":
             return self.reply(403, b"forbidden", "text/plain")
-        if self.path not in ("/api/send", "/api/tracker/input", "/api/tracker/restart"):
+        if self.path not in ("/api/send", "/api/tracker/input", "/api/tracker/restart", "/api/tracker/view"):
             return self.reply(404, b"not found", "text/plain")
         try:
             n = min(int(self.headers.get("Content-Length", "0")), 4096)
@@ -293,6 +296,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({"error": "the tracker is not running"})
             open(os.path.join(LOGS, "tracker.restart"), "w").close()
             return self.json({"ok": True})
+        if self.path == "/api/tracker/view":       # show one part of the tracker (docs/TRACKER-VIEWS.md)
+            if not (ap_tracker and ap_tracker.info(LOGS).get("display")):
+                return self.json({"error": "the tracker is not running"})
+            problem = ap_tracker.set_view(LOGS, str(body.get("id", "")))
+            return self.json({"error": problem} if problem else {"ok": True})
         if self.path == "/api/tracker/input":
             t = ap_tracker.info(LOGS) if ap_tracker else {}
             if not t.get("display"):
@@ -341,7 +349,8 @@ header a { color: var(--accent); flex: none; }
 .bar span { color: var(--dim); font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
 /* Tracker bar: the left part (#tnav) is free for buttons that move around in PopTracker; on the right, the
    tracker's state, its tools, and which tracker (Pop or Room), lined up under the Tracker button (lineUp). */
-#tnav { flex: 1; min-width: 0; display: flex; gap: 4px; overflow: hidden; }
+#tnav { flex: 1; min-width: 0; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+#tnav button { flex: none; }
 #tconn { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 50%; margin: 0 4px; background: var(--dim); }
 #tconn.up { background: var(--item); } #tconn.down { background: var(--bad); } #tconn[hidden] { display: none; }
 .bar button.icon { padding: 2px 8px; line-height: 0; }
@@ -574,14 +583,17 @@ const tb = document.getElementById('tb'), ti = document.getElementById('ti'), tm
       tbox = document.getElementById('tbox'), tweb = document.getElementById('tweb'), fitb = document.getElementById('fit'),
       vpt = document.getElementById('vpt'), vweb = document.getElementById('vweb'), tsel = document.getElementById('tsel'),
       views = document.getElementById('views'), vmsg = document.getElementById('vmsg'),
-      trst = document.getElementById('trst'), tconn = document.getElementById('tconn'), rbtn = document.getElementById('rbtn');
+      trst = document.getElementById('trst'), tconn = document.getElementById('tconn'), rbtn = document.getElementById('rbtn'),
+      tnav = document.getElementById('tnav');
 // "Right click" on: every tap is a right click until it is pressed again (a long press is one right click too).
 let rightTaps = false;
 rbtn.onclick = () => { rightTaps = !rightTaps; rbtn.classList.toggle('on', rightTaps); };
+let shownView = '';                       // the view just asked for, until the server reports it
 let tinfo = {}, frameAt = '', fastUntil = 0, frameTimer = 0, fetching = false, roomPage = '', mode = '', webAt = 0;
 let z = 1, tx = 0, ty = 0;                // zoom (1 = whole window fits) and where the picture sits
 function tracker(t) {
   tinfo = t; roomPage = document.getElementById('room').href || '';
+  if (t.view === shownView) shownView = '';           // the server has it now (and knows when PopTracker restarts)
   const web = /^https:\/\/[^/]+\/room\/[^/?#]+/.test(roomPage);
   views.hidden = !(t.width || t.problem || (t.slot && web));
   vpt.disabled = !t.width && !t.busy; vweb.hidden = !web;
@@ -596,6 +608,7 @@ function show() {
   const pt = mode === 'pt' && tinfo.width;
   tbox.hidden = !pt; ti.hidden = !pt; twebbox.hidden = mode !== 'web';
   fitb.hidden = !pt || z <= 1.01; trst.hidden = !pt; rbtn.hidden = !pt;
+  views2(pt ? tinfo.views || [] : []);
   // PopTracker's own connection light is in its menu bar, which is not shown (ap_tracker.py, MENU_BAR).
   tconn.hidden = !pt; tconn.className = tinfo.ap ? 'up' : 'down';
   tconn.title = tinfo.ap ? 'PopTracker is tracking the room' : 'PopTracker is not connected to the room';
@@ -606,6 +619,28 @@ function show() {
   // A note the player closed stays closed until it says something else.
   tmsgt.textContent = note; tmsg.hidden = !note || note === closedNote;
   if (on && mode === 'web' && !tweb.getAttribute('src') && Date.now() - webAt > 30000) loadWeb();
+}
+// Parts of the tracker (ap_tracker.py, views; docs/TRACKER-VIEWS.md), as buttons in the bar's free left part:
+// a tap makes PopTracker show that part alone, in a window of its size, so the picture fills the screen.
+function views2(list) {
+  const key = JSON.stringify(list) + '|' + (shownView || tinfo.view);
+  if (key === tnav.dataset.key) return;
+  tnav.dataset.key = key; tnav.textContent = '';
+  for (const v of list) {
+    const b = document.createElement('button');
+    b.textContent = v.title; b.classList.toggle('on', v.id === (shownView || tinfo.view));
+    b.onclick = () => pickView(v.id);
+    tnav.appendChild(b);
+  }
+}
+async function pickView(id) {
+  shownView = id; views2(tinfo.views || []);
+  try {
+    const r = await fetch('/api/tracker/view', {method: 'POST', headers: {'X-Droidipelago': '1',
+      'Content-Type': 'application/json'}, body: JSON.stringify({id})});
+    const j = await r.json(); if (j.error) say(j.error);
+  } catch (e) { say('Could not reach the tracker.'); }
+  z = 1; soon();
 }
 async function loadWeb() {
   webAt = Date.now();

@@ -23,6 +23,7 @@ import json
 import mmap
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -244,6 +245,269 @@ def has_tall_layout(path: str, variant: str, manifest: dict = None) -> bool:
         return False
 
 
+# ---- views: parts of the pack's tracker the page can switch to (docs/TRACKER-VIEWS.md) ---------------------------
+# A pack's window is a tree of layouts, chosen by name: tracker_horizontal / tracker_vertical by the window's
+# shape, else tracker_default. Most packs put an items block beside a set of map tabs. To show one part on
+# its own, filling the window, PopTracker is given a layout file that names that part as the root, and loads
+# it while running (Tracker:AddLayouts rebuilds the window; item and location state is not touched).
+#
+# How the file reaches PopTracker without changing the pack: PopTracker reads files from
+# $HOME/PopTracker/user-override/<package_uid>/ in front of the pack's own. There go a copy of the pack's
+# scripts/init.lua that also loads droidipelago/hook.lua, that hook (it reads droidipelago/view.txt a few times
+# a second and runs the lines in it when they change), and one layout file per view. The page writes view.txt
+# (ap_panel.py, /api/tracker/view). Which layout files the pack loaded, in order, comes from PopTracker's own
+# log ('Loading layouts from "..."'): "All" loads the ones that define the window's root again.
+
+ROOTS = ("tracker_default", "tracker_horizontal", "tracker_vertical")
+OURS = "droidipelago"                         # our folder in the pack's user override
+LOADING = re.compile(r'^Loading layouts from "([^"]+)"')
+SMALL = 120                                   # window size asked for a view that is not a map
+HOOK = r'''-- Droidipelago: the companion page chooses which part of the tracker fills the window.
+-- droidipelago/view.txt (written by the page) holds lines "layouts <file>" and "tab <title>".
+local seen, wait = nil, 0
+ScriptHost:AddOnFrameHandler("droidipelago_view", function(elapsed)
+    wait = wait - (elapsed or 0)
+    if wait > 0 then return end
+    wait = 0.4
+    local f = io.open("droidipelago/view.txt")
+    if not f then return end
+    local text = f:read("*all")
+    f:close()
+    if text == seen then return end
+    seen = text
+    for line in text:gmatch("[^\n]+") do
+        local kind, arg = line:match("^(%a+) (.+)$")
+        if kind == "layouts" then
+            Tracker:AddLayouts(arg)
+        elseif kind == "tab" then
+            Tracker:UiHint("ActivateTab", arg)
+        end
+    end
+end)
+'''
+
+
+def jsonc(raw: bytes):
+    """Pack JSON as PopTracker reads it: // and /* */ comments and trailing commas allowed. None if bad."""
+    text = raw.decode("utf-8-sig", "replace")
+    text = re.sub(r'("(?:\\.|[^"\\])*")|//[^\n]*|/\*.*?\*/', lambda m: m.group(1) or "", text, flags=re.S)
+    text = re.sub(r",(\s*[}\]])", r"\1", text)
+    try:
+        return json.loads(text)
+    except ValueError:
+        return None
+
+
+class PackFiles:
+    """A pack's files by the names PopTracker uses: inside the folder that holds manifest.json, the variant's
+    copy first."""
+
+    def __init__(self, path: str, variant: str):
+        self.path, self.variant, self.zip, self.top = path, variant or "", None, ""
+        if os.path.isdir(path):
+            for d in [path] + [os.path.join(path, d) for d in sorted(os.listdir(path))]:
+                if os.path.isfile(os.path.join(d, "manifest.json")):
+                    self.top = d
+                    break
+        else:
+            self.zip = zipfile.ZipFile(path)
+            names = [n for n in self.zip.namelist() if n.endswith("manifest.json") and n.count("/") <= 1]
+            self.top = sorted(names, key=len)[0][:-len("manifest.json")] if names else ""
+
+    def _raw(self, name: str):
+        try:
+            if self.zip:
+                return self.zip.read(self.top + name)
+            with open(os.path.join(self.top, *name.split("/")), "rb") as f:
+                return f.read()
+        except (KeyError, OSError):
+            return None
+
+    def read(self, name: str):
+        """(bytes, the name it was found under) or (None, "")."""
+        name = re.sub(r"^(\./|/)+", "", name.replace("\\", "/"))
+        for cand in ([f"{self.variant}/{name}"] if self.variant else []) + [name]:
+            data = self._raw(cand)
+            if data is not None:
+                return data, cand
+        return None, ""
+
+
+def install_views(home: str, manifest: dict, pf: PackFiles) -> str:
+    """Write the pack's user override (see above). Returns its folder, or "" when the pack cannot have views."""
+    uid = str(manifest.get("package_uid") or "")
+    init, where = pf.read("scripts/init.lua")
+    if not uid or "/" in uid or "\\" in uid or uid.startswith(".") or init is None:
+        return ""
+    over = os.path.join(home, "PopTracker", "user-override", uid)
+    shutil.rmtree(os.path.join(home, "PopTracker", "user-override"), ignore_errors=True)   # only ever ours
+    os.makedirs(os.path.join(over, OURS, "views"), exist_ok=True)
+    target = os.path.join(over, *where.split("/"))
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    # The pack's own init.lua runs first, unchanged; wrapped in a function so a "return" at its end stays legal.
+    text = init.decode("utf-8-sig", "replace")
+    with open(target, "w", encoding="utf-8", newline="\n") as f:
+        f.write("(function(...)\n" + text + "\nend)(...)\n"
+                f'ScriptHost:LoadScript("{OURS}/hook.lua")\n')
+    with open(os.path.join(over, OURS, "hook.lua"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(HOOK)
+    write_view(over, "")
+    return over
+
+
+def write_view(over: str, text: str):
+    """view.txt, replaced in one step (PopTracker must never read half of it)."""
+    p = os.path.join(over, OURS, "view.txt")
+    with open(p + ".tmp", "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    os.replace(p + ".tmp", p)
+
+
+def loaded_layouts(pf: PackFiles, files: list) -> tuple:
+    """The named layouts PopTracker holds after loading these files in this order, and the files that defined
+    a root name (in order, each once)."""
+    named, roots = {}, []
+    for name in files:
+        data, _ = pf.read(name)
+        j = jsonc(data) if data is not None else None
+        if isinstance(j, dict) and isinstance(j.get("layouts"), dict):
+            j = j["layouts"]                                   # legacy layout file
+        elif isinstance(j, dict) and isinstance(j.get("type"), str) and "content" in j:
+            j = {"tracker_broadcast": j}                       # legacy broadcast layout
+        if not isinstance(j, dict):
+            continue
+        for k, v in j.items():
+            if isinstance(v, dict):
+                named[k] = v
+                if k in ROOTS:
+                    roots = [r for r in roots if r != name] + [name]
+    return named, roots
+
+
+def humanize(key: str) -> str:
+    words = [w for w in re.split(r"[_\-\s]+", key or "") if w and w.lower() not in ("grid", "layout", "shared", "tracker", "main")]
+    title = " ".join(words).strip().title() or "Part"
+    return {"Item": "Items", "Event": "Events"}.get(title, title)
+
+
+def _children(node: dict) -> list:
+    c = node.get("content")
+    return c if isinstance(c, list) else [c] if isinstance(c, dict) else []
+
+
+def _has_map(node, named, depth=0) -> bool:
+    if not isinstance(node, dict) or depth > 8:
+        return False
+    if node.get("type") == "map":
+        return True
+    if node.get("type") == "layout":
+        return _has_map(named.get(node.get("key")), named, depth + 1)
+    kids = [t.get("content") for t in node.get("tabs") or [] if isinstance(t, dict)] + _children(node)
+    return any(_has_map(k, named, depth + 1) for k in kids)
+
+
+STRUCTURE = ("container", "dock", "array", "tab")
+
+
+def view_parts(node, named: dict, context: str = "", refs: tuple = (), depth: int = 0) -> list:
+    """The parts of a layout tree worth showing on their own: [(title, layout node)]. Walks through plain
+    containers and docks; stops at a titled group, a set of tabs, a map, an item grid or pinned locations."""
+    if not isinstance(node, dict) or depth > 12:
+        return []
+    t = node.get("type")
+    if t == "group":
+        kids = _children(node)
+        if not kids:
+            return []
+        child = kids[0] if len(kids) == 1 else {"type": "array", "orientation": "vertical", "content": kids}
+        if node.get("header"):
+            return [(str(node["header"]), child)]
+        return view_parts(child, named, context, refs, depth + 1)
+    if t == "tabbed":
+        return [("Map" if _has_map(node, named) else context or "Tabs", node)]
+    if t == "map":
+        return [("Map", node)]
+    if t == "itemgrid":
+        return [(context or "Items", node)]
+    if t == "recentpins":
+        return [("Pinned", node)]
+    if t == "layout":
+        key = node.get("key")
+        target = named.get(key)
+        if not isinstance(target, dict) or key in refs:
+            return []
+        if target.get("type") in STRUCTURE + ("group",):
+            inner = view_parts(target, named, humanize(key), refs + (key,), depth + 1)
+            # One part inside: show it through the reference, so a pack that swaps that layout at runtime
+            # (Emerald's map split) still shows its current one.
+            # So is a layout made only of maps (Emerald splits its map into two at the player's choice).
+            if len(inner) == 1:
+                return [(inner[0][0], node)]
+            if inner and all(title.startswith("Map") for title, _ in inner):
+                return [("Map", node)]
+            return inner
+        title = "Map" if _has_map(target, named) else humanize(key)
+        return [(title, node)]
+    if t in STRUCTURE:
+        return [p for c in _children(node) for p in view_parts(c, named, context, refs, depth + 1)]
+    return []
+
+
+def make_views(over: str, pf: PackFiles, files: list, width: int, height: int, start: tuple) -> list:
+    """Write a layout file per part of the window's current root and return the page's list of views:
+    [{"id", "title", "lines", "size"}], "All" first; [] when the window has fewer than two parts. "size" is
+    the window size to ask for: the starting one for All and maps, a small one for the rest (PopTracker
+    then makes the window just big enough for that part)."""
+    named, root_files = loaded_layouts(pf, files)
+    have = [r for r in ROOTS if r in named]
+    if not have or not root_files:
+        return []
+    pref = "tracker_horizontal" if width > height else "tracker_vertical" if width < height else "tracker_default"
+    root = pref if pref in named else next(r for r in ("tracker_default", "tracker_horizontal", "tracker_vertical") if r in named)
+    parts, titles = [], {}
+    for title, node in view_parts(named[root], named, refs=(root,)):
+        n = titles[title.lower()] = titles.get(title.lower(), 0) + 1
+        parts.append((title if n == 1 else f"{title} {n}", node))
+    if len(parts) < 2:
+        return []
+    views = [{"id": "all", "title": "All", "lines": [f"layouts {f}" for f in root_files], "size": list(start)}]
+    for i, (title, node) in enumerate(parts, 1):
+        rel = f"{OURS}/views/v{i}.json"
+        # Only the root names the pack itself defines, so that "All" puts every one of them back.
+        with open(os.path.join(over, *rel.split("/")), "w", encoding="utf-8", newline="\n") as f:
+            json.dump({r: node for r in have}, f)
+        views.append({"id": f"v{i}", "title": title[:24], "lines": [f"layouts {rel}"],
+                      "size": list(start) if title.startswith("Map") else [SMALL, SMALL]})
+    return views
+
+
+def set_view(logs: str, view_id: str) -> str:
+    """For the page: show the view with this id. Returns a problem, or ""."""
+    t = info(logs)
+    view = next((v for v in t.get("views") or [] if v.get("id") == view_id), None)
+    if not view or not t.get("override"):
+        return "That view is not available."
+    # PopTracker only ever grows its window, when a new layout needs more room than the window has. So the
+    # window gets the view's size first (small for a part that is not a map), and a frame later the view's
+    # layout, which makes PopTracker grow the window to just what that part needs.
+    if view.get("size") and t.get("display"):
+        problem = resize_window(t["display"], *view["size"])
+        if not problem:
+            time.sleep(0.7)                 # PopTracker draws three frames a second
+    write_view(t["override"], f"view {view_id} {time.time():.0f}\n" + "".join(l + "\n" for l in view["lines"]))
+    return ""
+
+
+def current_view(logs: str) -> str:
+    t = info(logs)
+    try:
+        with open(os.path.join(t.get("override", ""), OURS, "view.txt"), encoding="utf-8") as f:
+            first = f.readline().split()
+        return first[1] if len(first) > 1 and first[0] == "view" else "all"
+    except OSError:
+        return "all"
+
+
 def patch_meta(patch: str) -> dict:
     try:
         return json.loads(zipfile.ZipFile(patch).read("archipelago.json"))
@@ -296,27 +560,10 @@ def click(display: str, x: int, y: int, button: int = 1, move_only=False) -> str
 
 
 def _click(display, x, y, button, move_only) -> str:
-    import ctypes
-    import ctypes.util
     try:
-        if not _x:
-            x11 = ctypes.CDLL(ctypes.util.find_library("X11") or "libX11.so.6")
-            lib = os.path.join(XVFB, "lib", "libXtst.so.6")
-            xt = ctypes.CDLL(lib if os.path.exists(lib) else (ctypes.util.find_library("Xtst") or "libXtst.so.6"))
-            x11.XOpenDisplay.restype = ctypes.c_void_p
-            x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
-            x11.XFlush.argtypes = [ctypes.c_void_p]
-            x11.XCloseDisplay.argtypes = [ctypes.c_void_p]
-            xt.XTestFakeMotionEvent.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_ulong]
-            xt.XTestFakeButtonEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong]
-            _x.update(x11=x11, xt=xt, dpy=None, name=None)
-        if _x["dpy"] and _x["name"] != display:
-            _x["x11"].XCloseDisplay(_x["dpy"]); _x["dpy"] = None
-        if not _x["dpy"]:
-            _x["dpy"] = _x["x11"].XOpenDisplay(display.encode())
-            _x["name"] = display
-            if not _x["dpy"]:
-                return "the tracker's screen is not running"
+        problem = _open(display)
+        if problem:
+            return problem
         d, xt = _x["dpy"], _x["xt"]
         xt.XTestFakeMotionEvent(d, -1, int(x), int(y), 0)
         if not move_only:
@@ -327,6 +574,74 @@ def _click(display, x, y, button, move_only) -> str:
     except OSError as e:
         _x.clear()
         return f"cannot reach the tracker's screen: {e}"
+
+
+def _open(display) -> str:
+    """Load Xlib and XTest and connect to this display, once. Returns a problem, or ""."""
+    import ctypes
+    import ctypes.util
+    if not _x:
+        x11 = ctypes.CDLL(ctypes.util.find_library("X11") or "libX11.so.6")
+        lib = os.path.join(XVFB, "lib", "libXtst.so.6")
+        xt = ctypes.CDLL(lib if os.path.exists(lib) else (ctypes.util.find_library("Xtst") or "libXtst.so.6"))
+        x11.XOpenDisplay.restype = ctypes.c_void_p
+        x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
+        x11.XFlush.argtypes = [ctypes.c_void_p]
+        x11.XCloseDisplay.argtypes = [ctypes.c_void_p]
+        xt.XTestFakeMotionEvent.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_ulong]
+        xt.XTestFakeButtonEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong]
+        _x.update(x11=x11, xt=xt, dpy=None, name=None)
+    if _x["dpy"] and _x["name"] != display:
+        _x["x11"].XCloseDisplay(_x["dpy"]); _x["dpy"] = None
+    if not _x["dpy"]:
+        _x["dpy"] = _x["x11"].XOpenDisplay(display.encode())
+        _x["name"] = display
+        if not _x["dpy"]:
+            return "the tracker's screen is not running"
+    return ""
+
+
+def resize_window(display: str, width: int, height: int) -> str:
+    """Set the size of PopTracker's window (the biggest one on its screen; there is no window manager). Asked
+    for less than its layout needs, PopTracker grows it back to exactly that, which is how a small view
+    gets a window of its own size. Returns a problem, or ""."""
+    try:
+        with _xlock:
+            problem = _open(display)
+            return problem or _resize(display, width, height)
+    except (OSError, AttributeError) as e:
+        _x.clear()
+        return f"cannot resize the tracker's window: {e}"
+
+
+def _resize(display: str, width: int, height: int) -> str:
+    import ctypes
+    x11, d = _x["x11"], _x["dpy"]
+    u, i, p = ctypes.c_ulong, ctypes.c_int, ctypes.c_void_p
+    x11.XDefaultRootWindow.restype = u
+    x11.XDefaultRootWindow.argtypes = [p]
+    x11.XQueryTree.argtypes = [p, u, ctypes.POINTER(u), ctypes.POINTER(u), ctypes.POINTER(ctypes.POINTER(u)),
+                               ctypes.POINTER(ctypes.c_uint)]
+    x11.XGetGeometry.argtypes = [p, u, ctypes.POINTER(u)] + [ctypes.POINTER(i)] * 2 + [ctypes.POINTER(ctypes.c_uint)] * 4
+    x11.XResizeWindow.argtypes = [p, u, ctypes.c_uint, ctypes.c_uint]
+    x11.XFree.argtypes = [p]
+    root, parent, kids, n = u(), u(), ctypes.POINTER(u)(), ctypes.c_uint()
+    if not x11.XQueryTree(d, x11.XDefaultRootWindow(d), ctypes.byref(root), ctypes.byref(parent),
+                          ctypes.byref(kids), ctypes.byref(n)):
+        return "cannot list the tracker's windows"
+    best, area = 0, 0
+    for k in range(n.value):
+        r, gx, gy, gw, gh, bw, dp = u(), i(), i(), ctypes.c_uint(), ctypes.c_uint(), ctypes.c_uint(), ctypes.c_uint()
+        if x11.XGetGeometry(d, kids[k], ctypes.byref(r), ctypes.byref(gx), ctypes.byref(gy), ctypes.byref(gw),
+                            ctypes.byref(gh), ctypes.byref(bw), ctypes.byref(dp)) and gw.value * gh.value > area:
+            best, area = kids[k], gw.value * gh.value
+    if n.value:
+        x11.XFree(kids)
+    if not best:
+        return "PopTracker has no window yet"
+    x11.XResizeWindow(d, best, max(1, int(width)), max(1, int(height)))
+    x11.XFlush(d)
+    return ""
 
 
 # ---- running Xvfb and PopTracker ------------------------------------------------------------------------------
@@ -481,6 +796,13 @@ def main() -> int:
         env.pop(k, None)
     fbdir = os.path.join(home, "screen")
     os.makedirs(fbdir, exist_ok=True)
+    # Views the page can switch to (above). Never in the way of the tracker itself.
+    try:
+        pf = PackFiles(path, variant)
+        over = install_views(home, manifest, pf)
+    except Exception as e:                     # noqa: BLE001 (a pack we cannot read: just no views)
+        pf, over = None, ""
+        log(f"tracker: no views ({e})")
 
     # Start PopTracker only once the game's emulator is up and has settled: twice on an AYN Thor, BizHawk
     # crashed under translation about 10 s after starting while PopTracker was loading a large pack next
@@ -559,6 +881,8 @@ def main() -> int:
                 answers = os.path.join(home, "answers.txt")
                 with open(answers, "w") as f:
                     f.write("n\n" * 2000)
+                if over:
+                    write_view(over, "")        # every start shows the whole tracker (the window's size is set for it)
                 # Into a file, C's stdio would hold PopTracker's output back in a buffer, and the lines read below
                 # (window size, room connection) would arrive late or not at all: coreutils' stdbuf helper
                 # makes it write line by line, the way `stdbuf -oL` does.
@@ -569,12 +893,14 @@ def main() -> int:
                 pt = subprocess.Popen(cmd, cwd=PT, env=penv, stdin=open(answers),
                                       stdout=open(ptlog, "a"), stderr=subprocess.STDOUT)
                 state = dict(display=display, fb=os.path.join(fbdir, "Xvfb_screen0"), width=w, height=h, pack=name,
-                             game=game, pid=pt.pid, top=MENU_BAR, ap=False)
+                             game=game, pid=pt.pid, top=MENU_BAR, ap=False, override=over, views=[])
+                layout_files, views_due = [], False
                 publish(**state)
                 open(seen, "a").close()
                 os.utime(seen, None)
                 paused, pos = False, os.path.getsize(ptlog)
             # PopTracker's window grows to what the pack's layout needs; the page shows exactly the window.
+            loading = False
             size = os.path.getsize(ptlog)
             if size > pos:
                 with open(ptlog, "rb") as f:
@@ -582,14 +908,33 @@ def main() -> int:
                     chunk = f.read(size - pos)
                 pos += chunk.rfind(b"\n") + 1
                 for line in chunk.decode("utf-8", "replace").splitlines():
+                    m = LOADING.match(line)
+                    if m and not m.group(1).lstrip("./").startswith(OURS + "/"):
+                        layout_files.append(m.group(1))
+                        loading = views_due = True
+
                     m = RESIZED.match(line)
                     if m and (int(m.group(1)), int(m.group(2))) != (state["width"], state["height"]):
                         state.update(width=int(m.group(1)), height=int(m.group(2)))
+                        views_due = True
                         publish(**state)
                     m = AP_STATE.match(line)
                     if m and state["ap"] != (m.group(1) == "connected"):
                         state["ap"] = m.group(1) == "connected"
                         publish(**state)
+            # Once the pack has stopped loading layouts for a moment: the views of the window it ended up with.
+            if over and views_due and not loading:
+                views_due = False
+                try:
+                    views = make_views(over, pf, layout_files, state["width"], state["height"], (w, h))
+                except Exception as e:             # noqa: BLE001
+                    views = []
+                    log(f"tracker: no views ({e})")
+                if [v["title"] for v in views] != [v["title"] for v in state["views"]]:
+                    log("tracker: views " + ", ".join(v["title"] for v in views))
+                if views != state["views"]:
+                    state["views"] = views
+                    publish(**state)
             # The page's "Restart" button (logs/tracker.restart): start PopTracker afresh, out of any state the
             # player cannot get out of by tapping.
             want_restart = os.path.join(logs, "tracker.restart")
