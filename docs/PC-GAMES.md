@@ -720,9 +720,9 @@ interop assemblies on the first start.
    the APDOOM menu patch upstream.
 3. **The APDOOM start-up crash** (one start of seven): find out whether it is the music path.
 4. **Daxanadu's black screen under zink.**
-4a. **Saves for the PC games in `Droidipelago/saves`:** `savesync.sh` (from main) copies the emulators' saves
+5. **Saves for the PC games in `Droidipelago/saves`:** `savesync.sh` (from main) copies the emulators' saves
    only; the PC games keep theirs in their own data folders (Meritous's `SaveAP.sav`, APDOOM's `AP_*` folders,
    VVVVVV's `-basedir`, `~/.Aquaria_Randomizer`), which it does not know yet.
-5. **Kinds B and C:** first answer the open questions above on the Thor with an owned game (Hollow Knight or
+6. **Kinds B and C:** first answer the open questions above on the Thor with an owned game (Hollow Knight or
    Stardew Valley, through DroidDeck's Steam with **Linux x86 (FEX)**). Then build the launch-options wrapper
    for that one game.
