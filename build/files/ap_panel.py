@@ -27,6 +27,7 @@ second argument) is gone, so a launcher that was killed does not leave it holdin
 import json
 import os
 import re
+import subprocess
 import sys
 import threading
 import time
@@ -178,12 +179,44 @@ def short(line: str) -> str:
     return line[:1].upper() + line[1:]
 
 
+# The tracker starts when the Tracker tab is first opened (launch.sh writes its command to tracker.start).
+TRACKER_START = os.path.join(LOGS, "tracker.start")
+tracker_proc = None
+tracker_lock = threading.Lock()
+
+
+def start_tracker() -> None:
+    """Runs the tracker's command from tracker.start, once; the file goes as soon as it is read."""
+    global tracker_proc
+    with tracker_lock:
+        if tracker_proc is not None:
+            return
+        try:
+            with open(TRACKER_START, encoding="utf-8") as f:
+                cmd = f.read()
+            os.remove(TRACKER_START)
+        except OSError:
+            return
+        print("tracker: the Tracker tab was opened; starting it", flush=True)
+        tracker_proc = subprocess.Popen(["/bin/bash", "-c", cmd], stdin=subprocess.DEVNULL)
+
+
 def tracker_state() -> dict:
-    """What the page's Tracker tab shows: nothing (no tracker started), PopTracker's screen size once it
-    runs, or a note for the player (no pack, downloading one); with the slot, for the room's own tracker."""
+    """What the page's Tracker tab shows: nothing (no tracker), "startable" (the tab's first opening starts
+    it), PopTracker's screen size once it runs, or a note for the player (no pack, downloading one); with the
+    slot, for the room's own tracker."""
     if not ap_tracker:
         return {}
+    if tracker_proc is None:
+        return {"startable": True} if os.path.exists(TRACKER_START) else ap_tracker_state()
     t = ap_tracker.info(LOGS)
+    if not t and tracker_proc.poll() is None:
+        return {"startable": True}                # started, nothing to show yet: keep the tab and its note
+    return ap_tracker_state(t)
+
+
+def ap_tracker_state(t=None) -> dict:
+    t = ap_tracker.info(LOGS) if t is None else t
     out = {k: t[k] for k in ("slot", "game", "problem", "busy") if t.get(k)}
     if t.get("display") and not t.get("problem"):
         out.update(width=t.get("width"), height=int(t.get("height", 0)) - int(t.get("top", 0)),
@@ -248,6 +281,8 @@ class Handler(BaseHTTPRequestHandler):
                 start = int(params.get("from", "-1"))
             except ValueError:
                 start = -1
+            if params.get("tracker") == "1":
+                start_tracker()
             lines, nxt = read_log(start)
             st, bad = status()
             return self.json({"lines": lines, "next": nxt, "status": st, "bad": bad, "room": room_page, "page": PAGE_ID,
@@ -482,7 +517,7 @@ function kind(l) {
 function show(d) { d.hidden = filter !== 'all' && d.className !== filter; }
 async function poll() {
   try {
-    const r = await fetch('/api/log?from=' + from);
+    const r = await fetch('/api/log?from=' + from + (document.body.classList.contains('tracker') ? '&tracker=1' : ''));
     const j = await r.json();
     if (j.page && j.page !== PAGE_ID) { location.reload(); return; }
     const end = stick;
@@ -621,10 +656,10 @@ function tracker(t) {
   tinfo = t; roomPage = document.getElementById('room').href || '';
   if (t.view === shownView) shownView = '';           // the server has it now (and knows when PopTracker restarts)
   const web = /^https:\/\/[^/]+\/room\/[^/?#]+/.test(roomPage);
-  views.hidden = !(t.width || t.problem || (t.slot && web));
-  vpt.disabled = !t.width && !t.busy; vweb.hidden = !web;
+  views.hidden = !(t.width || t.problem || t.startable || (t.slot && web));
+  vpt.disabled = !t.width && !t.busy && !t.startable; vweb.hidden = !web;
   vpt.title = vpt.disabled ? 'PopTracker: no tracker pack for this game' : 'PopTracker: the map and item tracker';
-  if (!mode || (mode === 'pt' && vpt.disabled) || (mode === 'web' && vweb.hidden)) mode = t.width || t.busy ? 'pt' : 'web';
+  if (!mode || (mode === 'pt' && vpt.disabled) || (mode === 'web' && vweb.hidden)) mode = t.width || t.busy || t.startable ? 'pt' : 'web';
   show();
   if (views.hidden && document.body.classList.contains('tracker')) view(false);
 }

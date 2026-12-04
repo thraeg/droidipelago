@@ -100,8 +100,8 @@ play, each reaching the other (Hollow Knight 118 fps, pinned to one core; Starde
 sha256-checked, nothing bundled), builds a modded copy beside Steam's untouched install and starts it under FEX
 outside Steam, from a game file with `GAME=hollowknight` or `GAME=stardew`. Running inside the Steam session ran
 the Thor out of memory. From a Droidipelago build, Hollow Knight joined and received an item and Stardew
-Valley started with its mods; that run needed three launcher fixes (direct start, environment, tracker off),
-which are committed but not yet rebuilt and rerun. DroidDeck's controller profiles (buttons
+Valley started with its mods; that run needed three launcher fixes (direct start, environment, no tracker),
+which a rebuilt download then ran the same way. DroidDeck's controller profiles (buttons
 to keys) are global rather than per game; what they can and cannot do for ports and emulated games is in
 [CONTROLLER-PROFILES.md](CONTROLLER-PROFILES.md).
 

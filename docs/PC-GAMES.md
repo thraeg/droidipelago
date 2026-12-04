@@ -782,10 +782,23 @@ Each game file is the usual `SLOT=`, `SERVER=`, `PASSWORD=` with `GAME=hollowkni
   game aborted in Gamescope's Vulkan layer (a `vkroots` assertion). The runtime's `MONO_CFG_DIR`,
   `MONO_GAC_PREFIX`, `MONO_CRASH_NOFILE` and `MONO_WINFORMS_XIM_STYLE` must not reach the game's own Mono:
   with them Hollow Knight hung at "Constructing mod". `launch-pcgame.sh` unsets them with `env -u`.
-- **Memory: the tracker is off for these games.** With the text client, the companion page and PopTracker
-  all running (each a Python process under FEX), Android's low-memory killer stopped DroidDeck as Hollow
-  Knight entered play. Without the tracker it ran with about 2.6 GB still free. There is no tracker pack
-  for either game yet, so `launch.sh` sets `TRACKER=0` for them unless `settings.conf` says otherwise.
+- **Memory.** With the text client, the companion page and the tracker all running (each a Python process
+  under FEX), Android's low-memory killer stopped DroidDeck as Hollow Knight entered play, once. Without the
+  tracker it ran with about 2.6 GB still free. That is one run each way, not a proven cause. The tracker now
+  starts only when the page's Tracker tab is first opened, for every game (TRACKERS.md). Measured on the
+  Thor from a build, Hollow Knight at its title screen (proportional set size, MB):
+
+  | Process | PSS |
+  |---|---|
+  | Hollow Knight | 930 to 960 |
+  | Text client (`CommonClient.py --nogui`) | 218 |
+  | Companion page (`ap_panel.py`) | 36 |
+  | Status (`ap_status.py`) | 23 |
+  | Tracker, once its tab is opened: `ap_tracker.py` / PopTracker / Xvfb | 52 / 84 / 32 (a small pack) |
+
+  The text client is most of the helpers' cost: it imports all 89 bundled worlds at start
+  (`from worlds import network_data_package, AutoWorldRegister`). A Python process under FEX costs about
+  20 MB before it does anything (`ap_status.py`).
 
 ### Saves and Steam Cloud
 
@@ -824,12 +837,13 @@ means changing its line in `steam_mods.lock` (version, sha256, URL).
 
 - The physical buttons: played by hand on the Thor for the checks; button mapping not written down yet.
 - Whether the game and the text client fit in memory together on 8 GB handhelds over a long session.
-- From a Droidipelago build (runtime built from this branch, started from a game file on the Thor):
+- From a Droidipelago build (runtime built from this branch, started from a game file on the Thor; then
+  rebuilt with the fixes below and started again: title screen, joined the room, tracker on demand):
   Hollow Knight reached the title screen in about 60 s with its menu filled in, joined the room, ran at about
   79 fps in King's Pass and received an item (`!getitem Mantis_Claw`). Stardew Valley started with SMAPI
   and StardewArchipelago loaded, and its text client joined; the game's own join (a new farm) was tested
-  only by hand. The fixes found in that run (direct start, environment, tracker off) were applied on the
-  device, then written into the launcher; the launcher as committed has not been rebuilt and run again.
+  only by hand. The fixes found in that run (direct start, environment, no tracker) were applied on the
+  device, then written into the launcher, and the rebuilt launcher ran Hollow Knight the same way.
 - Hollow Knight's current Steam build (Unity 6): when the Modding API supports it, drop the branch check.
 
 ## Next steps

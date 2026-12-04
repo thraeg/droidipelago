@@ -203,8 +203,8 @@ WHERE YOUR FILES GO
     Your saves are the same ones Steam's copy uses, so pick a free save slot (Hollow Knight) and your
     normal saves stay as they are; Steam Cloud may upload the new save the next time you play from
     Steam.
-    The map tracker is off for these two games (there is no tracker for them yet, and the game needs
-    the memory); the messages and the companion page work as usual.
+    The messages and the companion page work as usual. There is no PopTracker pack for these two
+    games yet; the Tracker tab's "Room" view shows the room's own tracker page.
 
 
 ONE-TIME SETUP (about 20 minutes, mostly waiting)
@@ -417,8 +417,8 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
     - Usually nothing to do: Droidipelago knows where the packs for about 230 games are published (from
       the setup guides, the Archipelago wiki and the community spreadsheet). When you start a game that has no pack yet, it
       downloads that game's pack from its author's GitHub page into  Droidipelago/trackers  (the
-      handheld needs internet; some packs are large, so the first start of a game takes a little
-      longer before the tracker appears). Packs are made by their own authors and are not part of
+      handheld needs internet; some packs are large, so the first time takes a little longer before
+      the tracker appears). Packs are made by their own authors and are not part of
       Droidipelago. To never download, put  TRACKER_DOWNLOAD=0  in settings.conf.
     - Or get it yourself: your game's setup guide links it (look for "PopTracker" or "tracker"). On the
       pack's download page take the .zip of the newest release; if the release offers no .zip of its
@@ -457,6 +457,9 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
 
   Settings (each on its own line in  Droidipelago/settings.conf ):
       TRACKER=0               no tracker at all
+      TRACKER_LAZY=0          start the tracker with the game; normally it starts the first time you
+                              open the Tracker tab (it takes some seconds then), to leave the game
+                              its memory until you want the tracker
       TRACKER_DOWNLOAD=0      never download packs; use only the ones you put in Droidipelago/trackers
       TRACKER_PACK=file.zip   use this pack (a file name in Droidipelago/trackers)
       TRACKER_VARIANT=name    pick one of the pack's variants (the names are in the pack's

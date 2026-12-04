@@ -181,16 +181,13 @@ Aquaria is not in this copy of Droidipelago's runtime. Download Droidipelago aga
 Aquaria needs the game's own files from your copy of the game (Steam, GOG or Humble). Copy the whole game folder, the one with the data, gfx, mus and sfx folders in it, into the Droidipelago/roms folder and name it $WANT." ;;
     hollowknight|hk|stardew|stardewvalley|sdv)
       # Steam games: the player's own copy, installed by Steam in DroidDeck on this device, run under
-      # DroidDeck's FEX (droiddeck-fex being there is the sign this runs inside DroidDeck). The tracker is off
-      # unless settings.conf turns it on: there is no pack for these games yet, and with its processes too
-      # Android's low-memory killer stopped DroidDeck once Hollow Knight was in play. steam_mods.py downloads the pinned mods (steam_mods.lock) and builds a modded copy
+      # DroidDeck's FEX (droiddeck-fex being there is the sign this runs inside DroidDeck). steam_mods.py downloads the pinned mods (steam_mods.lock) and builds a modded copy
       # of the game beside Steam's install, which stays untouched; its last line is the program to start.
       case "$PCGAME" in hollowknight|hk) PCGAME=hollowknight; GTITLE="Hollow Knight" ;; *) PCGAME=stardew; GTITLE="Stardew Valley" ;; esac
       FEXRUN=$(command -v droiddeck-fex 2>/dev/null || ls /usr/local/bin/droiddeck-fex 2>/dev/null)
       [ -n "$FEXRUN" ] || stop_early "$(basename "$GAMEFILE")
 
 $GTITLE is a Steam game: Droidipelago starts it inside DroidDeck, from your own copy installed by Steam there. Start Droidipelago from DroidDeck to play it."
-      TRACKER=${TRACKER:-0}
       STEAMWORK=${XDG_DATA_HOME:-$HOME/.local/share}/archipelago-android/steam
       echo "== preparing the modded copy of $GTITLE in $STEAMWORK"
       OUT=$("$PY" "$APP/steam_mods.py" prepare "$PCGAME" "$STEAMWORK" 2> "$LOGS/steam_mods.log")
@@ -360,7 +357,7 @@ cleanup() {
   # The client runs under a restart loop; stop the loop first, then the client itself, so nothing is left
   # behind to hold the session open or to grab the next game's connector.
   kill "$(cat "$LOGS/client.pid" 2>/dev/null)" 2>/dev/null; rm -f "$LOGS/client.pid"
-  rm -f "$LOGS/client.in" "$LOGS/server.in"
+  rm -f "$LOGS/client.in" "$LOGS/server.in" "$LOGS/tracker.start"
   [ -n "${SAVES_READY:-}" ] && saves_out "$DATA" "$NAME"
   sync_logs
 }
@@ -624,16 +621,31 @@ fi
 
 # ---- PopTracker for the page's Tracker tab, when the player has put the game's pack in Droidipelago/trackers
 # (ap_tracker.py, docs/TRACKERS.md; TRACKER=0 in settings.conf: off). It joins the same room and slot.
-# Without a pack the tab says where to put one.
+# Without a pack the tab says where to put one. It starts only when someone first opens the Tracker tab:
+# the page (ap_panel.py) runs the command written here, so a player who never looks at the tracker never
+# pays its memory (ap_tracker.py, Xvfb and PopTracker, all under x86 translation). Starting late loses
+# nothing: PopTracker reads the slot's checks and items from the room when it joins.
+# TRACKER_LAZY=0 in settings.conf: start it with the game, as before.
+rm -f "$LOGS/tracker.start" "$LOGS/tracker.json"
 if [ "${AP_PANEL:-1}" != 0 ] && [ "${TRACKER:-1}" != 0 ] && [ -x "$APP/poptracker/poptracker" ]; then
   TRACKER_ARGS=(--server "$SERVER" --packs "$PKG/trackers" ${SHARED:+"$SHARED/trackers"})
   [ -n "$SLOT" ] && TRACKER_ARGS+=(--slot "$SLOT")
   [ -n "$PASSWORD" ] && TRACKER_ARGS+=(--password "$PASSWORD")
   [ -n "$PATCH" ] && TRACKER_ARGS+=(--patch "$PATCH")
-  TRACKER_SIZE=${TRACKER_SIZE:-} TRACKER_VARIANT=${TRACKER_VARIANT:-} TRACKER_IDLE=${TRACKER_IDLE:-} \
-  TRACKER_PACK=${TRACKER_PACK:-} TRACKER_DOWNLOAD=${TRACKER_DOWNLOAD:-1} \
-    "$PY" "$APP/ap_tracker.py" "$LOGS" $$ "${TRACKER_ARGS[@]}" > "$LOGS/tracker.log" 2>&1 &
-  PIDS+=($!)
+  TRACKER_CMD=(env TRACKER_SIZE="${TRACKER_SIZE:-}" TRACKER_VARIANT="${TRACKER_VARIANT:-}" TRACKER_IDLE="${TRACKER_IDLE:-}"
+    TRACKER_PACK="${TRACKER_PACK:-}" TRACKER_DOWNLOAD="${TRACKER_DOWNLOAD:-1}"
+    "$PY" "$APP/ap_tracker.py" "$LOGS" $$ "${TRACKER_ARGS[@]}")
+  if [ "${TRACKER_LAZY:-1}" = 0 ]; then
+    "${TRACKER_CMD[@]}" > "$LOGS/tracker.log" 2>&1 &
+    PIDS+=($!)
+  else
+    # One line of shell for the page to run. It may carry the room's password, so only its owner can read it,
+    # the page deletes it once read, cleanup deletes it at the end, and sync_logs copies only *.log and *.png.
+    # ap_tracker.py is then the page's child: cleanup's pkill -P stops it, and it stops its own Xvfb and
+    # PopTracker on SIGTERM or when the launcher ($$) has gone, as before.
+    ( umask 077; { printf 'exec'; printf ' %q' "${TRACKER_CMD[@]}"; printf ' > %q 2>&1\n' "$LOGS/tracker.log"; } > "$LOGS/tracker.start" )
+    echo "== tracker: starts when the companion page's Tracker tab is first opened"
+  fi
 fi
 
 # Whether the X display takes connections yet (right after a restart it may not).
