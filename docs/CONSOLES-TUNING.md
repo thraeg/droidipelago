@@ -181,20 +181,55 @@ outside.
 Jak and Daxter is the PS2 core game, but it runs as a PC port (OpenGOAL), not in an emulator: it belongs to
 the PC-games workstream (3), and is the cheaper way to "a PS2 game" if PCSX2 turns out too slow.
 
-### Measurement (no room, no client)
+### The Android emulators instead
 
-The first pass only answers the speed question, so it needs no patching and no Archipelago at all:
+The Android builds of Dolphin and ARMSX2 are already known to run well on the Thor. Whether they can be used
+depends only on whether an Archipelago client inside DroidDeck can reach them (checked in their source,
+4 Dec 2026):
 
-1. Put the emulator on the handheld **outside** the Droidipelago folder (a program file in it makes DroidDeck
-   copy the whole folder: AGENTS.md), for example under the session's home, with the disc image beside it.
-2. Read `/proc/cpuinfo` flags and the GL version in the session (above), and write them down.
-3. Dolphin: The Wind Waker, then Metroid Prime, at 1x native, default settings (JIT, GL backend; Vulkan if GL
-   fails). Play from boot to the first controllable scene and 60 s beyond. Record Dolphin's own fps/VPS
-   overlay (Graphics > Show FPS) and `ctl pacing`, and whether sound stutters.
-4. PCSX2: Ratchet & Clank 2 and Sly Cooper, 1x native, default settings, the player's BIOS. Same readings
-   (PCSX2's OSD shows fps and speed %).
-5. Only if one passes the bar above: the client half (DME or PINE reaching the emulator under FEX, a solo
-   seed, one item), then packaging.
+- **ARMSX2 (PS2): yes, very likely.** ARMSX2 (github.com/ARMSX2/ARMSX2, GPL-3.0) keeps PCSX2's PINE server, and
+  on Android it listens on **loopback TCP**, port 28011 (`pcsx2/PINE.cpp`: Android joins Windows on the TCP
+  transport because a Unix socket in an app's private folder admits no other app). It is off by default: a
+  toggle in its settings (`EmuCore/EnablePINE`), or per launch with the intent extras
+  `--ez armsx2.pine true --ei armsx2.pine_slot 28011`. Android apps share the loopback network, so a client in
+  the DroidDeck session can connect to `127.0.0.1:28011`, the same way the native SNI reaches emulators today.
+  The PS2 worlds' PINE client (APRac2's `pcsx2_interface/pine.py`) uses TCP only on Windows and a Unix socket
+  on Linux; a one-line patch at load time (the way `patch_ap.py` patches core clients) would make it use TCP on
+  Linux too. Left to check on the device: that DroidDeck's processes can open a loopback port held by another
+  app, that DroidDeck keeps the client running while ARMSX2 is in front (on the Thor, DroidDeck or the
+  companion can sit on the second screen), and how the player starts the game (ARMSX2 by hand, or an intent
+  from `Droidipelago.sh` if DroidDeck can send one).
+- **Dolphin for Android (GameCube): no supported route.** Every GameCube world's client reads Dolphin through
+  dolphin-memory-engine, which opens the emulator's process memory. Another app's memory is closed to a
+  non-root app on Android (different user id), so this cannot work without root. Dolphin does have a GDB
+  remote stub over TCP (`Core/PowerPC/GDBStub.cpp`, memory read and write packets), but no client speaks it, it
+  works by halting the emulated CPU, and it is a debugging feature whose Android settings exposure is unknown.
+  So GameCube stays with the PC build of Dolphin in the session, or is not done.
+
+So PS2 has two routes to measure (ARMSX2 with the client in DroidDeck, and PCSX2 in DroidDeck), and GameCube
+one (Dolphin in DroidDeck).
+
+### Measurement: the PC builds in the Droidipelago environment, with their clients
+
+The question is whether the PC versions are fast enough **inside the Droidipelago session alongside the
+Archipelago client** (and the launcher's usual helpers: the panel page and tracker), so the measurement runs
+there, under the same FEX translation, with the client connected:
+
+1. Copy the emulator into the session where a later runtime layer would put it. It cannot sit loose in the
+   shared `Droidipelago` folder only because of the packaging rule (a Linux program file there makes
+   DroidDeck copy the whole folder, ROMs included: AGENTS.md); for the test, a folder under the game's data
+   folder or the session's home does the same job.
+2. Read the `/proc/cpuinfo` flags and the GL version in the session (above), and write them down.
+3. Emulator alone first: The Wind Waker and Metroid Prime in Dolphin, Ratchet & Clank 2 and Sly Cooper in
+   PCSX2, 1x native, default settings (JIT, GL; Vulkan if GL fails), the player's BIOS for PS2. From boot to
+   the first controllable scene and 60 s beyond. Record the emulator's own fps / speed overlay, `ctl pacing`,
+   and sound.
+4. Then the same with the client joined to a room slot (the third test seed: The Wind Waker, Ratchet & Clank
+   2, Metroid Prime; or a TWW-only seed) and Droidipelago's panel running, to see what the client's polling
+   costs. The Wind Waker client needs `dolphin-memory-engine` (a compiled Python module) in the session's
+   Python; the R&C2 client needs the TCP patch above only for ARMSX2.
+5. ARMSX2: Ratchet & Clank 2 with PINE on, and the client in DroidDeck connected to `127.0.0.1:28011`: does it
+   connect, does an item arrive, and does ARMSX2 keep its usual speed.
 
 ## 3. Gauntlet Legends: audio crackle and 57.7 fps
 
@@ -300,9 +335,10 @@ with the reference game (Super Metroid in RetroArch, KDL3 in snes9x-nwa) measure
 Record per game and emulator: pacing fps, the emulator's own fps, sound (clean / crackle), the client joined,
 an item received (only if the room is up; not needed for the fps comparison).
 
-**Decision rule:** a game moves to snes9x-nwa by default (its patch type joins the `NEEDS_SNES9X` list in
-`launch.sh`, or a softer "prefers snes9x" list that `SNES_EMULATOR=retroarch` still overrides) if snes9x-nwa
-is at least 1 fps faster in play with nothing broken. If the difference is inside the reference games' spread,
+**Decision rule (decided):** a game moves to snes9x-nwa by default if snes9x-nwa is at least 1 fps faster in
+play with nothing broken. It goes on a "prefers snes9x" list of patch types in `launch.sh`, separate from
+`NEEDS_SNES9X`: the player can still send it back with `SNES_EMULATOR=retroarch` (and the "guide says it does
+not work in RetroArch" warning stays only for KDL3 and Yoshi's Island). If the difference is inside the reference games' spread,
 leave it in RetroArch and record "no difference". Lufia II is the one where a real gain is plausible; the four
 at ~58 may turn out to be the presentation effect above.
 
@@ -339,11 +375,25 @@ the repo), in `consoles-tuning/`:
 | `yamls/` | core-world YAMLs: A Link to the Past, EarthBound, Lufia II, Gauntlet Legends (the game's default-options template, slot names `Ct<Game>`), SMZ3 (the core sweep's) |
 | `out/core/` | **generated**: one five-slot multiworld from those (`.aplttp`, `.apeb`, `.apl2ac`, `.apgl`, `.apsmz3`), Archipelago 0.6.8 |
 | `apworlds/` | the four community worlds, from each project's release page: Shining in the Darkness 0.0.4, Phantasy Star II phst2-0.1.3, Pokémon Platinum v0.2.2, Dawn of Sorrow 3.1.1 |
-| `yamls-community/` | one YAML each, default options except Dawn of Sorrow's `disable_boss_seals: true` |
-| `gen-community.sh` | generates the Genesis/DS multiworld into `out/community/`; **not run yet** (decision 2) |
+| `yamls-community/` | one YAML each, default options except Dawn of Sorrow's `disable_boss_seals: true` and Shining in the Darkness's `goal: strength` |
+| `out/community/` | **generated** by `gen-community.sh`: a four-slot multiworld (`.apsitd`, `.apphst2`, `.applatinum`, `.apcvdos`) |
+| `apworlds-gcps2/`, `gen-gcps2.sh` | Ratchet & Clank 2 (APRac2 v0.6.4) and Metroid Prime (MetroidAPrime v0.5.0) for block 4, with The Wind Waker; **not generated yet** |
+| `rooms.md` | the two rooms' addresses (private) |
 
-The SNES and Gauntlet Legends parts can also reuse the core sweep's rooms (`sweep/out-g*`), since blocks 1
-and 2 only need the games to start. Mystic Quest needs its website ROM and game file either way.
+Both generated multiworlds are uploaded to archipelago.gg, one room each (4 Dec 2026). The core room's page
+offers its patches with the room address in them. The community room's page cannot offer patches for
+community games, so its patches come from the generated zip and carry no address: give each game
+`SERVER=archipelago.gg:<port>` in its `Droidipelago/<patch name>.conf`.
+
+**Shining in the Darkness 0.0.4 fails to generate with default options** ("Cannot get ROM locations for
+163d/04", every seed tried): with the default goal (Dark Sol) a boss event can receive an item the patcher has
+no ROM address for. `goal: strength` (the Trial of Strength, a short goal) generates; `trials` does too. The
+world's main branch has newer fixes that are not in a release. Worth a line in COMPATIBILITY.md either way.
+
+The community worlds' generation needs their base ROMs next to Archipelago under the names their settings
+give (`Shining in the Darkness (UE) [!].gen`, `Phantasy Star II (UE) (REV02) [!].gen`, `pokeplatinum.nds`,
+`CASTLEVANIA1_ACVEA4_00.nds`); without them Generate.py waits on a file dialog. The core-sweep ROMs are needed
+for the same reason (Lufia II, Super Mario World).
 
 ## Test plan for the handheld session
 
@@ -385,28 +435,31 @@ unplayed slot reporting a check, as in the core sweep), fps. For DS: try the lay
 Menu > Core Options and write down which reads best, whether touch reaches the bottom screen in each, and
 melonDS DS's renderer setting. For any failure, keep `bridge.log` and `retroarch.log`.
 
-**4. GameCube and PS2 speed (about 70 min, only with the maintainer's go-ahead to install them).** As in part 2:
-emulators outside the Droidipelago folder, CPU flags and GL version first, then 60 s per game.
+**4. GameCube and PS2 (about 90 min).** Needs the third seed generated (`gen-gcps2.sh`) and uploaded first, for
+the client half. As in part 2: CPU flags and GL version first; Dolphin and PCSX2 in the
+session, 60 s per game alone, then with the client joined; then ARMSX2 with PINE on and the R&C2 client in
+DroidDeck.
 
 **Results table** (one row per game and setting; becomes the COMPATIBILITY.md rows):
 
 | Game | Emulator / setting | pacing fps | emulator fps | sound | client joined | item | notes |
 |---|---|---|---|---|---|---|---|
 
-**Thor time in all: about 4.5 to 5 hours**, which fits two sittings: blocks 0-2 (about 2.5 h) and blocks 3-4.
+**Thor time in all: about 5 hours**, which fits two sittings: blocks 0-2 (about 2.5 h) and blocks 3-4.
 Block 4 is the one that can be dropped if time runs short.
 
-## Decisions for the maintainer
+## Decisions
 
-1. **Where the test room lives.** Upload the generated multiworld(s) to archipelago.gg (as in the core sweep),
-   or host the room on the PC or the handheld itself. Blocks 1 and 2 only need the game to run; blocks 1 and
-   3 need a room for "joined" and "item".
-2. **Community-world seeds.** Generating the Genesis and DS seed runs the four community `.apworld` files'
-   code. That step was not run during the preparation; either the maintainer generates it, or allows it to run in the
-   build area.
-3. **Installing Dolphin and PCSX2 on the Thor for block 4**, outside the Droidipelago folder, from an
-   unofficial AppImage (Dolphin) and the official AppImage (PCSX2), measurement only.
-4. **Whether to keep Genesis "experimental"** in the player guide if both picks work: they are community worlds
-   marked unstable, so a pass says more about the bridge than about the games.
-5. **Default for a faster SNES game:** a hard switch to snes9x-nwa (like KDL3 and Yoshi's Island) or a soft
-   preference that `SNES_EMULATOR=retroarch` can still undo.
+Taken 4 Dec 2026:
+
+1. **Test rooms on archipelago.gg.** Done for the core and community seeds.
+2. **Community worlds may be generated in the build area.** Done for the four Genesis/DS worlds; the two
+   GameCube/PS2 worlds (`gen-gcps2.sh`) wait for the same go-ahead.
+3. **GameCube and PS2:** the Android emulators are known to run well; what matters is whether the PC builds
+   are fast enough inside the Droidipelago session with their clients, or whether the Android builds can be
+   connected to the clients instead. Part 2 is written that way; ARMSX2 has a route, Dolphin for Android
+   does not.
+4. **Genesis "experimental" in the player guide:** decided by the results. Fully working (patch, join, item
+   both ways, no bridge errors, normal speed) drops the label; any problem keeps it, with the problem named.
+5. **A faster SNES game moves to snes9x-nwa by default**, and `SNES_EMULATOR=retroarch` still sends it back
+   (part 4).
