@@ -151,9 +151,27 @@ variant, the patched PopTracker build, and the companion page in a browser at a 
   there marked it (taps map correctly in a small window); back on All the item was still marked; the room
   connection showed "tracking" throughout.
 
-Not tested: a handheld, the cost of a rebuild under translation, Super Metroid, Circle of the Moon and Minish
-Cap at runtime (their views were only generated offline from the pack files: SM Items / Transitions / Map,
-CotM Items / Map), packs with a variant-specific `init.lua`, and a PopTracker restart while in a view.
+## Tested on a handheld (2026-12-03)
+
+AYN Thor (DroidDeck, x86 translation), Super Metroid through RetroArch and SNI on a real room, the
+`Cyb3RGER_sm_ap_tracker` pack (variant `standard`), the companion page from a PC through an adb port forward:
+
+- Views found: All, Items, Transitions, Map (the same as generated offline).
+- A switch takes about 1.6 to 1.8 s from the tap until the new window size is on the page (0.7 s of it is
+  the deliberate wait between the resize and the layout load). Sizes: Items 343x180, Transitions 710x358,
+  Map and All 1280x728, the same on repeated switches.
+- Every view drew correctly, and All came back unchanged. A tap on an item in the Items view marked it, and a
+  right-click unmarked it.
+- The first run found a launcher race, not caused by views: the launcher starts the tracker with the room's
+  saved address, then finds the room on a new port and writes the note to `client.log`. The tracker, slow to
+  start under translation, began reading `client.log` after that note, so PopTracker joined the old port and
+  stopped on a modal "Invalid Slot" dialog, which also stops the view hook. `ap_tracker.py` now takes the newest
+  "the room's address is now" note from `client.log` before it starts PopTracker. Tested on the Thor: the
+  tracker logged the move and PopTracker joined the new port.
+
+Not tested: Circle of the Moon and Minish Cap at runtime (their views were only generated offline from the
+pack files: CotM Items / Map), packs with a variant-specific `init.lua`, a PopTracker restart while in a view,
+and the bottom screen in the companion app itself (the page was viewed from a PC).
 
 ## Left to do
 
@@ -161,7 +179,6 @@ CotM Items / Map), packs with a variant-specific `init.lua`, and a PopTracker re
   for a window with the page's shape for map views (the page knows its size), or wider.
 - **Per-pack hints** in `tracker_packs.json` (`"views"`: rename, hide, order) for packs where the generic list
   is poor (Emerald's tab-switch grid).
-- **A handheld test**, including how long a switch takes under translation.
 - **Offer the two PopTracker changes upstream.**
 
 ## Why not the alternatives
