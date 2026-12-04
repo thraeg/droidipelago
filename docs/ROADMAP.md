@@ -17,13 +17,13 @@ Status as of 3 Dec 2026, with `v0.3-test`. "In a release" means a player can get
 |---|---|---|---|---|
 | 1 | Core catalog sweep | no | - | **Done** ([CATALOG.md](CATALOG.md)) |
 | 2 | Bridge in real play | yes | - | **In progress**: MGS drop fixed, Castlevania 64 played; in `v0.3-test` |
-| 3 | PC games: feasibility | partly | 1 | **In progress**: verdicts written, Meritous played in a room on a handheld; not merged |
+| 3 | PC games: feasibility | partly | 1 | **In progress**: verdicts written, Meritous played in a room on a handheld; Meritous and APDOOM built into the download on the `pc-games` branch (tested on PC), not merged |
 | 4 | Trackers (PopTracker and game-specific) | partly | 1 | **Done**, in `v0.2-test` |
 | 5 | Second screen | yes | 4 helps | **Done**, in `v0.2-test` (companion app attached to the release) |
 | 6 | Reproducible build and CI | no | - | **Done**: releases are built and published by the workflow |
 | 7 | Core-game systems sweep | yes | 1 | **Done**, in `v0.3-test`: 26 of 27 core games ([COMPATIBILITY.md](COMPATIBILITY.md)) |
-| 8 | Upstream version tracking | no | 6 helps | **In progress**, together with 9 |
-| 9 | Smaller, layered updates | partly | 6 | **In progress**, together with 8 |
+| 8 | Upstream version tracking | no | 6 helps | **Done** (PR #8): procedure written and followed once; nothing upstream to move to yet |
+| 9 | Smaller, layered updates | partly | 6 | **Done** (PR #8) on PC and the AYN Thor; first small update zip comes with the release after the first layered one |
 | 10 | In-game quality of life | yes | - | Not started (the companion page covers hints and chat in a game) |
 | 11 | More handhelds and first-run polish | yes | - | **In progress**: first-run polish in `v0.3-test`; no new handhelds yet |
 | 12 | Licences and project health | no | - | Not started |
