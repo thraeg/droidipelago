@@ -822,8 +822,17 @@ def main() -> int:
     except ValueError:
         idle = 0
     client_log = os.path.join(logs, "client.log")
+    # The launcher may already have found the room on a new port before we got here (it starts us with the
+    # address it had, then wakes the room): take the newest note now, or PopTracker joins the old port.
     try:
-        cpos = os.path.getsize(client_log)
+        with open(client_log, "rb") as f:
+            chunk = f.read()
+        cpos = chunk.rfind(b"\n") + 1
+        for line in chunk[:cpos].decode("utf-8", "replace").splitlines():
+            m = MOVED.match(line.strip())
+            if m and m.group(1) != server:
+                server = m.group(1)
+                log(f"tracker: the room moved to {server} before PopTracker started")
     except OSError:
         cpos = 0
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))      # the launcher stops us: still tidy up below
