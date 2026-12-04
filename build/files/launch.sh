@@ -98,8 +98,10 @@ AP=$APP/archipelago
 notify() {
   echo "!! $*"
   # The runtime's own full-screen message needs nothing installed; a tap, a key or 90 seconds closes it.
-  if [ -n "${AP_SELFTEST:-}" ]; then "$PY" "$APP/msgbox.py" --seconds 2 --png "$LOGS/message.png" "$*" 2>&1 | grep '^msgbox' ; return 0; fi
-  "$PY" "$APP/msgbox.py" "$*" > "$LOGS/msgbox.log" 2>&1; grep -q '^msgbox: shown' "$LOGS/msgbox.log" && return 0
+  # MSG_TITLE replaces the heading ("Droidipelago could not start the game") for a message that is not a failure
+  local t=(); [ -n "${MSG_TITLE:-}" ] && t=(--title "$MSG_TITLE")
+  if [ -n "${AP_SELFTEST:-}" ]; then "$PY" "$APP/msgbox.py" --seconds 2 --png "$LOGS/message.png" "${t[@]}" "$*" 2>&1 | grep '^msgbox' ; return 0; fi
+  "$PY" "$APP/msgbox.py" "${t[@]}" "$*" > "$LOGS/msgbox.log" 2>&1; grep -q '^msgbox: shown' "$LOGS/msgbox.log" && return 0
   if command -v zenity >/dev/null 2>&1; then zenity --error --width=700 --title="Droidipelago" --text="$*" 2>/dev/null
   elif command -v xmessage >/dev/null 2>&1; then xmessage -center "$*" 2>/dev/null; fi
   return 0
@@ -113,6 +115,12 @@ early_logs() {
   cp "$LOGS"/*.log "$SHARED/logs/$NAME/" 2>/dev/null; return 0
 }
 stop_early() { drop_sni; early_logs; notify "$@"; early_logs; exit 2; }
+# A yes/no question on screen (msgbox.py --ask): true for yes. No display, or no answer in time, is no.
+ask_player() {
+  if [ -n "${AP_SELFTEST:-}" ]; then "$PY" "$APP/msgbox.py" --ask --seconds 2 --png "$LOGS/question.png" "$*" 2>&1 | grep '^msgbox'; return 1; fi
+  "$PY" "$APP/msgbox.py" --ask --seconds 180 "$*" > "$LOGS/msgbox.log" 2>&1
+  local rc=$?; grep '^msgbox: answer' "$LOGS/msgbox.log"; return $rc
+}
 
 # ---- community (non-core) games need their world file: from the game folder or Droidipelago/apworlds
 for w in "$PKG"/apworlds/*.apworld ${SHARED:+"$SHARED"/apworlds/*.apworld}; do
@@ -179,6 +187,82 @@ Aquaria is not in this copy of Droidipelago's runtime. Download Droidipelago aga
       [ -n "${IWAD:-}" ] || stop_early "$(basename "$GAMEFILE")
 
 Aquaria needs the game's own files from your copy of the game (Steam, GOG or Humble). Copy the whole game folder, the one with the data, gfx, mus and sfx folders in it, into the Droidipelago/roms folder and name it $WANT." ;;
+    hollowknight|hk|stardew|stardewvalley|sdv)
+      # Steam games: the player's own copy, installed by Steam in DroidDeck on this device, run under
+      # DroidDeck's FEX (droiddeck-fex being there is the sign this runs inside DroidDeck). steam_mods.py downloads the pinned mods (steam_mods.lock) and builds a modded copy
+      # of the game beside Steam's install, which stays untouched; its last line is the program to start.
+      case "$PCGAME" in hollowknight|hk) PCGAME=hollowknight; GTITLE="Hollow Knight" ;; *) PCGAME=stardew; GTITLE="Stardew Valley" ;; esac
+      FEXRUN=$(command -v droiddeck-fex 2>/dev/null || ls /usr/local/bin/droiddeck-fex 2>/dev/null)
+      [ -n "$FEXRUN" ] || stop_early "$(basename "$GAMEFILE")
+
+$GTITLE is a Steam game: Droidipelago starts it inside DroidDeck, from your own copy installed by Steam there. Start Droidipelago from DroidDeck to play it."
+      STEAMWORK=${XDG_DATA_HOME:-$HOME/.local/share}/archipelago-android/steam
+      echo "== preparing the modded copy of $GTITLE in $STEAMWORK"
+      OUT=$("$PY" "$APP/steam_mods.py" prepare "$PCGAME" "$STEAMWORK" 2> "$LOGS/steam_mods.log")
+      cat "$LOGS/steam_mods.log"
+      # Not installed, or Hollow Knight on the wrong version: offer to set Steam up so that it downloads the
+      # right build by itself next time it opens (steam_mods.py steam-setup; these are the player's own Steam
+      # settings, so only when they say yes). STEAM_SETUP=0 in settings.conf turns the offer off.
+      case "$OUT" in
+        "ERROR not-installed"*|"ERROR wrong-branch"*)
+          if [ "${STEAM_SETUP:-1}" != 0 ]; then
+            case "$OUT" in
+              "ERROR not-installed"*) Q="$GTITLE is not installed in DroidDeck's Steam on this device.
+
+Droidipelago can set Steam up to install it for you: on internal storage, as the Linux version (\"Linux x86 (FEX)\")$([ "$PCGAME" = hollowknight ] && echo ", on the 1.5.78.11833 version the mods need"). Steam then downloads it the next time you open Steam. You need to own $GTITLE on Steam.
+
+This changes $GTITLE's settings in your Steam (a copy of the old ones is kept). Set it up?" ;;
+              *) Q="Hollow Knight's Archipelago mods need the game's 1.5.78.11833 version, which Steam offers as a beta.
+
+Droidipelago can switch Hollow Knight to that version for you (and to \"Linux x86 (FEX)\"). Steam then downloads it the next time you open Steam.
+
+This changes Hollow Knight's settings in your Steam (a copy of the old ones is kept). Switch it?" ;;
+            esac
+            if ask_player "$Q"; then
+              SOUT=$("$PY" "$APP/steam_mods.py" steam-setup "$PCGAME" "$STEAMWORK" 2>> "$LOGS/steam_mods.log")
+              echo "$SOUT"
+              case "$SOUT" in
+                OK*) MSG_TITLE="Steam is set up" stop_early "$(basename "$GAMEFILE")
+
+Done: Steam is set up for $GTITLE. Now open Steam in DroidDeck and leave it open until $GTITLE has finished downloading (it starts by itself; you can watch it under Downloads). Then close Steam and start this game file again." ;;
+                "ERROR steam-running"*) stop_early "$(basename "$GAMEFILE")
+
+Steam is open, so its settings could not be changed (Steam writes them back when it closes). Close Steam in DroidDeck, then start this game file again." ;;
+                "ERROR no-steam"*) stop_early "$(basename "$GAMEFILE")
+
+DroidDeck's Steam has not been set up on this device yet. Open Steam in DroidDeck and sign in once, close it, then start this game file again." ;;
+                *) echo "== Steam set-up did not work ($SOUT); falling back to the manual steps" ;;
+              esac
+            fi
+          fi ;;
+      esac
+      case "$OUT" in
+        "ERROR not-installed"*) stop_early "$(basename "$GAMEFILE")
+
+$GTITLE is not installed in DroidDeck's Steam on this device. In DroidDeck, open Steam, install $GTITLE from your library (on internal storage) and set it to run with \"Linux x86 (FEX)\" (Properties, Compatibility). Then start this game file again." ;;
+        "ERROR wrong-branch"*) stop_early "$(basename "$GAMEFILE")
+
+Hollow Knight's Archipelago mods need the game's 1.5.78.11833 version, which Steam offers as a beta. In DroidDeck's Steam: Hollow Knight, Properties, Betas, choose \"1.5.78.11833 - Previous version\" and let Steam download it. Then start this game file again." ;;
+        "ERROR download"*) stop_early "$(basename "$GAMEFILE")
+
+The $GTITLE mods could not be downloaded. They come from their projects' own pages on GitHub the first time, so the device needs the internet once. Check the connection and start the game file again.
+
+${OUT#ERROR download }" ;;
+        "ERROR checksum"*) stop_early "$(basename "$GAMEFILE")
+
+A downloaded $GTITLE mod was not the file Droidipelago expects, so it was not used. Start the game file again; if this keeps happening, download a newer Droidipelago.
+
+${OUT#ERROR checksum }" ;;
+        ERROR*|"") stop_early "$(basename "$GAMEFILE")
+
+The modded copy of $GTITLE could not be made. See Droidipelago/logs/$NAME/steam_mods.log.
+
+$OUT" ;;
+      esac
+      IWAD=$(printf '%s\n' "$OUT" | tail -1)
+      [ -x "$IWAD" ] || stop_early "$(basename "$GAMEFILE")
+
+The modded copy of $GTITLE has no program at $IWAD. See Droidipelago/logs/$NAME/steam_mods.log." ;;
     apquest)
       # APQuest is a game inside Archipelago itself (worlds/apquest); nothing to add.
       [ -d "$AP/worlds/apquest/client" ] || stop_early "$(basename "$GAMEFILE")
@@ -186,7 +270,7 @@ Aquaria needs the game's own files from your copy of the game (Steam, GOG or Hum
 APQuest is not in this copy of Droidipelago's runtime. Download Droidipelago again (a newer version) and replace the whole Droidipelago folder, keeping your own patches and roms folders." ;;
     *) stop_early "$(basename "$GAMEFILE")
 
-GAME=$(gf GAME) is not a game Droidipelago can start this way. The games that use a GAME= line are: Meritous (GAME=meritous), DOOM (GAME=doom), DOOM II (GAME=doom2), Heretic (GAME=heretic), VVVVVV (GAME=vvvvvv), Aquaria (GAME=aquaria) and APQuest (GAME=apquest)." ;;
+GAME=$(gf GAME) is not a game Droidipelago can start this way. The games that use a GAME= line are: Meritous (GAME=meritous), DOOM (GAME=doom), DOOM II (GAME=doom2), Heretic (GAME=heretic), VVVVVV (GAME=vvvvvv), Aquaria (GAME=aquaria), APQuest (GAME=apquest), and from your own Steam copy in DroidDeck Hollow Knight (GAME=hollowknight) and Stardew Valley (GAME=stardew)." ;;
   esac
   [ -n "$SLOT" ] || stop_early "$(basename "$GAMEFILE")
 
@@ -317,7 +401,7 @@ cleanup() {
   # The client runs under a restart loop; stop the loop first, then the client itself, so nothing is left
   # behind to hold the session open or to grab the next game's connector.
   kill "$(cat "$LOGS/client.pid" 2>/dev/null)" 2>/dev/null; rm -f "$LOGS/client.pid"
-  rm -f "$LOGS/client.in" "$LOGS/server.in"
+  rm -f "$LOGS/client.in" "$LOGS/server.in" "$LOGS/tracker.start"
   [ -n "${SAVES_READY:-}" ] && saves_out "$DATA" "$NAME"
   sync_logs
 }
@@ -581,16 +665,31 @@ fi
 
 # ---- PopTracker for the page's Tracker tab, when the player has put the game's pack in Droidipelago/trackers
 # (ap_tracker.py, docs/TRACKERS.md; TRACKER=0 in settings.conf: off). It joins the same room and slot.
-# Without a pack the tab says where to put one.
+# Without a pack the tab says where to put one. It starts only when someone first opens the Tracker tab:
+# the page (ap_panel.py) runs the command written here, so a player who never looks at the tracker never
+# pays its memory (ap_tracker.py, Xvfb and PopTracker, all under x86 translation). Starting late loses
+# nothing: PopTracker reads the slot's checks and items from the room when it joins.
+# TRACKER_LAZY=0 in settings.conf: start it with the game, as before.
+rm -f "$LOGS/tracker.start" "$LOGS/tracker.json"
 if [ "${AP_PANEL:-1}" != 0 ] && [ "${TRACKER:-1}" != 0 ] && [ -x "$APP/poptracker/poptracker" ]; then
   TRACKER_ARGS=(--server "$SERVER" --packs "$PKG/trackers" ${SHARED:+"$SHARED/trackers"})
   [ -n "$SLOT" ] && TRACKER_ARGS+=(--slot "$SLOT")
   [ -n "$PASSWORD" ] && TRACKER_ARGS+=(--password "$PASSWORD")
   [ -n "$PATCH" ] && TRACKER_ARGS+=(--patch "$PATCH")
-  TRACKER_SIZE=${TRACKER_SIZE:-} TRACKER_VARIANT=${TRACKER_VARIANT:-} TRACKER_IDLE=${TRACKER_IDLE:-} \
-  TRACKER_PACK=${TRACKER_PACK:-} TRACKER_DOWNLOAD=${TRACKER_DOWNLOAD:-1} \
-    "$PY" "$APP/ap_tracker.py" "$LOGS" $$ "${TRACKER_ARGS[@]}" > "$LOGS/tracker.log" 2>&1 &
-  PIDS+=($!)
+  TRACKER_CMD=(env TRACKER_SIZE="${TRACKER_SIZE:-}" TRACKER_VARIANT="${TRACKER_VARIANT:-}" TRACKER_IDLE="${TRACKER_IDLE:-}"
+    TRACKER_PACK="${TRACKER_PACK:-}" TRACKER_DOWNLOAD="${TRACKER_DOWNLOAD:-1}"
+    "$PY" "$APP/ap_tracker.py" "$LOGS" $$ "${TRACKER_ARGS[@]}")
+  if [ "${TRACKER_LAZY:-1}" = 0 ]; then
+    "${TRACKER_CMD[@]}" > "$LOGS/tracker.log" 2>&1 &
+    PIDS+=($!)
+  else
+    # One line of shell for the page to run. It may carry the room's password, so only its owner can read it,
+    # the page deletes it once read, cleanup deletes it at the end, and sync_logs copies only *.log and *.png.
+    # ap_tracker.py is then the page's child: cleanup's pkill -P stops it, and it stops its own Xvfb and
+    # PopTracker on SIGTERM or when the launcher ($$) has gone, as before.
+    ( umask 077; { printf 'exec'; printf ' %q' "${TRACKER_CMD[@]}"; printf ' > %q 2>&1\n' "$LOGS/tracker.log"; } > "$LOGS/tracker.start" )
+    echo "== tracker: starts when the companion page's Tracker tab is first opened"
+  fi
 fi
 
 # Whether the X display takes connections yet (right after a restart it may not).

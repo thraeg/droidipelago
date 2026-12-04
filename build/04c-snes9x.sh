@@ -19,18 +19,20 @@ S9X_TAR=snes9x-emunwa-$S9X_COMMIT.tar.gz
 S9X_URL=https://github.com/Skarsnik/snes9x-emunwa/archive/$S9X_COMMIT.tar.gz
 PINS=$(dirname "$0")/snes9x.lock
 
-# Nothing to do when the staged build came from this pin and this script.
-STAMP=$(cat "$PINS" "$0" | sha256sum | cut -c1-16)
-if [ -x "$OUT/snes9x-gtk" ] && [ "$(cat "$OUT/.stamp" 2>/dev/null)" = "$STAMP" ]; then
-  echo "snes9x-nwa $S9X_TAG: already built from this source ($OUT)"; exit 0
-fi
-
 mkdir -p "$B/dl"
 f=$B/dl/$S9X_TAR
 [ -s "$f" ] || { echo "== download $S9X_TAR"; curl -fsSL -o "$f.part" "$S9X_URL" && mv "$f.part" "$f"; }
 want=$(awk -v f="$S9X_TAR" '$1==f {print $2}' "$PINS"); have=$(sha256sum "$f" | cut -d' ' -f1)
 [ "$want" = "$have" ] || { echo "STOP: $S9X_TAR is $have, snes9x.lock says ${want:-nothing}"; exit 1; }
 chown "$BUILD_USER:$BUILD_GROUP" "$f"
+
+# (After the downloads, so that the pinned sources are in $B/dl even when the build is skipped: build.sh
+# copies them into the release. CI keeps the built program but not always the downloads.)
+# Nothing to do when the staged build came from this pin and this script.
+STAMP=$(cat "$PINS" "$0" | sha256sum | cut -c1-16)
+if [ -x "$OUT/snes9x-gtk" ] && [ "$(cat "$OUT/.stamp" 2>/dev/null)" = "$STAMP" ]; then
+  echo "snes9x-nwa $S9X_TAG: already built from this source ($OUT)"; exit 0
+fi
 
 echo "== build tools and libraries in the Debian 11 system"
 inroot bash -c 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \

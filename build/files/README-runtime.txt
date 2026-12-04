@@ -42,6 +42,8 @@ WHAT THIS IS
   PC games:               Meritous, which comes with Droidipelago (no ROM needed; see "Meritous"
                           below), and APQuest, which is part of Archipelago itself; DOOM, DOOM II,
                           Heretic, VVVVVV and Aquaria, with your own game data (see below).
+  Steam games (new):      Hollow Knight and Stardew Valley, from your own Steam library in
+                          DroidDeck; Droidipelago adds the Archipelago mods (see below).
   Not yet:        other systems.
   Each game played so far, and what it needs (a particular ROM version, say), is listed at
       https://github.com/thraeg/droidipelago/blob/main/docs/COMPATIBILITY.md
@@ -179,6 +181,39 @@ WHERE YOUR FILES GO
     what is in it; fight). Touching a square of the map walks there. Touching a tab at the top takes
     the buttons away from the game (it turns dim): touch the map to give them back. The game has no
     quit button and no button quits it: end it from DroidDeck's own menu.
+
+  Hollow Knight and Stardew Valley: Steam games from your own library
+    Droidipelago starts these from your own copy, installed by Steam inside DroidDeck, and adds the
+    Archipelago mods itself: it downloads them from their projects' pages the first time (so the
+    device needs the internet once), and puts them in a copy of the game of its own. Steam's install
+    stays as it was, so starting the game from Steam is still the normal game.
+    You need DroidDeck's Steam signed in once, and the game in your Steam library. Create a text file
+    in Droidipelago/patches, for example "Hollow Knight.txt", containing:
+        GAME=hollowknight
+        SLOT=YourName
+        SERVER=archipelago.gg:12345
+    or  GAME=stardew  for Stardew Valley (plus  PASSWORD=  and  ROOM=  as above). Steam need not be
+    running. The first start takes a little longer while the mods are fetched.
+    If the game is not installed yet (or Hollow Knight is not on the version the mods need),
+    Droidipelago asks whether to set Steam up for it (drag a finger to move the pointer onto Yes,
+    then tap: DroidDeck's screen works like a touchpad). Say Yes, then open Steam once and leave it open
+    until the game has downloaded (it starts by itself), close Steam and start the game file again.
+    Droidipelago keeps a copy of the Steam settings it changed in
+    ~/.local/share/archipelago-android/steam/steam-backup. To do it by hand instead (or with
+    STEAM_SETUP=0 in settings.conf, which turns the question off), in DroidDeck's Steam:
+      - install the game on internal storage;
+      - in its Properties, Compatibility, choose "Linux x86 (FEX)";
+      - Hollow Knight only: in Properties, Betas, choose "1.5.78.11833 - Previous version" and let
+        Steam download it (the mods do not work with the newest version yet).
+    Hollow Knight: start a new save, choose Archipelago, and the connection page is already filled in
+    from your game file: press Start. Stardew Valley: choose New and fill in the Server (for example
+    archipelago.gg:12345), Slot and Password fields at the bottom of the new-farm page; the farm
+    remembers them, so after that just load it.
+    Your saves are the same ones Steam's copy uses, so pick a free save slot (Hollow Knight) and your
+    normal saves stay as they are; Steam Cloud may upload the new save the next time you play from
+    Steam.
+    The messages and the companion page work as usual. There is no PopTracker pack for these two
+    games yet; the Tracker tab's "Room" view shows the room's own tracker page.
 
 
 ONE-TIME SETUP (about 20 minutes, mostly waiting)
@@ -391,8 +426,8 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
     - Usually nothing to do: Droidipelago knows where the packs for about 230 games are published (from
       the setup guides, the Archipelago wiki and the community spreadsheet). When you start a game that has no pack yet, it
       downloads that game's pack from its author's GitHub page into  Droidipelago/trackers  (the
-      handheld needs internet; some packs are large, so the first start of a game takes a little
-      longer before the tracker appears). Packs are made by their own authors and are not part of
+      handheld needs internet; some packs are large, so the first time takes a little longer before
+      the tracker appears). Packs are made by their own authors and are not part of
       Droidipelago. To never download, put  TRACKER_DOWNLOAD=0  in settings.conf.
     - Or get it yourself: your game's setup guide links it (look for "PopTracker" or "tracker"). On the
       pack's download page take the .zip of the newest release; if the release offers no .zip of its
@@ -408,7 +443,9 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
     - Two views, chosen with the pair of buttons right under "Tracker": "Pop" (PopTracker: the pack's
       map and items) and "Room" (your room's own tracker page on archipelago.gg: items and checks for
       any game, no pack needed, needs internet). Without a pack you get the room tracker, "Pop" is
-      shown in black with a dashed outline, and the note saying so can be closed with its X.
+      shown in black with a dashed outline, and the note saying so can be closed with its X. "Room"
+      looks the same when Droidipelago does not know your room's page (a room that is not on a
+      website such as archipelago.gg; ROOM= in settings.conf tells it).
     - With PopTracker, the left of the tracker's line has a button for each part of the pack ("All",
       "Map", "Items" and so on): a part shown on its own fills the screen. A part with tabs of its own
       (a map per region, say) has a "..." after it with a list of them, and if the one you pick has
@@ -431,6 +468,9 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
 
   Settings (each on its own line in  Droidipelago/settings.conf ):
       TRACKER=0               no tracker at all
+      TRACKER_LAZY=0          start the tracker with the game; normally it starts the first time you
+                              open the Tracker tab (it takes some seconds then), to leave the game
+                              its memory until you want the tracker
       TRACKER_DOWNLOAD=0      never download packs; use only the ones you put in Droidipelago/trackers
       TRACKER_PACK=file.zip   use this pack (a file name in Droidipelago/trackers)
       TRACKER_VARIANT=name    pick one of the pack's variants (the names are in the pack's

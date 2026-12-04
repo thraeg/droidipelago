@@ -21,12 +21,6 @@ TTF_VER=2.22.0;   TTF_URL=https://github.com/libsdl-org/SDL_ttf/releases/downloa
 IMG_VER=2.8.2;    IMG_URL=https://github.com/libsdl-org/SDL_image/releases/download/release-$IMG_VER/SDL2_image-$IMG_VER.tar.gz
 PINS=$(dirname "$0")/poptracker.lock     # "<file> <sha256>" lines
 
-# Nothing to do when the staged build came from these pins and this script (it takes several minutes).
-STAMP=$(cat "$PINS" "$0" | sha256sum | cut -c1-16)
-if [ -x "$OUT/poptracker" ] && [ "$(cat "$OUT/.stamp" 2>/dev/null)" = "$STAMP" ]; then
-  echo "PopTracker $PT_VER: already built from these sources ($OUT)"; exit 0
-fi
-
 mkdir -p "$B/dl"
 for u in "$PT_URL" "$SDL_URL" "$TTF_URL" "$IMG_URL"; do
   f=$B/dl/$(basename "$u")
@@ -36,6 +30,14 @@ for u in "$PT_URL" "$SDL_URL" "$TTF_URL" "$IMG_URL"; do
   [ "$want" = "$have" ] || { echo "STOP: $(basename "$u") is $have, poptracker.lock says ${want:-nothing}"; exit 1; }
 done
 chown "$BUILD_USER:$BUILD_GROUP" "$B"/dl/*
+
+# (After the downloads, so that the pinned sources are in $B/dl even when the build is skipped: build.sh
+# copies them into the release. CI keeps the built program but not always the downloads.)
+# Nothing to do when the staged build came from these pins and this script (it takes several minutes).
+STAMP=$(cat "$PINS" "$0" | sha256sum | cut -c1-16)
+if [ -x "$OUT/poptracker" ] && [ "$(cat "$OUT/.stamp" 2>/dev/null)" = "$STAMP" ]; then
+  echo "PopTracker $PT_VER: already built from these sources ($OUT)"; exit 0
+fi
 
 echo "== build tools and libraries in the Debian 11 system"
 inroot bash -c 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq build-essential pkg-config python3-pip ninja-build \

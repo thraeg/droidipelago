@@ -886,15 +886,18 @@ def _resize(display: str, width: int, height: int) -> str:
 
 # ---- running Xvfb and PopTracker ------------------------------------------------------------------------------
 
-EMULATOR_UP = ("== BizHawk up after", "Attached to ra://", "Connected to BizHawk")
+# (" started (attempt ": launch-pcgame.sh's line once a PC game is running.)
+EMULATOR_UP = ("== BizHawk up after", "Attached to ra://", "Connected to BizHawk", " started (attempt ")
 
 
 def wait_for_emulator(logs: str, alive, limit: float = 90, settle: float = 20):
     """Until the launcher's or the client's log says the emulator is up (at most `limit` seconds), then
-    `settle` seconds more. TRACKER_DELAY=0 in the environment skips it (tools/test-tracker.sh has no game)."""
+    `settle` seconds more. When it was up already (the page starts the tracker when its tab is first opened,
+    usually long after the game), no settling. TRACKER_DELAY=0 in the environment skips it all
+    (tools/test-tracker.sh has no game)."""
     if os.environ.get("TRACKER_DELAY") == "0":
         return
-    end = time.time() + limit
+    end, first = time.time() + limit, True
     while alive() and time.time() < end:
         text = ""
         for name in ("launcher.log", "client.log"):
@@ -904,7 +907,10 @@ def wait_for_emulator(logs: str, alive, limit: float = 90, settle: float = 20):
             except OSError:
                 pass
         if any(m in text for m in EMULATOR_UP):
+            if first:
+                return
             break
+        first = False
         time.sleep(2)
     end = time.time() + settle
     while alive() and time.time() < end:
