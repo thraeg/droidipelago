@@ -901,9 +901,13 @@ hand on Stardew's `previous_version` branch, above).
 
 Limits found: the question takes touch or a keyboard, not the gamepad (DroidDeck feeds the pad to games
 through a preloaded library and fake evdev devices, which the x86 Python helper does not get; the existing
-message screen has the same limit). A touch injected with Android's `input tap` moved DroidDeck's pointer
-rather than pressing a button; `droiddeckctl input tap` (DroidDeck's own touch path) pressed it. Whether a
-finger on the Thor's screen behaves like the second has not been checked by hand.
+message screen has the same limit). DroidDeck's touchscreen works as a **touchpad**: dragging a finger moves a
+pointer and a tap clicks wherever the pointer is, not where the finger is (confirmed by hand on the Thor). So
+the question says "drag the pointer onto Yes or No, then tap", starts the pointer on its heading, and counts
+a click only after the pointer has moved since the question came up: DroidDeck puts its pointer back where
+it was a moment after it is moved, which after an earlier question can be over Yes. Tested by hand on the Thor:
+Yes and No each answered as meant, and a tap before moving answered nothing. (`droiddeckctl input tap`
+presses at a point directly, so it is not a stand-in for a finger.)
 Risks: these files are not a documented interface; a seed record for a game the player does not own would just
 fail in Steam.
 Also found: Steam's own API (`SteamClient.Apps.SpecifyCompatTool`, `JoinAppContentBeta`,

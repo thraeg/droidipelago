@@ -193,7 +193,8 @@ WHERE YOUR FILES GO
     or  GAME=stardew  for Stardew Valley (plus  PASSWORD=  and  ROOM=  as above). Steam need not be
     running. The first start takes a little longer while the mods are fetched.
     If the game is not installed yet (or Hollow Knight is not on the version the mods need),
-    Droidipelago asks whether to set Steam up for it. Say Yes, then open Steam once and leave it open
+    Droidipelago asks whether to set Steam up for it (drag a finger to move the pointer onto Yes,
+    then tap: DroidDeck's screen works like a touchpad). Say Yes, then open Steam once and leave it open
     until the game has downloaded (it starts by itself), close Steam and start the game file again.
     Droidipelago keeps a copy of the Steam settings it changed in
     ~/.local/share/archipelago-android/steam/steam-backup. To do it by hand instead (or with

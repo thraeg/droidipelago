@@ -7,9 +7,11 @@ has to be installed on the device. It closes on a key press, a click or tap, or 
 90). --png also saves the picture, which the tests use to check what was shown.
 Exit code 0 when the message was shown, 1 when it could not be.
 
---ask puts a Yes and a No button under the text and waits for one: a tap on a button, or Enter / Y for yes and
-Escape / N for no. Exit code 0 for yes, 3 for no or when the time runs out (and 1 when nothing could be shown);
-the last line printed is "msgbox: answer yes" or "msgbox: answer no".
+--ask puts a Yes and a No button under the text and waits for one: a click or tap on a button, or Enter / Y for
+yes and Escape / N for no. DroidDeck's touchscreen works as a touchpad (a tap clicks wherever the pointer
+already is), so a click counts only after the pointer has moved since the question came up, and the pointer
+starts on the heading. Exit code 0 for yes, 3 for no or when the time runs out (1 when nothing could be
+shown); the last line printed is "msgbox: answer yes" or "msgbox: answer no".
 """
 import ctypes
 import ctypes.util
@@ -129,10 +131,16 @@ if ask:
         d.rectangle(box, fill=fill, outline=(236, 238, 242), width=3)
         tw = d.textlength(label, font=title_f)
         d.text(((box[0] + box[2] - tw) / 2, box[1] + (bh - title_f.size) / 2 - 2), label, font=title_f, fill=(255, 255, 255))
-    foot = "Tap Yes or No (or press Enter for yes, Escape for no). No answer in %d seconds counts as no." % seconds
+    # DroidDeck's touchscreen works as a touchpad: a drag moves the pointer, a tap clicks where it is
+    foot = ("Drag a finger to move the pointer onto Yes or No, then tap. Enter is yes, Escape is no. "
+            "No answer in %d seconds counts as no." % seconds)
 else:
     foot = "Tap the screen or press a key to close. This closes by itself after %d seconds." % seconds
-d.text((margin, H - int(H * 0.09)), foot, font=foot_f, fill=(150, 158, 170))
+foot_lines = wrap(d, foot, foot_f, W - 2 * margin)
+fy = H - int(H * 0.09) - (len(foot_lines) - 1) * int(foot_f.size * 1.3)
+for ln in foot_lines:
+    d.text((margin, fy), ln, font=foot_f, fill=(150, 158, 170))
+    fy += int(foot_f.size * 1.3)
 if png:
     try:
         img.save(png)
@@ -172,7 +180,7 @@ x.XSetErrorHandler(ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void
 depth = x.XDefaultDepth(dpy, scr)
 win = x.XCreateSimpleWindow(dpy, x.XDefaultRootWindow(dpy), 0, 0, W, H, 0, 0, 0)
 x.XStoreName(dpy, win, b"Droidipelago")
-x.XSelectInput(dpy, win, (1 << 15) | (1 << 0) | (1 << 2))          # exposure, key press, button press
+x.XSelectInput(dpy, win, (1 << 15) | (1 << 0) | (1 << 2) | ((1 << 6) if ask else 0))   # exposure, key, button, motion
 x.XMapRaised(dpy, win)
 gc = x.XCreateGC(dpy, win, 0, None)
 data = ctypes.create_string_buffer(img.tobytes("raw", "BGRX"))       # must outlive the XImage
@@ -186,15 +194,27 @@ def paint():
 
 
 paint()
+if ask:
+    # DroidDeck's touchscreen works as a touchpad: a tap clicks wherever the pointer already is, which after
+    # an earlier question can be over Yes. So the pointer starts on the heading, away from both buttons, and
+    # (because DroidDeck puts its pointer back where it was a moment later) a click only answers once the
+    # pointer has moved since the question came up: a tap without moving the pointer first does nothing.
+    x.XWarpPointer.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_int, ctypes.c_int,
+                               ctypes.c_uint, ctypes.c_uint, ctypes.c_int, ctypes.c_int]
+    x.XWarpPointer(dpy, 0, win, 0, 0, 0, 0, W // 2, int(H * 0.11))
+    x.XFlush(dpy)
 print("msgbox: shown %dx%d depth %d" % (W, H, depth), flush=True)
 ev = ctypes.create_string_buffer(256)
 start = time.time()
+moved = False
 while time.time() - start < seconds:
     while x.XPending(dpy):
         x.XNextEvent(dpy, ev)
         kind = ctypes.cast(ev, ctypes.POINTER(ctypes.c_int))[0]
         if kind == 12:
             paint()
+        elif kind == 6 and time.time() - start > 0.5:                # motion, not the pointer being put back
+            moved = True
         elif kind in (2, 4) and time.time() - start > 1.5 and ask:
             # XKeyEvent and XButtonEvent (64-bit layout): x, y at bytes 64 and 68
             if kind == 2:
@@ -203,7 +223,7 @@ while time.time() - start < seconds:
                     answer(True)
                 if sym in (0xff1b, 0x6e, 0x4e):                      # Escape, n, N
                     answer(False)
-            else:
+            elif moved:
                 px, py = ctypes.cast(ctypes.addressof(ev) + 64, ctypes.POINTER(ctypes.c_int))[0:2]
                 for box, yes in ((yes_box, True), (no_box, False)):
                     if box[0] <= px <= box[2] and box[1] <= py <= box[3]:
