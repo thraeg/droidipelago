@@ -54,6 +54,40 @@ Droidipelago supports.
 "Runs in" is chosen by Droidipelago from the patch file; nothing needs setting. SNES games other than the two in
 snes9x-nwa run in RetroArch, and SNI connects them to the room.
 
+## PC games: 5 of 6 work
+
+These are PC games whose Archipelago version is open source, so Droidipelago builds the game program itself
+and ships it in the download. They are not emulated and have no patch file: the player makes a small text
+file (a "game file") in `Droidipelago/patches` naming the game, their slot and the room, and adds their own
+copy of the game's data where the table says. The game joins the room by itself. `README.txt` in the download
+has each game's game file and buttons.
+
+These were tested differently from the games above (3 Dec 2026): on PC, and on an AYN Thor with the room
+hosted on the handheld itself rather than on archipelago.gg, with buttons pressed by a test tool rather than
+by hand. "Item from the room" is an item sent with the room's own console, not from another player's slot.
+
+| Game | Player adds, in `Droidipelago/roms` | Game file line | Item from the room (Thor) | fps (Thor) | Notes |
+|---|---|---|---|---|---|
+| Meritous | nothing (the game comes with Droidipelago) | `GAME=meritous` | seen in the game | 21 | plays without music (its music is not included) |
+| DOOM (The Ultimate DOOM) | `DOOM.WAD` from your copy | `GAME=doom` | seen in the game: Shotgun | 35 | the four-episode DOOM.WAD |
+| DOOM II | `DOOM2.WAD` from your copy | `GAME=doom2` | not tested | not tested | same program as DOOM; not run, no DOOM2.WAD at hand |
+| Heretic | `HERETIC.WAD` from your copy | `GAME=heretic` | seen in the game: Ethereal Crossbow | 34.5 | |
+| VVVVVV | `data.zip` from your copy (in `roms` or `roms/VVVVVV`) | `GAME=vvvvvv` | seen in the game: a trinket | 117.5 | |
+| Aquaria | the game's folders (`data`, `gfx`, `mus`, `sfx`, ...) in `roms/Aquaria` | `GAME=aquaria` | client got it: Fish Oil, in the game's log | 59.7 | copy folders only: a Linux program file in the Droidipelago folder makes DroidDeck copy the whole folder |
+
+A game file looks like this (with `PASSWORD=` added if the room has one):
+
+```
+GAME=vvvvvv
+SLOT=YourName
+SERVER=archipelago.gg:12345
+```
+
+Not yet tested for any of them: the handheld's own buttons, a room on archipelago.gg, playing to a location
+check, and coming back after the handheld sleeps. Faxanadu (Daxanadu) was built the same way but draws only a
+black screen on the Thor, so it is not in the download. More on how these are built and tested is in
+[PC-GAMES.md](PC-GAMES.md).
+
 ## Not working yet
 
 | Game | System | Why |

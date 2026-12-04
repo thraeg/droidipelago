@@ -27,6 +27,11 @@ Each of the 26 games listed in [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) ha
 and connected to a real room on an AYN Thor, and was sent an item there. Other games on the same systems
 usually work the same way.
 
+Some PC games come with Droidipelago too: Meritous, DOOM, DOOM II, Heretic, VVVVVV and Aquaria. You add your
+own copy of the game's data (none for Meritous) and a small text file instead of a patch file; the PC games
+section of [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) says what goes where, and `README.txt` in the
+download has the details.
+
 Tested on an AYN Thor and an Odin 2 Portal, both on Android 13. These are early test builds: expect rough edges,
 and please report what you find.
 
@@ -62,8 +67,8 @@ and please report what you find.
 
    | Folder | What goes in it |
    |---|---|
-   | `Droidipelago/patches/` | The patch file from your room page ("Download Patch File" next to your name). Keep its name. |
-   | `Droidipelago/roms/` | Your own ROM for that game. Any file name; a zip is fine. |
+   | `Droidipelago/patches/` | The patch file from your room page ("Download Patch File" next to your name). Keep its name. For a PC game, its game file instead (see `README.txt`). |
+   | `Droidipelago/roms/` | Your own ROM for that game. Any file name; a zip is fine. For a PC game, its data file or folder. |
    | `Droidipelago/apworlds/` | Only for community games: that game's `.apworld` file. |
 
 6. **Add the launcher to DroidDeck:** on the Desktop tab press "+", keep "Script" selected, press "Choose file",
