@@ -195,7 +195,9 @@ fi
 # answer, or with NATIVE_HELPERS=0 in settings.conf.
 NATPY=/usr/bin/python3
 if [ -x "$NATPY" ] && "$NATPY" -c 'import sys, http.server, socket; sys.exit(sys.version_info < (3, 8))' 2>/dev/null; then
-  export AP_NATIVE_REQ=/tmp/ap-native-$$; rm -rf "$AP_NATIVE_REQ"; mkdir "$AP_NATIVE_REQ"
+  # (Ending a session stops the loop before it can tidy up, so an earlier session's folder and log go here.)
+  rm -rf /tmp/ap-native-[0-9]*
+  export AP_NATIVE_REQ=/tmp/ap-native-$$; mkdir "$AP_NATIVE_REQ"
   HELPERS_PID=$$              # becomes the launcher's PID through exec below
   ( unset DBUS_SESSION_BUS_ADDRESS
     export PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1

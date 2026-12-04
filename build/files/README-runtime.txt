@@ -492,6 +492,9 @@ IF SOMETHING GOES WRONG
       SNES_EMULATOR=snes9x    play SNES games in Snes9x instead of RetroArch (or =retroarch to use
                               RetroArch even for the two games that normally use Snes9x); only if a
                               game does not work
+      NATIVE_HELPERS=0        run the status line and the companion page under x86 translation like
+                              the rest, instead of on the handheld's own Python; only if the Game tab
+                              or the room status stops working
       FEX_LOG=1               keep the x86 translation's own notes in the logs, for looking into a
                               crash (the logs get much longer)
 

@@ -2,7 +2,7 @@
 
 Status: prototype on branch `native-arm-helpers`. Started on 4 Dec 2026 as a proposal from the Steam-games
 work; the memory figures in "Why" come from that work's `docs/PC-GAMES.md`. Tested from a build on an AYN
-Odin 2 Portal, and helper by helper on an AYN Thor. Not yet played through with a real room.
+Odin 2 Portal, including a session with a room and a sleep and wake, and helper by helper on an AYN Thor.
 
 ## Why
 
@@ -135,7 +135,10 @@ Tested on the Portal:
 
 **Not changed:**
 - The tracker, the text client, `msgbox.py`, `patch_any.py` and the other one-shot helpers.
-- The player guide does not mention `NATIVE_HELPERS=0` yet. Add it if this goes further.
+- `NATIVE_HELPERS=0` is in the player guide's settings list and in the companion app's Settings tab.
+  The app's `versionCode` is not raised yet; that happens when it is next released.
+- `Droidipelago.sh` removes an earlier session's `/tmp/ap-native-*` folder and log when it starts. Ending a
+  session in DroidDeck stops the loop before it can tidy up.
 
 **Tested:**
 - **On PC, in WSL (Ubuntu, its own Python 3.12):**
@@ -149,18 +152,31 @@ Tested on the Portal:
   above. `launcher.log` said
   `== helpers on the device's own Python: Python 3.14.4 (/usr/bin/python3), status and page`.
   The companion page answered, and `NATIVE_HELPERS=0` gave the old behaviour.
+- **On the Portal, from the second build (with the lifetime fix), with a room:**
+  - Setup: a solo Meritous multiworld, generated with the runtime's Archipelago and hosted on the PC, reached
+    through `adb reverse`. `TRACKER=0`.
+  - The text client joined, and `status.txt` and the page said "connected".
+  - Two items sent from the room's console showed on the page.
+  - `!status` typed into the page's send box (`/api/send`) reached the room, and its answer came back.
+  - The helpers' memory was the same as without a room: 20.6 and 7.3 MB.
+  - Sleep and wake: the handheld slept for 3 minutes, after which the session was resumed (`droiddeckctl
+    resume`, which a player does by going back to the game). DroidDeck froze the native helpers with the rest
+    of the session (state `T`) and let them go on afterwards.
+  - After waking, the launcher noted the sleep, `ap_status.py` went from "retrying" to "connected" 10 s
+    later, the client rejoined, the page answered in 9 ms, and an item sent after waking showed on the page.
+  - A normal end left no process behind. It did leave the loop's `/tmp` folder and log, which led to the
+    clean-up above. That clean-up has been tested on PC only, in the third build.
 
 ## Recommendations for the rest
 
-**Text client: not yet, and not on DroidDeck's Python.**
-- It is the one helper with a large memory cost: 216 to 220 MB under FEX on both handhelds.
-- Moving it would need Archipelago's compiled dependencies as ARM wheels, on a Python we control
-  (python-build-standalone has an aarch64 build). That is a second `python` layer, about 80 MB more in the
-  download.
+**Text client: keep it under FEX.**
+- It is the one helper with a large memory cost: 216 to 223 MB under FEX on both handhelds.
+- Moving it would mean shipping Archipelago's compiled dependencies as ARM builds, on a Python we control,
+  in a second `python` layer of about 80 MB. That is the kind of change to upstream dependencies the project
+  has decided against.
 - It also joins the room, so a broken native Python would cost the game, not just the page.
-- Do the separate idea at the end first. It attacks the same memory without a second toolchain.
-- Then decide with numbers. Native saved 21 MB for `ap_status.py` and 18 MB for `ap_panel.py`: the FEX
-  and interpreter baseline, plus some. For the client, 40 MB or more is plausible, but that is an estimate.
+- For scale: native saved 21 MB for `ap_status.py` and 18 MB for `ap_panel.py`, which is the FEX and
+  interpreter baseline plus some. For the client it might be 40 MB or more, but that is an estimate.
 
 **PopTracker and Xvfb on ARM: not now.**
 - With a lazy tracker (steam-poc's ddc5825), they cost nothing until the Tracker tab is opened.
@@ -170,13 +186,12 @@ Tested on the Portal:
   cannot load. The Portal has an ARM one. Then the page could run natively with the tracker on, talking to
   the x86 Xvfb over its socket. Check `libXtst` on the Thor first. PopTracker and Xvfb would stay x86.
 
-**Ship the prototype?**
-- It saves about 39 MB per session, with the fallback covering everything else.
-- Before merging:
-  1. One real play session with a room, on both handhelds.
-  2. A sleep and wake. The loop's `kill -0` and the helpers' own timers should cope with the clock jump,
-     but that has not been seen yet.
-  3. `NATIVE_HELPERS=0` in the player guide.
+**Ship the prototype: yes.**
+- It saves about 39 MB per session. The fallback covers a missing or broken Python, and `NATIVE_HELPERS=0`
+  turns it off.
+- It has been tested with a room and through a sleep and wake on the Portal.
+- The Thor has had only the idle helper-by-helper test. Its DroidDeck system is the same (Ubuntu 26.04,
+  Python 3.14.4), so one start there from a build is enough to confirm it.
 
 ## How it was measured
 
@@ -210,10 +225,9 @@ grep -E 'MemAvailable|SwapFree' /proc/meminfo
 - Under FEX, a translated program's `cmdline` starts with `/usr/local/bin/FEX`, which the script above
   matches by the program's name.
 
-## Related, separate idea (not started)
+## Ideas weighed and set aside
 
-Slim the text client: stop `CommonClient.py` from importing every world in the text-only path
-(`patch_ap.py` already patches Archipelago at build time). This is perhaps 150 MB or more, an estimate.
-It is independent of native ARM, and possibly the larger win per hour of work. Merging the helpers into one
-process was weighed and not recommended. Reasons: crash isolation, memory returned when the tracker stops,
-contention in one interpreter, and patching Archipelago's code further.
+- **Slim the text client:** stop `CommonClient.py` from importing every world in its text-only path. Set
+  aside: it means changing Archipelago's own code, which the project has decided against.
+- **Merge the helpers into one process:** not recommended. Reasons: crash isolation, memory returned when
+  the tracker stops, contention in one interpreter, and patching Archipelago's code further.
