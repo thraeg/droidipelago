@@ -447,6 +447,85 @@ DroidDeck.
 | Game | Emulator / setting | pacing fps | emulator fps | sound | client joined | item | notes |
 |---|---|---|---|---|---|---|---|
 
+## Results (AYN Thor, 4 Dec 2026)
+
+Droidipelago at the `consoles-tuning` branch's parent (runtime from the earlier test build; no launcher change
+was needed for blocks 1-2). Pacing is `ctl pacing` over 30 s (SurfaceFlinger, display at 120 Hz), each pair
+run one after the other in the same sitting, at the same point (same delay after start, or the same spot
+reached with the same inputs); the screenshots of each pair were compared to make sure the scene matched.
+
+### Block 1: SNES, RetroArch against snes9x-nwa
+
+| Game | Scene | RetroArch | snes9x-nwa | Client joined (both) |
+|---|---|---|---|---|
+| Super Metroid (reference) | play | 59.9 | - | yes |
+| Kirby's Dream Land 3 (reference) | title, attract | - | 57.8 | yes |
+| Lufia II | file select | 49.2 | 60.0 | yes |
+| A Link to the Past | overworld outside Link's house, standing / walking | 54.6 / 54.7 | 57.3 / 59.9 | yes |
+| EarthBound | attract-mode demo (Onett street) | 53.5 | 57.8 | yes |
+| SMZ3 | title screen | 53.7 | 57.8 | yes |
+| Mystic Quest | attract-mode demo (town) | 53.5 | 57.8 | yes |
+
+snes9x-nwa reads 57.8 for nearly everything, its own reference included: that is how its frames land on the
+120 Hz display, not a slowdown (it reaches 59.9-60.0 in some scenes). RetroArch reads 59.9 for Super Metroid
+but 49-55 for these five, so they are below its own full speed there, and snes9x-nwa brings them up to its
+full speed. Every game is 3-11 fps faster in snes9x-nwa, well over the 1 fps bar, and nothing broke: SNI
+attached, each client joined the room (SMZ3's 6 MB ROM included), and the launcher log showed
+`emulator=snes9x`.
+
+**Done in `launch.sh`:** Lufia II (`.apl2ac`), A Link to the Past (`.aplttp`), EarthBound (`.apeb`) and SMZ3
+(`.apsmz3`) now use snes9x-nwa by default (when the runtime has it); `SNES_EMULATOR=retroarch` sends one back.
+SMZ3 was measured on its title screen only, not in play: a play reading is still worth taking. Mystic Quest
+is not on the list: it starts from a game file and its ROM header holds a per-seed randomizer string, so the
+launcher cannot tell it is Mystic Quest; the player guide tells its players to write `SNES_EMULATOR=snes9x`.
+Saves do not carry over between the emulators, so a game already in progress in RetroArch starts from a new
+save in snes9x-nwa unless it is copied across or sent back with `SNES_EMULATOR=retroarch`.
+
+### Block 2: Gauntlet Legends (paused part-way)
+
+Each run: the per-game `.opt` and the game's `retroarch.cfg` changed by hand on the handheld, the game started
+through Droidipelago, read 60 s after the game window appeared (the intro cutscene), with RetroArch's
+statistics overlay on. "Underrun" is the overlay's audio underrun share, the closest thing to a crackle count
+that can be read without listening; "core fps" is the overlay's frame rate.
+
+| Run | Settings (on top of `CountPerOp=1`) | pacing | core fps | dropped | underrun | notes |
+|---|---|---|---|---|---|---|
+| control | **base ROM, default core options, no client, no launcher** | 52.7 | 60.2 | 234 | 0.46 % | title screen (scene differs from the AP runs) |
+| control | base ROM, only `CountPerOp=1` | 59.7 | 60.1 | 230 | 0.65 % | same title screen |
+| 0 | none (as shipped) | 48.6 | 60.4 | 308 | 0.60 % | frame-time deviation 30 % |
+| 1 | `43screensize=320x240`, `ThreadedRenderer=True` | 57.7 | 61.0 | 188 | 0.33 % | |
+| 2 | 1 + `FrameDuping=True` | 48.9 | 61.0 | 162 | 0.22 % | |
+| 3 | 2 + `EnableFBEmulation=False` | 55.6 | 60.6 | 213 | 0.24 % | **broken picture**: spills past the 4:3 frame, garbage line at the top (also seen on the handheld) |
+| 4 | 2 + `audio_latency=128` | 53.4 | 60.7 | 181 | **0.17 %** | best so far |
+| 5 | 4 + `video_threaded=true` | 51.1 | 60.0 | 148 | 0.21 % | no gain |
+| 6 | 4 + `audio_resampler_quality=1`, `audio_rate_control_delta=0.02` | 53.6 | 60.1 | 127 | 0.31 % | no gain |
+| 7 | `rsp-plugin=cxd4` only | 42.6 | 49.2 | 852 | 14.9 % | the Thor cannot keep up |
+| 8 | 1 + `rsp-plugin=cxd4` | 47.9 | 49.6 | 292 | 6.5 % | still cannot keep up |
+| 9 | 1 + `Framerate=Fullspeed` | 55.6 | 60.1 | 187 | 0.27 % | no clear gain, and the game runs fast |
+| 10 | 1 + `audio_driver=alsathread` | 55.4 | 60.0 | 430 | 0.87 % | worse than pulse |
+| 11 | 1 + `audio_driver=sdl2` | 53.2 | 58.2 | 885 | n/a | SDL2 reports no audio statistics; most dropped frames of any run |
+
+What this shows so far:
+
+- **The crackle is not caused by the Archipelago integration.** The unpatched ROM with default options and no
+  client underruns too (0.46 %), which fits a player hearing the same crackle on a PC. `CountPerOp=1`, which the
+  client needs, makes it somewhat worse (0.65 % on the same screen).
+- The core keeps its 60 fps throughout; what goes wrong is uneven frame times (20-40 % deviation), which
+  leave the audio buffer short now and then. The 57.7 "fps" in the core sweep and the 48-58 pacing readings
+  here are that unevenness, not a slow game, and pacing varies a lot from run to run for this game.
+- The tips from the Archipelago community were tried where they apply: the low-level RSP (`cxd4`) is too slow
+  on the Thor; `Fullspeed` changes the game's speed and did not clearly help here; WASAPI/XAudio are Windows
+  drivers (the Linux ones, `alsathread` and `sdl2`, were tried instead and are no better than `pulse`).
+- **Best combination so far:** 320x240 + threaded renderer + FrameDuping + `audio_latency=128`: underruns from
+  0.60 % to 0.17 %. Fewer, not none. Not yet in the launcher.
+
+Still to do when the handheld is back: listen to the best combination against the shipped settings (the
+overlay cannot say whether 0.17 % is audible); check its picture in play (320x240 is the game's native
+resolution, but FrameDuping can show as judder); one item through the client with it; Angrylion once and
+ParaLLEl with Vulkan once (the handheld's Linux has an ARM Vulkan driver, but RetroArch here is x86 under
+translation, so whether Vulkan reaches it is open). Then the launcher's `CLIENT = gl` block writes the chosen
+options as planned in part 3.
+
 **Thor time in all: about 5 hours**, which fits two sittings: blocks 0-2 (about 2.5 h) and blocks 3-4.
 Block 4 is the one that can be dropped if time runs short.
 

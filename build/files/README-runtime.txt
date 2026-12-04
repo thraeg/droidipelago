@@ -238,8 +238,8 @@ PLAYING
       Move with the D-pad, choose with A, go back with B. On Save state and Load state, press left or
       right to pick one of nine slots.
 
-  Kirby's Dream Land 3 and Yoshi's Island run in a different emulator (Snes9x), so their menu is
-  different: clicking the right stick (R3) leaves full screen and shows a menu bar at the top, which
+  Kirby's Dream Land 3 and Yoshi's Island run in a different emulator (Snes9x), and so do Lufia II,
+  A Link to the Past, EarthBound and SMZ3, which run faster in it. Their menu is different: clicking the right stick (R3) leaves full screen and shows a menu bar at the top, which
   you use by touching the screen. File has Save State, Load State (ten slots each) and Quit. Click
   the right stick again to go back to full screen. L3 pauses as usual.
 
@@ -489,9 +489,12 @@ IF SOMETHING GOES WRONG
 
   More settings for settings.conf, each on its own line (the companion app's Settings tab has them all):
       WAKE_ROOM=0             never open the room's page to wake a paused room
-      SNES_EMULATOR=snes9x    play SNES games in Snes9x instead of RetroArch (or =retroarch to use
-                              RetroArch even for the two games that normally use Snes9x); only if a
-                              game does not work
+      SNES_EMULATOR=snes9x    play SNES games in Snes9x instead of RetroArch (Final Fantasy Mystic
+                              Quest runs faster that way: put it in that game's own .conf file)
+      SNES_EMULATOR=retroarch play the games that normally use Snes9x in RetroArch instead. The two
+                              emulators keep separate saves: if you played Lufia II, A Link to the
+                              Past, EarthBound or SMZ3 in RetroArch with an older Droidipelago, put
+                              this in that game's .conf file to carry on from your save there
       FEX_LOG=1               keep the x86 translation's own notes in the logs, for looking into a
                               crash (the logs get much longer)
 

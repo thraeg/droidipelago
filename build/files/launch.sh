@@ -269,15 +269,20 @@ fi
 # Which emulator: SNES games use RetroArch (BizHawk's SNES cores cannot run on Android); the rest use BizHawk.
 # Kirby's Dream Land 3 and Yoshi's Island do not work in RetroArch and use snes9x-nwa instead. Any other SNES
 # game can be moved to it with SNES_EMULATOR=snes9x in settings.conf or the game's own .conf file.
+# A few more run faster in snes9x-nwa on the handhelds (docs/CONSOLES-TUNING.md, part 4) and use it unless
+# SNES_EMULATOR=retroarch sends them back.
 NEEDS_SNES9X=0
-case "$(echo "${PATCH:-}" | tr 'A-Z' 'a-z')" in *.apkdl3|*.apyi) NEEDS_SNES9X=1 ;; esac
+case "$(echo "${PATCH:-}" | tr 'A-Z' 'a-z')" in
+  *.apkdl3|*.apyi) NEEDS_SNES9X=1 ;;
+  *.apl2ac|*.aplttp|*.apeb|*.apsmz3) NEEDS_SNES9X=2 ;;
+esac
 if [ -z "$EMU" ]; then
   EMU=bizhawk
   if [ "$CLIENT" = sni ]; then
     case "${SNES_EMULATOR:-}" in
       snes9x) EMU=snes9x ;;
       retroarch) EMU=retroarch ;;
-      *) if [ "$NEEDS_SNES9X" = 1 ]; then EMU=snes9x; elif [ -x "$APP/retroarch/usr/bin/retroarch" ]; then EMU=retroarch; fi ;;
+      *) if [ "$NEEDS_SNES9X" = 1 ] || { [ "$NEEDS_SNES9X" = 2 ] && [ -x "$APP/snes9x/snes9x-gtk" ]; }; then EMU=snes9x; elif [ -x "$APP/retroarch/usr/bin/retroarch" ]; then EMU=retroarch; fi ;;
     esac
   fi
   [ "$CLIENT" = bizhawk ] && [ -n "$BRIDGE_CORE" ] && EMU=retroarch
