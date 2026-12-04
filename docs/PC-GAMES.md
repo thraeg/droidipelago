@@ -854,6 +854,43 @@ holds only `steam_mods.py` and the lock, and each player's device fetches the fi
 release pages. So no notices are needed in `NOTICES`, and the mods stay exactly upstream's files. Moving a pin
 means changing its line in `steam_mods.lock` (version, sha256, URL).
 
+### Setting Steam up for the player (tested, not built yet)
+
+Today the player picks "Linux x86 (FEX)" and, for Hollow Knight, the beta branch by hand. Tested on the Thor
+(4 Dec 2026) whether Droidipelago could write those itself into Steam's files while Steam is closed (it is
+closed whenever Droidipelago runs). All three tests were on Stardew Valley (0.7 GB; the same mechanism as
+Hollow Knight's 7.6 GB), with the originals backed up and put back afterwards:
+
+1. **Beta branch: works.** `"BetaKey" "<branch>"` in `UserConfig` of `steamapps/appmanifest_<appid>.acf`:
+   at its next start Steam set the target build to the branch's (`previous_version`, 1.6.14) and queued the
+   update. Removing the key moved it back to `public`. The download starts at once only when
+   `"AutoUpdateBehavior" "2"` (high priority) is in the same manifest **before** Steam first sees the
+   change: added afterwards, Steam kept the update scheduled 13 days out (normal update scheduling) until
+   "Download now" was pressed; `QueueAppUpdate` and `SetQueueIndex` through Steam's API did not start it.
+2. **Compatibility tool: works.** `CompatToolMapping` in `config/config.vdf`, entry `"<appid>"` with
+   `"name" "droiddeck-fex"` (the internal name of "Linux x86 (FEX)"; DroidDeck's Proton is
+   `DroidDeck-Proton-11-14.2` on this device). Deleted and rewritten from a script, it survived a Steam start
+   and exit. DroidDeck rewrites this mapping itself at every Steam start (`steam-compatibility`,
+   `~/.local/share/droiddeck-compat/state.json`), but only for apps it picked automatically; it has no pick
+   of its own for either game, and its planner keeps a choice that is not its own. Left to DroidDeck, both
+   games (they have Windows builds) would get its Proton, which is why the player has to choose FEX today.
+3. **A fresh install with both preset: works, with no click.** With the game folder moved aside, a seed
+   manifest (`appid`, `name`, `installdir`, `"StateFlags" "1026"`, `"AutoUpdateBehavior" "2"`, `UserConfig`
+   with `language`, and `BetaKey` for Hollow Knight) plus the mapping: Steam downloaded the game at its next
+   start, 457 MB in about a minute. It was the Linux build (x86-64 ELF program, no `.exe`, the same depot
+   manifest id and file list as the hand-made install).
+
+So the player's part could shrink to opening Steam once after Droidipelago says so (and staying signed in).
+What a change to `steam_mods.py` would need: on `not-installed` or `wrong-branch`, with Steam closed, ask
+the player first (these are their Steam settings), back up both files, write the mapping and the seed or
+the branch, and say "Open Steam once: it downloads <game> by itself". Risks: these files are not a
+documented interface; Steam rewrites `config.vdf` on exit, so Steam must be closed (it is, under
+Droidipelago); a seed manifest for a game the player does not own would just fail in Steam.
+Also found: Steam's own API (`SteamClient.Apps.SpecifyCompatTool`, `JoinAppContentBeta`,
+`SteamClient.Downloads.*`) is reachable through DroidDeck's DevTools bridge (`droiddeckctl cdp`), and
+DroidDeck itself starts installs with `steam://install/<appid>` through Steam's ARM client. Neither is
+needed for the file route.
+
 ### Still open
 
 - The physical buttons: played by hand on the Thor for the checks; button mapping not written down yet.
