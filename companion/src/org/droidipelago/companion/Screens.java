@@ -151,6 +151,11 @@ final class Screens {
         if (a.gameRunning()) note(p, "A game is running now. Changes here are used the next time you start Droidipelago.");
     }
 
+    /** A screen still loading is not shown after all (the player, or a game starting, moved to the Game tab). */
+    void cancel() {
+        token++;
+    }
+
     /** Loads off the main thread, then builds the screen, unless another screen was asked for meanwhile. */
     private <T> void load(java.util.concurrent.Callable<T> work, java.util.function.Consumer<T> show) {
         int mine = ++token;

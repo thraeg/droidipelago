@@ -13,7 +13,8 @@ decided what to build and tested it on real handhelds.
 
 ## What it does
 
-- `MainActivity.java`: the tab bar, the Game tab and the window's focus. `Screens.java`: the other tabs.
+- `MainActivity.java`: the tab bar (hidden on the Game tab while a game runs, shown by the menu button it adds
+  to the page), the Game tab and the window's focus. `Screens.java`: the other tabs.
   `Folder.java`: the player's Droidipelago folder through the Storage Access Framework (picked once, a
   persisted grant for that folder only). `Conf.java`: line-by-line editing of `KEY=value` files, keeping the
   player's other lines. `Game.java`: the patch files and game files, read as `launch.sh` reads them.

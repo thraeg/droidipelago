@@ -213,6 +213,9 @@ TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
     folder: press "Choose the Droidipelago folder", open the folder you unzipped (the one with
     Droidipelago.sh in it) in Android's folder picker, press "Use this folder", then "Allow". The app
     can then read and change that folder only.
+    While a game runs, the game's page fills the screen and the tabs are hidden: press the button with
+    three lines, next to Messages and Tracker, to show them, and "Game" (or the button again) to hide
+    them.
     - Play next: which of your patch files (and game files) starts the next time you open the
       Droidipelago tile. "The newest file" is the usual way; picking another one keeps it until you
       pick again. "Add a game that has no patch file" makes the small text file described under

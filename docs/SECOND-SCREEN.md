@@ -283,6 +283,11 @@ Still open:
 
 Since app version 0.2 (`versionCode` 2) the app has a tab bar: **Game** (the page above, unchanged, with a dot
 while a game runs) and three native screens that work with no game running, on one-screen handhelds too.
+While a game runs and the Game tab is shown, the tab bar is hidden so the page keeps the whole screen; the app
+adds a menu button (three lines) to the page's top line, next to Messages / Tracker, that shows it, and choosing
+Game hides it again. The button is put in by the app when the page has loaded (`MENU_BUTTON` in
+`MainActivity.java`, calling the page bridge's `menu()`), not by `ap_panel.py`, so it works with the page of any
+launcher version.
 
 **How the app reaches the Droidipelago folder.** The folder can be anywhere (internal storage, Download, an SD
 card), so the app cannot assume a path. The options were:

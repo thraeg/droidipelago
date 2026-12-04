@@ -68,6 +68,18 @@ public class MainActivity extends Activity {
         + " game's items, hints and chat as soon as it is running.</p><p>Play next chooses the game, Room its room,"
         + " and Settings the rest.</p></div></body></html>";
 
+    /**
+     * Added to the game's page (next to Messages / Tracker) when it has loaded: a button that shows the tabs. Done
+     * from the app rather than in the page, so it works with every version of the launcher's page.
+     */
+    static final String MENU_BUTTON = "(function(){if(document.getElementById('ddmenu'))return;"
+        + "var h=document.querySelector('header');if(!h||!window.DroidipelagoCompanion)return;"
+        + "var b=document.createElement('button');b.id='ddmenu';b.title='Play next, Room and Settings';"
+        + "b.textContent='\u2630';b.style.cssText='background:#2d333b;color:inherit;border:1px solid #444c56;"
+        + "border-radius:6px;padding:6px 12px;font:inherit;flex:none;cursor:pointer';"
+        + "b.onclick=function(){DroidipelagoCompanion.menu()};"
+        + "h.insertBefore(b,document.getElementById('views'));})();";
+
     static final int GAME = 0, PLAY = 1, ROOM = 2, SETTINGS = 3, PICK_FOLDER = 1;
     static final String[] TABS = {"Game", "Play next", "Room", "Settings"};
 
@@ -77,6 +89,8 @@ public class MainActivity extends Activity {
     private final TextView[] tabs = new TextView[TABS.length];
     private int tab = -1;
     private boolean running;                  // a game's page answers
+    private LinearLayout bar;                 // the tabs; hidden on the Game tab while a game runs
+    private boolean menuOpen;                 // ... unless the player opened them with the page's menu button
 
     private WebView web;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -101,6 +115,15 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void lost() {
             handler.post(MainActivity.this::find);
+        }
+
+        /** The menu button the app adds to the page: shows or hides the tabs. */
+        @JavascriptInterface
+        public void menu() {
+            handler.post(() -> {
+                menuOpen = !menuOpen;
+                updateBar();
+            });
         }
     }
 
@@ -144,13 +167,16 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                if (isGamePage(Uri.parse(url))) waiting = false;
+                if (isGamePage(Uri.parse(url))) {
+                    waiting = false;
+                    view.evaluateJavascript(MENU_BUTTON, null);
+                }
             }
         });
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Screens.BG);
-        LinearLayout bar = new LinearLayout(this);
+        bar = new LinearLayout(this);
         bar.setBackgroundColor(Screens.PANEL);
         for (int i = 0; i < TABS.length; i++) {
             TextView t = new TextView(this);
@@ -174,6 +200,14 @@ public class MainActivity extends Activity {
         return running;
     }
 
+    /**
+     * While a game runs, its page gets the whole screen: the tabs show only when the player opens them with the
+     * menu button, or is on one of the other tabs.
+     */
+    private void updateBar() {
+        bar.setVisibility(!running || tab != GAME || menuOpen ? View.VISIBLE : View.GONE);
+    }
+
     /** Puts a screen of the app's own in place of whatever the content area showed. */
     void setScreen(View v) {
         content.removeAllViews();
@@ -182,12 +216,15 @@ public class MainActivity extends Activity {
 
     void showTab(int which) {
         tab = which;
+        menuOpen = false;
+        updateBar();
         for (int i = 0; i < tabs.length; i++) {
             tabs[i].setText(i == GAME && running ? "Game \u25CF" : TABS[i]);
             tabs[i].setTextColor(i == which ? 0xff000000 : Screens.TEXT);
             tabs[i].setBackgroundColor(i == which ? Screens.ACCENT : Screens.PANEL);
         }
         if (which == GAME) {
+            screens.cancel();
             setScreen(web);
             // Back to the game page: touches on it leave the controller with the game again.
             if (!top && !typing) leaveFocus();
@@ -259,6 +296,7 @@ public class MainActivity extends Activity {
                     web.loadUrl(url);
                     boolean started = !running;
                     running = true;
+                    updateBar();
                     // A game has just started: show its page, unless the player is typing in one of the app's
                     // own fields.
                     View f = getCurrentFocus();
@@ -301,6 +339,7 @@ public class MainActivity extends Activity {
         if (running) {
             running = false;
             tabs[GAME].setText(TABS[GAME]);
+            updateBar();
         }
         web.loadDataWithBaseURL("about:blank", WAITING, "text/html", "utf-8", null);
         handler.removeCallbacks(retry);
