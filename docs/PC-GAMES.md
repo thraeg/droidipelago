@@ -674,6 +674,11 @@ interop assemblies on the first start.
 
 ### Open questions (need the Thor and an owned game)
 
+Questions 3, 4 and 6 are answered in the next section for Hollow Knight and Stardew Valley: a script session
+sees Steam's library, both games start outside Steam (with `steam_appid.txt`), the symlink copy works, and
+Hollow Knight's settings are in `~/.config/unity3d/Team Cherry/Hollow Knight/`. SMAPI is installed from its
+zip without its installer.
+
 1. What `%command%` expands to under DroidDeck, for a native game (`droiddeck-fex ...`) and for Proton, and
    whether the wrapper can replace the executable inside it.
 2. Whether helpers started by the wrapper (text client, companion page, PopTracker with its own X server)
@@ -690,6 +695,121 @@ interop assemblies on the first start.
 7. Typing on the Thor for the games without a settings file: DroidDeck's on-screen PC keyboard and the
    bottom screen's keyboard panel, and whether Ctrl+V from a clipboard Droidipelago sets works in Timespinner.
 
+## Hollow Knight and Stardew Valley from Steam (tested on the AYN Thor)
+
+Tested 4 Dec 2026 on the AYN Thor (7.3 GB of memory, 120 Hz screen), DroidDeck 0.7.11, Archipelago 0.6.7 hosting
+the room on a PC (reached from the Thor over USB/wireless `adb reverse`). Both games came from the player's own
+Steam library, installed by DroidDeck's Steam on internal storage with compatibility tool **Linux x86 (FEX)**.
+
+| | Hollow Knight | Stardew Valley |
+|---|---|---|
+| Steam build | 1.5.78.11833 beta branch ("Previous version"), Linux depot | 1.6.15, Linux depot |
+| Mods | Modding API 77, Archipelago 0.12.0, ItemChanger, MenuChanger, Benchwarp, QoL, Vasi | SMAPI 4.5.2, StardewArchipelago 7.4.28 |
+| Joined the room | yes (`Client(0.5.0)`) | yes (`Client(0.6.1)`) |
+| Item received | yes: `!getitem Mothwing_Cloak`, logged by the mod as received | sent (`!getitem Progressive Hoe`); not yet seen in game (StardewArchipelago delivers it by mail the next morning) |
+| Check sent from play | **not yet** (see below) | **not yet** (see below) |
+| Frame rate | 118 fps on screen at 120 Hz (DroidDeck `pacing`, 30 s in King's Pass) | 59.9 fps (the game's own 60 fps cap), 3 % of frames off cadence |
+| Controls | DroidDeck's virtual pad: menus, walking, attack all work | d-pad and A work in menus, dialogue and on the farm; the new-farm screen's text fields need typing (done here with DroidDeck's text input) |
+
+**Why no check yet:** both games joined and took an item, so the connection works both ways at the protocol
+level, but a location check needs real play: in Hollow Knight the first ones are past King's Pass (the
+Lifeblood cocoon, or Dirtmouth's stag station), and in Stardew Valley a quest, a purchase such as the
+Training Rod, or a skill level. Driving that blind over `adb` was not worth it; a few minutes of hands-on play
+closes it.
+
+### The route that works: a modded copy, started outside Steam (route 3)
+
+Routes 1 and 2 (a launch-options wrapper inside the Steam session) were dropped after the first try. Hollow
+Knight under the Steam session got DroidDeck killed by Android's low-memory killer twice: once with the vanilla
+game running and once while Steam was only downloading. Steam's client (and its web helper) takes too much of
+the Thor's memory to share with a Unity game. Started from a script session instead, with Steam not running,
+both games ran without trouble. That is the route Droidipelago now uses:
+
+1. **The player, once, in DroidDeck's Steam** (Droidipelago never touches Steam's sign-in or store):
+   install the game on internal storage, set Properties, Compatibility to **Linux x86 (FEX)**, and for Hollow
+   Knight choose the beta **1.5.78.11833 - Previous version** (the current Steam build is Unity 6, which
+   the Modding API does not support yet). Steam is not needed after that.
+2. **Droidipelago, each start** (`build/files/steam_mods.py prepare <game> <work folder>`, from
+   `launch.sh`): find the game in Steam's libraries (`libraryfolders.vdf`, `appmanifest_<appid>.acf`). Check
+   the Hollow Knight branch: the manifest's beta key, and the Unity version in `globalgamemanagers`, which
+   must be 2020.x. Download each pinned mod in `build/files/steam_mods.lock` from its project's own GitHub
+   release and check its sha256 (cached in `<work>/downloads`). Build `<work>/<game>`, a folder of symbolic
+   links to Steam's install, with real copies of only what the mods change:
+   - Hollow Knight: the program and `hollow_knight_Data/Managed`, with the API unpacked over it and each mod
+     in `Managed/Mods/<name>`;
+   - Stardew Valley: SMAPI's Linux files (`internal/linux/install.dat` in its installer zip) beside the
+     game, `Stardew Valley.deps.json` copied to `StardewModdingAPI.deps.json`, and the mod in `Mods`.
+
+   A stamp file skips all of this when the Steam build and the lock are unchanged (about 4 s the first time
+   on the Thor, nothing after). Steam's own install stays vanilla: starting the game from Steam is still the
+   unmodded game, and a Steam update cannot break the mods.
+3. **Droidipelago, each start** (`launch-pcgame.sh`): for Hollow Knight, write the room, slot and password
+   into the mod's `ArchipelagoMod.GlobalSettings.json` (`MenuConnectionDetails`), so its Archipelago menu
+   starts filled in. Then start the copy's program through `droiddeck-fex run --mode on`, with the text
+   client beside it as for the other PC games.
+4. **The player:** Hollow Knight: a new save, **Archipelago** mode, **Start**. Stardew Valley: **New** farm,
+   then type the room (`host:port`), slot and password in the three fields the mod adds; the save keeps
+   them, so loading the farm later reconnects.
+
+Each game file is the usual `SLOT=`, `SERVER=`, `PASSWORD=` with `GAME=hollowknight` or `GAME=stardew`.
+
+### What it took (each found on the Thor)
+
+- **FEX's full memory-ordering emulation.** Hollow Knight's mods crash in MonoMod while the Archipelago
+  mod is constructed (segfault) without TSO, and hang at "Loading Global Settings" with only
+  `FEX_TSOENABLED=1`. With `FEX_TSOENABLED=1 FEX_VECTORTSOENABLED=1 FEX_MEMCPYSETTSOENABLED=1
+  FEX_HALFBARRIERTSOENABLED=1 FEX_X87REDUCEDPRECISION=0` they load. DroidDeck sets these itself only for
+  games it starts from Steam, so `launch-pcgame.sh` sets them for both games.
+- **`steam_appid.txt`.** Without it Hollow Knight asks Steam to restart it, which fails in a script session
+  ("Steam requires user namespaces"). `steam_mods.py` writes it into the copy; SMAPI ships its own.
+- **Plain `droiddeck-fex run`, not its `steam waitforexitandrun` verb.** The Steam verb applies DroidDeck's
+  per-game fixes but leaves DroidDeck's "Starting the program" panel over the game.
+- **The screen must stay on while Steam downloads.** Steam sessions stop when the Thor sleeps, and a download
+  pauses with them.
+- **No `LD_PRELOAD` and no runtime libraries** for `droiddeck-fex`: it is a Python script run by DroidDeck's
+  native (ARM) Python, so `launch-pcgame.sh`'s line-buffering helper and the runtime's own x86-64 libraries
+  must not reach it. Starting it from `launch.sh`, which itself runs under x86 translation, relies on FEX
+  handing a native program to the host; this is the first thing to check in a full run.
+
+### Saves and Steam Cloud
+
+Outside Steam, both games keep saves where Steam's copy does, so they share them:
+
+- Hollow Knight: `~/.config/unity3d/Team Cherry/Hollow Knight/user<N>.dat`. An Archipelago save sits beside
+  the player's own saves, in any free slot. Steam Auto-Cloud uploads it the next time Steam starts the game:
+  harmless, but it is there. The mod's settings file is in the same folder.
+- Stardew Valley: `~/.config/StardewValley/Saves/<farm>_<id>`. The room's address is inside the save. SMAPI
+  backs up saves into the copy's `save-backups` folder, and logs to `~/.config/StardewValley/ErrorLogs/SMAPI-latest.txt`.
+
+The game's language and options are shared too (they are in the same folders).
+
+### Licences: nothing bundled
+
+| Mod | Licence | Source |
+|---|---|---|
+| Hollow Knight Modding API | MIT | hk-modding/api |
+| Archipelago.HollowKnight | MIT | ArchipelagoMW-HollowKnight |
+| ItemChanger, MenuChanger, Benchwarp | LGPL-2.1 | homothetyhk |
+| QoL | GPL-3.0 | fifty-six |
+| Vasi | MPL-2.0 | fifty-six |
+| SMAPI | LGPL-3.0 | Pathoschild/SMAPI |
+| StardewArchipelago | BSD-3-Clause, with a README note asking to be contacted before modifying | agilbert1412 |
+
+All of these would allow redistribution with their notices, but Droidipelago ships none of them: the download
+holds only `steam_mods.py` and the lock, and each player's device fetches the files from the projects' own
+release pages. So no notices are needed in `NOTICES`, and the mods stay exactly upstream's files. Moving a pin
+means changing its line in `steam_mods.lock` (version, sha256, URL).
+
+### Still open
+
+- A location check from play in each game (a few minutes by hand; then fill in the table above).
+- The physical buttons: the test drove DroidDeck's virtual pad over `adb`, not the Thor's own buttons.
+- Whether the game and the text client fit in memory together on 8 GB handhelds over a long session.
+- The launcher route (`launch.sh` and `launch-pcgame.sh` with `steam_mods.py`) is written but was tested only
+  in parts on the Thor (`steam_mods.py` itself, and the same `droiddeck-fex` command and settings by hand),
+  not yet through a Droidipelago build started from a game file.
+- Hollow Knight's current Steam build (Unity 6): when the Modding API supports it, drop the branch check.
+
 ## Next steps
 
 1. **Aquaria's menu button:** the game's menu is on L3 and its pointer crawls under the stick. Map the
@@ -701,6 +821,6 @@ interop assemblies on the first start.
    the APDOOM menu patch upstream.
 3. **The APDOOM start-up crash** (one start of seven): find out whether it is the music path.
 4. **Daxanadu's black screen under zink.**
-5. **Kinds B and C:** first answer the open questions above on the Thor with an owned game (Hollow Knight or
-   Stardew Valley, through DroidDeck's Steam with **Linux x86 (FEX)**). Then build the launch-options wrapper
-   for that one game.
+5. **Kinds B and C:** Hollow Knight and Stardew Valley run by route 3 (above). Next: a check from play in each,
+   one Droidipelago build started from a game file on the Thor, then the next kind B game (A Short Hike or
+   Timespinner) as one more recipe in `steam_mods.py`. Kind C (Proton) is still untested.

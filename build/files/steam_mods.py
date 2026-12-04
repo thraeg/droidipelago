@@ -1,0 +1,322 @@
+"""Prepares a Steam game for Archipelago: finds the player's own Steam install, downloads the pinned mods
+(steam_mods.lock) and builds a modded copy of the game that only Droidipelago starts.
+
+usage: steam_mods.py prepare <game> <work folder>        prints the program to start (exit 0), or an error line
+       steam_mods.py hk-settings <server> <slot> [password]
+
+The copy is a folder of symbolic links to the Steam install, with real copies of only what the mods change
+(Hollow Knight: its program and its Managed folder; Stardew Valley: SMAPI's files beside the game's). So
+Steam's own install stays as Steam left it: playing the game from Steam is still the unmodded game, a Steam
+update or "Verify integrity" cannot break the mods, and the mod versions stay the pinned ones. The copy is
+rebuilt when the game's Steam build or the pinned mods change.
+
+Errors are printed as one line "ERROR <code> <detail>" (exit 2), for launch-pcgame.sh to turn into a message:
+  not-installed   the game is in no Steam library on this device
+  wrong-branch    Hollow Knight is not on its 1.5.78.11833 branch (the mods need it)
+  download        a mod could not be downloaded (no network?)
+  checksum        a download did not match its sha256
+"""
+import hashlib
+import json
+import os
+import re
+import shutil
+import ssl
+import stat
+import sys
+import urllib.request
+import zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+LOCK = os.path.join(HERE, "steam_mods.lock")
+GAMES = {
+    # game: Steam app id, the program to start in the modded copy
+    "hollowknight": ("367520", "hollow_knight.x86_64"),
+    "stardew": ("413150", "StardewModdingAPI"),
+}
+HK_BRANCH = "1.5.78.11833"
+
+
+class Fail(Exception):
+    def __init__(self, code, detail):
+        super().__init__(f"{code} {detail}")
+        self.code, self.detail = code, detail
+
+
+def log(msg):
+    print(msg, file=sys.stderr, flush=True)
+
+
+def lock_entries(game):
+    out = []
+    with open(LOCK, encoding="utf-8") as f:
+        for line in f:
+            w = line.split()
+            if len(w) == 6 and not w[0].startswith("#") and w[0] == game:
+                out.append(dict(kind=w[1], name=w[2], version=w[3], sha256=w[4].lower(), url=w[5]))
+    return out
+
+
+# ---- Steam: which library has the game, and its install record
+
+def steam_roots():
+    home = os.path.expanduser("~")
+    seen, out = set(), []
+    for r in (os.path.join(home, ".local/share/Steam"), os.path.join(home, ".steam/steam")):
+        if os.path.isdir(r) and os.path.realpath(r) not in seen:
+            seen.add(os.path.realpath(r)); out.append(r)
+    return out
+
+
+def libraries():
+    libs = []
+    for root in steam_roots():
+        libs.append(root)
+        vdf = os.path.join(root, "steamapps/libraryfolders.vdf")
+        try:
+            libs += re.findall(r'"path"\s+"([^"]+)"', open(vdf, encoding="utf-8", errors="replace").read())
+        except OSError:
+            pass
+    out, seen = [], set()
+    for l in libs:
+        if os.path.isdir(os.path.join(l, "steamapps")) and os.path.realpath(l) not in seen:
+            seen.add(os.path.realpath(l)); out.append(l)
+    return out
+
+
+def find_install(appid):
+    for lib in libraries():
+        acf = os.path.join(lib, "steamapps", f"appmanifest_{appid}.acf")
+        try:
+            text = open(acf, encoding="utf-8", errors="replace").read()
+        except OSError:
+            continue
+        val = lambda k: (re.search(rf'"{k}"\s+"([^"]*)"', text) or [None, ""])[1]
+        folder = os.path.join(lib, "steamapps/common", val("installdir"))
+        if val("installdir") and os.path.isdir(folder):
+            return dict(folder=folder, buildid=val("buildid"), branch=val("BetaKey") or "public",
+                        state=val("StateFlags"))
+    raise Fail("not-installed", appid)
+
+
+# ---- downloads, checked against the lock
+
+def ssl_context():
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return ssl.create_default_context()
+
+
+def fetch(entry, cache):
+    os.makedirs(cache, exist_ok=True)
+    path = os.path.join(cache, f"{entry['name']}-{entry['version']}-{entry['sha256'][:12]}.zip")
+    if os.path.isfile(path) and sha256(path) == entry["sha256"]:
+        return path
+    log(f"== downloading {entry['name']} {entry['version']}: {entry['url']}")
+    part = path + ".part"
+    try:
+        req = urllib.request.Request(entry["url"], headers={"User-Agent": "Droidipelago"})
+        with urllib.request.urlopen(req, context=ssl_context(), timeout=60) as r, open(part, "wb") as f:
+            shutil.copyfileobj(r, f, 1 << 20)
+    except Exception as e:
+        raise Fail("download", f"{entry['name']} ({e})")
+    got = sha256(part)
+    if got != entry["sha256"]:
+        os.remove(part)
+        raise Fail("checksum", f"{entry['name']} {got}")
+    os.replace(part, path)
+    return path
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def unpack(zf, dest, strip=""):
+    """Unpacks every file of zf whose name starts with strip into dest (strip removed). A symbolic link
+    already at a target (a file of the Steam install) is replaced, never written through."""
+    for info in zf.infolist():
+        name = info.filename.replace("\\", "/")
+        if not name.startswith(strip) or name.endswith("/"):
+            continue
+        rel = name[len(strip):]
+        if not rel or rel.startswith("/") or ".." in rel.split("/"):
+            continue
+        target = os.path.join(dest, rel)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        if os.path.islink(target):
+            os.remove(target)
+        with zf.open(info) as src, open(target, "wb") as out:
+            shutil.copyfileobj(src, out)
+        mode = (info.external_attr >> 16) & 0o777
+        if mode:
+            os.chmod(target, mode | stat.S_IRUSR | stat.S_IWUSR)
+
+
+def common_top(zf):
+    """The one folder every entry of zf is in ("name/"), or "" when the files are at the top."""
+    tops = {i.filename.replace("\\", "/").split("/", 1)[0] for i in zf.infolist()}
+    files_at_top = any("/" not in i.filename.replace("\\", "/").rstrip("/") and not i.is_dir() for i in zf.infolist())
+    return tops.pop() + "/" if len(tops) == 1 and not files_at_top else ""
+
+
+# ---- the modded copy
+
+def link_copy(src, dst, real, copy_dirs=(), copy_files=()):
+    """dst gets a symbolic link to each entry of src, except: the folders in real (relative paths, "" for the
+    top) become real folders treated the same way, those in copy_dirs are copied whole, and copy_files are
+    copied."""
+    def walk(rel):
+        here = os.path.join(dst, rel)
+        os.makedirs(here, exist_ok=True)
+        for name in sorted(os.listdir(os.path.join(src, rel))):
+            r = os.path.join(rel, name) if rel else name
+            s, d = os.path.join(src, r), os.path.join(dst, r)
+            if r in real:
+                walk(r)
+            elif r in copy_dirs:
+                shutil.copytree(s, d, symlinks=True)
+            elif r in copy_files:
+                shutil.copy2(s, d)
+            else:
+                os.symlink(s, d)
+    walk("")
+
+
+def unity_version(data_folder):
+    """The Unity version a game was built with, from the start of globalgamemanagers."""
+    try:
+        head = open(os.path.join(data_folder, "globalgamemanagers"), "rb").read(256)
+    except OSError:
+        return ""
+    m = re.search(rb"(\d{4}\.\d+\.\d+[abfp]\d+)", head)
+    return m.group(1).decode() if m else ""
+
+
+def prepare(game, work):
+    appid, program = GAMES[game]
+    inst = find_install(appid)
+    entries = lock_entries(game)
+    if game == "hollowknight":
+        uv = unity_version(os.path.join(inst["folder"], "hollow_knight_Data"))
+        # 1.5.78.11833 was built with Unity 2020; the later 1.5.12xxx builds with Unity 6, which the Modding
+        # API does not support.
+        if inst["branch"] != HK_BRANCH and not uv.startswith("2020."):
+            raise Fail("wrong-branch", f"{inst['branch']} (Unity {uv or '?'})")
+    dst = os.path.join(work, game)
+    stamp = json.dumps(dict(folder=inst["folder"], build=inst["buildid"],
+                            mods=[(e["name"], e["version"], e["sha256"]) for e in entries]), sort_keys=True)
+    stamp_file = os.path.join(dst, ".droidipelago-mods")
+    if os.path.isfile(stamp_file) and open(stamp_file, encoding="utf-8").read() == stamp:
+        log(f"== {game}: modded copy up to date (Steam build {inst['buildid']})")
+        print(os.path.join(dst, program))
+        return
+    zips = [(e, fetch(e, os.path.join(work, "downloads"))) for e in entries]
+    log(f"== {game}: building the modded copy from {inst['folder']} (Steam build {inst['buildid']})")
+    shutil.rmtree(dst, ignore_errors=True)
+    tmp = dst + ".new"
+    shutil.rmtree(tmp, ignore_errors=True)
+    if game == "hollowknight":
+        link_copy(inst["folder"], tmp, real={"hollow_knight_Data"},
+                  copy_dirs={"hollow_knight_Data/Managed"}, copy_files={"hollow_knight.x86_64"})
+        managed = os.path.join(tmp, "hollow_knight_Data/Managed")
+        for e, path in zips:
+            with zipfile.ZipFile(path) as zf:
+                if e["kind"] == "api":
+                    unpack(zf, managed, common_top(zf))
+                    log(f"   Modding API {e['version']}")
+                else:
+                    unpack(zf, os.path.join(managed, "Mods", e["name"]), common_top(zf))
+                    log(f"   {e['name']} {e['version']}")
+    else:
+        link_copy(inst["folder"], tmp, real=set())
+        for e, path in zips:
+            with zipfile.ZipFile(path) as zf:
+                if e["kind"] == "smapi":
+                    # The installer zip holds each system's files as a zip of their own, install.dat. What
+                    # the installer would do on Linux: unpack it into the game folder, then copy the game's
+                    # deps.json for SMAPI. (Its other step, putting SMAPI's launcher in place of the game's,
+                    # is not needed: Droidipelago starts StardewModdingAPI itself.)
+                    dat = next(n for n in zf.namelist() if n.endswith("internal/linux/install.dat"))
+                    inner = os.path.join(work, "downloads", "smapi-install.dat")
+                    with zf.open(dat) as s, open(inner, "wb") as o:
+                        shutil.copyfileobj(s, o)
+                    with zipfile.ZipFile(inner) as dz:
+                        unpack(dz, tmp, common_top(dz))
+                    os.remove(inner)
+                    shutil.copy2(os.path.join(tmp, "Stardew Valley.deps.json"),
+                                 os.path.join(tmp, "StardewModdingAPI.deps.json.new"))
+                    os.replace(os.path.join(tmp, "StardewModdingAPI.deps.json.new"),
+                               os.path.join(tmp, "StardewModdingAPI.deps.json"))
+                    log(f"   SMAPI {e['version']}")
+                else:
+                    top = common_top(zf)
+                    unpack(zf, os.path.join(tmp, "Mods", top.rstrip("/") or e["name"]), top)
+                    log(f"   {e['name']} {e['version']}")
+        os.chmod(os.path.join(tmp, program), 0o755)
+    # Started without the Steam client, a Steam build asks Steam to restart it (SteamAPI_RestartAppIfNecessary)
+    # unless steam_appid.txt names the game; with it, the game runs without Steam's overlay and achievements.
+    # (SMAPI brings its own.)
+    if not os.path.exists(os.path.join(tmp, "steam_appid.txt")):
+        with open(os.path.join(tmp, "steam_appid.txt"), "w") as f:
+            f.write(appid + "\n")
+    with open(os.path.join(tmp, ".droidipelago-mods"), "w", encoding="utf-8") as f:
+        f.write(stamp)
+    os.rename(tmp, dst)
+    print(os.path.join(dst, program))
+
+
+# ---- Hollow Knight's connection settings
+
+def split_server(server):
+    server = server.split("://", 1)[-1]
+    host, sep, port = server.rpartition(":")
+    if not sep or not port.isdigit():
+        return server, 38281
+    return host, int(port)
+
+
+def hk_settings(server, slot, password=""):
+    """Fills in the Archipelago mod's menu (Server URL, Port, Slot Name, Password) for a new save, through its
+    global settings file. The mod keeps a save's own details in the save, so this changes only what a new
+    save starts with. (The mod blanks the password in this file itself when it saves it.)"""
+    folder = os.path.expanduser("~/.config/unity3d/Team Cherry/Hollow Knight")
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, "ArchipelagoMod.GlobalSettings.json")
+    try:
+        data = json.load(open(path, encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        data = {}
+    host, port = split_server(server)
+    d = data.setdefault("MenuConnectionDetails", {})
+    d.update(ServerUrl=host, ServerPort=port, SlotName=slot, ServerPassword=password or None)
+    data.setdefault("EnableGifting", True)
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
+    os.replace(path + ".tmp", path)
+    log(f"== Hollow Knight: menu filled in for {slot} at {host}:{port}")
+
+
+def main(argv):
+    try:
+        if len(argv) >= 3 and argv[0] == "prepare" and argv[1] in GAMES:
+            prepare(argv[1], argv[2])
+        elif len(argv) >= 3 and argv[0] == "hk-settings":
+            hk_settings(*argv[1:4])
+        else:
+            print(__doc__, file=sys.stderr)
+            return 1
+    except Fail as e:
+        print(f"ERROR {e.code} {e.detail}")
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

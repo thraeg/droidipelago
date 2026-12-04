@@ -31,6 +31,7 @@ printf 'SLOT=Player\nGAME=meritous\n' > "$W/O meritous no server.txt"
 printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=doom\n' > "$W/P doom no wad.txt"
 printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=VVVVVV\n' > "$W/B vvvvvv no data.txt"
 printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=aquaria\n' > "$W/C aquaria no game.txt"
+printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=Hollow Knight\n' > "$W/D hollow knight no droiddeck.txt"
 echo dummy > "$W/dummy.chd"; echo dummy > "$W/dummy.pce"
 mkdir "$W/garbage" "$W/empty" "$W/badworld" "$W/core" "$W/community"
 head -c 30000 /dev/urandom > "$W/garbage/P1_Player_xxxxxxxx.apsm"
@@ -108,6 +109,7 @@ run O "Meritous game file without a SERVER line" "No room address is set for thi
 run P "DOOM game file, no DOOM.WAD" "needs its game data file, DOOM.WAD" - - - "$W/P doom no wad.txt"
 run B "VVVVVV game file, no data.zip" "needs its data file, data.zip" - - - "$W/B vvvvvv no data.txt"
 run C "Aquaria game file, no game folder" "needs the game's own files" - - - "$W/C aquaria no game.txt"
+run D "Steam game file outside DroidDeck (no FEX)" "is a Steam game" - - - "$W/D hollow knight no droiddeck.txt"
 # GAME= in settings.conf (the companion app's "play next" choice) starts that file although a game file is newer,
 # and is ignored when the file it names is gone.
 run Y "GAME= picks the older patch file" "ROM not found for Super Metroid" "$W/core/P1_Player_xxxxxxxx.apsm" - - "$W/J missing rom.txt" "GAME='P1_Player_xxxxxxxx.apsm'"

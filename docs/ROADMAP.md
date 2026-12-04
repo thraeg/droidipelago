@@ -94,9 +94,12 @@ joined a room on PC and on the AYN Thor, with an item received (23 fps of its 30
 (works on the Thor). APDOOM (DOOM, Heretic), V6AP (VVVVVV) and the Aquaria randomizer also joined a room on
 the Thor; Daxanadu (Faxanadu) draws only a black screen there. Meritous and APDOOM (DOOM, DOOM II, Heretic, with the
 player's own WAD) now ship in the download, started from a game file; both were tested that way on PC and on the
-Thor. V6AP (VVVVVV) and the Aquaria randomizer followed the same route and were tested the same way. Store games with mods run through DroidDeck's own Steam or
-stores today; PC-GAMES.md sketches how Droidipelago could install the mod and connect it (a Steam launch-options
-wrapper, a Decky plugin, or DroidDeck's "Start without Steam"), not built yet. DroidDeck's controller profiles (buttons
+Thor. V6AP (VVVVVV) and the Aquaria randomizer followed the same route and were tested the same way. Steam games with mods: Hollow Knight and Stardew Valley,
+from the player's own Steam library in DroidDeck, joined a room on the Thor and received an item (Hollow Knight
+118 fps, Stardew Valley 60 fps). Droidipelago downloads the pinned mods on the device (`steam_mods.lock`,
+sha256-checked, nothing bundled), builds a modded copy beside Steam's untouched install and starts it under FEX
+outside Steam, from a game file with `GAME=hollowknight` or `GAME=stardew`. Running inside the Steam session ran
+the Thor out of memory. Still open: a check sent from play in each, and a full run from a Droidipelago build. DroidDeck's controller profiles (buttons
 to keys) are global rather than per game; what they can and cannot do for ports and emulated games is in
 [CONTROLLER-PROFILES.md](CONTROLLER-PROFILES.md).
 

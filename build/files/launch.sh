@@ -179,6 +179,46 @@ Aquaria is not in this copy of Droidipelago's runtime. Download Droidipelago aga
       [ -n "${IWAD:-}" ] || stop_early "$(basename "$GAMEFILE")
 
 Aquaria needs the game's own files from your copy of the game (Steam, GOG or Humble). Copy the whole game folder, the one with the data, gfx, mus and sfx folders in it, into the Droidipelago/roms folder and name it $WANT." ;;
+    hollowknight|hk|stardew|stardewvalley|sdv)
+      # Steam games: the player's own copy, installed by Steam in DroidDeck on this device, run through
+      # DroidDeck's FEX. steam_mods.py downloads the pinned mods (steam_mods.lock) and builds a modded copy
+      # of the game beside Steam's install, which stays untouched; its last line is the program to start.
+      case "$PCGAME" in hollowknight|hk) PCGAME=hollowknight; GTITLE="Hollow Knight" ;; *) PCGAME=stardew; GTITLE="Stardew Valley" ;; esac
+      FEXRUN=$(command -v droiddeck-fex 2>/dev/null || ls /usr/local/bin/droiddeck-fex 2>/dev/null)
+      [ -n "$FEXRUN" ] || stop_early "$(basename "$GAMEFILE")
+
+$GTITLE is a Steam game: Droidipelago starts it inside DroidDeck, from your own copy installed by Steam there. Start Droidipelago from DroidDeck to play it."
+      STEAMWORK=${XDG_DATA_HOME:-$HOME/.local/share}/archipelago-android/steam
+      echo "== preparing the modded copy of $GTITLE in $STEAMWORK"
+      OUT=$("$PY" "$APP/steam_mods.py" prepare "$PCGAME" "$STEAMWORK" 2> "$LOGS/steam_mods.log")
+      cat "$LOGS/steam_mods.log"
+      case "$OUT" in
+        "ERROR not-installed"*) stop_early "$(basename "$GAMEFILE")
+
+$GTITLE is not installed in DroidDeck's Steam on this device. In DroidDeck, open Steam, install $GTITLE from your library (on internal storage) and set it to run with \"Linux x86 (FEX)\" (Properties, Compatibility). Then start this game file again." ;;
+        "ERROR wrong-branch"*) stop_early "$(basename "$GAMEFILE")
+
+Hollow Knight's Archipelago mods need the game's 1.5.78.11833 version, which Steam offers as a beta. In DroidDeck's Steam: Hollow Knight, Properties, Betas, choose \"1.5.78.11833 - Previous version\" and let Steam download it. Then start this game file again." ;;
+        "ERROR download"*) stop_early "$(basename "$GAMEFILE")
+
+The $GTITLE mods could not be downloaded. They come from their projects' own pages on GitHub the first time, so the device needs the internet once. Check the connection and start the game file again.
+
+${OUT#ERROR download }" ;;
+        "ERROR checksum"*) stop_early "$(basename "$GAMEFILE")
+
+A downloaded $GTITLE mod was not the file Droidipelago expects, so it was not used. Start the game file again; if this keeps happening, download a newer Droidipelago.
+
+${OUT#ERROR checksum }" ;;
+        ERROR*|"") stop_early "$(basename "$GAMEFILE")
+
+The modded copy of $GTITLE could not be made. See Droidipelago/logs/$NAME/steam_mods.log.
+
+$OUT" ;;
+      esac
+      IWAD=$(printf '%s\n' "$OUT" | tail -1)
+      [ -x "$IWAD" ] || stop_early "$(basename "$GAMEFILE")
+
+The modded copy of $GTITLE has no program at $IWAD. See Droidipelago/logs/$NAME/steam_mods.log." ;;
     apquest)
       # APQuest is a game inside Archipelago itself (worlds/apquest); nothing to add.
       [ -d "$AP/worlds/apquest/client" ] || stop_early "$(basename "$GAMEFILE")
@@ -186,7 +226,7 @@ Aquaria needs the game's own files from your copy of the game (Steam, GOG or Hum
 APQuest is not in this copy of Droidipelago's runtime. Download Droidipelago again (a newer version) and replace the whole Droidipelago folder, keeping your own patches and roms folders." ;;
     *) stop_early "$(basename "$GAMEFILE")
 
-GAME=$(gf GAME) is not a game Droidipelago can start this way. The games that use a GAME= line are: Meritous (GAME=meritous), DOOM (GAME=doom), DOOM II (GAME=doom2), Heretic (GAME=heretic), VVVVVV (GAME=vvvvvv), Aquaria (GAME=aquaria) and APQuest (GAME=apquest)." ;;
+GAME=$(gf GAME) is not a game Droidipelago can start this way. The games that use a GAME= line are: Meritous (GAME=meritous), DOOM (GAME=doom), DOOM II (GAME=doom2), Heretic (GAME=heretic), VVVVVV (GAME=vvvvvv), Aquaria (GAME=aquaria), APQuest (GAME=apquest), and from your own Steam copy in DroidDeck Hollow Knight (GAME=hollowknight) and Stardew Valley (GAME=stardew)." ;;
   esac
   [ -n "$SLOT" ] || stop_early "$(basename "$GAMEFILE")
 

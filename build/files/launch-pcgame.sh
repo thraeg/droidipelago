@@ -1,4 +1,4 @@
-# Sourced by launch.sh for the PC games built into the runtime (EMU=pcgame; PCGAME names the game, from the
+# Sourced by launch.sh for the PC games built into the runtime, and the Steam games (EMU=pcgame; PCGAME names the game, from the
 # GAME= line of the player's game file). The game joins the room itself, with the slot and room address from
 # the game file; Archipelago's text client, started by launch.sh, joins the same slot beside it for the
 # companion page. Closing the game ends everything.
@@ -127,6 +127,28 @@ PYEOF
   [ -n "$PASSWORD" ] && GAME_CMD+=(--password "$PASSWORD")
   GAME_LIBS=$A/lib:$APP/pcgames/lib:$APP/runtime/lib
   ;;
+hollowknight|stardew)
+  # A Steam game (x86-64) from the player's own copy, in the modded copy launch.sh had steam_mods.py build
+  # ($IWAD is its program), through DroidDeck's FEX. The Mono games these are need FEX's full memory-ordering
+  # emulation (TSO): without it MonoMod crashes or hangs while the mods load. steam_appid.txt in the copy
+  # keeps the game from asking Steam to restart it, so Steam's own client need not be running, which also
+  # leaves its memory to the game.
+  GD=$(dirname "$IWAD")
+  export FEX_TSOENABLED=1 FEX_VECTORTSOENABLED=1 FEX_MEMCPYSETTSOENABLED=1 FEX_HALFBARRIERTSOENABLED=1 FEX_X87REDUCEDPRECISION=0
+  if [ "$PCGAME" = hollowknight ]; then
+    # The Archipelago mod's connection menu starts filled in from its settings file.
+    "$PY" "$APP/steam_mods.py" hk-settings "${SERVER#*://}" "$SLOT" "$PASSWORD" >> "$LOGS/steam_mods.log" 2>&1
+    GAME_NAME="Hollow Knight"
+  else
+    # StardewArchipelago asks for the room on the new-farm screen and keeps it in the save. SMAPI opens no
+    # terminal window of its own.
+    export SMAPI_NO_TERMINAL=true
+    GAME_NAME="Stardew Valley"
+  fi
+  GAME_CMD=("$FEXRUN" run --mode on -- "$IWAD")
+  # (Nothing from the runtime's own lib folders: FEX and the game use the system's.)
+  GAME_LIBS=; GAME_PRELOAD=
+  ;;
 apquest)
   # APQuest is a game inside Archipelago itself: its client's window (Kivy) is the whole game, with its own
   # connection to the room. patch_ap.py (10) adds the pad; Kivy reads the full-screen setting from the
@@ -154,8 +176,9 @@ elif [ "$n" -gt 0 ]; then echo "== the room answered after ${n}s"; fi
 ATTEMPT=0
 while :; do
   ATTEMPT=$((ATTEMPT + 1)); STARTED=$(date +%s)
-  # (Its output line by line, for the log, through coreutils' stdbuf helper, which comes with snes9x-nwa.)
-  LD_LIBRARY_PATH="$GAME_LIBS" LD_PRELOAD=$APP/snes9x/lib/libstdbuf.so _STDBUF_O=L "${GAME_CMD[@]}" > "$LOGS/game.log" 2>&1 &
+  # (Its output line by line, for the log, through coreutils' stdbuf helper, which comes with snes9x-nwa; not
+  # for the Steam games, which start through droiddeck-fex, a script for DroidDeck's own native Python.)
+  LD_LIBRARY_PATH="$GAME_LIBS" LD_PRELOAD=${GAME_PRELOAD-$APP/snes9x/lib/libstdbuf.so} _STDBUF_O=L "${GAME_CMD[@]}" > "$LOGS/game.log" 2>&1 &
   GPID=$!
   echo "== $GAME_NAME started (attempt $ATTEMPT)"
   wait "$GPID"; RC=$?

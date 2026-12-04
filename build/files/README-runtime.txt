@@ -42,6 +42,8 @@ WHAT THIS IS
   PC games:               Meritous, which comes with Droidipelago (no ROM needed; see "Meritous"
                           below), and APQuest, which is part of Archipelago itself; DOOM, DOOM II,
                           Heretic, VVVVVV and Aquaria, with your own game data (see below).
+  Steam games (new):      Hollow Knight and Stardew Valley, from your own Steam library in
+                          DroidDeck; Droidipelago adds the Archipelago mods (see below).
   Not yet:        other systems.
   Each game played so far, and what it needs (a particular ROM version, say), is listed at
       https://github.com/thraeg/droidipelago/blob/main/docs/COMPATIBILITY.md
@@ -177,6 +179,30 @@ WHERE YOUR FILES GO
     with tabs along the top: "APQuest" is the game, the others are the room's messages and hints.
     Buttons: D-pad or left stick to move, A to act (open chests, fight). Touching the screen works
     for the tabs. The game has no quit button: end it the way you end any program in DroidDeck.
+
+  Hollow Knight and Stardew Valley: Steam games from your own library
+    Droidipelago starts these from your own copy, installed by Steam inside DroidDeck, and adds the
+    Archipelago mods itself: it downloads them from their projects' pages the first time (so the
+    device needs the internet once), and puts them in a copy of the game of its own. Steam's install
+    stays as it was, so starting the game from Steam is still the normal game. Once, in DroidDeck's
+    Steam:
+      - install the game on internal storage;
+      - in its Properties, Compatibility, choose "Linux x86 (FEX)";
+      - Hollow Knight only: in Properties, Betas, choose "1.5.78.11833 - Previous version" and let
+        Steam download it (the mods do not work with the newest version yet).
+    Then create a text file in Droidipelago/patches, for example "Hollow Knight.txt", containing:
+        GAME=hollowknight
+        SLOT=YourName
+        SERVER=archipelago.gg:12345
+    or  GAME=stardew  for Stardew Valley (plus  PASSWORD=  and  ROOM=  as above). Steam need not be
+    running. The first start takes a little longer while the mods are fetched.
+    Hollow Knight: start a new save, choose Archipelago, and the connection page is already filled in
+    from your game file: press Start. Stardew Valley: choose New and fill in the Server (for example
+    archipelago.gg:12345), Slot and Password fields at the bottom of the new-farm page; the farm
+    remembers them, so after that just load it.
+    Your saves are the same ones Steam's copy uses, so pick a free save slot (Hollow Knight) and your
+    normal saves stay as they are; Steam Cloud may upload the new save the next time you play from
+    Steam.
 
 
 ONE-TIME SETUP (about 20 minutes, mostly waiting)
