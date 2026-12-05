@@ -59,6 +59,20 @@ on a scratch logs folder through `droiddeckctl native`. Two runs of each, agreei
 On the slower Thor, starting Python under FEX costs 1.3 to 2.4 s more. In a real start that is still
 small next to the launcher's own time.
 
+**With the tracker open, on the Portal** (fourth build). Meritous, a room, a PopTracker pack forced with
+`TRACKER_PACK` (one made for another game, which PopTracker still draws), the Tracker tab opened, and the
+tracker shown, tapped and switched through its three views. One run each:
+
+| PSS, MB | Native page | Page under FEX |
+|---|---|---|
+| `ap_status.py` | 7.3 | 27.9 |
+| `ap_panel.py` | 32.8 | 42.3 |
+| `ap_tracker.py`, PopTracker, Xvfb (x86 either way) | 54.6, 50.4, 33.3 | 52.9, 51.3, 33.2 |
+
+- With the tracker open, the page grows by about 12 MB: it holds frames of PopTracker's screen and the X
+  libraries. Native still saves 9.5 MB on the page.
+- So per session, native saves about **39 MB with the tracker closed and 30 MB with it open**.
+
 ## The three open questions
 
 ### 1. Which ARM Python: DroidDeck's own, for stdlib-only helpers
@@ -73,13 +87,15 @@ small next to the launcher's own time.
   `ap_panel.py` need nothing else. `ap_tracker.py` would need its optional imports to stay optional.
 - **X libraries:** both have an ARM `libX11.so.6`. The Portal also has an ARM `libXtst.so.6` (not checked on
   the Thor). Neither has `Xvfb`.
-- **A catch for the page with a tracker:** `ap_tracker._open()` loads the runtime's own
-  `xvfb/lib/libXtst.so.6`, which is x86 and cannot load in an ARM process. So the prototype runs the page
-  natively only when no tracker can run.
-- Since the lazy tracker (merged from main), a tracker can run whenever PopTracker is in the runtime: the
-  page starts it when its Tracker tab is first opened. So **with default settings only `ap_status.py` goes
-  native (about 21 MB saved), and the page also goes native only with `TRACKER=0` (39 MB in all).** The
-  Portal tests above all used `TRACKER=0`.
+- **The page with a tracker needed two changes.** Both are made and tested on the Portal:
+  - **XTest:** `ap_tracker._open()` loaded the runtime's own `xvfb/lib/libXtst.so.6`, which is x86 and
+    cannot load in an ARM process. It now falls back to the system's `libXtst` when the runtime's will not
+    load. `libX11` already came from the system.
+  - **Starting the tracker:** since the lazy tracker (merged from main), the page starts the tracker by
+    running an x86 command when its Tracker tab is first opened. A native page asks the launcher to do it
+    instead (below).
+  - X11 runs over a socket and the tracker's picture is read from a file, so a native page works with the x86
+    Xvfb and PopTracker as they are.
 
 Recommendation: use DroidDeck's Python for the stdlib-only helpers, and always keep the FEX fallback.
 - It costs nothing to ship.
@@ -120,15 +136,17 @@ Tested on the Portal:
   (a folder in `/tmp`).
 - The loop waits for `$AP_NATIVE_REQ/go`, and exits if the launcher's PID goes first.
 - It reads `go` as `key=value` data, never as code.
-- It starts `ap_status.py`, and `ap_panel.py` when asked, on the native Python, then writes `ack`.
+- It starts `ap_status.py`, and `ap_panel.py` unless the page is off (`AP_PANEL=0`), on the native Python,
+  then writes `ack`.
 - It stops them if the launcher goes, then removes its folder.
 
 **`launch.sh`:**
-- It first works out whether the tracker will run (`TRACKER_ON`).
 - With the loop present, and `NATIVE_HELPERS=0` not set, it writes the request: logs folder, server, slot,
-  `NOTIFY_ITEMS`, whether the game is in RetroArch, and whether the page should go native (only when no
-  tracker runs).
+  `NOTIFY_ITEMS`, whether the game is in RetroArch, and whether to start the page.
 - It waits up to 10 s for `ack`.
+- With the page native and the tracker lazy, it writes `tracker.ask` instead of `tracker.start`, and runs a
+  small loop under FEX that waits for `tracker.go` (or `.stop`). Then it `exec`s the tracker's command,
+  so cleanup stops the tracker as before.
 - Without an answer, or without a loop, it stops the loop (`drop_native`) and starts both helpers on the
   runtime's Python as before. `stop_early` also stops the loop.
 
@@ -137,8 +155,14 @@ Tested on the Portal:
   its ARM part. Everything runs as before.
 - `NATIVE_HELPERS=0` in `settings.conf` turns the native route off.
 
+**`ap_panel.py` and `ap_tracker.py`:**
+- When the Tracker tab is first opened and `tracker.ask` is there, the page removes it and leaves
+  `tracker.go`. It keeps the tab's "starting" note for up to two minutes, until `tracker.json` appears.
+- `ap_tracker._open()` falls back to the system's `libXtst`.
+
 **Not changed:**
-- The tracker, the text client, `msgbox.py`, `patch_any.py` and the other one-shot helpers.
+- The tracker's own process, PopTracker, Xvfb, the text client, `msgbox.py`, `patch_any.py` and the other
+  one-shot helpers all stay x86.
 - `NATIVE_HELPERS=0` is in the player guide's settings list and in the companion app's Settings tab.
   The app's `versionCode` is not raised yet; that happens when it is next released.
 - `Droidipelago.sh` removes an earlier session's `/tmp/ap-native-*` folder and log when it starts. Ending a
@@ -170,6 +194,18 @@ Tested on the Portal:
     later, the client rejoined, the page answered in 9 ms, and an item sent after waking showed on the page.
   - A normal end left no process behind. It did leave the loop's `/tmp` folder and log, which led to the
     clean-up above. That clean-up has been tested on PC only, in the third build.
+- **On PC, the tracker hand-off:** a page on WSL's Python, with `tracker.ask` written. Opening the Tracker tab
+  replaced it with `tracker.go`, the launcher's loop started a stand-in tracker command, and the tab said
+  "starting" meanwhile.
+- **On the Portal, from the fourth build (merged with main's lazy tracker), with a room and a tracker pack**
+  (not `TRACKER=0`):
+  - The page ran natively, and opening its Tracker tab started the tracker under FEX.
+  - Through the native page: PopTracker's picture (1280x728, 79 ms for the first), a tap and a pointer move,
+    and all three views. Each view resized PopTracker's window and was shown at its new size.
+  - A 2-minute sleep and wake with the tracker open: the same steps all worked afterwards.
+  - The same steps under `NATIVE_HELPERS=0` also worked. One view switch made 3 s after the tracker appeared
+    said "That view is not available", and worked a few seconds later. That path is unchanged by this work.
+  - No process was left after the session ended.
 
 ## Recommendations for the rest
 
@@ -186,17 +222,13 @@ Tested on the Portal:
 - With a lazy tracker (steam-poc's ddc5825), they cost nothing until the Tracker tab is opened.
 - DroidDeck ships no ARM `Xvfb`, so Xvfb would need its own ARM build: a second toolchain in `build/` and a
   second copy of its libraries.
-- A cheaper next step: let `ap_tracker._open()` fall back to the system's `libXtst` when the runtime's
-  cannot load. The Portal has an ARM one. Then the page could run natively with the tracker on, talking to
-  the x86 Xvfb over its socket. Check `libXtst` on the Thor first. PopTracker and Xvfb would stay x86.
+- The page already runs natively with them, through the system's ARM `libXtst`. Check that the Thor has
+  `libXtst` too: without it, the tracker's taps and view switches fail there, while its picture still shows.
 
 **Ship the prototype: yes.**
-- It saves about 21 MB per session with default settings (`ap_status.py`), and 39 MB with `TRACKER=0` (the
-  page as well). The fallback covers a missing or broken Python, and `NATIVE_HELPERS=0` turns it off.
-- The next step for the default case is the native page with the tracker on. The page would start the x86
-  `ap_tracker.py` from a native process, and `ap_tracker._open()` would need to fall back to the system's
-  ARM `libXtst`. Both are untested.
-- It has been tested with a room and through a sleep and wake on the Portal.
+- It saves about 39 MB per session, or 30 MB with the tracker open. The fallback covers a missing or broken
+  Python, and `NATIVE_HELPERS=0` turns it off.
+- It has been tested on the Portal with a room, a tracker, and a sleep and wake.
 - The Thor has had only the idle helper-by-helper test. Its DroidDeck system is the same (Ubuntu 26.04,
   Python 3.14.4), so one start there from a build is enough to confirm it.
 

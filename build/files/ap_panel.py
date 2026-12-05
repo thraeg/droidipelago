@@ -181,15 +181,29 @@ def short(line: str) -> str:
 
 # The tracker starts when the Tracker tab is first opened (launch.sh writes its command to tracker.start).
 TRACKER_START = os.path.join(LOGS, "tracker.start")
+# When this page runs on the device's own ARM Python it cannot run the tracker's x86 command: launch.sh
+# writes tracker.ask instead, and starts the tracker itself once this page leaves tracker.go.
+TRACKER_ASK = os.path.join(LOGS, "tracker.ask")
+TRACKER_GO = os.path.join(LOGS, "tracker.go")
 tracker_proc = None
+tracker_asked = 0.0
 tracker_lock = threading.Lock()
 
 
 def start_tracker() -> None:
     """Runs the tracker's command from tracker.start, once; the file goes as soon as it is read."""
-    global tracker_proc
+    global tracker_proc, tracker_asked
     with tracker_lock:
-        if tracker_proc is not None:
+        if tracker_proc is not None or tracker_asked:
+            return
+        if os.path.exists(TRACKER_ASK):
+            try:
+                os.remove(TRACKER_ASK)
+                open(TRACKER_GO, "w").close()
+            except OSError:
+                return
+            tracker_asked = time.time()
+            print("tracker: the Tracker tab was opened; asked the launcher to start it", flush=True)
             return
         try:
             with open(TRACKER_START, encoding="utf-8") as f:
@@ -207,11 +221,14 @@ def tracker_state() -> dict:
     slot, for the room's own tracker."""
     if not ap_tracker:
         return {}
-    if tracker_proc is None:
-        return {"startable": True} if os.path.exists(TRACKER_START) else ap_tracker_state()
+    if tracker_proc is None and not tracker_asked:
+        startable = os.path.exists(TRACKER_START) or os.path.exists(TRACKER_ASK)
+        return {"startable": True} if startable else ap_tracker_state()
     t = ap_tracker.info(LOGS)
-    if not t and tracker_proc.poll() is None:
-        return {"startable": True}                # started, nothing to show yet: keep the tab and its note
+    # Started, nothing to show yet: keep the tab and its note. (Started by the launcher: allow it two minutes.)
+    starting = tracker_proc.poll() is None if tracker_proc else time.time() - tracker_asked < 120
+    if not t and starting:
+        return {"startable": True}
     return ap_tracker_state(t)
 
 

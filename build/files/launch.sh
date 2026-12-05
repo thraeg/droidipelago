@@ -403,7 +403,7 @@ cleanup() {
   # The client runs under a restart loop; stop the loop first, then the client itself, so nothing is left
   # behind to hold the session open or to grab the next game's connector.
   kill "$(cat "$LOGS/client.pid" 2>/dev/null)" 2>/dev/null; rm -f "$LOGS/client.pid"
-  rm -f "$LOGS/client.in" "$LOGS/server.in" "$LOGS/tracker.start"
+  rm -f "$LOGS/client.in" "$LOGS/server.in" "$LOGS/tracker.start" "$LOGS/tracker.ask" "$LOGS/tracker.go"
   [ -n "${SAVES_READY:-}" ] && saves_out "$DATA" "$NAME"
   sync_logs
 }
@@ -640,15 +640,14 @@ PIDS+=($!)
 # for BizHawk's in-game menu, and shown on the game screen as notifications in RetroArch (ap_status.py)
 STATUS_ARGS=(); [ "$EMU" = retroarch ] && STATUS_ARGS=(--retroarch)
 # On a handheld, Droidipelago.sh keeps a loop waiting to run this and the companion page on the device's own
-# ARM Python (docs/NATIVE-ARM-HELPERS.md). The page goes there only when no tracker can run (TRACKER=0, or
-# no PopTracker): the page starts the tracker when its tab is opened, and shows the tracker's screen with X
-# libraries that the runtime has only for x86. Otherwise, or if the loop does not answer within
+# ARM Python (docs/NATIVE-ARM-HELPERS.md). The tracker stays x86: with the page there, the launcher starts
+# it when the page asks (below). If the loop does not answer within
 # 10 seconds, both run on the runtime's Python here, as before. (NATIVE_HELPERS=0 in settings.conf: never.)
 TRACKER_ON=0
 [ "${AP_PANEL:-1}" != 0 ] && [ "${TRACKER:-1}" != 0 ] && [ -x "$APP/poptracker/poptracker" ] && TRACKER_ON=1
 PANEL_NATIVE=0
 if [ -n "${AP_NATIVE_PID:-}" ] && [ "${NATIVE_HELPERS:-1}" != 0 ] && [ -d "${AP_NATIVE_REQ:-}" ]; then
-  pn=0; [ "${AP_PANEL:-1}" != 0 ] && [ "$TRACKER_ON" = 0 ] && pn=1
+  pn=0; [ "${AP_PANEL:-1}" != 0 ] && pn=1
   printf 'LOGS=%s\nSERVER=%s\nSLOT=%s\nNOTIFY=%s\nRA=%s\nPANEL=%s\n' "$LOGS" "$SERVER" "${AP_SLOT:-}" \
     "${NOTIFY_ITEMS:-1}" "$([ "$EMU" = retroarch ] && echo 1 || echo 0)" "$pn" > "$AP_NATIVE_REQ/go.tmp" &&
     mv "$AP_NATIVE_REQ/go.tmp" "$AP_NATIVE_REQ/go"
@@ -696,7 +695,7 @@ fi
 # pays its memory (ap_tracker.py, Xvfb and PopTracker, all under x86 translation). Starting late loses
 # nothing: PopTracker reads the slot's checks and items from the room when it joins.
 # TRACKER_LAZY=0 in settings.conf: start it with the game, as before.
-rm -f "$LOGS/tracker.start" "$LOGS/tracker.json"
+rm -f "$LOGS/tracker.start" "$LOGS/tracker.json" "$LOGS/tracker.ask" "$LOGS/tracker.go"
 if [ "$TRACKER_ON" = 1 ]; then
   TRACKER_ARGS=(--server "$SERVER" --packs "$PKG/trackers" ${SHARED:+"$SHARED/trackers"})
   [ -n "$SLOT" ] && TRACKER_ARGS+=(--slot "$SLOT")
@@ -713,7 +712,17 @@ if [ "$TRACKER_ON" = 1 ]; then
     # the page deletes it once read, cleanup deletes it at the end, and sync_logs copies only *.log and *.png.
     # ap_tracker.py is then the page's child: cleanup's pkill -P stops it, and it stops its own Xvfb and
     # PopTracker on SIGTERM or when the launcher ($$) has gone, as before.
-    ( umask 077; { printf 'exec'; printf ' %q' "${TRACKER_CMD[@]}"; printf ' > %q 2>&1\n' "$LOGS/tracker.log"; } > "$LOGS/tracker.start" )
+    if [ "$PANEL_NATIVE" = 1 ]; then
+      # A page on the device's own Python cannot start this x86 command itself: it leaves tracker.go (named
+      # by tracker.ask), and this loop, under translation, starts the tracker. ap_tracker.py takes its place,
+      # so cleanup stops it as before.
+      : > "$LOGS/tracker.ask"
+      ( until [ -f "$LOGS/tracker.go" ] || [ -f "$LOGS/.stop" ]; do sleep 1; done
+        [ -f "$LOGS/.stop" ] || exec "${TRACKER_CMD[@]}" > "$LOGS/tracker.log" 2>&1 ) &
+      PIDS+=($!)
+    else
+      ( umask 077; { printf 'exec'; printf ' %q' "${TRACKER_CMD[@]}"; printf ' > %q 2>&1\n' "$LOGS/tracker.log"; } > "$LOGS/tracker.start" )
+    fi
     echo "== tracker: starts when the companion page's Tracker tab is first opened"
   fi
 fi
