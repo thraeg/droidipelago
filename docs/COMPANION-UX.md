@@ -159,7 +159,23 @@ names `launch.sh` accepts. Each choice says what the player adds in `roms` and w
   - "Check for new versions" on a test build: says the released app is 0.2 (v0.4-test) and offers nothing to install.
 - Not tested anywhere yet: the app installing its own update (Android's installer and the "install unknown apps"
   setting). It needs a release-signed build and a release with a newer APK; a test build never offers it.
-- Not yet on a handheld: the folder picker's choices on the Thor and Portal, writing 250 MB to an SD card through
-  the picker's grant, how long the download takes there, DroidDeck running `Droidipelago.sh` from a folder the app
-  made (and unpacking it), the ROM search over a real ROM collection (time for the first pass, then the cache),
-  and real patch files from a room (checked: Archipelago writes `base_checksum` for every `APProcedurePatch`).
+- On an AYN Thor (Android 13), with the test build and a separate test folder on the SD card:
+  - "Download Droidipelago" into a folder made with the picker's "Create new folder": the picker names the SD card
+    by its label ("Thor Media"), and the app's "SD card / DroidipelagoTest" and free space were right. The whole
+    download took under a minute on Wi-Fi (the archives about 25 s, then the small files); all 131 files identical
+    (md5) to the v0.4-test zip.
+  - Update of a folder made to look older (as on the emulator), with Stop part way: the stopped `.part` (24 of
+    41 MB) was carried on, every archive's sha256 matched its name, `layers.txt` stayed old until the end, and the
+    `.part` files were removed.
+  - Add a patch file from the SD card, choose a ROM folder: the made-up ROM was found three levels down by checksum
+    and copied byte for byte; a text file next to it was skipped.
+  - ROM search over a real collection (about 7,600 files, about 50 GB under the 160 MB limit, read-only grant):
+    **too slow**. After two minutes it was still in the first system's folder (`gba`, 12 GB). It hashes every
+    candidate file, so a first pass over a big collection would take something like half an hour. To do: look only
+    at files with the patch's own system's ROM extensions (`.apsm` -> `.sfc`, `.smc`, zips; the launcher's tables
+    know them) and sizes that system's ROMs can have, then hash; and say how many files are left to look at.
+- Not yet on a handheld: DroidDeck running `Droidipelago.sh` from a folder the app made (adding the tile changes
+  DroidDeck's own setup, and the first start unpacks into the DroidDeck home the player's own install uses; the
+  downloaded files are identical to the zip, so this is the same as a player's unzip), the ROM search's second
+  pass (the cache), real patch files from a room (checked: Archipelago writes `base_checksum` for every
+  `APProcedurePatch`), the Portal, and the app installing its own update.
