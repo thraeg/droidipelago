@@ -209,6 +209,37 @@ depends only on whether an Archipelago client inside DroidDeck can reach them (c
 So PS2 has two routes to measure (ARMSX2 with the client in DroidDeck, and PCSX2 in DroidDeck), and GameCube
 one (Dolphin in DroidDeck).
 
+### DS and 3DS on Android emulators (looked into 5 Dec 2026, source read, not yet tried)
+
+The same question as above, for the DS and the 3DS:
+
+- **melonDS for Android and WatermelonDS (DS): no way in.** WatermelonDS (github.com/SapphireRhodonite/WatermelonDS,
+  GPL-3.0) is a fork of the melonDS Android port (rafaelvcaetano/melonDS-android, GPL-3.0). Neither has a
+  socket, scripting or memory-access interface for another app, and both build melonDS's GDB stub switched
+  off (`set(ENABLE_GDBSTUB OFF)` in `app/CMakeLists.txt`). A route through them would mean building our own
+  copy with the stub on, plus a GDB-to-BizHawk translator; not worth it given the next point.
+- **RetroArch for Android (DS, and every system the bridge covers): a likely route.** The Android RetroArch app
+  runs the same melonDS DS core natively on ARM, with no x86 translation, and has the same network commands
+  (`READ_CORE_MEMORY` / `WRITE_CORE_MEMORY` over UDP 55355, Settings > Network > Network Commands) that
+  `ra_bridge.py` already speaks. The bridge and the BizHawk Client would run in DroidDeck as now and reach it
+  over loopback, the way SNI does. The same holds for Gauntlet Legends (its client speaks RetroArch's network
+  commands itself) and for SNES through SNI's RetroArch driver, so this could also take the x86-translation
+  cost out of those. Changes it would need: the bridge waits for RetroArch's port by watching its log, which
+  an Android app's log does not give; it would poll the port instead. The patched ROM has to be written where
+  the Android app can open it (the shared `Droidipelago` folder). Starting the game: by hand in RetroArch, or
+  with an Android intent if one can be sent from the DroidDeck session (to check). To check on the device:
+  the network commands answer on loopback from DroidDeck, melonDS DS's memory map is exposed the same way,
+  and RetroArch keeps running while DroidDeck's client works in the background or on the second screen.
+- **Azahar (3DS): yes, very likely.** Azahar for Android (github.com/azahar-emu/azahar, GPL-2.0) has an "Enable
+  RPC Server" switch in its settings (off by default since 2121.2, after a security fix), which opens UDP port
+  45987 on every IPv4 address for "remotely reading/writing guest memory" (`src/core/rpc/udp_server.cpp`). The
+  3DS Archipelago worlds use exactly that: A Link Between Worlds (randomsalience/albw-archipelago, GPL-2.0;
+  its `Interface.py` sends to `127.0.0.1:45987`), and Mario & Luigi: Dream Team's client (Nepply/APMLDTClient,
+  GPL-3.0) says it works with Azahar. Kirby: Planet Robobot (WindChill404, no licence stated) uses its own
+  in-game plugin on the same port instead, which needs Azahar's plugin loader. So a 3DS client in the DroidDeck
+  session talking to Azahar on the same handheld over loopback is the same shape as the ARMSX2 route. Azahar
+  under x86 translation inside DroidDeck is not worth trying: 3DS emulation is heavy even natively.
+
 ### Measurement: the PC builds in the Droidipelago environment, with their clients
 
 The question is whether the PC versions are fast enough **inside the Droidipelago session alongside the
