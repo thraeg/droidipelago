@@ -1,0 +1,24 @@
+# The mods Droidipelago installs for the Steam games it starts (steam_mods.py, docs/PC-GAMES.md "Steam games").
+# None of them ships in the download: steam_mods.py downloads each from its own project's release page on
+# the handheld, checks the sha256 and unpacks it into a copy of the game that only Droidipelago uses.
+#
+# <game> <kind> <name> <version> <sha256> <url>
+#   kind api:   Hollow Knight's Modding API, unpacked over the game's Managed folder
+#   kind hkmod: a Hollow Knight mod, unpacked into Managed/Mods/<name>
+#   kind smapi: SMAPI's installer zip; its Linux files (internal/linux/install.dat) go into the game's folder
+#   kind svmod: a Stardew Valley mod, unpacked into Mods
+#
+# Hollow Knight: the Modding API and the Archipelago mod with its dependencies, as hk-modding/modlinks lists
+# them (ApiLinks.xml, ModLinks.xml). They need the game's 1.5.78.11833 Steam branch ("Previous version").
+hollowknight api ModdingAPI 77 5d2327d76b2c48e2694e43e90689d867eaa9ac1d9e6fd2998c93087de7b61ddb https://github.com/hk-modding/api/releases/download/1.5.78.11833-77/moddingapi.v77.linux.zip
+hollowknight hkmod Archipelago 0.12.0.0 f54fb0972129028393a174daefa159d64a83c71789e2fd5f59583c856231d611 https://github.com/ArchipelagoMW-HollowKnight/Archipelago.HollowKnight/releases/download/v0.12.0/Archipelago.zip
+hollowknight hkmod ItemChanger 2.1.6.0 7d1c01eb5f5d5ba05713ec35ebf31d23096f8979578435b06f034abb3b337d82 https://github.com/homothetyhk/HollowKnight.ItemChanger/releases/download/v2.1.6%2B927/ItemChanger.zip
+hollowknight hkmod MenuChanger 1.2.0.0 3f298454bdb8ac036f0ec89ae14e187178ae24087a7b838dfcff2a363d436e31 https://github.com/homothetyhk/HollowKnight.MenuChanger/releases/download/v1.1.0%2B132/MenuChanger.zip
+hollowknight hkmod Benchwarp 3.2.6.1 1610837e5cc077aec82b29a9e48e34125fb35b04cd9e4f03bc7bdf15208bb4ed https://github.com/homothetyhk/HollowKnight.BenchwarpMod/releases/download/v3.2.6.1/Benchwarp.zip
+hollowknight hkmod QoL 4.10.0.0 b0145b8484a5a3fc462cd93e5d4dd36a3d975aa1f7814828de4387028225f908 https://github.com/fifty-six/HollowKnight.QoL/releases/download/v4.10/QoL.zip
+hollowknight hkmod Vasi 2.0.0.0 b93fa7ecdf40d5f91f942acfd31cd2a5243551720c96e18dde99fd64919162ec https://github.com/fifty-six/HollowKnight.Vasi/releases/download/v2/Vasi.zip
+#
+# Stardew Valley 1.6: SMAPI and StardewArchipelago 7.x (Archipelago 0.6.8's world is 7.4.25; 7.4.28 says its
+# world has no functional changes from that one).
+stardew smapi SMAPI 4.5.2 dd01ddca7b566bfe0d3b3d2d03833496abc56c53da976241f2ab443f5484acc4 https://github.com/Pathoschild/SMAPI/releases/download/4.5.2/SMAPI-4.5.2-installer.zip
+stardew svmod StardewArchipelago 7.4.28 93eec68e844714ce453c1f8e1acebbf5222765b43cf8a074d085d149ec39c75d https://github.com/agilbert1412/StardewArchipelago/releases/download/7.4.28/StardewArchipelago.7.4.28.zip

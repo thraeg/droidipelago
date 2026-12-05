@@ -27,14 +27,16 @@ open-source-parsers/jsoncpp 8190e061bc2d95da37479a638aa2c9e483e58ec6 APCpp/jsonc
 # The fork has no licence file at that commit; its later LICENSE (GPL-3.0) is pinned like the sources.
 APCPP_LICENSE_COMMIT=26b6f3ddd8b5879bb14abef19d8b568a3b0e9724
 
+fetch_gh Daivuk/apdoom "$APDOOM_COMMIT"
+echo "$SUBMODULES" | while read -r repo commit dir; do fetch_gh "$repo" "$commit"; done
+fetch_url "https://raw.githubusercontent.com/Daivuk/APCpp/$APCPP_LICENSE_COMMIT/LICENSE" "APCpp-LICENSE-$APCPP_LICENSE_COMMIT.txt"
+# (After the downloads, so that the pinned sources are in $B/dl even when the build is skipped: build.sh
+# copies them into the release. CI keeps the built program but not always the downloads.)
 STAMP=$(cat "$PINS" "$0" "$HERE/lib-source.sh" "$PATCHES"/*.patch | sha256sum | cut -c1-16)
 if [ -x "$OUT/crispy-doom" ] && [ "$(cat "$OUT/.stamp" 2>/dev/null)" = "$STAMP" ]; then
   echo "APDOOM: already built from this source ($OUT)"; exit 0
 fi
 
-fetch_gh Daivuk/apdoom "$APDOOM_COMMIT"
-echo "$SUBMODULES" | while read -r repo commit dir; do fetch_gh "$repo" "$commit"; done
-fetch_url "https://raw.githubusercontent.com/Daivuk/APCpp/$APCPP_LICENSE_COMMIT/LICENSE" "APCpp-LICENSE-$APCPP_LICENSE_COMMIT.txt"
 need_cmake
 
 echo "== build tools and libraries in the Debian 11 system"

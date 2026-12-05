@@ -114,7 +114,17 @@ ap_panel.py ◄── companion page: GET /api/tracker/frame  (BMP of PopTracker
                                 POST /api/tracker/input (x, y, button) ──► XTest click on that display
 ```
 
-- `ap_tracker.py` (started by `launch.sh` unless `TRACKER=0` or `AP_PANEL=0`) chooses the pack (next
+- `ap_tracker.py` (unless `TRACKER=0` or `AP_PANEL=0`) starts when the page's Tracker tab is first opened:
+  `launch.sh` writes its command line to `logs/tracker.start` (owner-only, as it may hold the password), and
+  `ap_panel.py` runs it and deletes the file when a `/api/log` poll carries `tracker=1`, which the page adds
+  while the tab is open. Until then `/api/log` reports the tracker as `startable`, so the tab is there. A
+  player who never opens the tab never pays for `ap_tracker.py`, Xvfb and PopTracker, all under x86
+  translation; nothing is lost by starting late, since PopTracker reads the slot's state when it joins.
+  `TRACKER_LAZY=0` starts it with the game, as before. On the Thor, the tracker's three processes took about
+  170 MB (PSS: `ap_tracker.py` 52, PopTracker 84, Xvfb 32, with a small pack) beside a PC game.
+  `wait_for_emulator` returns at once when the game was already up (the usual case for a lazy start), and
+  knows a PC game is up from `launch-pcgame.sh`'s "started (attempt" line: before, it waited its full 110 s
+  for PC games. Opening the tab during Hollow Knight showed the tracker 7 s later. It chooses the pack (next
   section). The slot and game come from the patch file (or `SLOT=`), the server and password from the launcher.
   A game file has no patch file, so `ap_tracker.py` asks the room which game the slot plays (`room_game`):
   it connects the way PopTracker does, with the `Tracker` tag, no items and no game, reads the slot's game

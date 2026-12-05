@@ -374,7 +374,9 @@ that move around in PopTracker. On the right: a dot for PopTracker's connection 
 with a tooltip and an accessible name, and the choice of tracker as "Pop" and "Room", side by side right under
 the Tracker button and half its width each (`lineUp()` in the page measures the button), so they read as its
 two kinds. Without a PopTracker pack, Pop stays in its place, disabled, black with a dashed outline, and the
-note saying why has an X that closes it until it says something else. The "two fingers: zoom" reminder is
+note saying why has an X that closes it until it says something else. Room does the same when no room page is
+known (a room not on a WebHost, with no `ROOM=`), with the reason in its tooltip; it used to be hidden, which
+left the player guessing. The "two fingers: zoom" reminder is
 gone; the player guide says it.
 
 The room's tracker page (archipelago.gg's WebHost) has its logo header fixed at the top: 110 px tall, and 220

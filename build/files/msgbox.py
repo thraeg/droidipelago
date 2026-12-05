@@ -1,11 +1,17 @@
 """Show a message full screen, for a handheld that has no terminal and no dialog program.
 
-usage: msgbox.py [--seconds N] [--png FILE] <message text>
+usage: msgbox.py [--seconds N] [--png FILE] [--title TEXT] [--ask] <message text>
 
 The text is drawn with Pillow (both are part of the runtime) and put on screen with plain Xlib, so nothing
 has to be installed on the device. It closes on a key press, a click or tap, or after N seconds (default
 90). --png also saves the picture, which the tests use to check what was shown.
 Exit code 0 when the message was shown, 1 when it could not be.
+
+--ask puts a Yes and a No button under the text and waits for one: a click or tap on a button, or Enter / Y for
+yes and Escape / N for no. DroidDeck's touchscreen works as a touchpad (a tap clicks wherever the pointer
+already is), so a click counts only after the pointer has moved since the question came up, and the pointer
+starts on the heading. Exit code 0 for yes, 3 for no or when the time runs out (1 when nothing could be
+shown); the last line printed is "msgbox: answer yes" or "msgbox: answer no".
 """
 import ctypes
 import ctypes.util
@@ -15,13 +21,21 @@ import sys
 import time
 
 args = sys.argv[1:]
-seconds, png = 90.0, None
+seconds, png, title, ask = 90.0, None, None, False
 while args and args[0].startswith("--"):
+    if args[0] == "--ask":
+        ask = True
+        args = args[1:]
+        continue
     if args[0] == "--seconds":
         seconds = float(args[1])
     elif args[0] == "--png":
         png = args[1]
+    elif args[0] == "--title":
+        title = args[1]
     args = args[2:]
+if title is None:
+    title = "Droidipelago needs your answer" if ask else "Droidipelago could not start the game"
 text = " ".join(args).strip() or "(no message)"
 
 from PIL import Image, ImageDraw, ImageFont  # noqa: E402
@@ -98,18 +112,35 @@ while True:                                   # shrink the text until the whole 
     body_f = font(size)
     lines = wrap(d, text, body_f, W - 2 * margin)
     step = int(size * 1.35)
-    if len(lines) * step <= H - int(H * 0.30) or size <= 12:
+    if len(lines) * step <= H - int(H * (0.45 if ask else 0.30)) or size <= 12:
         break
     size -= 2
 y = int(H * 0.08)
-d.text((margin, y), "Droidipelago could not start the game", font=title_f, fill=(255, 196, 86))
+d.text((margin, y), title, font=title_f, fill=(255, 196, 86))
 y += int(title_f.size * 1.9)
 for ln in lines:
     d.text((margin, y), ln, font=body_f, fill=(236, 238, 242))
     y += step
-d.text((margin, H - int(H * 0.09)),
-       "Tap the screen or press a key to close. This closes by itself after %d seconds." % seconds,
-       font=foot_f, fill=(150, 158, 170))
+# --ask: two buttons above the footer, Yes on the left
+bh, bw, gap = int(H * 0.13), int(W * 0.30), int(W * 0.06)
+by = H - int(H * 0.30)
+yes_box = (W // 2 - gap // 2 - bw, by, W // 2 - gap // 2, by + bh)
+no_box = (W // 2 + gap // 2, by, W // 2 + gap // 2 + bw, by + bh)
+if ask:
+    for box, label, fill in ((yes_box, "Yes", (46, 125, 72)), (no_box, "No", (70, 76, 88))):
+        d.rectangle(box, fill=fill, outline=(236, 238, 242), width=3)
+        tw = d.textlength(label, font=title_f)
+        d.text(((box[0] + box[2] - tw) / 2, box[1] + (bh - title_f.size) / 2 - 2), label, font=title_f, fill=(255, 255, 255))
+    # DroidDeck's touchscreen works as a touchpad: a drag moves the pointer, a tap clicks where it is
+    foot = ("Drag a finger to move the pointer onto Yes or No, then tap. Enter is yes, Escape is no. "
+            "No answer in %d seconds counts as no." % seconds)
+else:
+    foot = "Tap the screen or press a key to close. This closes by itself after %d seconds." % seconds
+foot_lines = wrap(d, foot, foot_f, W - 2 * margin)
+fy = H - int(H * 0.09) - (len(foot_lines) - 1) * int(foot_f.size * 1.3)
+for ln in foot_lines:
+    d.text((margin, fy), ln, font=foot_f, fill=(150, 158, 170))
+    fy += int(foot_f.size * 1.3)
 if png:
     try:
         img.save(png)
@@ -118,6 +149,11 @@ if png:
 if not dpy:
     print("msgbox: no X display")
     sys.exit(1)
+
+
+def answer(yes):
+    print("msgbox: answer %s after %.1f s" % ("yes" if yes else "no", time.time() - start), flush=True)
+    sys.exit(0 if yes else 3)
 
 x.XDefaultRootWindow.restype = ctypes.c_ulong
 x.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
@@ -137,12 +173,14 @@ x.XCreateImage.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint, ctyp
 x.XPutImage.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int,
                         ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_uint]
 x.XNextEvent.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+x.XLookupKeysym.restype = ctypes.c_ulong
+x.XLookupKeysym.argtypes = [ctypes.c_void_p, ctypes.c_int]
 x.XSetErrorHandler(ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)(lambda a, b: 0))
 
 depth = x.XDefaultDepth(dpy, scr)
 win = x.XCreateSimpleWindow(dpy, x.XDefaultRootWindow(dpy), 0, 0, W, H, 0, 0, 0)
 x.XStoreName(dpy, win, b"Droidipelago")
-x.XSelectInput(dpy, win, (1 << 15) | (1 << 0) | (1 << 2))          # exposure, key press, button press
+x.XSelectInput(dpy, win, (1 << 15) | (1 << 0) | (1 << 2) | ((1 << 6) if ask else 0))   # exposure, key, button, motion
 x.XMapRaised(dpy, win)
 gc = x.XCreateGC(dpy, win, 0, None)
 data = ctypes.create_string_buffer(img.tobytes("raw", "BGRX"))       # must outlive the XImage
@@ -156,19 +194,46 @@ def paint():
 
 
 paint()
+if ask:
+    # DroidDeck's touchscreen works as a touchpad: a tap clicks wherever the pointer already is, which after
+    # an earlier question can be over Yes. So the pointer starts on the heading, away from both buttons, and
+    # (because DroidDeck puts its pointer back where it was a moment later) a click only answers once the
+    # pointer has moved since the question came up: a tap without moving the pointer first does nothing.
+    x.XWarpPointer.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_int, ctypes.c_int,
+                               ctypes.c_uint, ctypes.c_uint, ctypes.c_int, ctypes.c_int]
+    x.XWarpPointer(dpy, 0, win, 0, 0, 0, 0, W // 2, int(H * 0.11))
+    x.XFlush(dpy)
 print("msgbox: shown %dx%d depth %d" % (W, H, depth), flush=True)
 ev = ctypes.create_string_buffer(256)
 start = time.time()
+moved = False
 while time.time() - start < seconds:
     while x.XPending(dpy):
         x.XNextEvent(dpy, ev)
         kind = ctypes.cast(ev, ctypes.POINTER(ctypes.c_int))[0]
         if kind == 12:
             paint()
+        elif kind == 6 and time.time() - start > 0.5:                # motion, not the pointer being put back
+            moved = True
+        elif kind in (2, 4) and time.time() - start > 1.5 and ask:
+            # XKeyEvent and XButtonEvent (64-bit layout): x, y at bytes 64 and 68
+            if kind == 2:
+                sym = x.XLookupKeysym(ev, 0)
+                if sym in (0xff0d, 0xff8d, 0x79, 0x59):              # Return, KP_Enter, y, Y
+                    answer(True)
+                if sym in (0xff1b, 0x6e, 0x4e):                      # Escape, n, N
+                    answer(False)
+            elif moved:
+                px, py = ctypes.cast(ctypes.addressof(ev) + 64, ctypes.POINTER(ctypes.c_int))[0:2]
+                for box, yes in ((yes_box, True), (no_box, False)):
+                    if box[0] <= px <= box[2] and box[1] <= py <= box[3]:
+                        answer(yes)
         elif kind in (2, 4) and time.time() - start > 1.5:           # not a press that was already under way
             print("msgbox: closed by %s after %.1f s" % ("key" if kind == 2 else "click", time.time() - start), flush=True)
             sys.exit(0)
     if int((time.time() - start) * 5) % 10 == 0:
         paint()                                                      # compositors that never send an expose
     time.sleep(0.1)
+if ask:
+    answer(False)
 print("msgbox: closed after %d s" % seconds, flush=True)

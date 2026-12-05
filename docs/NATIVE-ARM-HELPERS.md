@@ -75,7 +75,11 @@ small next to the launcher's own time.
   the Thor). Neither has `Xvfb`.
 - **A catch for the page with a tracker:** `ap_tracker._open()` loads the runtime's own
   `xvfb/lib/libXtst.so.6`, which is x86 and cannot load in an ARM process. So the prototype runs the page
-  natively only when no tracker runs.
+  natively only when no tracker can run.
+- Since the lazy tracker (merged from main), a tracker can run whenever PopTracker is in the runtime: the
+  page starts it when its Tracker tab is first opened. So **with default settings only `ap_status.py` goes
+  native (about 21 MB saved), and the page also goes native only with `TRACKER=0` (39 MB in all).** The
+  Portal tests above all used `TRACKER=0`.
 
 Recommendation: use DroidDeck's Python for the stdlib-only helpers, and always keep the FEX fallback.
 - It costs nothing to ship.
@@ -187,8 +191,11 @@ Tested on the Portal:
   the x86 Xvfb over its socket. Check `libXtst` on the Thor first. PopTracker and Xvfb would stay x86.
 
 **Ship the prototype: yes.**
-- It saves about 39 MB per session. The fallback covers a missing or broken Python, and `NATIVE_HELPERS=0`
-  turns it off.
+- It saves about 21 MB per session with default settings (`ap_status.py`), and 39 MB with `TRACKER=0` (the
+  page as well). The fallback covers a missing or broken Python, and `NATIVE_HELPERS=0` turns it off.
+- The next step for the default case is the native page with the tracker on. The page would start the x86
+  `ap_tracker.py` from a native process, and `ap_tracker._open()` would need to fall back to the system's
+  ARM `libXtst`. Both are untested.
 - It has been tested with a room and through a sleep and wake on the Portal.
 - The Thor has had only the idle helper-by-helper test. Its DroidDeck system is the same (Ubuntu 26.04,
   Python 3.14.4), so one start there from a build is enough to confirm it.
