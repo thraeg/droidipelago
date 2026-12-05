@@ -801,8 +801,15 @@ def _open(display) -> str:
     import ctypes.util
     if not _x:
         x11 = ctypes.CDLL(ctypes.util.find_library("X11") or "libX11.so.6")
-        lib = os.path.join(XVFB, "lib", "libXtst.so.6")
-        xt = ctypes.CDLL(lib if os.path.exists(lib) else (ctypes.util.find_library("Xtst") or "libXtst.so.6"))
+        # The runtime's own XTest, else the system's. On a handheld the runtime's is x86, which the companion
+        # page cannot load when it runs on the device's own ARM Python (docs/NATIVE-ARM-HELPERS.md).
+        lib, xt = os.path.join(XVFB, "lib", "libXtst.so.6"), None
+        if os.path.exists(lib):
+            try:
+                xt = ctypes.CDLL(lib)
+            except OSError:
+                pass
+        xt = xt or ctypes.CDLL(ctypes.util.find_library("Xtst") or "libXtst.so.6")
         x11.XOpenDisplay.restype = ctypes.c_void_p
         x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
         x11.XFlush.argtypes = [ctypes.c_void_p]
