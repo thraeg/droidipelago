@@ -80,14 +80,16 @@ public class MainActivity extends Activity {
         + "b.onclick=function(){DroidipelagoCompanion.menu()};"
         + "h.insertBefore(b,document.getElementById('views'));})();";
 
-    static final int GAME = 0, PLAY = 1, ROOM = 2, SETTINGS = 3;
-    static final int PICK_FOLDER = 1, PICK_PLACE = 2, PICK_PATCH = 3, PICK_ROMS = 4;
-    static final String[] TABS = {"Game", "Play next", "Room", "Settings"};
+    static final int GAME = 0, PLAY = 1, ROOM = 2, SETTINGS = 3, ADD = 4;
+    static final int PICK_FOLDER = 1, PICK_PLACE = 2, PICK_FILE = 3;
+    static final String[] TABS = {"Game", "Play next", "Room", "Settings", "⊕"};
 
     Folder folder;
     Updates updates;
     Roms roms;
-    boolean romsJustChosen;                   // Play next then looks in the new ROM folder by itself, once
+    NewGame newGame;
+    /** What to do with the file the player picks (static: kept if Android re-creates the app while the picker is open). */
+    private static java.util.function.BiConsumer<NewGame, Uri> picked;
     private Screens screens;
     private FrameLayout content;
     private final TextView[] tabs = new TextView[TABS.length];
@@ -137,7 +139,8 @@ public class MainActivity extends Activity {
         folder = Folder.load(this);
         screens = new Screens(this);
         updates = new Updates(this, screens);
-        roms = new Roms(this, screens);
+        roms = new Roms(this);
+        newGame = new NewGame(this, screens, roms);
         updates.register();
         web = new WebView(this);
         web.setBackgroundColor(Color.rgb(0x10, 0x14, 0x18));
@@ -188,10 +191,11 @@ public class MainActivity extends Activity {
         for (int i = 0; i < TABS.length; i++) {
             TextView t = new TextView(this);
             t.setGravity(Gravity.CENTER);
-            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, i == ADD ? 24 : 16);
             final int which = i;
             t.setOnClickListener(v -> showTab(which));
-            bar.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
+            if (i == ADD) t.setContentDescription("Add a game");
+            bar.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, i == ADD ? 0.45f : 1));
             tabs[i] = t;
         }
         root.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, screens.dp(44)));
@@ -243,6 +247,7 @@ public class MainActivity extends Activity {
         if (folder == null) screens.showSetup(null);
         else if (which == PLAY) screens.showPlay();
         else if (which == ROOM) screens.showRoom();
+        else if (which == ADD) newGame.showStart();
         else screens.showSettings();
     }
 
@@ -272,28 +277,22 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** The folder picker, for the player's own ROM folder (read only). */
-    void pickRoms() {
-        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-        try {
-            startActivityForResult(i, PICK_ROMS);
-        } catch (ActivityNotFoundException e) {
-            // no picker: nothing to do
-        }
-    }
-
-    /** Android's file picker, for a patch file to add (any type: patch files have no type Android knows). */
-    void pickPatch() {
+    /**
+     * Android's file picker, opened at Download, for any type of file (patch files, .apworld files and ROMs have no
+     * type Android knows). The app reads only the file picked, once.
+     */
+    void pickFile(java.util.function.BiConsumer<NewGame, Uri> then) {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("*/*");
         i.putExtra(DocumentsContract.EXTRA_INITIAL_URI,
             DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download"));
+        picked = then;
         try {
-            startActivityForResult(i, PICK_PATCH);
+            startActivityForResult(i, PICK_FILE);
         } catch (ActivityNotFoundException e) {
-            // no picker: nothing to do
+            picked = null;
+            screens.toast("This handheld has no file picker.");
         }
     }
 
@@ -305,19 +304,10 @@ public class MainActivity extends Activity {
             updates.placePicked(data.getData());
             return;
         }
-        if (request == PICK_PATCH) {
-            if (folder != null) roms.addPatch(data.getData());
-            return;
-        }
-        if (request == PICK_ROMS) {
-            try {
-                Folder.take(this, data.getData(), false);
-                Folder.keepRoms(this, data.getData());
-                romsJustChosen = true;
-            } catch (RuntimeException e) {
-                Log.w(TAG, "ROM folder: " + e);
-            }
-            showTab(tab == SETTINGS ? SETTINGS : PLAY);
+        if (request == PICK_FILE) {
+            java.util.function.BiConsumer<NewGame, Uri> then = picked;
+            picked = null;
+            if (then != null && folder != null) then.accept(newGame, data.getData());
             return;
         }
         if (request != PICK_FOLDER) return;

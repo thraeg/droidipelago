@@ -599,10 +599,10 @@ final class Updates {
             s.note(c, "It is in " + a.folder.describe() + ". Two more steps:");
             s.text(c, "1. Add it to DroidDeck: on DroidDeck's Desktop tab press \"+\", keep \"Script\" selected, press"
                 + " \"Choose file\", open this Droidipelago folder, pick Droidipelago.sh and press \"Add\".", 16, Screens.TEXT, false);
-            s.text(c, "2. Add your game: under Play next, press \"Add a patch file\" and pick the patch file from your room"
-                + " page, and put your ROM in the roms folder (or let this app find it in your ROM folder).", 16, Screens.TEXT, false);
+            s.text(c, "2. Add your game: press ⊕ at the top and choose the patch file from your room page. The app"
+                + " then goes through the rest with you: the room, the ROM and the tracker.", 16, Screens.TEXT, false);
             s.note(c, "The first start unpacks the emulators and takes a minute or two on a black screen.");
-            s.button(c, "Go to Play next", v -> a.showTab(MainActivity.PLAY));
+            s.button(c, "⊕  Add a game", v -> a.showTab(MainActivity.ADD));
         } else {
             s.heading(c, "Droidipelago is now " + j.rel.tag);
             s.note(c, "The next time you start it, it unpacks the new parts first (a minute or two on a black screen), and"

@@ -25,7 +25,7 @@ import java.util.List;
  * permission is needed, and it works wherever the folder is: internal storage, Download or an SD card.
  */
 final class Folder {
-    static final String PREFS = "folder", KEY = "tree", DOC = "doc", ROMS = "roms";
+    static final String PREFS = "folder", KEY = "tree", DOC = "doc";
 
     /** One file or folder in it. */
     static final class Entry {
@@ -52,42 +52,28 @@ final class Folder {
 
     /** The folder chosen earlier, if the app still has permission for it. */
     static Folder load(Context ctx) {
-        return load(ctx, KEY);
-    }
-
-    /** {@code key}: KEY for the Droidipelago folder, ROMS for the player's own ROM folder. */
-    static Folder load(Context ctx, String key) {
         SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        String s = prefs.getString(key, null);
+        String s = prefs.getString(KEY, null);
         if (s == null) return null;
         Uri uri = Uri.parse(s);
         for (UriPermission p : ctx.getContentResolver().getPersistedUriPermissions()) {
-            if (p.getUri().equals(uri) && p.isReadPermission()) {
-                if (key.equals(KEY) && !p.isWritePermission()) return null;
-                return new Folder(ctx, uri, key.equals(KEY) ? prefs.getString(DOC, null) : null);
+            if (p.getUri().equals(uri) && p.isReadPermission() && p.isWritePermission()) {
+                return new Folder(ctx, uri, prefs.getString(DOC, null));
             }
         }
         return null;
     }
 
-    /** Keeps the permission for a picked folder, whatever is in it (a place to download into, a ROM folder). */
+    /** Keeps the permission for a picked folder, whatever is in it (a place to download into). */
     static Folder take(Context ctx, Uri uri, boolean write) {
         int flags = Intent.FLAG_GRANT_READ_URI_PERMISSION | (write ? Intent.FLAG_GRANT_WRITE_URI_PERMISSION : 0);
         ctx.getContentResolver().takePersistableUriPermission(uri, flags);
         return new Folder(ctx, uri, null);
     }
 
-    /** Remembers the player's own ROM folder (read only), letting go of the one before. */
-    static void keepRoms(Context ctx, Uri uri) {
-        SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        String old = prefs.getString(ROMS, null);
-        prefs.edit().putString(ROMS, uri.toString()).apply();
-        if (old != null && !old.equals(uri.toString())) release(ctx, prefs, old);
-    }
-
     /** Lets go of a folder permission no longer used for anything. */
     private static void release(Context ctx, SharedPreferences prefs, String uri) {
-        if (uri.equals(prefs.getString(KEY, null)) || uri.equals(prefs.getString(ROMS, null))) return;
+        if (uri.equals(prefs.getString(KEY, null))) return;
         try {
             ctx.getContentResolver().releasePersistableUriPermission(Uri.parse(uri),
                 Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
@@ -116,8 +102,7 @@ final class Folder {
         ctx.getContentResolver().takePersistableUriPermission(uri, flags);
         Folder f = new Folder(ctx, uri, null);
         if (!f.looksRight()) {
-            SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-            if (!uri.toString().equals(prefs.getString(ROMS, null))) ctx.getContentResolver().releasePersistableUriPermission(uri, flags);
+            ctx.getContentResolver().releasePersistableUriPermission(uri, flags);
             return null;
         }
         SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);

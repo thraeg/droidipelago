@@ -29,6 +29,7 @@ final class Game {
     final String dirId;           // the folder it is in (patches/, or the top of the Droidipelago folder)
     final boolean gameFile;
     String game = "", slot = "", server = "", rom = "", room = "", password = "";
+    String pcGame = "";           // a game file's GAME= value ("doom"), for a PC game
     int player;                   // the slot's number in the room, when the patch file says
     java.util.Set<String> baseMd5 = new java.util.LinkedHashSet<>();   // the base ROM's md5, when the patch file says
 
@@ -56,6 +57,7 @@ final class Game {
                     g.slot = nz(c.get("SLOT"));
                     g.server = nz(c.get("SERVER"));
                     g.rom = nz(c.get("ROM"));
+                    g.pcGame = pcGameId(nz(c.get("GAME")));
                     g.game = pcGameName(nz(c.get("GAME")));
                     g.room = nz(c.get("ROOM"));
                     g.password = nz(c.get("PASSWORD"));
@@ -141,11 +143,31 @@ final class Game {
 
     /** A game file's GAME= value as people know the game ("doom" -> "DOOM (The Ultimate DOOM)"). */
     static String pcGameName(String v) {
+        String[] g = pc(pcGameId(v));
+        return g != null ? g[1] : v;
+    }
+
+    static String pcGameId(String v) {
         String k = v.toLowerCase(Locale.ROOT).replace(" ", "");
-        if (k.isEmpty()) return "";
-        if (k.equals("hk")) k = "hollowknight";
-        for (String[] g : Screens.PC_GAMES) if (g[0].equals(k)) return g[1];
-        return v;
+        return k.equals("hk") ? "hollowknight" : k;
+    }
+
+    /** The row of Screens.PC_GAMES for a GAME= value, or null. */
+    static String[] pc(String id) {
+        for (String[] g : Screens.PC_GAMES) if (g[0].equals(id)) return g;
+        return null;
+    }
+
+    /** The game's name in Archipelago ("" when the file does not say: a ROM game file). */
+    String apName() {
+        if (!gameFile) return game;
+        String[] g = pc(pcGame);
+        return g != null ? g[4] : "";
+    }
+
+    /** The launcher's name for this game: its saves folder (saves/<name>/) and <name>.conf. */
+    String saveName() {
+        return confName().substring(0, confName().length() - ".conf".length());
     }
 
     private static String nz(String s) {

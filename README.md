@@ -106,9 +106,10 @@ to see it. `README.txt` explains typing and the controller.
 
 The app also works with no game running, on any handheld: after you pick your Droidipelago folder once, it
 chooses which game plays next, sets a game's room address and password, shows your room's tracker (items
-received and hints), and changes the settings in `settings.conf`, so nothing needs editing by hand. It can also
-add a patch file you downloaded, find the ROM it needs in your own ROM folder and copy it into `roms`, download
-Droidipelago for you if you do not have the folder yet, and update it (and itself) when you ask it to check for
+received and hints), and changes the settings in `settings.conf`, so nothing needs editing by hand. Its ⊕ button
+adds a game step by step: the patch file you downloaded (or your slot and room for a game with no patch file), the
+room, the game's `.apworld` file if it needs one, its ROM (checked against the patch file and copied into `roms`),
+its tracker and, if you like, a save from elsewhere. It can also download Droidipelago for you if you do not have the folder yet, and update it (and itself) when you ask it to check for
 new versions.
 
 If your game's setup guide recommends a PopTracker pack, put the pack's `.zip` in `Droidipelago/trackers`: the

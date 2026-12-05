@@ -71,7 +71,7 @@ the project's own release pages.
 **Verdict: worth it.** The first screen ("Choose your Droidipelago folder") now also offers "Download
 Droidipelago". The player picks a place in Android's folder picker, and the app sets up the folder there with the
 download above, then tells them the two steps left: add `Droidipelago.sh` as a Script tile in DroidDeck (README
-step 6), and add a patch file.
+step 6), and add a game with ⊕ (idea 4).
 
 The points that needed checking:
 
@@ -92,33 +92,71 @@ The points that needed checking:
   unzip with the Files app; DroidDeck runs the script through `bash`. The bytes are written as they are in the zip,
   which `check-zip.py` already holds to LF.
 
-## 3. Finding the ROM in the player's own ROM folder: built
+## 3. Finding the ROM in the player's own ROM folder: built, then tabled
 
-**Verdict: worth it, and simpler than expected.** Every patch file made by an `APProcedurePatch` world (that is,
-almost all current ones) names its base ROM's md5 in its `archipelago.json` (`"base_checksum"`). So the app needs
-no table of checksums from Archipelago's worlds: it reads the patch file.
+**Verdict: the checksum part is worth it; searching a whole ROM collection is not, for now.** Every patch file made
+by an `APProcedurePatch` world (almost all current ones) names its base ROM's md5 in its `archipelago.json`
+(`"base_checksum"`), so the app needs no table of checksums: it reads the patch file.
 
 - `RomMatch` computes the same forms as `build/files/rom_match.py` in one pass: the file as it is, without an iNES
   header, with a NES 2.0 header rewritten as plain iNES, without a 512-byte copier header. Zip files are looked
-  into. Files over 160 MB (the launcher's own limit) and files that are clearly not ROMs (saves, images, text,
-  states) are skipped. Checksums are cached per file (id, size, time) in the app's own preferences.
-- Play next shows "ROM for <the game that plays next>": ready (which file in `roms` matches), found in your ROM
-  folder (with "Copy it into Droidipelago/roms"), or missing. The player chooses their ROM folder once (Settings,
-  or on that screen); the grant is read-only and separate from the Droidipelago folder's. The app looks three
-  folder levels deep.
-- A copy keeps the file's name, or adds " (2)" if `roms` has another file of that name. Nothing is ever uploaded:
-  the only network code in the app is the room tracker and the update check, which send no file, name or checksum.
-- When a patch file does not say (an old-style patch, or a world with no base ROM), the app says the launcher will
-  find the ROM when the game starts, as before.
+  into. Checksums of the files in `roms` are cached per file (id, size, time) in the app's own preferences.
+- A first version also searched a ROM folder of the player's own (a second, read-only folder grant). On the Thor
+  it was far too slow on a real collection (see the test results below), and players keep their ROMs in every
+  kind of layout, zipped or not. The search and the second folder grant were taken out again. What stayed: the
+  ROM step of the new-game screens (idea 4) checks the one file the player picks, and finds a ROM already in
+  `roms` (one folder level down) or straight in the Droidipelago folder, as the launcher does.
+- Nothing is ever uploaded: the only network code in the app is the room tracker, the update check and, when the
+  player presses "Download it now", a tracker pack from GitHub; none of them sends a file, name or checksum.
 
-## 4. "Add a patch file": built
+## 4. Adding a game: built, as a set of steps
 
-**Verdict: worth it.** Play next has an "Add a patch file" button that opens Android's file picker at Download
-(any type: patch files have no MIME type Android knows). The app checks the name (`Game.isPatch`, the launcher's
-rule) and that the file is a zip with `archipelago.json`, copies it into `patches` (making the folder if needed;
-a file of the same name, such as the same patch downloaded again, is replaced), and offers "Play it next"
-(`GAME=` in `settings.conf`). The same screen then runs the ROM search of idea 3, including the player's ROM
-folder.
+**Verdict: worth it, and it grew into the whole "new game" flow.** A ⊕ tab at the end of the tab bar (and "⊕ Add a
+game" on Play next) opens "Add a game": a short note that the player needs what their room's host gave them or what
+the room page shows, then two ways in:
+
+- **Choose the patch file**: Android's file picker at Download (any type: patch files have no MIME type Android
+  knows). The app checks the name (`Game.isPatch`, the launcher's rule) and that the file is a zip with
+  `archipelago.json`, and copies it into `patches` (a file of the same name, such as the same patch downloaded
+  again, is replaced).
+- **Fill in the game's details**: the game-file form of idea 5, for the games with no patch file.
+
+Either way the player lands on the game's steps screen (`NewGame.java`), which Play next also opens for any game
+later ("Check or change <game>"). Every step is optional and reads and writes only the plain files the launcher
+reads:
+
+- **Can it run here?** From the patch file's game name (`Catalog.java`, from `docs/CATALOG.md` and
+  `docs/COMPATIBILITY.md`): played on a handheld; a core game that cannot run (Ocarina of Time, The Wind Waker,
+  and the two whose clients are Windows-only), with the reason; a core game not yet working with Droidipelago; or a
+  community game, not tried, with the systems where those often work. Not shown for game files.
+- **The room**: the Room tab's form (`Screens.roomForm`): slot (game files) or the patch's slot, address (the patch
+  file's shown as the default), password, room page; saved to `<game>.conf` or the game file.
+- **The .apworld** (patch files only): a matching file already in `apworlds` is shown (the game an `.apworld` is
+  for comes from its `archipelago.json`, else the `game = "..."` line of its `__init__.py`; cached per file). A
+  core game needs none. Otherwise the player picks one; a file for another game is refused, naming both games.
+  It is copied into `apworlds` (copied, not moved: a file the picker hands over cannot always be deleted).
+- **The ROM**: found in `roms` by checksum, or the patch's checksum is shown and a picked file (or zip) is checked
+  against it before it is copied into `roms`. A patch that names no checksum: the file is copied as it is and the
+  launcher checks it at start. A ROM game file (Final Fantasy...): copied, and `ROM=` in the game file set to it. A
+  PC game: its file (`DOOM2.WAD`, `data.zip`...) is copied under the name the launcher looks for; Aquaria's folder
+  cannot be picked, so the step says to copy it with a file manager.
+- **The tracker**: a switch for this game (`TRACKER=0` in `<game>.conf`; the global setting is shown if it is
+  off). A pack chosen for this game (`TRACKER_PACK=`) or a matching pack already in `trackers` (by its manifest's
+  `package_uid` or game name, as `ap_tracker.py` matches) is shown. Otherwise a pack known for the game (the
+  launcher's `tracker_packs.json`, bundled into the APK as an asset by `tools/build-companion.sh`) is named with its
+  GitHub project: it downloads by itself the first time the tracker opens, or now with "Download it now" (the
+  latest release's zip, as `ap_tracker.py` picks it, checked for a manifest). "Use a pack file of my own" copies a
+  pack zip into `trackers` and sets `TRACKER_PACK=` for this game.
+- **A save from elsewhere**: once the game has a save in `saves/<game>/`, "Replace it with my save file" keeps the
+  old one as `<name>.bak` and writes the picked file under the same name (BizHawk's `.SaveRAM` first, then its
+  `.AutoSaveRAM.SaveRAM`, else the only file, else `.srm`); `savesync.sh` brings it into the emulator at the next
+  start. Before the first save, the step says to start the game once and save.
+- **Ready to play?**: a checklist of the above (done, missing, or just so you know), "Play it next" (`GAME=`), and
+  how to add Droidipelago's tile in DroidDeck.
+
+Picked files are read through the picker and copied into the Droidipelago folder; the app keeps the picker's
+callback in a static field so a re-created activity still gets the result. Left out on purpose, to keep it
+focused: other per-game settings, and version hints for the `.apworld`.
 
 Not built: being offered in the browser's "Open with" list for a downloaded patch file. Android has no type for
 `.ap*` files, so the app would have to claim every `application/octet-stream` download; that would be noise for
@@ -150,9 +188,15 @@ names `launch.sh` accepts. Each choice says what the player adds in `roms` and w
     deleted, one cut short, stale `.part` files). The check named the changed layers and their size; the update
     fetched only those, removed the `.part` files, and each new archive's sha256 matched its name. Stop part way,
     then "Carry on": it continued from the part already written, and the result matched its checksum.
-  - Add a patch file from Download (a made-up patch whose `base_checksum` names a made-up ROM with a copier
-    header, in a sub-folder of a chosen ROM folder): found by checksum, copied byte for byte; afterwards Play next
-    says the ROM is ready. A text file next to it was skipped.
+  - (Before the ROM search was taken out) a made-up ROM with a copier header, in a sub-folder of a chosen ROM
+    folder, was found by the checksum a made-up patch names and copied byte for byte.
+  - The new-game steps (after the search was taken out), with made-up files only: a file that is not a patch
+    refused; a patch copied into `patches`; a wrong ROM refused with both checksums, the right one checked and
+    copied; an `.apworld` for another game refused, the right one copied and then recognised; a pack zip of the
+    player's own copied and set as `TRACKER_PACK=`; the tracker switched off (`TRACKER=0`); a known pack (Pokemon
+    Crystal's) downloaded from GitHub (14 MB) and recognised; a save brought in with the old one kept as `.bak`;
+    a DOOM II game file made with the form, its WAD copied under the expected name; "Play it next"; and Play next's
+    "Check or change" following the game chosen there.
   - A game file for DOOM made with the form: `GAME=doom`, `SLOT=`, `SERVER=`, set to play next, shown as "DOOM (The
     Ultimate DOOM)" in Play next; the form said `DOOM.WAD` was in `roms`.
   - Choosing the Droidipelago folder again with "Choose another folder" still works.
@@ -167,15 +211,13 @@ names `launch.sh` accepts. Each choice says what the player adds in `roms` and w
   - Update of a folder made to look older (as on the emulator), with Stop part way: the stopped `.part` (24 of
     41 MB) was carried on, every archive's sha256 matched its name, `layers.txt` stayed old until the end, and the
     `.part` files were removed.
-  - Add a patch file from the SD card, choose a ROM folder: the made-up ROM was found three levels down by checksum
-    and copied byte for byte; a text file next to it was skipped.
+  - (Before the search was taken out) add a patch file from the SD card, choose a ROM folder: the made-up ROM was
+    found three levels down by checksum and copied byte for byte; a text file next to it was skipped.
   - ROM search over a real collection (about 7,600 files, about 50 GB under the 160 MB limit, read-only grant):
     **too slow**. After two minutes it was still in the first system's folder (`gba`, 12 GB). It hashes every
-    candidate file, so a first pass over a big collection would take something like half an hour. To do: look only
-    at files with the patch's own system's ROM extensions (`.apsm` -> `.sfc`, `.smc`, zips; the launcher's tables
-    know them) and sizes that system's ROMs can have, then hash; and say how many files are left to look at.
+    candidate file, so a first pass over a big collection would take something like half an hour. The search was
+    tabled (idea 3).
 - Not yet on a handheld: DroidDeck running `Droidipelago.sh` from a folder the app made (adding the tile changes
   DroidDeck's own setup, and the first start unpacks into the DroidDeck home the player's own install uses; the
-  downloaded files are identical to the zip, so this is the same as a player's unzip), the ROM search's second
-  pass (the cache), real patch files from a room (checked: Archipelago writes `base_checksum` for every
+  downloaded files are identical to the zip, so this is the same as a player's unzip), the new-game steps, real patch files from a room (checked: Archipelago writes `base_checksum` for every
   `APProcedurePatch`), the Portal, and the app installing its own update.

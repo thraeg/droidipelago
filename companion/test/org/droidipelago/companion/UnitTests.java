@@ -41,6 +41,7 @@ public class UnitTests {
         for (String a : args) if (!a.startsWith("--")) zip64(a);
         plan();
         romMatch();
+        catalog();
         if (Arrays.asList(args).contains("--net")) net();
         System.out.println(passed + " passed, " + failed + " failed");
         System.exit(failed == 0 ? 0 : 1);
@@ -268,4 +269,32 @@ public class UnitTests {
     }
 
     static final String Updates_REPO = "thraeg/droidipelago";
+    // ---------------------------------------------------------------- Catalog
+
+    static void catalog() {
+        check(Catalog.key("Yu-Gi-Oh! 2006").equals("yugioh2006"), "key");
+        check(Catalog.key("Pok\u00e9mon Emerald").equals("pokemonemerald"), "key drops accents");
+        check(Catalog.fit("Pokemon Emerald") == Catalog.Fit.WORKS, "fit: works");
+        check(Catalog.fit("Ocarina of Time") == Catalog.Fit.NOT_HERE && Catalog.whyNot("Ocarina of Time") != null, "fit: not here");
+        check(Catalog.fit("Hollow Knight") == Catalog.Fit.CORE_UNTRIED, "fit: core, untried");
+        check(Catalog.fit("Pokemon Crystal") == Catalog.Fit.COMMUNITY, "fit: community");
+        check(Catalog.fit("") == Catalog.Fit.UNKNOWN, "fit: unknown");
+        check(Catalog.isCore("super metroid") && !Catalog.isCore("Pokemon Crystal"), "isCore");
+        check(Catalog.gameKey("The Minish Cap Randomizer").equals("minishcap"), "gameKey");
+        check(Catalog.sameGame("Minish Cap AP Tracker", "The Minish Cap"), "sameGame");
+        check(!Catalog.sameGame("", "Super Metroid") && !Catalog.sameGame("Zelda", "Super Metroid"), "not sameGame");
+        check("Pokemon Crystal".equals(Catalog.worldGame("{\"game\": \"Pokemon Crystal\", \"version\": 7}", null)), "worldGame: manifest");
+        String init = "from worlds.AutoWorld import World\nclass CrystalWorld(World):\n    \"\"\"doc\"\"\"\n"
+            + "    game: ClassVar[str] = \"Pokemon Crystal\"\n    topology_present = True\n";
+        check("Pokemon Crystal".equals(Catalog.worldGame(null, init)), "worldGame: __init__.py");
+        check("A".equals(Catalog.worldGame(null, "class W(World):\n    game = 'A'\n")), "worldGame: plain");
+        check(Catalog.worldGame(null, "game = 'top level'\n") == null, "worldGame: not module level");
+        check(Catalog.worldTopFile("pokemon_crystal/__init__.py", "__init__.py")
+            && !Catalog.worldTopFile("pokemon_crystal/data/__init__.py", "__init__.py")
+            && Catalog.worldTopFile("archipelago.json", "archipelago.json"), "worldTopFile");
+        check("Game.SaveRAM".equals(Catalog.batterySave(Arrays.asList("Game.AutoSaveRAM.SaveRAM", "Game.SaveRAM", "Game.SaveRAM.bak"))), "batterySave: BizHawk");
+        check("Game.AutoSaveRAM.SaveRAM".equals(Catalog.batterySave(Arrays.asList("Game.AutoSaveRAM.SaveRAM"))), "batterySave: auto only");
+        check("game.srm".equals(Catalog.batterySave(Arrays.asList("game.srm", "game.srm.bak", ".hidden"))), "batterySave: srm");
+        check(Catalog.batterySave(Arrays.asList("a.bak", "b.tmp")) == null, "batterySave: none");
+    }
 }
