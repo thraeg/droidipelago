@@ -70,14 +70,14 @@ final class Screens {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, a.getResources().getDisplayMetrics());
     }
 
-    private LinearLayout column() {
+    LinearLayout column() {
         LinearLayout l = new LinearLayout(a);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setPadding(dp(14), dp(10), dp(14), dp(24));
         return l;
     }
 
-    private ScrollView scroll(View inner) {
+    ScrollView scroll(View inner) {
         ScrollView s = new ScrollView(a);
         s.setBackgroundColor(BG);
         s.setFillViewport(true);
@@ -85,7 +85,7 @@ final class Screens {
         return s;
     }
 
-    private TextView text(LinearLayout parent, String s, float sp, int color, boolean bold) {
+    TextView text(LinearLayout parent, String s, float sp, int color, boolean bold) {
         TextView t = new TextView(a);
         t.setText(s);
         t.setTextSize(sp);
@@ -96,17 +96,17 @@ final class Screens {
         return t;
     }
 
-    private TextView heading(LinearLayout p, String s) {
+    TextView heading(LinearLayout p, String s) {
         TextView t = text(p, s, 19, TEXT, true);
         t.setPadding(0, dp(12), 0, dp(2));
         return t;
     }
 
-    private TextView note(LinearLayout p, String s) {
+    TextView note(LinearLayout p, String s) {
         return text(p, s, 14, DIM, false);
     }
 
-    private Button button(LinearLayout p, String label, View.OnClickListener click) {
+    Button button(LinearLayout p, String label, View.OnClickListener click) {
         Button b = new Button(a);
         b.setText(label);
         b.setAllCaps(false);
@@ -143,7 +143,7 @@ final class Screens {
         return e;
     }
 
-    private void toast(String s) {
+    void toast(String s) {
         Toast.makeText(a, s, Toast.LENGTH_SHORT).show();
     }
 
@@ -189,7 +189,7 @@ final class Screens {
     }
 
     /** Changes one line of settings.conf, re-reading it first so a hand edit made meanwhile is kept. */
-    private boolean saveSetting(String key, String value) {
+    boolean saveSetting(String key, String value) {
         Folder f = a.folder;
         if (f == null) return false;
         try {
@@ -216,6 +216,9 @@ final class Screens {
             + " in Download, or on an SD card), and press \"Use this folder\", then \"Allow\". The app can then read and"
             + " change that folder only, nothing else on the handheld.");
         button(c, "Choose the Droidipelago folder", v -> a.pickFolder());
+        heading(c, "No Droidipelago folder yet?");
+        note(c, "The app can download Droidipelago and set up the folder for you.");
+        button(c, "Download Droidipelago", v -> a.updates.showFirstRun());
         note(c, "Not needed for the Game tab: the game's page appears there by itself while a game runs.");
         a.setScreen(scroll(c));
     }
@@ -251,8 +254,9 @@ final class Screens {
         }
         if (d.games.isEmpty()) {
             text(c, "There are no patch files yet.", 16, TEXT, false);
-            note(c, "On your room's page on archipelago.gg, tap \"Download Patch File\" next to your name, and put the file"
-                + " in the Droidipelago/patches folder. Then come back here.");
+            note(c, "On your room's page on archipelago.gg, tap \"Download Patch File\" next to your name. Then press"
+                + " \"Add a patch file\" below and pick the file you downloaded.");
+            button(c, "Add a patch file", v -> a.pickPatch());
         } else {
             RadioGroup rg = new RadioGroup(a);
             rg.setOrientation(RadioGroup.VERTICAL);
@@ -279,10 +283,16 @@ final class Screens {
             }
             note(c, "A file chosen here keeps being played until you choose another one, even after you add new patch"
                 + " files. Choose \"The newest file\" to go back to that.");
+            LinearLayout rom = new LinearLayout(a);
+            rom.setOrientation(LinearLayout.VERTICAL);
+            c.addView(rom);
+            a.roms.showStatus(rom, chosen != null ? chosen : d.games.get(0), a.romsJustChosen);
+            a.romsJustChosen = false;
         }
         heading(c, "Add a game");
-        note(c, "Most games: put the patch file from your room page in Droidipelago/patches (and your ROM in"
-            + " Droidipelago/roms).");
+        note(c, "Most games: the patch file from your room page (\"Download Patch File\" next to your name), and your ROM in"
+            + " Droidipelago/roms.");
+        if (!d.games.isEmpty()) button(c, "Add a patch file", v -> a.pickPatch());
         button(c, "Add a game that has no patch file", v -> showAddGame());
         a.setScreen(scroll(c));
     }
@@ -300,51 +310,112 @@ final class Screens {
 
     // ---------------------------------------------------------------- a game without a patch file
 
+    /**
+     * The games played from a game file instead of a patch file (launch.sh, "PC games"): GAME= value, name, what
+     * the player adds in Droidipelago/roms ("" nothing; a name ending in / is a folder), and a note.
+     */
+    static final String[][] PC_GAMES = {
+        {"meritous", "Meritous", "", "Comes with Droidipelago."},
+        {"doom", "DOOM (The Ultimate DOOM)", "DOOM.WAD", "From your own copy: the version with four episodes."},
+        {"doom2", "DOOM II", "DOOM2.WAD", "From your own copy."},
+        {"heretic", "Heretic", "HERETIC.WAD", "From your own copy."},
+        {"vvvvvv", "VVVVVV", "data.zip", "From your own copy (in roms, or roms/VVVVVV)."},
+        {"aquaria", "Aquaria", "Aquaria/", "The game's folders (data, gfx, mus, sfx...) from your own copy, in roms/Aquaria."},
+        {"apquest", "APQuest", "", "A small game that is part of Archipelago."},
+        {"hollowknight", "Hollow Knight (Steam)", "", "From your own copy in DroidDeck's Steam; Droidipelago helps set it up."},
+        {"stardew", "Stardew Valley (Steam)", "", "From your own copy in DroidDeck's Steam; Droidipelago helps set it up."},
+    };
+
+    static final class AddData {
+        List<String> roms = new ArrayList<>();
+        java.util.Set<String> have = new java.util.HashSet<>();     // lower-case names in roms/ (folders end in /)
+    }
+
     private void showAddGame() {
         Folder f = a.folder;
         load(() -> {
-            List<String> roms = new ArrayList<>();
+            AddData d = new AddData();
             String dir = f.dir("roms");
-            if (dir != null) for (Folder.Entry e : f.list(dir)) if (!e.isDir()) roms.add(e.name);
-            java.util.Collections.sort(roms, String.CASE_INSENSITIVE_ORDER);
-            return roms;
+            if (dir != null) {
+                for (Folder.Entry e : f.list(dir)) {
+                    if (!e.isDir()) d.roms.add(e.name);
+                    d.have.add(e.name.toLowerCase(Locale.ROOT) + (e.isDir() ? "/" : ""));
+                    if (e.isDir() && e.name.equalsIgnoreCase("VVVVVV")) {
+                        for (Folder.Entry x : f.list(e.id)) if (x.name.equalsIgnoreCase("data.zip")) d.have.add("data.zip");
+                    }
+                }
+            }
+            java.util.Collections.sort(d.roms, String.CASE_INSENSITIVE_ORDER);
+            return d;
         }, this::buildAddGame);
     }
 
-    private void buildAddGame(List<String> roms) {
+    private void buildAddGame(AddData d) {
         LinearLayout c = column();
         heading(c, "A game that has no patch file");
-        note(c, "A few games (some PlayStation games, for example) are played from the unchanged ROM, and their room page"
-            + " offers no patch file. This makes a small game file in Droidipelago/patches that plays that part.");
+        note(c, "Some games have no patch file on their room page. This makes a small game file in Droidipelago/patches"
+            + " that plays your slot in them.");
+        text(c, "Which game", 15, TEXT, false).setPadding(0, dp(10), 0, 0);
+        RadioGroup which = new RadioGroup(a);
+        RadioButton romGame = radio(which, "A game played from its ROM",
+            "Final Fantasy, Final Fantasy Mystic Quest: the ROM you made on the game's own website");
+        List<RadioButton> pcButtons = new ArrayList<>();
+        for (String[] g : PC_GAMES) {
+            boolean there = d.have.contains(g[2].toLowerCase(Locale.ROOT));
+            String need = g[2].isEmpty() ? g[3]
+                : "Needs " + g[2].replaceAll("/$", " folder") + " in roms: " + (there ? "there." : "not there yet. " + g[3]);
+            pcButtons.add(radio(which, g[1], need));
+        }
+        c.addView(which);
         EditText slot = field(c, "Your slot name in the room", "", "YourName", InputType.TYPE_CLASS_TEXT);
         EditText server = field(c, "Room address (shown on the room page)", "", "archipelago.gg:12345", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        text(c, "The game's ROM (in Droidipelago/roms)", 15, TEXT, false).setPadding(0, dp(10), 0, 0);
+        LinearLayout romBox = new LinearLayout(a);
+        romBox.setOrientation(LinearLayout.VERTICAL);
+        text(romBox, "The game's ROM (in Droidipelago/roms)", 15, TEXT, false).setPadding(0, dp(10), 0, 0);
         RadioGroup rg = new RadioGroup(a);
-        if (roms.isEmpty()) note(c, "Droidipelago/roms is empty: put the game there first.");
-        for (String r : roms) radio(rg, r, "").setText(r);
-        c.addView(rg);
+        if (d.roms.isEmpty()) note(romBox, "Droidipelago/roms is empty: put the game there first.");
+        for (String r : d.roms) radio(rg, r, "").setText(r);
+        romBox.addView(rg);
+        romBox.setVisibility(View.GONE);
+        c.addView(romBox);
+        which.setOnCheckedChangeListener((grp, id) -> romBox.setVisibility(id == romGame.getId() ? View.VISIBLE : View.GONE));
         EditText room = field(c, "Room page (optional; lets a paused room be woken)", "", "https://archipelago.gg/room/xxxxxxxx", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         EditText pass = field(c, "Room password (only if the room has one)", "", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         TextView err = text(c, "", 15, BAD, false);
         button(c, "Make the game file", v -> {
             String s = slot.getText().toString().trim(), sv = server.getText().toString().trim();
+            int pc = pcButtons.indexOf(which.findViewById(which.getCheckedRadioButtonId()));
+            boolean isRom = which.getCheckedRadioButtonId() == romGame.getId();
             RadioButton picked = rg.getCheckedRadioButtonId() == -1 ? null : rg.findViewById(rg.getCheckedRadioButtonId());
-            if (s.isEmpty() || sv.isEmpty() || picked == null) {
-                err.setText("Fill in the slot name and the room address, and choose the ROM.");
+            if (!isRom && pc < 0) {
+                err.setText("Choose the game.");
                 return;
             }
-            String rom = picked.getText().toString();
+            if (s.isEmpty() || sv.isEmpty() || (isRom && picked == null)) {
+                err.setText(isRom ? "Fill in the slot name and the room address, and choose the ROM."
+                    : "Fill in the slot name and the room address.");
+                return;
+            }
             Conf conf = new Conf("", true);
-            conf.set("SLOT", s);
-            conf.set("SERVER", sv);
-            conf.set("ROM", rom);
+            String what;
+            if (isRom) {
+                what = picked.getText().toString();
+                conf.set("SLOT", s);
+                conf.set("SERVER", sv);
+                conf.set("ROM", what);
+                what = what.replaceAll("\\.[^.]*$", "");
+            } else {
+                conf.set("GAME", PC_GAMES[pc][0]);
+                conf.set("SLOT", s);
+                conf.set("SERVER", sv);
+                what = PC_GAMES[pc][1].replaceAll(" \\(.*\\)$", "");
+            }
             conf.set("ROOM", room.getText().toString().trim());
             conf.set("PASSWORD", pass.getText().toString());
-            String name = (s + " - " + rom.replaceAll("\\.[^.]*$", "")).replaceAll("[\\\\/:*?\"<>|]", "_") + ".txt";
+            String name = (s + " - " + what).replaceAll("[\\\\/:*?\"<>|]", "_") + ".txt";
             Folder f = a.folder;
             try {
-                String dir = f.dir("patches");
-                if (dir == null) throw new IOException("there is no patches folder");
+                String dir = f.mkdir(f.rootId, "patches");
                 if (f.child(dir, name) != null) {
                     err.setText("There is already a game file named " + name + ".");
                     return;
@@ -714,6 +785,15 @@ final class Screens {
         heading(c, "Droidipelago folder");
         note(c, a.folder.describe());
         button(c, "Choose another folder", v -> a.pickFolder());
+        heading(c, "New versions");
+        note(c, "Ask GitHub whether there is a newer Droidipelago or a newer version of this app, and update them here.");
+        button(c, "Check for new versions", v -> a.updates.show());
+        heading(c, "Your ROM folder");
+        Folder mine = Folder.load(a, Folder.ROMS);
+        note(c, mine == null ? "Not chosen. If your ROMs are somewhere else on this handheld, choose that folder: the app then"
+            + " finds the ROM each patch file needs and copies it into Droidipelago/roms. It only reads that folder."
+            : mine.describe() + ". The app looks here for the ROM a patch file needs, and only reads it.");
+        button(c, mine == null ? "Choose my ROM folder" : "Choose another ROM folder", v -> a.pickRoms());
         note(c, "Room addresses and passwords for each game are under Room; the game to play next under Play next.");
         a.setScreen(scroll(c));
     }

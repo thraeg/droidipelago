@@ -18,6 +18,12 @@ decided what to build and tested it on real handhelds.
   `Folder.java`: the player's Droidipelago folder through the Storage Access Framework (picked once, a
   persisted grant for that folder only). `Conf.java`: line-by-line editing of `KEY=value` files, keeping the
   player's other lines. `Game.java`: the patch files and game files, read as `launch.sh` reads them.
+- `Updates.java`: "Check for new versions" (Settings) and "Download Droidipelago" (first screen): the release list
+  from GitHub, this app's newer APK handed to Android's installer, and the Droidipelago folder brought up to a
+  release, or made, from `Droidipelago.zip` read in pieces (`RemoteZip.java`, `Release.java`: only the layers the
+  folder lacks, carrying on after a stop). `Roms.java`: "Add a patch file" (Play next) and finding a patch's ROM by
+  the checksum the patch names (`RomMatch.java`), in `roms` or in a ROM folder of the player's own, copied into
+  `roms`. Design and test notes: [docs/COMPANION-UX.md](../docs/COMPANION-UX.md).
 - Play next writes `GAME=<file name>` to `settings.conf`; Room writes `SERVER=`, `PASSWORD=` and `ROOM=` to
   `<game>.conf` (or to the game file); Settings writes the other options. The launcher reads only these plain
   files.
@@ -39,14 +45,17 @@ decided what to build and tested it on real handhelds.
 - The window is never unfocusable while its screen is the focused one: Android would then send that screen's
   key presses to the app, find no window to take them, and report the app as not responding.
 - Links that leave the device (the room's page and trackers) open in the player's browser.
-- Plain HTTP is allowed to `127.0.0.1` and `localhost` only (`res/xml/network.xml`). The only permission
-  is `INTERNET`. The room tracker is fetched over HTTPS from the room's host (`/api/room_status/<room id>`, then
-  `/generic_tracker/...`).
+- Plain HTTP is allowed to `127.0.0.1` and `localhost` only (`res/xml/network.xml`). The permissions are
+  `INTERNET` and `REQUEST_INSTALL_PACKAGES` (only to hand a new version of the app to Android's installer, which
+  still asks the player). The room tracker is fetched over HTTPS from the room's host (`/api/room_status/<room id>`,
+  then `/generic_tracker/...`); new versions from GitHub, only when the player presses "Check for new versions".
+  Nothing the app reads from the player's folders (ROMs, patch files, checksums, names) is sent anywhere.
 
 ## Build
 
 ```
 bash tools/build-companion.sh
+bash tools/test-companion.sh [--net]      # unit tests of the parts that need no Android, on a PC
 ```
 
 Uses the Android SDK's command-line tools directly (aapt2, javac, d8, zipalign, apksigner); no Gradle. It

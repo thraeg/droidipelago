@@ -25,7 +25,7 @@ import java.util.List;
  * permission is needed, and it works wherever the folder is: internal storage, Download or an SD card.
  */
 final class Folder {
-    static final String PREFS = "folder", KEY = "tree";
+    static final String PREFS = "folder", KEY = "tree", DOC = "doc", ROMS = "roms";
 
     /** One file or folder in it. */
     static final class Entry {
@@ -43,42 +43,87 @@ final class Folder {
     final String rootId;
     private final ContentResolver cr;
 
-    private Folder(Context ctx, Uri tree) {
+    /** {@code doc}: a folder inside the picked one (the app made Droidipelago in it), or null for the picked one. */
+    Folder(Context ctx, Uri tree, String doc) {
         this.tree = tree;
-        this.rootId = DocumentsContract.getTreeDocumentId(tree);
+        this.rootId = doc != null ? doc : DocumentsContract.getTreeDocumentId(tree);
         this.cr = ctx.getContentResolver();
     }
 
     /** The folder chosen earlier, if the app still has permission for it. */
     static Folder load(Context ctx) {
-        String s = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null);
+        return load(ctx, KEY);
+    }
+
+    /** {@code key}: KEY for the Droidipelago folder, ROMS for the player's own ROM folder. */
+    static Folder load(Context ctx, String key) {
+        SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String s = prefs.getString(key, null);
         if (s == null) return null;
         Uri uri = Uri.parse(s);
         for (UriPermission p : ctx.getContentResolver().getPersistedUriPermissions()) {
-            if (p.getUri().equals(uri) && p.isReadPermission() && p.isWritePermission()) return new Folder(ctx, uri);
+            if (p.getUri().equals(uri) && p.isReadPermission()) {
+                if (key.equals(KEY) && !p.isWritePermission()) return null;
+                return new Folder(ctx, uri, key.equals(KEY) ? prefs.getString(DOC, null) : null);
+            }
         }
         return null;
+    }
+
+    /** Keeps the permission for a picked folder, whatever is in it (a place to download into, a ROM folder). */
+    static Folder take(Context ctx, Uri uri, boolean write) {
+        int flags = Intent.FLAG_GRANT_READ_URI_PERMISSION | (write ? Intent.FLAG_GRANT_WRITE_URI_PERMISSION : 0);
+        ctx.getContentResolver().takePersistableUriPermission(uri, flags);
+        return new Folder(ctx, uri, null);
+    }
+
+    /** Remembers the player's own ROM folder (read only), letting go of the one before. */
+    static void keepRoms(Context ctx, Uri uri) {
+        SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String old = prefs.getString(ROMS, null);
+        prefs.edit().putString(ROMS, uri.toString()).apply();
+        if (old != null && !old.equals(uri.toString())) release(ctx, prefs, old);
+    }
+
+    /** Lets go of a folder permission no longer used for anything. */
+    private static void release(Context ctx, SharedPreferences prefs, String uri) {
+        if (uri.equals(prefs.getString(KEY, null)) || uri.equals(prefs.getString(ROMS, null))) return;
+        try {
+            ctx.getContentResolver().releasePersistableUriPermission(Uri.parse(uri),
+                Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        } catch (SecurityException e) {
+            try {
+                ctx.getContentResolver().releasePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (SecurityException e2) {
+                // already gone
+            }
+        }
+    }
+
+    /** Makes a folder the app downloaded Droidipelago into the one it works with. */
+    static Folder adoptDownloaded(Context ctx, Folder f) {
+        SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String old = prefs.getString(KEY, null);
+        String doc = f.rootId.equals(DocumentsContract.getTreeDocumentId(f.tree)) ? null : f.rootId;
+        prefs.edit().putString(KEY, f.tree.toString()).putString(DOC, doc).apply();
+        if (old != null && !old.equals(f.tree.toString())) release(ctx, prefs, old);
+        return new Folder(ctx, f.tree, doc);
     }
 
     /** Keeps the folder the player picked. Returns null (and lets go of it) if it is not a Droidipelago folder. */
     static Folder adopt(Context ctx, Uri uri) {
         int flags = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
         ctx.getContentResolver().takePersistableUriPermission(uri, flags);
-        Folder f = new Folder(ctx, uri);
+        Folder f = new Folder(ctx, uri, null);
         if (!f.looksRight()) {
-            ctx.getContentResolver().releasePersistableUriPermission(uri, flags);
+            SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            if (!uri.toString().equals(prefs.getString(ROMS, null))) ctx.getContentResolver().releasePersistableUriPermission(uri, flags);
             return null;
         }
         SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String old = prefs.getString(KEY, null);
-        if (old != null && !old.equals(uri.toString())) {
-            try {
-                ctx.getContentResolver().releasePersistableUriPermission(Uri.parse(old), flags);
-            } catch (SecurityException e) {
-                // already gone
-            }
-        }
-        prefs.edit().putString(KEY, uri.toString()).apply();
+        prefs.edit().putString(KEY, uri.toString()).remove(DOC).apply();
+        if (old != null && !old.equals(uri.toString())) release(ctx, prefs, old);
         return f;
     }
 
@@ -167,6 +212,101 @@ final class Folder {
         try (OutputStream out = cr.openOutputStream(uri, "wt")) {
             if (out == null) throw new IOException("could not write " + name);
             out.write(text.replace("\r", "").getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    /** The folder's own name ("Droidipelago"). */
+    String name() {
+        int slash = rootId.lastIndexOf('/');
+        int colon = rootId.lastIndexOf(':');
+        return rootId.substring(Math.max(slash, colon) + 1);
+    }
+
+    /** A sub-folder of {@code dirId}, made if missing. */
+    String mkdir(String dirId, String name) throws IOException {
+        Entry e = child(dirId, name);
+        if (e != null) {
+            if (!e.isDir()) throw new IOException(name + " is a file, not a folder");
+            return e.id;
+        }
+        Uri u = DocumentsContract.createDocument(cr, DocumentsContract.buildDocumentUriUsingTree(tree, dirId), Document.MIME_TYPE_DIR, name);
+        if (u == null) throw new IOException("could not make the folder " + name);
+        return DocumentsContract.getDocumentId(u);
+    }
+
+    /** A file's entry by its path from the top ("runtime/layers.txt"), or null. */
+    Entry find(String path) {
+        String dir = rootId;
+        String[] parts = path.split("/");
+        for (int i = 0; i < parts.length; i++) {
+            Entry e = child(dir, parts[i]);
+            if (e == null) return null;
+            if (i == parts.length - 1) return e;
+            if (!e.isDir()) return null;
+            dir = e.id;
+        }
+        return null;
+    }
+
+    /**
+     * Writes a file from a stream, making it if needed ({@code name}: in {@code dirId}). Truncates an existing file.
+     * Made as "octet-stream" so that Android keeps the name as it is.
+     */
+    void write(String dirId, String name, InputStream in, byte[] buf, Runnable perChunk) throws IOException {
+        write(dirId, name, in, buf, perChunk, false);
+    }
+
+    /** {@code append}: add to the end of an existing file instead of replacing it. */
+    void write(String dirId, String name, InputStream in, byte[] buf, Runnable perChunk, boolean append) throws IOException {
+        Entry e = child(dirId, name);
+        Uri uri = e != null ? uri(e)
+            : DocumentsContract.createDocument(cr, DocumentsContract.buildDocumentUriUsingTree(tree, dirId), "application/octet-stream", name);
+        if (uri == null) throw new IOException("could not create " + name);
+        try (OutputStream out = cr.openOutputStream(uri, append && e != null ? "wa" : "wt")) {
+            if (out == null) throw new IOException("could not write " + name);
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                if (perChunk != null) perChunk.run();
+            }
+        }
+    }
+
+    /** Renames {@code from} to {@code to} in {@code dirId}, replacing a file of that name. */
+    void replace(String dirId, String from, String to) throws IOException {
+        Entry src = child(dirId, from);
+        if (src == null) throw new IOException(from + " is gone");
+        Entry old = child(dirId, to);
+        if (old != null) DocumentsContract.deleteDocument(cr, uri(old));
+        Uri u = DocumentsContract.renameDocument(cr, uri(src), to);
+        if (u == null) throw new IOException("could not rename " + from);
+    }
+
+    void delete(Entry e) throws IOException {
+        DocumentsContract.deleteDocument(cr, uri(e));
+    }
+
+    /** Free space where the folder is, or -1 if Android does not say. */
+    long freeBytes() {
+        String volume = rootId.contains(":") ? rootId.substring(0, rootId.indexOf(':')) : rootId;
+        Uri roots = DocumentsContract.buildRootsUri(tree.getAuthority());
+        String[] cols = {DocumentsContract.Root.COLUMN_DOCUMENT_ID, DocumentsContract.Root.COLUMN_AVAILABLE_BYTES};
+        try (Cursor c = cr.query(roots, cols, null, null, null)) {
+            while (c != null && c.moveToNext()) {
+                String id = c.getString(0);
+                if (id == null || c.isNull(1)) continue;
+                String v = id.contains(":") ? id.substring(0, id.indexOf(':')) : id;
+                if (v.equals(volume)) return c.getLong(1);
+            }
+        } catch (RuntimeException e) {
+            // apps may not list the storage roots; ask the file system instead
+        }
+        try {
+            java.io.File dir = "primary".equals(volume) ? android.os.Environment.getExternalStorageDirectory()
+                : new java.io.File("/storage/" + volume);
+            return new android.os.StatFs(dir.getPath()).getAvailableBytes();
+        } catch (RuntimeException e) {
+            return -1;
         }
     }
 }

@@ -6,8 +6,12 @@
 
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
 
-    <!-- Only to reach the game's own page on 127.0.0.1 (see res/xml/network.xml). -->
+    <!-- The game's own page on 127.0.0.1 (see res/xml/network.xml), and, when the player asks, the room's tracker
+         and new versions on GitHub (HTTPS only). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Only to hand a new version of this app, downloaded when the player asks, to Android's installer; Android
+         still asks the player to allow it and to confirm each update. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:label="Droidipelago Companion"

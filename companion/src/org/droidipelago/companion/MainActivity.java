@@ -80,10 +80,14 @@ public class MainActivity extends Activity {
         + "b.onclick=function(){DroidipelagoCompanion.menu()};"
         + "h.insertBefore(b,document.getElementById('views'));})();";
 
-    static final int GAME = 0, PLAY = 1, ROOM = 2, SETTINGS = 3, PICK_FOLDER = 1;
+    static final int GAME = 0, PLAY = 1, ROOM = 2, SETTINGS = 3;
+    static final int PICK_FOLDER = 1, PICK_PLACE = 2, PICK_PATCH = 3, PICK_ROMS = 4;
     static final String[] TABS = {"Game", "Play next", "Room", "Settings"};
 
     Folder folder;
+    Updates updates;
+    Roms roms;
+    boolean romsJustChosen;                   // Play next then looks in the new ROM folder by itself, once
     private Screens screens;
     private FrameLayout content;
     private final TextView[] tabs = new TextView[TABS.length];
@@ -132,6 +136,9 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         folder = Folder.load(this);
         screens = new Screens(this);
+        updates = new Updates(this, screens);
+        roms = new Roms(this, screens);
+        updates.register();
         web = new WebView(this);
         web.setBackgroundColor(Color.rgb(0x10, 0x14, 0x18));
         WebSettings s = web.getSettings();
@@ -253,10 +260,67 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** The folder picker, to choose where to download Droidipelago. */
+    void pickPlace() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try {
+            startActivityForResult(i, PICK_PLACE);
+        } catch (ActivityNotFoundException e) {
+            screens.showSetup("This handheld has no folder picker.");
+        }
+    }
+
+    /** The folder picker, for the player's own ROM folder (read only). */
+    void pickRoms() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try {
+            startActivityForResult(i, PICK_ROMS);
+        } catch (ActivityNotFoundException e) {
+            // no picker: nothing to do
+        }
+    }
+
+    /** Android's file picker, for a patch file to add (any type: patch files have no type Android knows). */
+    void pickPatch() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        i.putExtra(DocumentsContract.EXTRA_INITIAL_URI,
+            DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download"));
+        try {
+            startActivityForResult(i, PICK_PATCH);
+        } catch (ActivityNotFoundException e) {
+            // no picker: nothing to do
+        }
+    }
+
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request != PICK_FOLDER || result != RESULT_OK || data == null || data.getData() == null) return;
+        if (result != RESULT_OK || data == null || data.getData() == null) return;
+        if (request == PICK_PLACE) {
+            updates.placePicked(data.getData());
+            return;
+        }
+        if (request == PICK_PATCH) {
+            if (folder != null) roms.addPatch(data.getData());
+            return;
+        }
+        if (request == PICK_ROMS) {
+            try {
+                Folder.take(this, data.getData(), false);
+                Folder.keepRoms(this, data.getData());
+                romsJustChosen = true;
+            } catch (RuntimeException e) {
+                Log.w(TAG, "ROM folder: " + e);
+            }
+            showTab(tab == SETTINGS ? SETTINGS : PLAY);
+            return;
+        }
+        if (request != PICK_FOLDER) return;
         Folder f;
         try {
             f = Folder.adopt(this, data.getData());
@@ -422,6 +486,7 @@ public class MainActivity extends Activity {
         probe.shutdownNow();
         screens.shutdown();
         web.destroy();
+        updates.unregister();
         super.onDestroy();
     }
 

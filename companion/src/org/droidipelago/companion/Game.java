@@ -30,6 +30,7 @@ final class Game {
     final boolean gameFile;
     String game = "", slot = "", server = "", rom = "", room = "", password = "";
     int player;                   // the slot's number in the room, when the patch file says
+    java.util.Set<String> baseMd5 = new java.util.LinkedHashSet<>();   // the base ROM's md5, when the patch file says
 
     private Game(Folder.Entry file, String dirId, boolean gameFile) {
         this.file = file; this.dirId = dirId; this.gameFile = gameFile;
@@ -55,6 +56,7 @@ final class Game {
                     g.slot = nz(c.get("SLOT"));
                     g.server = nz(c.get("SERVER"));
                     g.rom = nz(c.get("ROM"));
+                    g.game = pcGameName(nz(c.get("GAME")));
                     g.room = nz(c.get("ROOM"));
                     g.password = nz(c.get("PASSWORD"));
                     out.add(g);
@@ -85,6 +87,7 @@ final class Game {
                 slot = j.optString("player_name", "");
                 server = j.optString("server", "");
                 player = j.optInt("player", 0);
+                baseMd5 = RomMatch.accepted(j.opt("base_checksum"));
                 break;
             }
         } catch (IOException | RuntimeException | org.json.JSONException e) {
@@ -108,7 +111,7 @@ final class Game {
 
     /** What to call it in a list. */
     String title() {
-        if (gameFile) return (rom.isEmpty() ? file.name : rom) + (slot.isEmpty() ? "" : " - " + slot);
+        if (gameFile) return (!game.isEmpty() ? game : rom.isEmpty() ? file.name : rom) + (slot.isEmpty() ? "" : " - " + slot);
         if (game.isEmpty()) return file.name;
         return game + (slot.isEmpty() ? "" : " - " + slot);
     }
@@ -134,6 +137,15 @@ final class Game {
         s = s.replace("[", "").replace("]", "");
         if (s.isEmpty() || s.equals("localhost") || s.equals("127.0.0.1") || s.equals("::1")) return "";
         return s;
+    }
+
+    /** A game file's GAME= value as people know the game ("doom" -> "DOOM (The Ultimate DOOM)"). */
+    static String pcGameName(String v) {
+        String k = v.toLowerCase(Locale.ROOT).replace(" ", "");
+        if (k.isEmpty()) return "";
+        if (k.equals("hk")) k = "hollowknight";
+        for (String[] g : Screens.PC_GAMES) if (g[0].equals(k)) return g[1];
+        return v;
     }
 
     private static String nz(String s) {
