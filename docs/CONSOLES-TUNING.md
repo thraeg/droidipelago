@@ -240,6 +240,24 @@ The same question as above, for the DS and the 3DS:
   session talking to Azahar on the same handheld over loopback is the same shape as the ARMSX2 route. Azahar
   under x86 translation inside DroidDeck is not worth trying: 3DS emulation is heavy even natively.
 
+### What the handheld showed (5 Dec 2026, no game images on hand)
+
+- **PCSX2 2.8.2 (official x86-64 AppImage) in the DroidDeck session: crashes.** It starts under FEX (Qt window,
+  CPU check passes with AVX2, the player's BIOS is found and loaded). OpenGL cannot create the context it
+  asks for (`eglCreateContext() failed: 0x3009`); with Vulkan the renderer opens, all subsystems start, and
+  then it dies with a segfault in generated code at the same address every time, with fastmem on or off.
+  Not usable on the FEX build DroidDeck ships; PS2 on these handhelds means ARMSX2.
+- **Loopback between apps works:** a program in the DroidDeck session connected over TCP to a port held by a
+  different Android user id on 127.0.0.1. That is what the ARMSX2 (PINE, TCP) route needs; the Azahar and
+  RetroArch-for-Android routes use UDP, which could not be tried the same way (the shell's `nc` cannot listen
+  on UDP) and is expected to behave the same.
+- Installed on the test handheld: ARMSX2, Dolphin, Azahar, RetroArch (aarch64) and melonDualDS.
+- **PINE for the PS2 clients:** a `sitecustomize.py` that, with `DROIDIPELAGO_PINE_TCP=1`, makes any
+  `*.pcsx2_interface.pine` module take its TCP branch (in spawned client processes too), without editing the
+  community apworld. Tested on PC Linux; not yet against ARMSX2, for want of a game image on the handheld.
+- Not done: Dolphin in the session (the community AppImage was downloaded but not unpacked), ARMSX2 with the
+  Ratchet & Clank 2 client, and anything needing the GameCube/PS2 discs.
+
 ### Measurement: the PC builds in the Droidipelago environment, with their clients
 
 The question is whether the PC versions are fast enough **inside the Droidipelago session alongside the
@@ -504,6 +522,12 @@ full speed. Every game is 3-11 fps faster in snes9x-nwa, well over the 1 fps bar
 attached, each client joined the room (SMZ3's 6 MB ROM included), and the launcher log showed
 `emulator=snes9x`.
 
+**Second sitting (5 Dec):** with the new build installed, Lufia II with no `.conf` started in snes9x-nwa and with
+`SNES_EMULATOR=retroarch` in RetroArch, both joined (tested on the handheld). EarthBound's demo again: RetroArch
+46.0, snes9x-nwa 49.8 (same +4 gap, both lower that night). Lufia II's file-select screen read the other way
+round that night (50.3 snes9x-nwa, 53.5 RetroArch): a still menu is not a fair test; Lufia II needs a reading in
+the Ancient Cave before its default is trusted.
+
 **Done in `launch.sh`:** Lufia II (`.apl2ac`), A Link to the Past (`.aplttp`), EarthBound (`.apeb`) and SMZ3
 (`.apsmz3`) now use snes9x-nwa by default (when the runtime has it); `SNES_EMULATOR=retroarch` sends one back.
 SMZ3 was measured on its title screen only, not in play: a play reading is still worth taking. Mystic Quest
@@ -550,12 +574,36 @@ What this shows so far:
 - **Best combination so far:** 320x240 + threaded renderer + FrameDuping + `audio_latency=128`: underruns from
   0.60 % to 0.17 %. Fewer, not none. Not yet in the launcher.
 
-Still to do when the handheld is back: listen to the best combination against the shipped settings (the
-overlay cannot say whether 0.17 % is audible); check its picture in play (320x240 is the game's native
-resolution, but FrameDuping can show as judder); one item through the client with it; Angrylion once and
-ParaLLEl with Vulkan once (the handheld's Linux has an ARM Vulkan driver, but RetroArch here is x86 under
-translation, so whether Vulkan reaches it is open). Then the launcher's `CLIENT = gl` block writes the chosen
-options as planned in part 3.
+#### Second sitting (5 Dec 2026, overnight, new build installed)
+
+The whole handheld read lower than the day before (every pacing figure 5-10 fps down, Super Metroid's and
+EarthBound's too; CPU at 65-70 °C, on charge), so only figures from the same sitting are compared.
+
+| Run | Settings | core fps | dropped | underrun | picture |
+|---|---|---|---|---|---|
+| shipped, demo | none | 58.1 | 573 | 0.95 % | yes |
+| best, intro / demo | 320x240 + threaded renderer + FrameDuping + `audio_latency=128` | 57.7 / 60.2 | 682 / 721 | 0.71 % / 0.71 % | yes |
+| ParaLLEl RDP + CXD4, Vulkan | the pairing the Archipelago community reports as fixing the crackle on PC | 43.7 | 1809 | 16.5 % | **yes**: Vulkan reaches the x86 RetroArch (Turnip, Adreno 740, through FEX's thunks) |
+| ParaLLEl RDP + ParaLLEl-RSP, Vulkan (intro, demo) | | 60.1-60.5 | 107-112 | 0.00 % | **none** (black) |
+| Angrylion + ParaLLEl-RSP, GL | | 60.1 | 250 | 0.00 % | **none** (black) |
+| Angrylion or ParaLLEl with the default HLE RSP | | 60.1 | 102-573 | 0.00 % | none: these renderers need a low-level RSP |
+
+So:
+
+- **The "best combination" does not hold up.** A day later it was 0.71 % against 0.95 % for the shipped
+  settings in the same scene, with more dropped frames. It is not worth putting in the launcher.
+- **The crackle-free setups need a low-level RSP, and none that draws keeps up here.** CXD4 draws correctly but
+  runs at 44 fps under translation. ParaLLEl-RSP, the fast one, runs at full speed but draws nothing under FEX
+  with either renderer (its x86 recompiler is the likely cause). The zero-underrun readings all come from runs
+  with no picture, so they prove nothing about sound.
+- **Item:** with ParaLLEl + ParaLLEl-RSP the client stayed connected and the room sent an item to the slot
+  (a check from the Lufia II slot); with no picture its arrival could not be seen. The core sweep already
+  saw an item arrive with the shipped settings.
+- **Verdict for Gauntlet Legends:** leave the shipped settings; the player guide can say the sound crackles
+  now and then, as it does for many players on PC. The real fix is native ARM: RetroArch for Android runs
+  Mupen64Plus-Next with ParaLLEl and an LLE RSP without translation, and the client can reach it over
+  loopback (see "DS and 3DS on Android emulators"). Worth trying there first.
+
 
 **Thor time in all: about 5 hours**, which fits two sittings: blocks 0-2 (about 2.5 h) and blocks 3-4.
 Block 4 is the one that can be dropped if time runs short.

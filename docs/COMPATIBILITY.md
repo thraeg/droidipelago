@@ -48,7 +48,7 @@ Droidipelago supports.
 | Kirby's Dream Land 3 | SNES | snes9x-nwa + SNI | client got it: Eject Ability | 60.0 | some items show nothing on screen |
 | Yoshi's Island | SNES | snes9x-nwa + SNI | client got it: Ice Melon | 57.9 | needs the US 1.0 ROM (Rev 1 is refused) |
 | Castlevania 64 | N64 | RetroArch (Mupen64Plus-Next) + bridge | seen in the game: Red jewel, jewels 0 to 5 | 60.0 |  |
-| Gauntlet Legends | N64 | RetroArch (Mupen64Plus-Next) + Gauntlet Legends client | seen in the game: Key, 1 key on the HUD of a new game | 57.7 | sound crackles now and then; the unpatched game does too (workstream 14, `docs/CONSOLES-TUNING.md`) |
+| Gauntlet Legends | N64 | RetroArch (Mupen64Plus-Next) + Gauntlet Legends client | seen in the game: Key, 1 key on the HUD of a new game | 57.7 | sound crackles now and then; the unpatched game does too, and no setting that keeps up under x86 translation fixes it (workstream 14, `docs/CONSOLES-TUNING.md`) |
 | Zillion | Master System | RetroArch (Genesis Plus GX) + Zillion Client | client got it: Bread | 60.0 |  |
 
 "Runs in" is chosen by Droidipelago from the patch file; nothing needs setting. SNES games other than the two in
