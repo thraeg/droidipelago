@@ -3,11 +3,11 @@
 Kind C in [PC-GAMES.md](PC-GAMES.md) is a Windows game with an Archipelago mod, run under DroidDeck's ARM64
 Proton with FEX. Kind B (Hollow Knight and Stardew Valley, Linux builds under FEX) already works on the AYN
 Thor ([PC-GAMES.md](PC-GAMES.md), "Hollow Knight and Stardew Valley from Steam"). This page picks the first kind C
-games, records what was tried on a PC under Wine, and plans the test on the Thor. **Nothing here has run on a
-handheld yet.**
+games, records what was tried on a PC under Wine and then on the Thor, and what is left.
 
 Researched and tested 4 Dec 2026: Archipelago 0.6.8 (the version Droidipelago pins), Wine 9.0 in WSL (Ubuntu
-24.04) with no Steam client, the games' Windows builds from Steam.
+24.04) with no Steam client, the games' Windows builds from Steam. Tested on the AYN Thor on 5 Dec 2026, by
+hand over adb, not yet from a Droidipelago build ("Tested on the Thor" below).
 
 ## The nine candidates
 
@@ -86,7 +86,59 @@ source with its requirements, through `build/files/proton_client.py`.
   window); `proton_client.py` gives it a window that does nothing.
 - It ignored SIGTERM and needed SIGKILL: the launcher's stop must check this.
 
-## What Droidipelago adds (edited, tested on PC only)
+## Tested on the Thor (5 Dec 2026, by hand over adb)
+
+DroidDeck 0.7.11, Proton `DroidDeck-Proton-11-14.2`, the player's installed Droidipelago runtime (its Python and
+Archipelago 0.6.8) with this branch's `steam_mods.py` and `proton_client.py` copied into a test folder. The room
+ran on the PC, reached through `adb reverse`. Commands were sent with `tools/dd.sh` (`ctl run`, `ctl guest`,
+`ctl native`, `ctl input`); x86 programs ran as `droiddeck-fex run --mode on -- <program>`.
+
+**Undertale (route 3, no Steam client running): works end to end except a check from play.**
+
+- `steam_mods.py prepare undertale` built the patched copy from Steam's install in 4 s.
+- `ctl run -- droiddeck-proton-run --prefix 391540 <copy>/UNDERTALE.exe` started it in a DroidDeck session with no
+  Steam. The game process was up 10 s later and the "What save slot?" box showed within 40 s. The title screen
+  reads "UNDERTALE AP V1.00", so the patched `data.win` loaded.
+- `proton_client.py undertale` (under `droiddeck-fex`) joined the room with its save folder in Steam's own
+  prefix (`compatdata/391540`).
+- In the first room the game read the route ("You feel like doing NEUTRAL"), gave the start items from the
+  room (ITEM button, Ruins Key, …), and a `/send` of Monster Candy from the server showed as "(You got a Monster
+  Candy)".
+- Frame rate on screen: 23 to 26 fps against the game's 30, standing in the first room. The game used about 44%
+  of one core, so it is not CPU-bound; frame pacing is still to be looked at, and the owner should judge it by
+  feel.
+- Memory (PSS, one sample after the item): the game 392 MB, Wine's services and `explorer.exe` about 240 MB, the
+  `steam.exe` launcher stub 85 MB, the client 254 MB: about 1 GB in all, under half of Hollow Knight. The device
+  still had 2.8 GB available.
+- No check was sent from play (the candy bowl in the Ruins needs a player).
+
+**Wargroove (route 1, started by Steam): the mod loads; a level and a check need a player.**
+
+- The save folder was backed up first (`playerProgress` and the rest of `AppData/Roaming/Chucklefish/Wargroove`).
+- `proton_client.py wargroove` joined the room from the Thor and wrote the same files as on PC: `<game>/AP/`, the
+  mod in `mods/ArchipelagoMod/` and the campaign in `save/`.
+- Started again from the running Steam client (`ctl launch 607050`; Steam asks which of three launch options, and
+  "Play Wargroove" was picked with "Ask me each time"), the game reached its title screen in about 1 minute, and
+  Custom Content, Create, Campaign listed "Archipelago", which opened in the campaign editor.
+- Not done: playing the first level and sending a check, and receiving an item in a level.
+- `ctl quit` with no game focused quit the Steam client itself, not just the game.
+- The game rewrote `playerProgress` on start or quit (the backup differs). It was left as the game wrote it,
+  because Steam Cloud syncs that folder.
+
+**Answers to the two questions below:**
+
+- Q1: no. Another test on the same handhelds found that a program under FEX cannot start a native ARM one, so
+  `launch.sh` cannot call `droiddeck-proton-run` (a native Python script that starts ARM64 Proton). Undertale is
+  handed to `Droidipelago.sh` instead, as SNI is.
+- Q2: `--prefix <id>` uses `<Steam root>/steamapps/compatdata/<id>` and picks the Proton that Steam's
+  `CompatToolMapping` gives that app id (DroidDeck's script `droiddeck-proton-run`, `fixed()` and
+  `choose_tool()`). So `--prefix 391540` shares Steam's Undertale prefix, its Proton and its saves.
+
+Left as it was found: the test files in Wargroove's game and save folders and Undertale's test save were removed
+afterwards, and the player's runtime was not changed. The test folder (the patched copy, about 60 MB, the
+scripts and the save backup) is kept on the device for the hands-on test.
+
+## What Droidipelago adds (edited, tested on PC; the client and prepare step also by hand on the Thor)
 
 - **`build/files/proton_client.py`** (shipped beside `steam_mods.py`): starts Archipelago's Undertale or Wargroove
   client with the paths it needs on Linux:
@@ -106,8 +158,8 @@ source with its requirements, through `build/files/proton_client.py`.
   - Like the Hollow Knight copy, it is rebuilt only when the Steam build, `data.win` or the patch changes.
   - `steam-setup` refuses Undertale: DroidDeck's Steam gives a game with a Windows build its Proton by default,
     so there is nothing to set.
-- Not built yet: the `GAME=undertale` and `GAME=wargroove` branches in `launch.sh` and `launch-pcgame.sh`. Their
-  shape depends on the first Thor question below.
+- Not built yet: the `GAME=undertale` and `GAME=wargroove` branches in `launch.sh` and `launch-pcgame.sh`, and
+  for Undertale the native hand-off in `Droidipelago.sh` (Q1 below).
 
 Licences: nothing new is downloaded or bundled. Undertale's patch and Wargroove's mod and campaign files are
 part of Archipelago 0.6.8's worlds (MIT), which the runtime already ships and lists. The game files stay the
@@ -131,13 +183,12 @@ only if a game fails:
 - Undertale: 32-bit, Direct3D 9 (DXVK's d3d9 or WineD3D). DroidDeck 0.7.0 fixed 32-bit games' load address.
 - Wargroove: 64-bit, Direct3D 11 (DXVK).
 
-## The launch, once the Thor answers two questions
+## The launch (both questions answered on the Thor)
 
-**Q1. Can `launch.sh`, which runs under FEX, start `droiddeck-proton-run`?** `droiddeck-fex` failed when called
-from inside FEX (Hollow Knight). If `droiddeck-proton-run` does too, Undertale is handed over the way SNI is.
-`Droidipelago.sh` runs natively, so it starts a small loop that waits for a request file from `launch.sh` (exe,
-prefix, working folder) and runs `droiddeck-proton-run --prefix <id> <exe>` natively. It writes the exit code
-back. The plan then becomes:
+**Q1. Can `launch.sh`, which runs under FEX, start `droiddeck-proton-run`?** No (above). So Undertale is handed
+over the way SNI is. `Droidipelago.sh` runs natively, so it starts a small loop that waits for a request file
+from `launch.sh` (exe, prefix, working folder) and runs `droiddeck-proton-run --prefix <id> <exe>` natively. It
+writes the exit code back. The plan then becomes:
 
 ```
 launch.sh (FEX):  steam_mods.py prepare undertale <work> $AP           -> the patched copy
@@ -145,9 +196,12 @@ launch.sh (FEX):  steam_mods.py prepare undertale <work> $AP           -> the pa
                   start request -> Droidipelago.sh (ARM): droiddeck-proton-run --prefix <id> <copy>/UNDERTALE.exe
 ```
 
-**Q2. Which prefix does `droiddeck-proton-run --prefix <id>` use?** If `<id>` maps to `compatdata/<id>` in Steam's
-library, `--prefix 391540` shares Steam's prefix and saves. If Steam has never started Undertale, that prefix does
-not exist yet, and the first run makes it.
+**Q2. Which prefix does `droiddeck-proton-run --prefix <id>` use?** `compatdata/<id>` in Steam's root library,
+with the Proton Steam maps to that app id: `--prefix 391540` shares Steam's prefix and saves. If Steam has never
+started Undertale, the first run makes the prefix.
+
+Not built yet: the hand-off loop in `Droidipelago.sh` and the `GAME=undertale` branch in `launch.sh`; then a
+test from a Droidipelago build.
 
 **Wargroove (route 1)** cannot be started by Droidipelago at all, because its exe needs the Steam client. So:
 
@@ -157,6 +211,10 @@ not exist yet, and the first run makes it.
   `proton_client.py` beside the game (PC-GAMES.md, route 1).
 
 ## Thor test plan
+
+Steps 1 to 7, 10 and 11 were done on 5 Dec 2026 (above). Left: the owner's play in steps 8 and 12 (a check from
+each game, an item inside a Wargroove level), the timed memory samples of step 13 with Steam running, and then
+a run from a Droidipelago build once the launcher branches exist.
 
 Before starting, make sure no other test is using the Thor.
 
