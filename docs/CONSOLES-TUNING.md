@@ -283,7 +283,7 @@ only as the US Greatest Hits release (`VER = 2.00`; the world patches only US 1.
   `--ez armsx2.pine true --ei armsx2.pine_slot 28011`, ARMSX2 3.0.1 listens on 127.0.0.1:28011, and the
   Ratchet & Clank 2 client running in the DroidDeck session through the PINE shim above logged "Connected to
   PCSX2 Emulator" (it then refused the BIOS screen as the wrong game, as it should). DroidDeck kept the client
-  running while ARMSX2 was in front.
+  running while ARMSX2 was in front (most likely because the Thor has a second screen: see below).
 - **Still to do for PS2: the game itself with PINE on.** An intent cannot boot a disc: a `file://` URI is taken
   as a literal file name, a plain path or a `content://media` URI starts the BIOS only, and a shell cannot hand
   ARMSX2 a Storage Access Framework URI (the kind its library uses). Booting from ARMSX2's library works, but
@@ -292,6 +292,23 @@ only as the US Greatest Hits release (`VER = 2.00`; the world patches only US 1.
   player turns PINE on once in ARMSX2's settings and starts the game from its library; that path is the next
   test, with the client on a current runtime (the Portal's older runtime was still loading worlds after 7
   minutes).
+- **That test (6 Dec 2026, Odin 2 Portal; PINE turned on in ARMSX2's settings, R&C2 v2.00 started from the
+  library, the client on the latest build's Python and Archipelago, unpacked into a test folder so the
+  player's runtime stayed as it was).** Two things stop it, neither of them the transport:
+  - **RetroAchievements Hardcore mode turns PINE off.** ARMSX2 logs "PINE: Listening on 127.0.0.1:28011" at
+    start and the port is open for the first seconds of the boot; when the game itself starts, ARMSX2 applies
+    the game's settings and, with Hardcore mode on, PCSX2's hardcore restrictions set `EnablePINE` to false
+    (upstream `pcsx2/VMManager.cpp`, next to the cheats being turned off), and the port closes. A per-game
+    `gamesettings/<serial>_<crc>.ini` with `EnablePINE = true` does not help, since the restriction is applied
+    after it. The player turns Hardcore mode off in ARMSX2's achievements settings (or logs out of
+    RetroAchievements) to play an Archipelago PS2 game; the player guide must say so.
+  - **On a one-screen handheld DroidDeck suspends the client while ARMSX2 is in front.** With ARMSX2 in front,
+    the session's processes sat in state T (stopped) and `ctl state` reported `"phase": "SUSPENDED"`, as it does
+    with the screen off. The Thor, with its second screen, kept the client running (the result above), most
+    likely for that reason. With DroidDeck in front again (`ctl resume`), the client loaded, joined the room and
+    reported "Unable to connect to the PCSX2 instance", because of the Hardcore point above. On a one-screen
+    device the client needs DroidDeck to keep running behind another app (its state has a `pip` field, so
+    picture-in-picture may be the way) or Android split screen; that is untested.
 
 ### Measurement: the PC builds in the Droidipelago environment, with their clients
 
