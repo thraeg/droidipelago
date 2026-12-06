@@ -1,0 +1,916 @@
+package org.droidipelago.companion;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.OpenableColumns;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Switch;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+/**
+ * Adding a game (the ⊕ tab), and checking or changing one later (the Games tab's edit button): the patch file or game file, then
+ * what else the game needs, each in the plain files the launcher reads. The room (Screens.roomForm), the .apworld
+ * for a community game (Droidipelago/apworlds), the ROM (checked against the checksum the patch file names, then
+ * copied into Droidipelago/roms), the tracker (TRACKER= and TRACKER_PACK= in the game's .conf; a known pack can be
+ * downloaded into Droidipelago/trackers, as ap_tracker.py does), and a save brought in from elsewhere
+ * (Droidipelago/saves, as savesync.sh reads it). Then a checklist.
+ *
+ * Files the player picks are read once through Android's file picker and copied into the Droidipelago folder; the
+ * app sends nothing anywhere, except when the player asks it to download a tracker pack from GitHub.
+ */
+final class NewGame {
+    private final MainActivity a;
+    private final Screens s;
+    private final Roms roms;
+    private final SharedPreferences worlds;     // which game each .apworld is for, by file id, size and time
+    private int token;                          // a screen still loading is not shown once another was asked for
+    private String anchor;                      // the step the last action was in: the screen comes back to it
+    private static List<JSONObject> known;      // tracker_packs.json, read once
+
+    NewGame(MainActivity a, Screens s, Roms roms) {
+        this.a = a; this.s = s; this.roms = roms;
+        worlds = a.getSharedPreferences("apworlds", Context.MODE_PRIVATE);
+    }
+
+    void cancel() {
+        token++;
+    }
+
+    // ---------------------------------------------------------------- the start
+
+    void showStart() {
+        token++;
+        s.cancel();
+        LinearLayout c = s.column();
+        s.heading(c, "Add a game");
+        s.text(c, "Depending on the game, you will need either a patch file or your slot name and the room address."
+            + " Check the room page or ask your game host for them. The app will guide you through the rest of setup.",
+            16, Screens.TEXT, false);
+        s.button(c, "Choose a patch file", v -> a.pickFile(NewGame::patchPicked));
+        s.button(c, "Use a slot name and room address", v -> s.showAddGame(this::showSteps));
+        a.setScreen(s.scroll(c));
+    }
+
+    /** The player picked a patch file: checks it, copies it into patches/, then shows its steps. */
+    void patchPicked(Uri uri) {
+        busy("Adding the patch file", "Reading the file...");
+        Folder f = a.folder;
+        bg(() -> {
+            String name = displayName(uri);
+            if (name == null || !Game.isPatch(name)) {
+                throw new IOException("that is not a patch file. A patch file's name ends in .ap and a few letters"
+                    + " (.apsm, .apz5, .apmc...): on your room page, it is the \"Download Patch File\" link next to your name");
+            }
+            if (!hasManifest(uri)) throw new IOException(name + " is damaged or not a patch file (no archipelago.json in it)");
+            String dir = f.mkdir(f.rootId, "patches");
+            try (InputStream in = a.getContentResolver().openInputStream(uri)) {
+                if (in == null) throw new IOException("the file could not be opened");
+                f.write(dir, name, in, new byte[1 << 16], null);
+            }
+            return name;
+        }, (name, err) -> {
+            if (err != null) {
+                LinearLayout c = s.column();
+                s.heading(c, "Adding the patch file");
+                s.text(c, "Could not add it: " + err + ".", 15, Screens.BAD, false);
+                s.button(c, "Choose another file", v -> a.pickFile(NewGame::patchPicked));
+                s.button(c, "Back", v -> showStart());
+                a.setScreen(s.scroll(c));
+                return;
+            }
+            showSteps(name, "Copied into Droidipelago/patches.", false);
+        });
+    }
+
+    // ---------------------------------------------------------------- the steps
+
+    private static final class Data {
+        Game g;
+        Conf settings, own;           // settings.conf, and the game's own <game>.conf
+    }
+
+    /** One line of the checklist at the end. */
+    private static final class Line {
+        final int mark; final String text;     // mark: 1 done, 0 to do, -1 just so you know
+        Line(int mark, String text) { this.mark = mark; this.text = text; }
+    }
+
+    void showSteps(String fileName) {
+        showSteps(fileName, null, false);
+    }
+
+    /** {@code flash}: what the last action did, shown at the top. */
+    void showSteps(String fileName, String flash, boolean bad) {
+        int mine = ++token;
+        s.cancel();
+        busy("", "Reading the game...");
+        Folder f = a.folder;
+        bg(() -> {
+            Data d = new Data();
+            for (Game g : Game.scan(f)) {
+                if (g.file.name.equals(fileName) && (d.g == null || !g.dirId.equals(f.rootId))) d.g = g;
+            }
+            if (d.g == null) return d;
+            d.settings = new Conf(f.readText(f.rootId, Screens.SETTINGS), false);
+            d.own = new Conf(f.readText(f.rootId, d.g.confName()), false);
+            return d;
+        }, (d, err) -> {
+            if (mine != token) return;
+            if (d == null || d.g == null) {
+                LinearLayout c = s.column();
+                s.heading(c, "That game is gone");
+                s.note(c, fileName + " is no longer in Droidipelago/patches" + (err != null ? " (" + err + ")" : "") + ".");
+                s.button(c, "Back to Games", v -> a.showTab(MainActivity.PLAY));
+                a.setScreen(s.scroll(c));
+                return;
+            }
+            build(d, flash, bad);
+        });
+    }
+
+    private void build(Data d, String flash, boolean bad) {
+        Game g = d.g;
+        LinearLayout c = s.column();
+        Map<String, Line> sum = new LinkedHashMap<>();
+        LinearLayout summary = new LinearLayout(a);
+        summary.setOrientation(LinearLayout.VERTICAL);
+        Runnable redraw = () -> drawSummary(summary, g, sum);
+        Map<String, LinearLayout> boxes = new java.util.HashMap<>();
+        if (!g.gameFile) boxes.put("world", null);
+        for (String k : new String[] {"rom", "tracker", "save"}) boxes.put(k, null);
+
+        s.heading(c, g.title());
+        s.note(c, (g.dirId.equals(a.folder.rootId) ? "Droidipelago/" : "Droidipelago/patches/") + g.file.name);
+        if (flash != null && (anchor == null || !boxes.containsKey(anchor))) s.text(c, flash, 15, bad ? Screens.BAD : Screens.ACCENT, false);
+        if (a.gameRunning()) s.note(c, "A game is running now. Changes here are used the next time you start Droidipelago.");
+        sum.put("file", new Line(1, (g.gameFile ? "Game file: " : "Patch file: ") + g.file.name));
+        fit(c, g, sum);
+        // The checklist keeps this order, whichever step finishes looking first.
+        for (String k : new String[] {"room", "world", "rom", "tracker"}) sum.put(k, null);
+
+        // ---- the room
+        s.heading(c, "The room");
+        roomLine(d, sum);
+        s.roomForm(c, g, d.settings, d.own, () -> {
+            Folder f = a.folder;
+            bg(() -> {
+                Data n = new Data();
+                n.g = g;
+                n.settings = new Conf(f.readText(f.rootId, Screens.SETTINGS), false);
+                n.own = new Conf(f.readText(f.rootId, g.confName()), false);
+                if (g.gameFile) g.server = nz(new Conf(f.readText(g.dirId, g.file.name), true).get("SERVER"));
+                return n;
+            }, (n, err) -> {
+                if (n == null) return;
+                roomLine(n, sum);
+                redraw.run();
+            });
+        });
+
+        // ---- the .apworld (patch files only: the games with game files all come with Archipelago)
+        if (!g.gameFile) worldStep(section(c, boxes, "world"), g, sum, redraw);
+        // ---- the ROM, or the PC game's own data
+        romStep(section(c, boxes, "rom"), g, sum, redraw);
+        // ---- the tracker
+        trackerStep(section(c, boxes, "tracker"), g, d, sum, redraw);
+        // ---- a save from elsewhere
+        saveStep(section(c, boxes, "save"), g);
+
+        s.heading(c, "Ready to play?");
+        c.addView(summary);
+        redraw.run();
+        s.button(c, "Play this next", v -> {
+            if (s.saveSetting("GAME", g.file.name)) s.toast(g.title() + " plays next");
+            a.showTab(MainActivity.PLAY);
+        });
+        s.button(c, "Done", v -> a.showTab(MainActivity.PLAY));
+        ScrollView sv = s.scroll(c);
+        a.setScreen(sv);
+        keepPlace(sv, c, boxes, flash, bad);
+    }
+
+    private LinearLayout section(LinearLayout c, Map<String, LinearLayout> boxes, String key) {
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        c.addView(box, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        boxes.put(key, box);
+        return box;
+    }
+
+    /**
+     * After something done in one step (a file picked, a pack downloaded), the screen is built again: shows what
+     * happened in that step, and keeps the step where it was on the screen while the steps above it finish
+     * looking (they change height), until the player scrolls.
+     */
+    private void keepPlace(ScrollView sv, LinearLayout c, Map<String, LinearLayout> boxes, String flash, boolean bad) {
+        String key = anchor;
+        anchor = null;
+        LinearLayout box = key == null ? null : boxes.get(key);
+        if (box == null) return;
+        if (flash != null) {
+            TextView t = new TextView(a);
+            t.setText(flash);
+            t.setTextSize(15);
+            t.setTextColor(bad ? Screens.BAD : Screens.ACCENT);
+            t.setPadding(0, s.dp(4), 0, s.dp(4));
+            box.addView(t, Math.min(1, box.getChildCount()), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        boolean[] pin = {true};
+        sv.setOnTouchListener((v, e) -> {
+            pin[0] = false;
+            return false;
+        });
+        c.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (pin[0]) sv.post(() -> sv.scrollTo(0, Math.max(0, box.getTop() - s.dp(8))));
+        });
+        sv.post(() -> sv.scrollTo(0, Math.max(0, box.getTop() - s.dp(8))));
+    }
+
+    private void drawSummary(LinearLayout box, Game g, Map<String, Line> sum) {
+        box.removeAllViews();
+        for (Line l : sum.values()) {
+            if (l == null) continue;
+            String mark = l.mark > 0 ? "✓  " : l.mark == 0 ? "✗  " : "•  ";
+            s.text(box, mark + l.text, 16, l.mark == 0 ? Screens.BAD : Screens.TEXT, false);
+        }
+    }
+
+    /** Whether Droidipelago can play this game, from the patch file's game name. */
+    private void fit(LinearLayout c, Game g, Map<String, Line> sum) {
+        if (g.gameFile) return;
+        String game = g.game;
+        switch (Catalog.fit(game)) {
+            case WORKS:
+                s.note(c, game + " has been played with Droidipelago on a handheld.");
+                break;
+            case NOT_HERE:
+                s.text(c, Catalog.whyNot(game), 15, Screens.BAD, false);
+                sum.put("fit", new Line(0, game + " cannot be played with Droidipelago"));
+                break;
+            case CORE_UNTRIED:
+                s.text(c, "Droidipelago does not play " + game + " yet: it is not one of the games that run on these"
+                    + " handhelds so far (see the game list on Droidipelago's page).", 15, Screens.BAD, false);
+                sum.put("fit", new Line(0, game + " does not run with Droidipelago yet"));
+                break;
+            case COMMUNITY:
+                s.note(c, game + " is a community game: Droidipelago has not tried it. Community games for Game Boy, Game"
+                    + " Boy Advance, NES, SNES, Nintendo 64, Master System and Atari 2600 often work. It needs its .apworld"
+                    + " file (below).");
+                sum.put("fit", new Line(-1, game + " has not been tried with Droidipelago"));
+                break;
+            default:
+                s.text(c, "The patch file does not say which game it is for: it may be damaged. Download it from the room"
+                    + " page again.", 15, Screens.BAD, false);
+                sum.put("fit", new Line(0, "The patch file could not be read"));
+        }
+    }
+
+    private void roomLine(Data d, Map<String, Line> sum) {
+        Game g = d.g;
+        String server = g.gameFile ? g.server : nz(d.own.get("SERVER"));
+        if (server.isEmpty()) server = nz(d.settings.get("SERVER"));
+        if (server.isEmpty() && !g.gameFile) server = g.server;
+        sum.put("room", server.isEmpty() ? new Line(0, "Room address: not set (fill it in above)")
+            : new Line(1, "Room: " + server + (g.slot.isEmpty() ? "" : ", slot " + g.slot)));
+    }
+
+    // ---------------------------------------------------------------- the .apworld
+
+    private void worldStep(LinearLayout box, Game g, Map<String, Line> sum, Runnable redraw) {
+        s.heading(box, "The .apworld file");
+        TextView wait = s.note(box, "Looking in Droidipelago/apworlds...");
+        Folder f = a.folder;
+        bg(() -> {
+            String dir = f.dir("apworlds");
+            if (dir == null || g.game.isEmpty()) return null;
+            for (Folder.Entry e : f.list(dir)) {
+                if (e.isDir() || !e.name.toLowerCase(Locale.ROOT).endsWith(".apworld")) continue;
+                String w = worldGame(f, e);
+                if (w != null && Catalog.key(w).equals(Catalog.key(g.game))) return e.name;
+            }
+            return null;
+        }, (found, err) -> {
+            if (!box.isAttachedToWindow()) return;
+            box.removeView(wait);
+            String name = g.file.name;
+            if (found != null) {
+                s.text(box, "Droidipelago/apworlds/" + found + " is for " + g.game + ".", 16, Screens.TEXT, false);
+                sum.put("world", new Line(1, ".apworld: " + found));
+                s.button(box, "Use another .apworld file", v -> a.pickFile((ng, uri) -> ng.worldPicked(name, uri)));
+            } else if (Catalog.isCore(g.game) || g.game.isEmpty()) {
+                s.note(box, g.game.isEmpty() ? "Only community games need one." : "Not needed: " + g.game
+                    + " comes with Archipelago, which is part of Droidipelago.");
+                sum.put("world", new Line(1, ".apworld: not needed"));
+            } else {
+                s.text(box, "Needed: " + g.game + " is a community game, so Droidipelago needs its .apworld file. Get it"
+                    + " from whoever made the multiworld (or from the game's own page), then choose it here. It is copied"
+                    + " into Droidipelago/apworlds.", 15, Screens.BAD, false);
+                sum.put("world", new Line(0, ".apworld: missing"));
+                s.button(box, "Choose the .apworld file", v -> a.pickFile((ng, uri) -> ng.worldPicked(name, uri)));
+            }
+            redraw.run();
+        });
+    }
+
+    void worldPicked(String gameFile, Uri uri) {
+        act("The .apworld file", gameFile, g -> {
+            String name = displayName(uri);
+            if (name == null || !name.toLowerCase(Locale.ROOT).endsWith(".apworld")) {
+                throw new IOException("that is not an .apworld file (its name ends in .apworld)");
+            }
+            String w;
+            try (InputStream in = a.getContentResolver().openInputStream(uri)) {
+                if (in == null) throw new IOException("the file could not be opened");
+                w = worldGame(in);
+            }
+            if (w != null && !g.game.isEmpty() && !Catalog.key(w).equals(Catalog.key(g.game))) {
+                throw new IOException(name + " is for " + w + ", not " + g.game + ". Choose the .apworld file for " + g.game);
+            }
+            Folder f = a.folder;
+            String dir = f.mkdir(f.rootId, "apworlds");
+            try (InputStream in = a.getContentResolver().openInputStream(uri)) {
+                if (in == null) throw new IOException("the file could not be opened");
+                f.write(dir, name, in, new byte[1 << 16], null);
+            }
+            return "Copied " + name + " into Droidipelago/apworlds.";
+        });
+    }
+
+    /** The game an .apworld in the folder is for (cached), or null. */
+    private String worldGame(Folder f, Folder.Entry e) {
+        String key = e.id + "|" + e.size + "|" + e.modified;
+        String hit = worlds.getString(key, null);
+        if (hit != null) return hit.isEmpty() ? null : hit;
+        String w = null;
+        try (InputStream in = f.open(e)) {
+            w = worldGame(in);
+        } catch (IOException | RuntimeException ex) {
+            return null;
+        }
+        worlds.edit().putString(key, w == null ? "" : w).apply();
+        return w;
+    }
+
+    static String worldGame(InputStream raw) throws IOException {
+        String manifest = null, init = null;
+        ZipInputStream z = new ZipInputStream(raw);
+        ZipEntry e;
+        while ((e = z.getNextEntry()) != null) {
+            if (Catalog.worldTopFile(e.getName(), "archipelago.json")) manifest = small(z);
+            else if (init == null && Catalog.worldTopFile(e.getName(), "__init__.py")) init = small(z);
+            if (manifest != null) break;
+        }
+        return Catalog.worldGame(manifest, init);
+    }
+
+    // ---------------------------------------------------------------- the ROM
+
+    private void romStep(LinearLayout box, Game g, Map<String, Line> sum, Runnable redraw) {
+        String name = g.file.name;
+        String[] pc = g.gameFile ? Game.pc(g.pcGame) : null;
+        if (pc != null && pc[2].isEmpty()) return;              // Meritous, APQuest, the Steam games: nothing to add
+        s.heading(box, pc != null ? "The game's own files" : "The ROM");
+        TextView wait = s.note(box, "Looking in Droidipelago/roms...");
+        Folder f = a.folder;
+        bg(() -> {
+            if (pc != null) return hasInRoms(f, pc[2]) ? pc[2] : null;
+            if (g.gameFile) return hasInRoms(f, g.rom) ? g.rom : null;
+            return roms.inRoms(f, g);
+        }, (found, err) -> {
+            if (!box.isAttachedToWindow()) return;
+            box.removeView(wait);
+            if (pc != null) {
+                String what = pc[2].endsWith("/") ? "the " + pc[2].replace("/", "") + " folder" : pc[2];
+                if (found != null) {
+                    s.text(box, "Droidipelago/roms has " + what + ".", 16, Screens.TEXT, false);
+                    sum.put("rom", new Line(1, "Game files: " + what));
+                } else {
+                    s.text(box, g.game + " needs " + what + " in Droidipelago/roms. " + pc[3], 15, Screens.BAD, false);
+                    sum.put("rom", new Line(0, "Game files: " + what + " missing"));
+                }
+                if (pc[2].endsWith("/")) {
+                    s.note(box, "A folder cannot be picked here: copy it into Droidipelago/roms with a file manager.");
+                } else {
+                    s.button(box, found != null ? "Replace " + pc[2] : "Choose " + pc[2], v -> a.pickFile((ng, uri) -> ng.romPicked(name, uri)));
+                }
+            } else if (g.gameFile) {
+                if (found != null) {
+                    s.text(box, "Droidipelago/roms has " + found + ".", 16, Screens.TEXT, false);
+                    sum.put("rom", new Line(1, "ROM: " + found));
+                } else {
+                    s.text(box, "The game file names " + (g.rom.isEmpty() ? "no ROM" : g.rom + ", which is not in Droidipelago/roms")
+                        + ". For this game, the ROM is the one you made on the game's own website.", 15, Screens.BAD, false);
+                    sum.put("rom", new Line(0, "ROM: missing"));
+                }
+                s.button(box, found != null ? "Use another ROM file" : "Choose the ROM file", v -> a.pickFile((ng, uri) -> ng.romPicked(name, uri)));
+            } else if (g.baseMd5.isEmpty()) {
+                s.note(box, "This patch file does not say which ROM it needs. Put the game's ROM in Droidipelago/roms:"
+                    + " Droidipelago checks it when the game starts.");
+                sum.put("rom", new Line(-1, "ROM: checked when the game starts"));
+                s.button(box, "Choose the ROM file", v -> a.pickFile((ng, uri) -> ng.romPicked(name, uri)));
+            } else if (found != null) {
+                s.text(box, "Droidipelago/roms/" + found + " is the right ROM.", 16, Screens.TEXT, false);
+                sum.put("rom", new Line(1, "ROM: " + found));
+            } else {
+                s.text(box, "Droidipelago/roms does not have it yet.", 16, Screens.BAD, false);
+                s.note(box, "The patch file names the ROM by its checksum (MD5): " + String.join(" or ", g.baseMd5) + ". Choose"
+                    + " your copy of the game (a .zip is fine): the app checks it and copies it into Droidipelago/roms. It"
+                    + " stays on this handheld.");
+                sum.put("rom", new Line(0, "ROM: missing"));
+                s.button(box, "Choose the ROM file", v -> a.pickFile((ng, uri) -> ng.romPicked(name, uri)));
+            }
+            redraw.run();
+        });
+    }
+
+    void romPicked(String gameFile, Uri uri) {
+        act("The ROM", gameFile, g -> {
+            Folder f = a.folder;
+            String name = displayName(uri);
+            if (name == null) throw new IOException("the file has no name");
+            String[] pc = g.gameFile ? Game.pc(g.pcGame) : null;
+            if (pc != null) {
+                // Copied under the name the launcher looks for (any case), replacing an older copy.
+                String want = pc[2];
+                String there = inRomsName(f, want);
+                Roms.copyIn(a, f, uri, there != null ? there : want, true);
+                return "Copied " + name + " into Droidipelago/roms as " + (there != null ? there : want) + ".";
+            }
+            if (!g.gameFile && !g.baseMd5.isEmpty()) {
+                Set<String> got;
+                try (InputStream in = a.getContentResolver().openInputStream(uri)) {
+                    if (in == null) throw new IOException("the file could not be opened");
+                    got = Roms.digests(in, name);
+                }
+                if (got.isEmpty()) throw new IOException(name + " could not be read");
+                if (!RomMatch.matches(got, g.baseMd5)) {
+                    throw new IOException(name + " is not the ROM this game needs: its checksum (MD5) is "
+                        + got.iterator().next() + ", and the patch file names " + String.join(" or ", g.baseMd5)
+                        + ". It has to be the exact version the game's setup guide names");
+                }
+                return "Checked and copied: Droidipelago/roms/" + Roms.copyIn(a, f, uri, name, false) + ".";
+            }
+            String copied = Roms.copyIn(a, f, uri, name, false);
+            if (g.gameFile) {
+                Conf conf = new Conf(f.readText(g.dirId, g.file.name), true);
+                conf.set("ROM", copied);
+                f.writeText(g.dirId, g.file.name, conf.text());
+                return "Copied into Droidipelago/roms as " + copied + "; the game file now names it.";
+            }
+            return "Copied into Droidipelago/roms as " + copied + ".";
+        });
+    }
+
+    private static boolean hasInRoms(Folder f, String want) {
+        return !want.isEmpty() && inRomsName(f, want) != null;
+    }
+
+    /** The name a file (or "Folder/") has in Droidipelago/roms in any case, as the launcher finds it; null if none. */
+    private static String inRomsName(Folder f, String want) {
+        String dir = f.dir("roms");
+        if (dir == null) return null;
+        boolean folder = want.endsWith("/");
+        String w = folder ? want.substring(0, want.length() - 1) : want;
+        for (Folder.Entry e : f.list(dir)) {
+            if (e.name.equalsIgnoreCase(w) && e.isDir() == folder) return e.name;
+            // VVVVVV's data.zip may also be in roms/VVVVVV
+            if (!folder && e.isDir() && e.name.equalsIgnoreCase("VVVVVV") && w.equalsIgnoreCase("data.zip")) {
+                for (Folder.Entry x : f.list(e.id)) if (x.name.equalsIgnoreCase(w)) return e.name + "/" + x.name;
+            }
+        }
+        return null;
+    }
+
+    // ---------------------------------------------------------------- the tracker
+
+    private static final class Pack {
+        final String file, uid, game;
+        Pack(String file, String uid, String game) { this.file = file; this.uid = uid; this.game = game; }
+    }
+
+    private static final class TrackerData {
+        List<JSONObject> known = new ArrayList<>();
+        List<Pack> packs = new ArrayList<>();
+        Conf settings, own;
+    }
+
+    private void trackerStep(LinearLayout box, Game g, Data d, Map<String, Line> sum, Runnable redraw) {
+        s.heading(box, "The tracker");
+        TextView wait = s.note(box, "Looking in Droidipelago/trackers...");
+        Folder f = a.folder;
+        String game = g.apName();
+        bg(() -> {
+            TrackerData t = new TrackerData();
+            t.known = knownPacks(game);
+            t.settings = d.settings;
+            t.own = d.own;
+            String dir = f.dir("trackers");
+            if (dir != null) {
+                for (Folder.Entry e : f.list(dir)) {
+                    Pack p = readPack(f, e);
+                    if (p != null) t.packs.add(p);
+                }
+            }
+            return t;
+        }, (t, err) -> {
+            if (!box.isAttachedToWindow() || t == null) return;
+            box.removeView(wait);
+            buildTracker(box, g, game, t, sum);
+            redraw.run();
+        });
+    }
+
+    private void buildTracker(LinearLayout box, Game g, String game, TrackerData t, Map<String, Line> sum) {
+        String name = g.file.name;
+        if ("0".equals(t.settings.get("TRACKER"))) {
+            s.note(box, "The tracker is turned off for every game (Settings, \"Tracker\").");
+            sum.put("tracker", new Line(-1, "Tracker: off (Settings)"));
+            return;
+        }
+        s.note(box, "A map and item tracker (PopTracker) for the Tracker button on the game's page, already connected to"
+            + " your room and slot.");
+        boolean off = "0".equals(t.own.get("TRACKER"));
+        Switch sw = new Switch(a);
+        sw.setText("Tracker for this game");
+        sw.setTextColor(Screens.TEXT);
+        sw.setTextSize(17);
+        sw.setChecked(!off);
+        sw.setOnCheckedChangeListener((b, on) -> {
+            anchor = "tracker";
+            if (gameConf(g, "TRACKER", on ? null : "0")) showSteps(name, on ? "The tracker is on for this game." : "The tracker is off for this game.", false);
+        });
+        box.addView(sw);
+        if (off) {
+            sum.put("tracker", new Line(-1, "Tracker: off for this game"));
+            return;
+        }
+        java.util.Set<String> uids = new java.util.HashSet<>();
+        for (JSONObject k : t.known) if (!k.optString("uid").isEmpty()) uids.add(k.optString("uid"));
+        String chosen = nz(t.own.get("TRACKER_PACK"));
+        Pack named = null;
+        for (Pack p : t.packs) {
+            if (!chosen.isEmpty() && (p.file.equalsIgnoreCase(chosen) || p.file.equalsIgnoreCase(chosen + ".zip"))) named = p;
+        }
+        Pack match = null;
+        for (Pack p : t.packs) if (uids.contains(p.uid) || (!game.isEmpty() && Catalog.sameGame(p.game, game))) match = p;
+        if (!chosen.isEmpty()) {
+            if (named != null) {
+                s.text(box, "Uses " + named.file + ", chosen for this game.", 16, Screens.TEXT, false);
+                sum.put("tracker", new Line(1, "Tracker: " + named.file));
+            } else {
+                s.text(box, "This game is set to use " + chosen + ", which is not in Droidipelago/trackers.", 15, Screens.BAD, false);
+                sum.put("tracker", new Line(0, "Tracker: " + chosen + " missing"));
+            }
+            s.button(box, "Let Droidipelago choose the pack", v -> {
+                anchor = "tracker";
+                if (gameConf(g, "TRACKER_PACK", null)) showSteps(name, "Droidipelago chooses the tracker pack by itself again.", false);
+            });
+        } else if (match != null) {
+            s.text(box, "Droidipelago/trackers/" + match.file + " tracks this game.", 16, Screens.TEXT, false);
+            sum.put("tracker", new Line(1, "Tracker: " + match.file));
+        } else if (!t.known.isEmpty()) {
+            JSONObject k = t.known.get(0);
+            String repo = k.optString("repo");
+            boolean auto = !"0".equals(t.settings.get("TRACKER_DOWNLOAD"));
+            s.note(box, "A pack is known for " + game + ": github.com/" + repo + ". " + (auto
+                ? "Droidipelago downloads it the first time you open the tracker; or download it now."
+                : "Downloading it by itself is turned off in settings.conf (TRACKER_DOWNLOAD=0): download it now, or add one of your own."));
+            sum.put("tracker", auto ? new Line(1, "Tracker: github.com/" + repo + ", downloaded when first opened")
+                : new Line(-1, "Tracker: none yet"));
+            s.button(box, "Download it now", v -> downloadPack(name, k));
+            s.button(box, "Open its page", v -> a.openOutside(Uri.parse("https://github.com/" + repo)));
+        } else {
+            s.note(box, game.isEmpty() ? "With exactly one pack in Droidipelago/trackers, Droidipelago uses that one."
+                : "No PopTracker pack is known for " + game + ". If you have one, add it here.");
+            sum.put("tracker", new Line(-1, "Tracker: none"));
+        }
+        s.button(box, "Use a pack file of my own", v -> a.pickFile((ng, uri) -> ng.trackerPicked(name, uri)));
+    }
+
+    void trackerPicked(String gameFile, Uri uri) {
+        act("The tracker", gameFile, g -> {
+            String name = displayName(uri);
+            if (name == null || !name.toLowerCase(Locale.ROOT).endsWith(".zip")) {
+                throw new IOException("that is not a PopTracker pack (a .zip file from the pack's download page)");
+            }
+            Pack p;
+            try (InputStream in = a.getContentResolver().openInputStream(uri)) {
+                if (in == null) throw new IOException("the file could not be opened");
+                p = packOf(name, in);
+            }
+            if (p == null) throw new IOException(name + " is not a PopTracker pack (no manifest.json with a package_uid in it)");
+            Folder f = a.folder;
+            String dir = f.mkdir(f.rootId, "trackers");
+            try (InputStream in = a.getContentResolver().openInputStream(uri)) {
+                if (in == null) throw new IOException("the file could not be opened");
+                f.write(dir, name, in, new byte[1 << 16], null);
+            }
+            if (!gameConf(g, "TRACKER_PACK", name)) throw new IOException("could not save " + g.confName());
+            return "Copied " + name + " into Droidipelago/trackers; this game uses it.";
+        });
+    }
+
+    /** As ap_tracker.download_pack: the latest release's zip (the one tracker_packs.json names, else the first). */
+    private void downloadPack(String gameFile, JSONObject k) {
+        String repo = k.optString("repo");
+        act("The tracker", "Downloading the pack from github.com/" + repo + "...", gameFile, g -> {
+            if (!repo.matches("[\\w.-]+/[\\w.-]+")) throw new IOException("the pack's address is not valid");
+            JSONObject rel = new JSONObject(Net.get("https://api.github.com/repos/" + repo + "/releases/latest",
+                "application/vnd.github+json", 1 << 20));
+            JSONArray assets = rel.optJSONArray("assets");
+            String url = null;
+            if (assets != null) {
+                for (int i = 0; i < assets.length(); i++) {
+                    JSONObject x = assets.getJSONObject(i);
+                    String n = x.optString("name");
+                    if (!n.toLowerCase(Locale.ROOT).endsWith(".zip")) continue;
+                    if (url == null || n.equals(k.optString("asset"))) url = x.optString("browser_download_url");
+                    if (n.equals(k.optString("asset"))) break;
+                }
+            }
+            if (url == null) url = rel.optString("zipball_url", null);
+            if (url == null || !url.startsWith("https://")) throw new IOException(repo + ": its latest release has nothing to download");
+            String tag = rel.optString("tag_name", "latest").replaceAll("[^\\w.-]", "_");
+            String name = repo.replace('/', '_') + "-" + tag + ".zip";
+            File tmp = new File(a.getCacheDir(), "pack.zip");
+            try (FileOutputStream out = new FileOutputStream(tmp)) {
+                Net.download(url, out, 300L << 20);
+            }
+            try {
+                try (InputStream in = new FileInputStream(tmp)) {
+                    if (packOf(name, in) == null) throw new IOException(repo + ": the download is not a PopTracker pack");
+                }
+                Folder f = a.folder;
+                String dir = f.mkdir(f.rootId, "trackers");
+                try (InputStream in = new FileInputStream(tmp)) {
+                    f.write(dir, name, in, new byte[1 << 16], null);
+                }
+            } finally {
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+            }
+            return "Downloaded " + name + " into Droidipelago/trackers.";
+        });
+    }
+
+    /** Packs known for a game (tracker_packs.json, shipped in the app), the setup guides' first, as ap_tracker.py. */
+    private List<JSONObject> knownPacks(String game) {
+        List<JSONObject> out = new ArrayList<>();
+        if (game.isEmpty()) return out;
+        synchronized (NewGame.class) {
+            if (known == null) {
+                known = new ArrayList<>();
+                try (InputStream in = a.getAssets().open("tracker_packs.json")) {
+                    JSONArray p = new JSONObject(new String(RemoteZip.readAll(in, 4 << 20), StandardCharsets.UTF_8)).getJSONArray("packs");
+                    for (int i = 0; i < p.length(); i++) known.add(p.getJSONObject(i));
+                } catch (IOException | org.json.JSONException e) {
+                    // no list: no known packs
+                }
+            }
+        }
+        for (JSONObject k : known) if (game.equals(k.optString("game"))) out.add(k);
+        out.sort((x, y) -> {
+            int gx = x.optString("source").contains("guide") ? 0 : 1, gy = y.optString("source").contains("guide") ? 0 : 1;
+            if (gx != gy) return gx - gy;
+            return (x.optString("source").contains("packlist") ? 0 : 1) - (y.optString("source").contains("packlist") ? 0 : 1);
+        });
+        return out;
+    }
+
+    /** A pack in Droidipelago/trackers: a .zip, or a folder with manifest.json at its top or one folder down. */
+    private Pack readPack(Folder f, Folder.Entry e) {
+        if (e.name.startsWith(".")) return null;
+        try {
+            if (e.isDir()) {
+                for (Folder.Entry x : f.list(e.id)) {
+                    String m = null;
+                    if (!x.isDir() && x.name.equals("manifest.json")) m = f.readText(e.id, x.name);
+                    else if (x.isDir()) m = f.readText(x.id, "manifest.json");
+                    Pack p = m == null ? null : pack(e.name, m);
+                    if (p != null) return p;
+                }
+                return null;
+            }
+            if (!e.name.toLowerCase(Locale.ROOT).endsWith(".zip")) return null;
+            try (InputStream in = f.open(e)) {
+                return packOf(e.name, in);
+            }
+        } catch (IOException | RuntimeException ex) {
+            return null;
+        }
+    }
+
+    /** A pack zip's manifest.json (at its top or one folder down, the shallowest). */
+    private static Pack packOf(String file, InputStream raw) throws IOException {
+        ZipInputStream z = new ZipInputStream(raw);
+        ZipEntry e;
+        String best = null;
+        int depth = 9;
+        while ((e = z.getNextEntry()) != null) {
+            String n = e.getName();
+            int d = n.length() - n.replace("/", "").length();
+            if (n.endsWith("manifest.json") && (n.equals("manifest.json") || n.endsWith("/manifest.json")) && d <= 1 && d < depth) {
+                best = small(z);
+                depth = d;
+                if (d == 0) break;
+            }
+        }
+        return best == null ? null : pack(file, best);
+    }
+
+    /** Packs are read by a lenient parser: // comments and trailing commas are allowed (as ap_tracker.py). */
+    private static Pack pack(String file, String manifest) {
+        String text = manifest.replace("﻿", "").replaceAll("(?m)^\\s*//.*$", "").replaceAll(",(\\s*[}\\]])", "$1");
+        try {
+            JSONObject m = new JSONObject(text);
+            String uid = m.optString("package_uid");
+            return uid.isEmpty() ? null : new Pack(file, uid, m.optString("game_name"));
+        } catch (org.json.JSONException ex) {
+            return null;
+        }
+    }
+
+    // ---------------------------------------------------------------- a save from elsewhere
+
+    private void saveStep(LinearLayout box, Game g) {
+        s.heading(box, "A save from elsewhere (optional)");
+        s.note(box, "Only to carry on a game you started somewhere else: in an emulator on a PC, say.");
+        TextView wait = s.note(box, "Looking in Droidipelago/saves...");
+        Folder f = a.folder;
+        String folder = g.saveName();
+        bg(() -> {
+            String saves = f.dir("saves");
+            Folder.Entry mine = saves == null ? null : f.child(saves, folder);
+            if (mine == null || !mine.isDir()) return null;
+            List<String> names = new ArrayList<>();
+            for (Folder.Entry e : f.list(mine.id)) if (!e.isDir()) names.add(e.name);
+            return Catalog.batterySave(names);
+        }, (save, err) -> {
+            if (!box.isAttachedToWindow()) return;
+            box.removeView(wait);
+            if (save == null) {
+                s.note(box, "This game has no save in Droidipelago/saves yet. Start it once and save in the game; then come"
+                    + " back here to put your own save in its place.");
+                return;
+            }
+            s.note(box, "This game's save is Droidipelago/saves/" + folder + "/" + save + ". Quit the game first, then choose"
+                + " your save file: it takes that file's name and place, and the one there now is kept as " + save + ".bak."
+                + " Droidipelago brings it into the game the next time it starts.");
+            String name = g.file.name;
+            s.button(box, "Replace it with my save file", v -> a.pickFile((ng, uri) -> ng.savePicked(name, uri)));
+        });
+    }
+
+    void savePicked(String gameFile, Uri uri) {
+        act("The save", gameFile, g -> {
+            if (a.gameRunning()) throw new IOException("a game is running: quit it first, then bring the save in");
+            Folder f = a.folder;
+            String saves = f.dir("saves");
+            Folder.Entry dir = saves == null ? null : f.child(saves, g.saveName());
+            if (dir == null) throw new IOException("the game's save folder is gone");
+            List<String> names = new ArrayList<>();
+            for (Folder.Entry e : f.list(dir.id)) if (!e.isDir()) names.add(e.name);
+            String save = Catalog.batterySave(names);
+            if (save == null) throw new IOException("the game has no save to replace yet");
+            f.replace(dir.id, save, save + ".bak");
+            try (InputStream in = a.getContentResolver().openInputStream(uri)) {
+                if (in == null) throw new IOException("the file could not be opened");
+                f.write(dir.id, save, in, new byte[1 << 16], null);
+            }
+            return "Your save is now Droidipelago/saves/" + g.saveName() + "/" + save + " (the old one is " + save + ".bak).";
+        });
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    /** Changes one line of the game's own .conf (read after settings.conf, for this game only). */
+    private boolean gameConf(Game g, String key, String value) {
+        Folder f = a.folder;
+        try {
+            Conf c = new Conf(f.readText(f.rootId, g.confName()), false);
+            c.set(key, value);
+            f.writeText(f.rootId, g.confName(), c.text());
+            return true;
+        } catch (IOException | RuntimeException e) {
+            s.toast("Could not save " + g.confName() + ": " + e.getMessage());
+            return false;
+        }
+    }
+
+    private interface Work {
+        String run(Game g) throws Exception;
+    }
+
+    private void act(String title, String gameFile, Work work) {
+        act(title, "Working...", gameFile, work);
+    }
+
+    /** Does something for a game off the main thread, then shows its steps again with what happened. */
+    private void act(String title, String doing, String gameFile, Work work) {
+        token++;
+        anchor = title.startsWith("The .apworld") ? "world" : title.equals("The ROM") ? "rom"
+            : title.equals("The tracker") ? "tracker" : title.equals("The save") ? "save" : null;
+        busy(title, doing);
+        Folder f = a.folder;
+        bg(() -> {
+            Game g = null;
+            for (Game x : Game.scan(f)) if (x.file.name.equals(gameFile)) g = x;
+            if (g == null) throw new IOException(gameFile + " is no longer in Droidipelago/patches");
+            return work.run(g);
+        }, (msg, err) -> {
+            if (err != null) showSteps(gameFile, "Could not do it: " + err + ".", true);
+            else showSteps(gameFile, msg, false);
+        });
+    }
+
+    private void busy(String title, String doing) {
+        LinearLayout c = s.column();
+        if (!title.isEmpty()) s.heading(c, title);
+        s.note(c, doing);
+        a.setScreen(s.scroll(c));
+    }
+
+    private interface Done<T> {
+        void accept(T result, String error);
+    }
+
+    /** Runs {@code work} off the main thread; {@code done} gets its result, or the reason it failed. */
+    private <T> void bg(Callable<T> work, Done<T> done) {
+        new Thread(() -> {
+            T r = null;
+            String err = null;
+            try {
+                r = work.call();
+            } catch (Exception e) {
+                err = e.getMessage() != null ? e.getMessage() : e.toString();
+            }
+            T x = r;
+            String m = err;
+            a.runOnUiThread(() -> {
+                if (!a.isFinishing()) done.accept(x, m);
+            });
+        }, "droidipelago-newgame").start();
+    }
+
+    private String displayName(Uri uri) {
+        try (Cursor c = a.getContentResolver().query(uri, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst() && !c.isNull(0)) return c.getString(0).replaceAll("[\\\\/:*?\"<>|]", "_");
+        } catch (RuntimeException e) {
+            // fall through
+        }
+        String last = uri.getLastPathSegment();
+        return last == null ? null : last.replaceAll(".*[/:]", "");
+    }
+
+    private boolean hasManifest(Uri uri) {
+        try (InputStream in = a.getContentResolver().openInputStream(uri); ZipInputStream z = new ZipInputStream(in)) {
+            ZipEntry e;
+            while ((e = z.getNextEntry()) != null) {
+                if (!"archipelago.json".equals(e.getName())) continue;
+                new JSONObject(small(z));
+                return true;
+            }
+        } catch (IOException | RuntimeException | org.json.JSONException e) {
+            return false;
+        }
+        return false;
+    }
+
+    /** The rest of a zip member as text, up to 1 MB. */
+    private static String small(InputStream z) throws IOException {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = z.read(buf)) > 0 && b.size() < 1 << 20) b.write(buf, 0, n);
+        return b.toString(StandardCharsets.UTF_8.name());
+    }
+
+    private static String nz(String v) {
+        return v == null ? "" : v.trim();
+    }
+}

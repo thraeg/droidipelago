@@ -65,7 +65,7 @@ WHERE YOUR FILES GO
     game it is, which player you are and which room to join, and therefore which ROM (and, for a
     community game, which .apworld) has to be present. To play a different game or a new multiworld,
     put its patch file in the folder; older ones can stay.
-    To play an older one again, choose it under "Play next" in the Droidipelago Companion app (see
+    To play an older one again, choose it under "Games" in the Droidipelago Companion app (see
     below), or put its file name in settings.conf, as in  GAME=P3_YourName_xxxxxxxx.aptmc . That file
     then starts every time, even after you add newer ones, until you choose another or remove the line.
 
@@ -364,9 +364,13 @@ TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
        manager. Android then warns about unknown apps: press "Continue", then "Install".
 
   Using it:
-    - Open "Droidipelago Companion" on the bottom screen, the same way you open any app there. You can
-      open it before or after starting a game: once a game is running it switches to its "Game" tab
-      and shows the game by itself (until then that tab says "No game is running"). You can leave it
+    - Open "Droidipelago Companion" on the bottom screen, the same way you open any app there. The
+      first time, it asks for your Droidipelago folder: press "Choose Existing Droidipelago Folder", open
+      the Droidipelago folder (the one with Droidipelago.sh in it) in Android's folder picker, press "Use
+      this folder", then "Allow". The app can then read and change that folder only. If you do not have
+      the folder yet, press "Automatically Download Latest Droidipelago Release" instead.
+    - You can open it before or after starting a game: once a game is running it switches to its
+      "Running" tab and shows the game by itself (until then that tab says "No game is running"). You can leave it
       open between games.
     - During a game DroidDeck puts its own menu on the bottom screen, on top of the app. Close it with
       its X button (top left of the bottom screen) to see the app. If it shows another mode (Terminal,
@@ -383,23 +387,25 @@ TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
       handheld and always work.
 
   Without a game: the app's other tabs (they work on one-screen handhelds too)
-    The first time you open "Play next", "Room" or "Settings", the app asks for your Droidipelago
-    folder: press "Choose the Droidipelago folder", open the folder you unzipped (the one with
-    Droidipelago.sh in it) in Android's folder picker, press "Use this folder", then "Allow". The app
-    can then read and change that folder only.
     While a game runs, the game's page fills the screen and the tabs are hidden: press the button with
-    three lines, next to Messages and Tracker, to show them, and "Game" (or the button again) to hide
+    three lines, next to Messages and Tracker, to show them, and "Running" (or the button again) to hide
     them.
-    - Play next: which of your patch files (and game files) starts the next time you open the
+    - Games: your patch files (and game files), and which one starts the next time you open the
       Droidipelago tile. "The newest file" is the usual way; picking another one keeps it until you
-      pick again. "Add a game that has no patch file" makes the small text file described under
-      "Games that have no patch file" for you.
-    - Room: the room address and password for the game that plays next, and your room's page. Leave
-      the address empty to use the one in the patch file. "Show the room tracker" shows the items you
-      have received and the hints for your slot, from your room's page on archipelago.gg (needs
-      internet; works without starting the game).
+      pick again. The pencil button next to a game shows everything it needs (room, ROM, tracker...)
+      and lets you change it, the room included: its address and password, your room's page, and
+      "Show items and hints", which shows the items you have received and the hints for your slot from
+      the room's page on archipelago.gg (needs internet; works without starting the game). Leave the
+      address empty to use the one in the patch file. The bin button deletes the game's patch file,
+      after asking. Its ROM and saves stay.
+    - The add button (a + in a circle) adds a game step by step: the patch file from your room's
+      page, or for a game without one your slot name and the room address (it writes the small text
+      file described under "Games that have no patch file"); then the .apworld file if it needs one,
+      the ROM and the tracker.
     - Settings: every setting from settings.conf described in this guide, with a switch or a choice
       each.
+    - Help: the basics in short: adding a game, starting it, the DroidDeck tile, and where to look when
+      a game does not start. This guide has the rest.
     Everything is saved in plain files in the Droidipelago folder (settings.conf, and a <game>.conf
     file for a game's own room settings), so you can still change them by hand. Changes are used the
     next time a game starts.
@@ -524,8 +530,8 @@ IF SOMETHING GOES WRONG
   Droidipelago/settings.conf  containing:   SERVER=archipelago.gg:12345
   (and PASSWORD=... if the room has one). That applies to every game. For one game only, put the same
   lines in a file named after its patch file, with .conf in place of the patch file's ending: for
-  P3_YourName_xxxxxxxx.aptmc that is  Droidipelago/P3_YourName_xxxxxxxx.conf . The companion app's
-  Room tab writes that file for you.
+  P3_YourName_xxxxxxxx.aptmc that is  Droidipelago/P3_YourName_xxxxxxxx.conf . The companion app writes
+  that file for you when you change a game's room under Games.
 
   More settings for settings.conf, each on its own line (the companion app's Settings tab has them all):
       WAKE_ROOM=0             never open the room's page to wake a paused room
