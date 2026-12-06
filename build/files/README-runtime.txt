@@ -44,6 +44,7 @@ WHAT THIS IS
                           Heretic, VVVVVV and Aquaria, with your own game data (see below).
   Steam games (new):      Hollow Knight and Stardew Valley, from your own Steam library in
                           DroidDeck; Droidipelago adds the Archipelago mods (see below).
+                          Undertale (experimental), the Windows version, the same way.
   Not yet:        other systems.
   Each game played so far, and what it needs (a particular ROM version, say), is listed at
       https://github.com/thraeg/droidipelago/blob/main/docs/COMPATIBILITY.md
@@ -214,6 +215,19 @@ WHERE YOUR FILES GO
     Steam.
     The messages and the companion page work as usual. There is no PopTracker pack for these two
     games yet; the Tracker tab's "Room" view shows the room's own tracker page.
+
+  Undertale (experimental): a Windows game from your own Steam library
+    Undertale runs under DroidDeck's Proton (its Windows version), without Steam running. Install it
+    in DroidDeck's Steam on internal storage and leave its Compatibility setting as it is. Then create a
+    text file in Droidipelago/patches, for example "Undertale.txt", containing:
+        GAME=undertale
+        SLOT=YourName
+        SERVER=archipelago.gg:12345
+    (plus  PASSWORD=  and  ROOM=  as above). Droidipelago makes a copy of the game with Archipelago's
+    changes in it; Steam's own install stays as it was. Nothing is downloaded.
+    The game first asks "What save slot?": tap OK (or press A) to keep slot 1. Archipelago's guide
+    says its save files are kept apart from your normal Undertale save.
+    The first start takes a little longer while DroidDeck sets up Proton for the game.
 
 
 ONE-TIME SETUP (about 20 minutes, mostly waiting)

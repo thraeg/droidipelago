@@ -158,8 +158,8 @@ scripts and the save backup) is kept on the device for the hands-on test.
   - Like the Hollow Knight copy, it is rebuilt only when the Steam build, `data.win` or the patch changes.
   - `steam-setup` refuses Undertale: DroidDeck's Steam gives a game with a Windows build its Proton by default,
     so there is nothing to set.
-- Not built yet: the `GAME=undertale` and `GAME=wargroove` branches in `launch.sh` and `launch-pcgame.sh`, and
-  for Undertale the native hand-off in `Droidipelago.sh` (Q1 below).
+- `GAME=undertale` in a game file (`launch.sh`, `launch-pcgame.sh`) and the native Proton starter in
+  `Droidipelago.sh`: "The launch" below. Not built: anything for Wargroove, which Droidipelago cannot start.
 
 Licences: nothing new is downloaded or bundled. Undertale's patch and Wargroove's mod and campaign files are
 part of Archipelago 0.6.8's worlds (MIT), which the runtime already ships and lists. The game files stay the
@@ -186,22 +186,31 @@ only if a game fails:
 ## The launch (both questions answered on the Thor)
 
 **Q1. Can `launch.sh`, which runs under FEX, start `droiddeck-proton-run`?** No (above). So Undertale is handed
-over the way SNI is. `Droidipelago.sh` runs natively, so it starts a small loop that waits for a request file
-from `launch.sh` (exe, prefix, working folder) and runs `droiddeck-proton-run --prefix <id> <exe>` natively. It
-writes the exit code back. The plan then becomes:
+over the way SNI is:
 
 ```
-launch.sh (FEX):  steam_mods.py prepare undertale <work> $AP           -> the patched copy
-                  proton_client.py undertale <prefix user> --connect $SERVER --nogui   (as the client)
-                  start request -> Droidipelago.sh (ARM): droiddeck-proton-run --prefix <id> <copy>/UNDERTALE.exe
+Droidipelago.sh (ARM): if droiddeck-proton-run is there, a loop waits for $AP_PROTON_REQ/go
+launch.sh (FEX):       steam_mods.py prepare undertale <work> $AP                -> the patched copy
+                       client: proton_client.py undertale <prefix user> --connect $SERVER --nogui
+                               (started once Proton has made the prefix: pfx/user.reg)
+launch-pcgame.sh:      writes go (PREFIX=391540, EXE=<copy>/UNDERTALE.exe, LOG=<logs>/game.log)
+Droidipelago.sh loop:  setsid droiddeck-proton-run --prefix 391540 <exe>; writes pid, then rc
+launch-pcgame.sh:      waits for rc, as for any other game's exit code
 ```
+
+- The game runs in a session of its own, so stopping it reaches Wine's processes too. The loop stops it when
+  the launcher writes `stop` (its stand-in process was told to end) or when the launcher is gone.
+- Every other game stops the loop at once (`drop_proton` in `launch.sh`, as for SNI and the native helpers).
+- `GAME=undertale` on a PC, or from a `Droidipelago.sh` without the loop, ends with a message saying to start it
+  from DroidDeck.
+- The room is not waited for before the game starts: Undertale reaches the room only through its client.
+- Tested on PC with a stand-in for `droiddeck-proton-run`: a normal exit and a failed start pass their exit
+  code back; a stop from the launcher, and the launcher killed outright, both end the stand-in and its
+  children.
 
 **Q2. Which prefix does `droiddeck-proton-run --prefix <id>` use?** `compatdata/<id>` in Steam's root library,
 with the Proton Steam maps to that app id: `--prefix 391540` shares Steam's prefix and saves. If Steam has never
 started Undertale, the first run makes the prefix.
-
-Not built yet: the hand-off loop in `Droidipelago.sh` and the `GAME=undertale` branch in `launch.sh`; then a
-test from a Droidipelago build.
 
 **Wargroove (route 1)** cannot be started by Droidipelago at all, because its exe needs the Steam client. So:
 

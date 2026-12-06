@@ -110,13 +110,15 @@ notify() {
 drop_sni() { [ -n "${AP_SNI_PID:-}" ] && { pkill -P "$AP_SNI_PID" 2>/dev/null; kill "$AP_SNI_PID" 2>/dev/null; }; AP_SNI_PID=; }
 # The same for the loop that would run the Python helpers natively (Droidipelago.sh), when they run here instead.
 drop_native() { [ -n "${AP_NATIVE_PID:-}" ] && { pkill -P "$AP_NATIVE_PID" 2>/dev/null; kill "$AP_NATIVE_PID" 2>/dev/null; }; AP_NATIVE_PID=; }
+# The same for the loop that starts a Windows game under DroidDeck's Proton (Droidipelago.sh), for other games.
+drop_proton() { [ -n "${AP_PROTON_PID:-}" ] && { pkill -P "$AP_PROTON_PID" 2>/dev/null; kill "$AP_PROTON_PID" 2>/dev/null; }; AP_PROTON_PID=; }
 # Copy the logs where a file manager on the device can read them (plain mkdir: see sync_logs below).
 early_logs() {
   [ -n "$SHARED" ] || return 0
   mkdir "$SHARED" 2>/dev/null; mkdir "$SHARED/logs" 2>/dev/null; mkdir "$SHARED/logs/$NAME" 2>/dev/null
   cp "$LOGS"/*.log "$SHARED/logs/$NAME/" 2>/dev/null; return 0
 }
-stop_early() { drop_sni; drop_native; early_logs; notify "$@"; early_logs; exit 2; }
+stop_early() { drop_sni; drop_native; drop_proton; early_logs; notify "$@"; early_logs; exit 2; }
 # A yes/no question on screen (msgbox.py --ask): true for yes. No display, or no answer in time, is no.
 ask_player() {
   if [ -n "${AP_SELFTEST:-}" ]; then "$PY" "$APP/msgbox.py" --ask --seconds 2 --png "$LOGS/question.png" "$*" 2>&1 | grep '^msgbox'; return 1; fi
@@ -265,6 +267,45 @@ $OUT" ;;
       [ -x "$IWAD" ] || stop_early "$(basename "$GAMEFILE")
 
 The modded copy of $GTITLE has no program at $IWAD. See Droidipelago/logs/$NAME/steam_mods.log." ;;
+    undertale)
+      # A Windows game from the player's Steam library, run under DroidDeck's Proton without Steam's client
+      # (docs/STEAM-WINDOWS.md). steam_mods.py builds a copy of Steam's install with data.win patched by
+      # Archipelago's Undertale world; Droidipelago.sh starts it (droiddeck-proton-run is native, and this
+      # script runs under translation) in Steam's own prefix for Undertale, so the saves are where Steam's
+      # copy keeps them. Archipelago's Undertale Client is the client, with its folder in that prefix.
+      GTITLE=Undertale
+      [ -n "${AP_PROTON_PID:-}" ] && [ -d "${AP_PROTON_REQ:-}" ] || stop_early "$(basename "$GAMEFILE")
+
+Undertale is a Steam game for Windows: Droidipelago starts it inside DroidDeck, from your own copy installed by Steam there. Start Droidipelago from DroidDeck to play it. (If you did, your DroidDeck is too old for this: update it.)"
+      STEAMWORK=${XDG_DATA_HOME:-$HOME/.local/share}/archipelago-android/steam
+      echo "== preparing the patched copy of Undertale in $STEAMWORK"
+      OUT=$("$PY" "$APP/steam_mods.py" prepare undertale "$STEAMWORK" "$AP" 2> "$LOGS/steam_mods.log")
+      cat "$LOGS/steam_mods.log"
+      case "$OUT" in
+        "ERROR not-installed"*) stop_early "$(basename "$GAMEFILE")
+
+Undertale is not installed in DroidDeck's Steam on this device. In DroidDeck, open Steam, install Undertale from your library (on internal storage), start it once from Steam to its first screen, then close it and Steam. Then start this game file again." ;;
+        "ERROR wrong-build"*) stop_early "$(basename "$GAMEFILE")
+
+Archipelago's Undertale patch needs the Windows version of Undertale (1.08), and this is not it. In DroidDeck's Steam: Undertale, Properties, Compatibility: leave it on DroidDeck's Proton (not \"Linux x86 (FEX)\"), and let Steam download that version. Then start this game file again.
+
+${OUT#ERROR wrong-build }" ;;
+        ERROR*|"") stop_early "$(basename "$GAMEFILE")
+
+The patched copy of Undertale could not be made. See Droidipelago/logs/$NAME/steam_mods.log.
+
+$OUT" ;;
+      esac
+      IWAD=$(printf '%s
+' "$OUT" | tail -1)
+      [ -f "$IWAD" ] || stop_early "$(basename "$GAMEFILE")
+
+The patched copy of Undertale has no program at $IWAD. See Droidipelago/logs/$NAME/steam_mods.log."
+      # Steam's prefix for Undertale (droiddeck-proton-run --prefix 391540 uses this folder); Proton's user is
+      # always steamuser.
+      PROTON_APPID=391540
+      PROTON_PFX=${STEAM_COMPAT_CLIENT_INSTALL_PATH:-$HOME/.local/share/Steam}/steamapps/compatdata/$PROTON_APPID
+      ;;
     apquest)
       # APQuest is a game inside Archipelago itself (worlds/apquest); nothing to add.
       [ -d "$AP/worlds/apquest/client" ] || stop_early "$(basename "$GAMEFILE")
@@ -272,7 +313,7 @@ The modded copy of $GTITLE has no program at $IWAD. See Droidipelago/logs/$NAME/
 APQuest is not in this copy of Droidipelago's runtime. Download Droidipelago again (a newer version) and replace the whole Droidipelago folder, keeping your own patches and roms folders." ;;
     *) stop_early "$(basename "$GAMEFILE")
 
-GAME=$(gf GAME) is not a game Droidipelago can start this way. The games that use a GAME= line are: Meritous (GAME=meritous), DOOM (GAME=doom), DOOM II (GAME=doom2), Heretic (GAME=heretic), VVVVVV (GAME=vvvvvv), Aquaria (GAME=aquaria), APQuest (GAME=apquest), and from your own Steam copy in DroidDeck Hollow Knight (GAME=hollowknight) and Stardew Valley (GAME=stardew)." ;;
+GAME=$(gf GAME) is not a game Droidipelago can start this way. The games that use a GAME= line are: Meritous (GAME=meritous), DOOM (GAME=doom), DOOM II (GAME=doom2), Heretic (GAME=heretic), VVVVVV (GAME=vvvvvv), Aquaria (GAME=aquaria), APQuest (GAME=apquest), and from your own Steam copy in DroidDeck Hollow Knight (GAME=hollowknight), Stardew Valley (GAME=stardew) and Undertale (GAME=undertale)." ;;
   esac
   [ -n "$SLOT" ] || stop_early "$(basename "$GAMEFILE")
 
@@ -348,6 +389,10 @@ esac
 # A PC game joins the room itself; Archipelago's text client joins the same slot beside it, for the companion
 # page (messages, hints, chat) and the room-connection loop below.
 [ -n "$PCGAME" ] && { CLIENT=text; EMU=pcgame; }
+# Undertale is the exception: it talks to the room only through Archipelago's Undertale Client.
+[ "$PCGAME" = undertale ] && CLIENT=undertale
+# Only Undertale uses the Proton starter Droidipelago.sh keeps waiting.
+[ "$PCGAME" = undertale ] || drop_proton
 # Which Archipelago client the game uses: SNES games go through SNI, everything else here is BizHawk Client.
 if [ -z "$CLIENT" ]; then
   case "$(echo "$ROM" | tr 'A-Z' 'a-z')" in *.sfc|*.smc) CLIENT=sni ;; *) CLIENT=bizhawk ;; esac
@@ -486,6 +531,8 @@ case "$(echo "${PATCH:-}" | tr 'A-Z' 'a-z')" in
 esac
 [ "$CLIENT" = zillion ] && CLIENT_CMD=(ZillionClient.py)
 [ "$CLIENT" = text ] && { CLIENT_CMD=(CommonClient.py); CLIENT_NAME="Text Client (the game joins the room itself)"; }
+# Undertale Client, pointed at the save folder in the game's Wine prefix (proton_client.py).
+[ "$CLIENT" = undertale ] && { CLIENT_CMD=("$APP/proton_client.py" undertale "$PROTON_PFX/pfx/drive_c/users/steamuser"); CLIENT_NAME="Undertale Client"; }
 # The Gauntlet Legends client's status check is changed to one RetroArch survives (patch_ap.py, patch 8).
 if [ "$CLIENT" = gl ]; then
   # (Run this way it has no log of its own until one is set up, as the Archipelago launcher would.)
@@ -551,6 +598,12 @@ fi
   trap 'kill "$CPID" 2>/dev/null; exit 0' TERM INT
   if [ "$RA_WAIT" = 1 ]; then
     until [ -f "$LOGS/ra.ready" ] || [ -f "$LOGS/.stop" ]; do sleep 1; done
+  fi
+  # Undertale's client makes its save folder inside the game's Wine prefix. On the first start Proton makes
+  # that prefix itself (when the game starts, a moment later), and a half-made folder there could stop it: so
+  # the client waits until the prefix is there.
+  if [ "$CLIENT" = undertale ]; then
+    until [ -f "$PROTON_PFX/pfx/user.reg" ] || [ -f "$LOGS/.stop" ]; do sleep 1; done
   fi
   while [ ! -f "$LOGS/.stop" ]; do
     if [ -n "$CLIENT_EXE" ]; then
