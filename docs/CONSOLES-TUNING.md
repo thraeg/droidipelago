@@ -309,6 +309,26 @@ only as the US Greatest Hits release (`VER = 2.00`; the world patches only US 1.
     reported "Unable to connect to the PCSX2 instance", because of the Hardcore point above. On a one-screen
     device the client needs DroidDeck to keep running behind another app (its state has a `pip` field, so
     picture-in-picture may be the way) or Android split screen; that is untested.
+- **With Hardcore mode off and DroidDeck in picture-in-picture, it works (6 Dec 2026, Odin 2 Portal).**
+  - DroidDeck's freeze is its "Background behavior" setting per launch mode (Auto, Manual, Never; script
+    sessions share the Steam mode's setting). Under Auto and Manual it suspends whenever its window is not
+    visible. Android-side measures (a notification, permissions) do not change that, since the session already
+    runs as a foreground service. Never keeps it running, but also keeps Steam sessions running in the
+    background.
+  - Picture-in-picture counts as visible. DroidDeck offers it only once the session has drawn a frame
+    (`PipPolicy`), so a headless client needs a window. The test drew one with `xmessage`; a real Droidipelago
+    start has its own. With picture-in-picture on (the default), Home sends the session into a small floating
+    window, and `ctl state` stays `READY` with `"pip": true`.
+  - With ARMSX2 in front and DroidDeck floating, the PINE port stayed open, and the R&C2 client logged
+    "Connected to PCSX2 Emulator", "Connected to Ratchet & Clank 2" and "Waiting for planet to load...". The
+    client accepted the v2.00 disc (SCUS-97268, CRC B3A71D10) as the game. ARMSX2 held 59.9 fps (its PerfLog)
+    with the client connected.
+  - **Not checked: an item or location going through.** That needs someone to play into a planet; the
+    emulator's picture does not show in `screencap`. The world documents only v1.01, so v2.00 may misread
+    memory once in play. Split screen was not tried, since picture-in-picture worked.
+  - For the launcher: Droidipelago would start ARMSX2 (the player picks the game in its library) and tell the
+    player to press Home so the session floats. Or it could put the session into picture-in-picture itself, if
+    DroidDeck exposes a way to do that.
 
 ### Measurement: the PC builds in the Droidipelago environment, with their clients
 
