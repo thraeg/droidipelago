@@ -13,12 +13,13 @@ decided what to build and tested it on real handhelds.
 
 ## What it does
 
-- `MainActivity.java`: the tab bar (hidden on the Game tab while a game runs, shown by the menu button it adds
-  to the page), the Game tab and the window's focus. `Screens.java`: the other tabs.
+- `MainActivity.java`: the tab bar (not shown until the player has chosen or downloaded their Droidipelago
+  folder; hidden on the Game tab while a game runs, shown by the menu button it adds to the page; `AddIcon.java`
+  draws its ⊕), the Game tab and the window's focus. `Screens.java`: the other tabs.
   `Folder.java`: the player's Droidipelago folder through the Storage Access Framework (picked once, a
   persisted grant for that folder only). `Conf.java`: line-by-line editing of `KEY=value` files, keeping the
   player's other lines. `Game.java`: the patch files and game files, read as `launch.sh` reads them.
-- `Updates.java`: "Check for new versions" (Settings) and "Download Droidipelago" (first screen): the release list
+- `Updates.java`: "Check for new versions" (Settings) and "Automatically Download Latest Droidipelago Release" (first screen): the release list
   from GitHub, this app's newer APK handed to Android's installer, and the Droidipelago folder brought up to a
   release, or made, from `Droidipelago.zip` read in pieces (`RemoteZip.java`, `Release.java`: only the layers the
   folder lacks, carrying on after a stop). `NewGame.java`: the ⊕ tab and a game's steps (also

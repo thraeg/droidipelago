@@ -97,6 +97,7 @@ public class MainActivity extends Activity {
     private boolean running;                  // a game's page answers
     private LinearLayout bar;                 // the tabs; hidden on the Game tab while a game runs
     private boolean menuOpen;                 // ... unless the player opened them with the page's menu button
+    private AddIcon addIcon;
 
     private WebView web;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -191,10 +192,14 @@ public class MainActivity extends Activity {
         for (int i = 0; i < TABS.length; i++) {
             TextView t = new TextView(this);
             t.setGravity(Gravity.CENTER);
-            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, i == ADD ? 24 : 16);
+            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
             final int which = i;
             t.setOnClickListener(v -> showTab(which));
-            if (i == ADD) t.setContentDescription("Add a game");
+            if (i == ADD) {
+                t.setContentDescription("Add a game");
+                addIcon = new AddIcon(screens.dp(28));
+                t.setForeground(addIcon);
+            }
             bar.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, i == ADD ? 0.45f : 1));
             tabs[i] = t;
         }
@@ -213,10 +218,11 @@ public class MainActivity extends Activity {
 
     /**
      * While a game runs, its page gets the whole screen: the tabs show only when the player opens them with the
-     * menu button, or is on one of the other tabs.
+     * menu button, or is on one of the other tabs. With no folder chosen there are no tabs, only the screen that
+     * asks for one.
      */
-    private void updateBar() {
-        bar.setVisibility(!running || tab != GAME || menuOpen ? View.VISIBLE : View.GONE);
+    void updateBar() {
+        bar.setVisibility(folder != null && (!running || tab != GAME || menuOpen) ? View.VISIBLE : View.GONE);
     }
 
     /** Puts a screen of the app's own in place of whatever the content area showed. */
@@ -230,9 +236,15 @@ public class MainActivity extends Activity {
         menuOpen = false;
         updateBar();
         for (int i = 0; i < tabs.length; i++) {
-            tabs[i].setText(i == GAME && running ? "Game \u25CF" : TABS[i]);
+            tabs[i].setText(i == ADD ? "" : i == GAME && running ? "Game \u25CF" : TABS[i]);
             tabs[i].setTextColor(i == which ? 0xff000000 : Screens.TEXT);
             tabs[i].setBackgroundColor(i == which ? Screens.ACCENT : Screens.PANEL);
+        }
+        addIcon.setColor(which == ADD ? 0xff000000 : Screens.TEXT);
+        if (folder == null) {
+            canFocus();
+            screens.showSetup(null);
+            return;
         }
         if (which == GAME) {
             screens.cancel();
@@ -244,8 +256,7 @@ public class MainActivity extends Activity {
         // The app's own screens have text fields: the window must be able to take the keyboard. Android gives it
         // focus at the next touch here; the player taps the game screen to give the controller back.
         canFocus();
-        if (folder == null) screens.showSetup(null);
-        else if (which == PLAY) screens.showPlay();
+        if (which == PLAY) screens.showPlay();
         else if (which == ROOM) screens.showRoom();
         else if (which == ADD) newGame.showStart();
         else screens.showSettings();
@@ -318,8 +329,8 @@ public class MainActivity extends Activity {
             f = null;
         }
         if (f == null) {
-            screens.showSetup("That folder has no Droidipelago.sh in it. Choose the folder you unzipped, the one that"
-                + " holds Droidipelago.sh and the patches and roms folders.");
+            screens.showSetup("That folder has no Droidipelago.sh in it. Choose the Droidipelago folder, the one that"
+                + " holds Droidipelago.sh and the patches and roms folders, or let the app download Droidipelago.");
             return;
         }
         folder = f;
@@ -354,7 +365,7 @@ public class MainActivity extends Activity {
                     // A game has just started: show its page, unless the player is typing in one of the app's
                     // own fields.
                     View f = getCurrentFocus();
-                    if (started && tab != GAME && !(f instanceof android.widget.EditText)) showTab(GAME);
+                    if (started && folder != null && tab != GAME && !(f instanceof android.widget.EditText)) showTab(GAME);
                     else if (started) tabs[GAME].setText("Game \u25CF");
                 } else {
                     showWaiting();

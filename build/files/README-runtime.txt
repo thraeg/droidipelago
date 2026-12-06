@@ -364,8 +364,12 @@ TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
        manager. Android then warns about unknown apps: press "Continue", then "Install".
 
   Using it:
-    - Open "Droidipelago Companion" on the bottom screen, the same way you open any app there. You can
-      open it before or after starting a game: once a game is running it switches to its "Game" tab
+    - Open "Droidipelago Companion" on the bottom screen, the same way you open any app there. The
+      first time, it asks for your Droidipelago folder: press "Choose Existing Droidipelago Folder", open
+      the Droidipelago folder (the one with Droidipelago.sh in it) in Android's folder picker, press "Use
+      this folder", then "Allow". The app can then read and change that folder only. If you do not have
+      the folder yet, press "Automatically Download Latest Droidipelago Release" instead.
+    - You can open it before or after starting a game: once a game is running it switches to its "Game" tab
       and shows the game by itself (until then that tab says "No game is running"). You can leave it
       open between games.
     - During a game DroidDeck puts its own menu on the bottom screen, on top of the app. Close it with
@@ -383,10 +387,6 @@ TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
       handheld and always work.
 
   Without a game: the app's other tabs (they work on one-screen handhelds too)
-    The first time you open "Play next", "Room" or "Settings", the app asks for your Droidipelago
-    folder: press "Choose the Droidipelago folder", open the folder you unzipped (the one with
-    Droidipelago.sh in it) in Android's folder picker, press "Use this folder", then "Allow". The app
-    can then read and change that folder only.
     While a game runs, the game's page fills the screen and the tabs are hidden: press the button with
     three lines, next to Messages and Tracker, to show them, and "Game" (or the button again) to hide
     them.

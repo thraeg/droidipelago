@@ -207,19 +207,13 @@ final class Screens {
 
     void showSetup(String problem) {
         token++;
+        a.updateBar();
         LinearLayout c = column();
-        heading(c, "Choose your Droidipelago folder");
+        heading(c, "Choose or Create Your Droidipelago Folder");
         if (problem != null) text(c, problem, 15, BAD, false);
-        note(c, "To choose the game, the room and the settings here, the app needs to reach the Droidipelago folder"
-            + " you unzipped (the one with Droidipelago.sh, patches and roms in it).");
-        note(c, "Press the button, open that folder in Android's folder picker (it may be at the top of internal storage,"
-            + " in Download, or on an SD card), and press \"Use this folder\", then \"Allow\". The app can then read and"
-            + " change that folder only, nothing else on the handheld.");
-        button(c, "Choose the Droidipelago folder", v -> a.pickFolder());
-        heading(c, "No Droidipelago folder yet?");
-        note(c, "The app can download Droidipelago and set up the folder for you.");
-        button(c, "Download Droidipelago", v -> a.updates.showFirstRun());
-        note(c, "Not needed for the Game tab: the game's page appears there by itself while a game runs.");
+        note(c, "Droidipelago needs a folder to store its components, as well as the patches and other files you add to it.");
+        button(c, "Choose Existing Droidipelago Folder", v -> a.pickFolder());
+        button(c, "Automatically Download Latest Droidipelago Release", v -> a.updates.showFirstRun());
         a.setScreen(scroll(c));
     }
 

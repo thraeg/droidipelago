@@ -595,6 +595,7 @@ final class Updates {
         job = null;
         if (j.fresh) {
             a.folder = Folder.adoptDownloaded(a, j.dest);
+            a.updateBar();
             s.heading(c, "Droidipelago is ready");
             s.note(c, "It is in " + a.folder.describe() + ". Two more steps:");
             s.text(c, "1. Add it to DroidDeck: on DroidDeck's Desktop tab press \"+\", keep \"Script\" selected, press"
