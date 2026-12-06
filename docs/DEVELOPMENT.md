@@ -608,6 +608,24 @@ Games without a patch file get a "game file" instead: a `.txt` in `Droidipelago/
   lines into its log: 34308 of the 34313 lines of one Minish Cap `launcher.log` on the Thor. `Droidipelago.sh` sets
   `FEX_SILENTLOG=1`, which removes them and nothing else; `FEX_LOG=1` in `settings.conf` keeps them, for
   looking into a crash under translation.
+- `Droidipelago.sh` sets `FEX_SMCHOTPAGEFAULTS=0` (kept if already set). DroidDeck's FEX build of 5 Dec 2026
+  (fex-2612-r19, from its patch `0021-anticheat-ptrace-seccomp-and-proc-emulation`) added the FEX option
+  `SMCHotPageFaults`, default 32: once a code page has taken that many self-modifying-code write faults, FEX
+  stops write-protecting it and checks every instruction it translates from it instead. Mono's JIT rewrites its
+  code pages constantly, so BizHawk's managed cores slowed down, by a different amount each start. Mega Man 2
+  (NesHawk) on an Odin 2 Portal, BizHawk's own frame counter, median over 60 s:
+
+  | FEX | fps |
+  |---|---|
+  | FEX-2611.1 with DroidDeck's 26 Nov recipe | 60.0, 60.0 |
+  | FEX-2612, DroidDeck's installed build | 50.1, 20.1 |
+  | FEX-2612 built from DroidDeck's 5 Dec recipe | 23.5, 43.1 |
+  | the same without patches 0020-0029 | 60.0 |
+  | DroidDeck's installed build, `FEX_SMCHOTPAGEFAULTS=0` | 60.0, 60.0 |
+  | DroidDeck's installed build, through this launcher (sets it to 0) | 60.1, 60.1 |
+
+  0 turns the demotion off, which is how FEX behaved before that patch and what every emulator here was tested
+  with. RetroArch's native cores and mGBA in BizHawk ran at full speed either way.
 - BizHawk's default Atari 2600 core, Stella, is a waterbox core: the launcher sets Atari2600Hawk as the
   preferred A26 core in BizHawk's config on every start.
 - Connector scripts that bind `localhost` get `::1` on DroidDeck; `patch_ap.py` (5) makes the games with their own
