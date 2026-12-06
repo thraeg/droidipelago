@@ -207,6 +207,13 @@ launch-pcgame.sh:      waits for rc, as for any other game's exit code
 - Tested on PC with a stand-in for `droiddeck-proton-run`: a normal exit and a failed start pass their exit
   code back; a stop from the launcher, and the launcher killed outright, both end the stand-in and its
   children.
+- **Tested on the Odin 2 Portal from a build** (runtime 41f4bd238b72903f, 5 Dec 2026; DroidDeck's Proton
+  11-14.4; Undertale freshly installed and never started, so Proton made its prefix during the run): a game file
+  with `GAME=undertale` in `patches/`, started from a DroidDeck script tile. The launcher built the patched copy,
+  the native loop started the game (the save-slot box was up within 100 s of the tap, including the first unpack
+  of the runtime), the Undertale Client joined the room once the prefix was there, and a Monster Candy sent from
+  the room showed in game. Quitting the game (holding Esc) ended it with exit code 0; the launcher finished,
+  DroidDeck's session went back to idle, and no game, client or helper process was left.
 
 **Q2. Which prefix does `droiddeck-proton-run --prefix <id>` use?** `compatdata/<id>` in Steam's root library,
 with the Proton Steam maps to that app id: `--prefix 391540` shares Steam's prefix and saves. If Steam has never
