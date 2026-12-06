@@ -1,0 +1,67 @@
+# Looks upstream for newer versions of what the community snapshot pins (community/: the PopTracker pack list
+# and the Steam games' mods) and, when there are any, opens or updates one pull request with the bumps and
+# their sha256 (tools/check-community-updates.py --write). It never merges: a person reviews and tests the pull
+# request as docs/COMMUNITY-SNAPSHOTS.md says, and a release tag ships it.
+#
+# A pull request opened with the workflow's own token starts no other workflow, so this one asks for the build
+# workflow on the branch itself (build.yml has workflow_dispatch for that).
+name: community-check
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"          # Mondays, 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: community-check
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Look for bumps and write them
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/check-community-updates.py --check
+          python3 tools/check-community-updates.py --write --cache "$RUNNER_TEMP/community" | tee "$RUNNER_TEMP/report.txt"
+          python3 tools/check-community-updates.py --check
+
+      - name: Open or update the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- community/; then echo "Nothing newer upstream."; exit 0; fi
+          SNAP=$(python3 -c 'import json; print(json.load(open("community/snapshot.json"))["snapshot"])')
+          BRANCH=community/next
+          git config user.name thraeg
+          git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git add community/
+          git commit -q -m "Community snapshot $SNAP: upstream bumps found by the weekly check" \
+                        -m "Proposed by tools/check-community-updates.py --write; not tested on a handheld yet."
+          git push -f origin "$BRANCH"
+          {
+            echo "Community snapshot **$SNAP**, proposed by the weekly check. Not tested yet: follow"
+            echo "docs/COMMUNITY-SNAPSHOTS.md, \"Updating a snapshot\", then add the entry to community/CHANGES.md."
+            echo
+            echo "Lines that need a decision (held, NOT A PACK, GONE, MISMATCH, uid changed) are not written; they are below."
+            echo
+            echo '```'
+            grep -vE ' (current|-)$' "$RUNNER_TEMP/report.txt" | head -300
+            echo '```'
+          } > "$RUNNER_TEMP/body.md"
+          if gh pr view "$BRANCH" --json state --jq .state 2>/dev/null | grep -q OPEN; then
+            gh pr edit "$BRANCH" --title "Community snapshot $SNAP" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --head "$BRANCH" --title "Community snapshot $SNAP" --body-file "$RUNNER_TEMP/body.md"
+          fi
+          gh workflow run build.yml --ref "$BRANCH"

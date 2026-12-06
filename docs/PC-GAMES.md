@@ -748,7 +748,7 @@ both games ran without trouble. That is the route Droidipelago now uses:
 2. **Droidipelago, each start** (`build/files/steam_mods.py prepare <game> <work folder>`, from
    `launch.sh`): find the game in Steam's libraries (`libraryfolders.vdf`, `appmanifest_<appid>.acf`). Check
    the Hollow Knight branch: the manifest's beta key, and the Unity version in `globalgamemanagers`, which
-   must be 2020.x. Download each pinned mod in `build/files/steam_mods.lock` from its project's own GitHub
+   must be 2020.x. Download each pinned mod in `community/steam_mods.lock` from its project's own GitHub
    release and check its sha256 (cached in `<work>/downloads`). Build `<work>/<game>`, a folder of symbolic
    links to Steam's install, with real copies of only what the mods change:
    - Hollow Knight: the program and `hollow_knight_Data/Managed`, with the API unpacked over it and each mod
@@ -871,7 +871,8 @@ Save locations:
 All of these would allow redistribution with their notices, but Droidipelago ships none of them: the download
 holds only `steam_mods.py` and the lock, and each player's device fetches the files from the projects' own
 release pages. So no notices are needed in `NOTICES`, and the mods stay exactly upstream's files. Moving a pin
-means changing its line in `steam_mods.lock` (version, sha256, URL).
+means changing its line in `community/steam_mods.lock` (version, sha256, URL): `tools/check-community-updates.py`
+and docs/COMMUNITY-SNAPSHOTS.md.
 
 ### Setting Steam up for the player
 

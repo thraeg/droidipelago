@@ -24,7 +24,8 @@ echo "== the runtime's pieces, as 05-runtime.sh lays them out"
 cp -a "$S/python" "$W/app/runtime-python"; mkdir -p "$W/app/runtime"; mv "$W/app/runtime-python" "$W/app/runtime/python"
 cp -a "$S/archipelago" "$W/app/archipelago"
 cp -a "$S/poptracker" "$W/app/poptracker"
-cp "$HERE"/build/files/{ap_tracker.py,ap_panel.py,tracker_packs.json} "$HERE/tools/apsay.py" "$W/app/"
+cp "$HERE"/build/files/{ap_tracker.py,ap_panel.py} "$HERE/tools/apsay.py" "$W/app/"
+mkdir -p "$W/app/community" && cp "$HERE"/community/{snapshot.json,tracker_packs.json} "$W/app/community/"
 chroot "$C" bash -c 'dpkg -s libx11-6 >/dev/null 2>&1 || DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libx11-6 >/dev/null'
 
 cat > "$W/run.sh" <<'EOF'
