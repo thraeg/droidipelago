@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.provider.OpenableColumns;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 
@@ -31,7 +32,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
- * Adding a game (the ⊕ tab), and checking or changing one later (Play next): the patch file or game file, then
+ * Adding a game (the ⊕ tab), and checking or changing one later (the Games tab's edit button): the patch file or game file, then
  * what else the game needs, each in the plain files the launcher reads. The room (Screens.roomForm), the .apworld
  * for a community game (Droidipelago/apworlds), the ROM (checked against the checksum the patch file names, then
  * copied into Droidipelago/roms), the tracker (TRACKER= and TRACKER_PACK= in the game's .conf; a known pack can be
@@ -47,6 +48,7 @@ final class NewGame {
     private final Roms roms;
     private final SharedPreferences worlds;     // which game each .apworld is for, by file id, size and time
     private int token;                          // a screen still loading is not shown once another was asked for
+    private String anchor;                      // the step the last action was in: the screen comes back to it
     private static List<JSONObject> known;      // tracker_packs.json, read once
 
     NewGame(MainActivity a, Screens s, Roms roms) {
@@ -148,7 +150,7 @@ final class NewGame {
                 LinearLayout c = s.column();
                 s.heading(c, "That game is gone");
                 s.note(c, fileName + " is no longer in Droidipelago/patches" + (err != null ? " (" + err + ")" : "") + ".");
-                s.button(c, "Back to Play next", v -> a.showTab(MainActivity.PLAY));
+                s.button(c, "Back to Games", v -> a.showTab(MainActivity.PLAY));
                 a.setScreen(s.scroll(c));
                 return;
             }
@@ -163,10 +165,13 @@ final class NewGame {
         LinearLayout summary = new LinearLayout(a);
         summary.setOrientation(LinearLayout.VERTICAL);
         Runnable redraw = () -> drawSummary(summary, g, sum);
+        Map<String, LinearLayout> boxes = new java.util.HashMap<>();
+        if (!g.gameFile) boxes.put("world", null);
+        for (String k : new String[] {"rom", "tracker", "save"}) boxes.put(k, null);
 
         s.heading(c, g.title());
         s.note(c, (g.dirId.equals(a.folder.rootId) ? "Droidipelago/" : "Droidipelago/patches/") + g.file.name);
-        if (flash != null) s.text(c, flash, 15, bad ? Screens.BAD : Screens.ACCENT, false);
+        if (flash != null && (anchor == null || !boxes.containsKey(anchor))) s.text(c, flash, 15, bad ? Screens.BAD : Screens.ACCENT, false);
         if (a.gameRunning()) s.note(c, "A game is running now. Changes here are used the next time you start Droidipelago.");
         sum.put("file", new Line(1, (g.gameFile ? "Game file: " : "Patch file: ") + g.file.name));
         fit(c, g, sum);
@@ -193,32 +198,63 @@ final class NewGame {
         });
 
         // ---- the .apworld (patch files only: the games with game files all come with Archipelago)
-        if (!g.gameFile) worldStep(section(c), g, sum, redraw);
+        if (!g.gameFile) worldStep(section(c, boxes, "world"), g, sum, redraw);
         // ---- the ROM, or the PC game's own data
-        romStep(section(c), g, sum, redraw);
+        romStep(section(c, boxes, "rom"), g, sum, redraw);
         // ---- the tracker
-        trackerStep(section(c), g, d, sum, redraw);
+        trackerStep(section(c, boxes, "tracker"), g, d, sum, redraw);
         // ---- a save from elsewhere
-        saveStep(section(c), g);
+        saveStep(section(c, boxes, "save"), g);
 
         s.heading(c, "Ready to play?");
         c.addView(summary);
         redraw.run();
-        s.button(c, "Play it next", v -> {
+        s.button(c, "Play this next", v -> {
             if (s.saveSetting("GAME", g.file.name)) s.toast(g.title() + " plays next");
             a.showTab(MainActivity.PLAY);
         });
-        s.button(c, "Back to Play next", v -> a.showTab(MainActivity.PLAY));
-        s.note(c, "Not in DroidDeck yet? On DroidDeck's Desktop tab press \"+\", keep \"Script\", press \"Choose file\","
-            + " pick Droidipelago.sh in your Droidipelago folder and press \"Add\". Then start Droidipelago from that tile.");
-        a.setScreen(s.scroll(c));
+        s.button(c, "Done", v -> a.showTab(MainActivity.PLAY));
+        ScrollView sv = s.scroll(c);
+        a.setScreen(sv);
+        keepPlace(sv, c, boxes, flash, bad);
     }
 
-    private LinearLayout section(LinearLayout c) {
+    private LinearLayout section(LinearLayout c, Map<String, LinearLayout> boxes, String key) {
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
         c.addView(box, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        boxes.put(key, box);
         return box;
+    }
+
+    /**
+     * After something done in one step (a file picked, a pack downloaded), the screen is built again: shows what
+     * happened in that step, and keeps the step where it was on the screen while the steps above it finish
+     * looking (they change height), until the player scrolls.
+     */
+    private void keepPlace(ScrollView sv, LinearLayout c, Map<String, LinearLayout> boxes, String flash, boolean bad) {
+        String key = anchor;
+        anchor = null;
+        LinearLayout box = key == null ? null : boxes.get(key);
+        if (box == null) return;
+        if (flash != null) {
+            TextView t = new TextView(a);
+            t.setText(flash);
+            t.setTextSize(15);
+            t.setTextColor(bad ? Screens.BAD : Screens.ACCENT);
+            t.setPadding(0, s.dp(4), 0, s.dp(4));
+            box.addView(t, Math.min(1, box.getChildCount()), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        boolean[] pin = {true};
+        sv.setOnTouchListener((v, e) -> {
+            pin[0] = false;
+            return false;
+        });
+        c.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (pin[0]) sv.post(() -> sv.scrollTo(0, Math.max(0, box.getTop() - s.dp(8))));
+        });
+        sv.post(() -> sv.scrollTo(0, Math.max(0, box.getTop() - s.dp(8))));
     }
 
     private void drawSummary(LinearLayout box, Game g, Map<String, Line> sum) {
@@ -531,6 +567,7 @@ final class NewGame {
         sw.setTextSize(17);
         sw.setChecked(!off);
         sw.setOnCheckedChangeListener((b, on) -> {
+            anchor = "tracker";
             if (gameConf(g, "TRACKER", on ? null : "0")) showSteps(name, on ? "The tracker is on for this game." : "The tracker is off for this game.", false);
         });
         box.addView(sw);
@@ -556,6 +593,7 @@ final class NewGame {
                 sum.put("tracker", new Line(0, "Tracker: " + chosen + " missing"));
             }
             s.button(box, "Let Droidipelago choose the pack", v -> {
+                anchor = "tracker";
                 if (gameConf(g, "TRACKER_PACK", null)) showSteps(name, "Droidipelago chooses the tracker pack by itself again.", false);
             });
         } else if (match != null) {
@@ -801,6 +839,8 @@ final class NewGame {
     /** Does something for a game off the main thread, then shows its steps again with what happened. */
     private void act(String title, String doing, String gameFile, Work work) {
         token++;
+        anchor = title.startsWith("The .apworld") ? "world" : title.equals("The ROM") ? "rom"
+            : title.equals("The tracker") ? "tracker" : title.equals("The save") ? "save" : null;
         busy(title, doing);
         Folder f = a.folder;
         bg(() -> {

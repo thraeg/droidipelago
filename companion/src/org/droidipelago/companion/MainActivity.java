@@ -38,7 +38,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Droidipelago Companion, meant for the bottom screen of a two-screen handheld. Its Game tab shows the page
+ * Droidipelago Companion, meant for the bottom screen of a two-screen handheld. Its Running tab shows the page
  * that the running Droidipelago game serves on this device (ap_panel.py, http://127.0.0.1:38290/). Its other
  * tabs (Screens) work with no game running: which game to play next, the room for it, and the settings, all
  * kept in the player's Droidipelago folder (Folder), which the player picks once.
@@ -65,7 +65,7 @@ public class MainActivity extends Activity {
         + "font:18px/1.4 system-ui,sans-serif;display:flex;align-items:center;justify-content:center;"
         + "text-align:center}div{max-width:30em;padding:16px}b{font-size:22px}</style></head><body><div>"
         + "<b>No game is running</b><p>Start Droidipelago from its tile in DroidDeck. This screen shows the"
-        + " game's items, hints and chat as soon as it is running.</p><p>Play next chooses the game, Room its room,"
+        + " game's items, hints and chat as soon as it is running.</p><p>Games chooses the game, Room its room,"
         + " and Settings the rest.</p></div></body></html>";
 
     /**
@@ -74,7 +74,7 @@ public class MainActivity extends Activity {
      */
     static final String MENU_BUTTON = "(function(){if(document.getElementById('ddmenu'))return;"
         + "var h=document.querySelector('header');if(!h||!window.DroidipelagoCompanion)return;"
-        + "var b=document.createElement('button');b.id='ddmenu';b.title='Play next, Room and Settings';"
+        + "var b=document.createElement('button');b.id='ddmenu';b.title='Games, Room and Settings';"
         + "b.textContent='\u2630';b.style.cssText='background:#2d333b;color:inherit;border:1px solid #444c56;"
         + "border-radius:6px;padding:6px 12px;font:inherit;flex:none;cursor:pointer';"
         + "b.onclick=function(){DroidipelagoCompanion.menu()};"
@@ -82,7 +82,7 @@ public class MainActivity extends Activity {
 
     static final int GAME = 0, PLAY = 1, ROOM = 2, SETTINGS = 3, ADD = 4;
     static final int PICK_FOLDER = 1, PICK_PLACE = 2, PICK_FILE = 3;
-    static final String[] TABS = {"Game", "Play next", "Room", "Settings", "⊕"};
+    static final String[] TABS = {"Running", "Games", "Room", "Settings", "⊕"};
 
     Folder folder;
     Updates updates;
@@ -95,7 +95,7 @@ public class MainActivity extends Activity {
     private final TextView[] tabs = new TextView[TABS.length];
     private int tab = -1;
     private boolean running;                  // a game's page answers
-    private LinearLayout bar;                 // the tabs; hidden on the Game tab while a game runs
+    private LinearLayout bar;                 // the tabs; hidden on the Running tab while a game runs
     private boolean menuOpen;                 // ... unless the player opened them with the page's menu button
     private AddIcon addIcon;
 
@@ -236,7 +236,7 @@ public class MainActivity extends Activity {
         menuOpen = false;
         updateBar();
         for (int i = 0; i < tabs.length; i++) {
-            tabs[i].setText(i == ADD ? "" : i == GAME && running ? "Game \u25CF" : TABS[i]);
+            tabs[i].setText(i == ADD ? "" : i == GAME && running ? "Running \u25CF" : TABS[i]);
             tabs[i].setTextColor(i == which ? 0xff000000 : Screens.TEXT);
             tabs[i].setBackgroundColor(i == which ? Screens.ACCENT : Screens.PANEL);
         }
@@ -366,7 +366,7 @@ public class MainActivity extends Activity {
                     // own fields.
                     View f = getCurrentFocus();
                     if (started && folder != null && tab != GAME && !(f instanceof android.widget.EditText)) showTab(GAME);
-                    else if (started) tabs[GAME].setText("Game \u25CF");
+                    else if (started) tabs[GAME].setText("Running \u25CF");
                 } else {
                     showWaiting();
                 }

@@ -18,6 +18,7 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.CompoundButton;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
@@ -85,9 +86,25 @@ final class Screens {
         return s;
     }
 
+    /** The text with each ⊕ drawn as the add tab's icon, sized to the text. */
+    CharSequence withIcons(String s, float sp, int color) {
+        if (s.indexOf('⊕') < 0) return s;
+        android.text.SpannableString t = new android.text.SpannableString(s);
+        float px = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, a.getResources().getDisplayMetrics());
+        for (int i = s.indexOf('⊕'); i >= 0; i = s.indexOf('⊕', i + 1)) {
+            int size = Math.round(px * 1.25f);
+            AddIcon icon = new AddIcon(size);
+            icon.setColor(color);
+            icon.setBounds(0, 0, size, size);
+            t.setSpan(new android.text.style.ImageSpan(icon, android.text.style.DynamicDrawableSpan.ALIGN_BOTTOM),
+                i, i + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        return t;
+    }
+
     TextView text(LinearLayout parent, String s, float sp, int color, boolean bold) {
         TextView t = new TextView(a);
-        t.setText(s);
+        t.setText(withIcons(s, sp, color));
         t.setTextSize(sp);
         t.setTextColor(color);
         if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
@@ -108,7 +125,7 @@ final class Screens {
 
     Button button(LinearLayout p, String label, View.OnClickListener click) {
         Button b = new Button(a);
-        b.setText(label);
+        b.setText(withIcons(label, 16, TEXT));
         b.setAllCaps(false);
         b.setTextColor(TEXT);
         b.setTextSize(16);
@@ -151,7 +168,7 @@ final class Screens {
         if (a.gameRunning()) note(p, "A game is running now. Changes here are used the next time you start Droidipelago.");
     }
 
-    /** A screen still loading is not shown after all (the player, or a game starting, moved to the Game tab). */
+    /** A screen still loading is not shown after all (the player, or a game starting, moved to the Running tab). */
     void cancel() {
         token++;
     }
@@ -208,16 +225,33 @@ final class Screens {
     void showSetup(String problem) {
         token++;
         a.updateBar();
+        // Laid out like the Running tab's "No game is running": centred, larger type.
         LinearLayout c = column();
-        heading(c, "Choose or Create Your Droidipelago Folder");
-        if (problem != null) text(c, problem, 15, BAD, false);
-        note(c, "Droidipelago needs a folder to store its components, as well as the patches and other files you add to it.");
-        button(c, "Choose Existing Droidipelago Folder", v -> a.pickFolder());
-        button(c, "Automatically Download Latest Droidipelago Release", v -> a.updates.showFirstRun());
-        a.setScreen(scroll(c));
+        c.setGravity(android.view.Gravity.CENTER);
+        c.setPadding(dp(24), dp(16), dp(24), dp(16));
+        text(c, "Choose or Create Your Droidipelago Folder", 22, TEXT, true);
+        if (problem != null) text(c, problem, 17, BAD, false);
+        TextView t = text(c, "Droidipelago needs a folder to store its components, as well as the patches and other files"
+            + " you add to it.", 18, TEXT, false);
+        t.setPadding(0, dp(12), 0, dp(12));
+        for (int i = 0; i < c.getChildCount(); i++) ((TextView) c.getChildAt(i)).setGravity(android.view.Gravity.CENTER);
+        for (Button b : new Button[] {
+            button(c, "Choose Existing Droidipelago Folder", v -> a.pickFolder()),
+            button(c, "Automatically Download Latest Droidipelago Release", v -> a.updates.showFirstRun())}) {
+            b.setTextSize(17);
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) b.getLayoutParams();
+            lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+            lp.topMargin = dp(12);
+            b.setMinHeight(dp(52));
+            b.setPadding(dp(16), dp(10), dp(16), dp(10));
+        }
+        ScrollView sv = scroll(c);
+        c.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        a.setScreen(sv);
     }
 
-    // ---------------------------------------------------------------- Play next
+    // ---------------------------------------------------------------- Games (the game to play next)
 
     static final class PlayData {
         List<Game> games;
@@ -236,7 +270,7 @@ final class Screens {
 
     private void buildPlay(PlayData d) {
         LinearLayout c = column();
-        heading(c, "Which game to play next");
+        heading(c, "Your games");
         note(c, "Droidipelago starts the game chosen here when you open its tile in DroidDeck.");
         runningNote(c);
         Game chosen = null;
@@ -251,45 +285,112 @@ final class Screens {
             note(c, "Press ⊕ at the top (or the button below) to add one: the patch file from your room's page, or the"
                 + " details of a game that has no patch file.");
         } else {
-            RadioGroup rg = new RadioGroup(a);
-            rg.setOrientation(RadioGroup.VERTICAL);
-            List<RadioButton> buttons = new ArrayList<>();
-            RadioButton auto = radio(rg, "The newest file (automatic)",
-                "Now: " + d.games.get(0).title() + ". A patch file you add later is played next by itself.");
-            buttons.add(auto);
+            List<RadioButton> radios = new ArrayList<>();
+            radios.add(gameRow(c, "The newest file (automatic)",
+                "Now: " + d.games.get(0).title() + ". A patch file you add later is played next by itself.", null, null));
             for (Game g : d.games) {
                 String when = DateFormat.getMediumDateFormat(a).format(new Date(g.file.modified)) + " "
                     + DateFormat.getTimeFormat(a).format(new Date(g.file.modified));
-                buttons.add(radio(rg, g.title(), g.file.name + "  (" + when + (g.gameFile ? ", game file" : "") + ")"));
+                radios.add(gameRow(c, g.title(), g.file.name + "\n" + when + (g.gameFile ? ", game file" : ""),
+                    v -> a.newGame.showSteps(g.file.name), v -> confirmDelete(g, d.chosen)));
             }
             int sel = chosen == null ? 0 : 1 + d.games.indexOf(chosen);
-            buttons.get(sel).setChecked(true);
-            c.addView(rg);
-            note(c, "A file chosen here keeps being played until you choose another one, even after you add new patch"
-                + " files. Choose \"The newest file\" to go back to that.");
-            Game[] next = {chosen != null ? chosen : d.games.get(0)};
-            Button check = button(c, "Check or change " + next[0].title(), v -> a.newGame.showSteps(next[0].file.name));
-            for (int i = 0; i < buttons.size(); i++) {
+            radios.get(sel).setChecked(true);
+            for (int i = 0; i < radios.size(); i++) {
                 final Game g = i == 0 ? null : d.games.get(i - 1);
-                buttons.get(i).setOnCheckedChangeListener((CompoundButton b, boolean on) -> {
+                final RadioButton me = radios.get(i);
+                me.setOnCheckedChangeListener((CompoundButton b, boolean on) -> {
                     if (!on) return;
+                    for (RadioButton r : radios) if (r != me) r.setChecked(false);
                     if (saveSetting("GAME", g == null ? null : g.file.name)) {
                         toast(g == null ? "The newest file plays next" : g.title() + " plays next");
-                        next[0] = g != null ? g : d.games.get(0);
-                        check.setText("Check or change " + next[0].title());
                     }
                 });
             }
-            note(c, "Its room, .apworld, ROM, tracker and save, in one place.");
         }
         button(c, "⊕  Add a game", v -> a.showTab(MainActivity.ADD));
         a.setScreen(scroll(c));
     }
 
+    /** One game in the list: a choice (title, then smaller lines), with edit and delete buttons if given. */
+    private RadioButton gameRow(LinearLayout c, String title, String sub, View.OnClickListener edit, View.OnClickListener delete) {
+        LinearLayout row = new LinearLayout(a);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        RadioButton r = new RadioButton(a);
+        android.text.SpannableStringBuilder t = new android.text.SpannableStringBuilder(title);
+        int from = t.length();
+        t.append("\n").append(sub);
+        t.setSpan(new android.text.style.ForegroundColorSpan(DIM), from, t.length(), 0);
+        t.setSpan(new android.text.style.RelativeSizeSpan(0.85f), from, t.length(), 0);
+        r.setText(t);
+        r.setTextColor(TEXT);
+        r.setTextSize(16);
+        r.setPadding(dp(8), dp(10), 0, dp(10));
+        row.addView(r, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (edit != null) iconButton(row, android.R.drawable.ic_menu_edit, "Edit", edit);
+        if (delete != null) iconButton(row, android.R.drawable.ic_menu_delete, "Delete", delete);
+        c.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return r;
+    }
+
+    private void iconButton(LinearLayout row, int icon, String what, View.OnClickListener click) {
+        android.widget.ImageButton b = new android.widget.ImageButton(a);
+        b.setImageResource(icon);
+        b.setColorFilter(TEXT);
+        b.setContentDescription(what);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(BUTTON);
+        bg.setCornerRadius(dp(6));
+        bg.setStroke(dp(1), Color.rgb(0x44, 0x4c, 0x56));
+        b.setBackground(bg);
+        b.setOnClickListener(click);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(46), dp(46));
+        lp.leftMargin = dp(8);
+        row.addView(b, lp);
+    }
+
+    /** Asks first, then removes a game's patch file (or game file) and its own settings file. */
+    private void confirmDelete(Game g, String chosen) {
+        String what = g.gameFile ? "game file" : "patch file";
+        new android.app.AlertDialog.Builder(a)
+            .setTitle("Delete " + g.title() + "?")
+            .setMessage("This removes its " + what + " (" + g.file.name + ")" + (g.gameFile ? "" : " and its"
+                + " settings") + " from the Droidipelago folder. Its ROM, saves and tracker stay. To play it again,"
+                + " add it again.")
+            .setPositiveButton("Delete", (dlg, w) -> {
+                Folder f = a.folder;
+                io.execute(() -> {
+                    String err = null;
+                    try {
+                        f.delete(g.file);
+                        if (!g.gameFile) {
+                            Folder.Entry conf = f.child(f.rootId, g.confName());
+                            if (conf != null) f.delete(conf);
+                        }
+                    } catch (IOException | RuntimeException e) {
+                        err = e.getMessage();
+                    }
+                    String e = err;
+                    a.runOnUiThread(() -> {
+                        if (e != null) {
+                            toast("Could not delete it: " + e);
+                            return;
+                        }
+                        if (g.file.name.equals(chosen)) saveSetting("GAME", null);
+                        toast("Deleted " + g.title());
+                        if (a.folder == f) showPlay();
+                    });
+                });
+            })
+            .setNegativeButton("Cancel", null)
+            .show();
+    }
+
     RadioButton radio(RadioGroup rg, String title, String sub) {
         RadioButton r = new RadioButton(a);
         r.setId(View.generateViewId());
-        r.setText(title + "\n" + sub);
+        r.setText(sub.isEmpty() ? title : title + "\n" + sub);
         r.setTextColor(TEXT);
         r.setTextSize(16);
         r.setPadding(dp(8), dp(10), 0, dp(10));
@@ -448,13 +549,13 @@ final class Screens {
         LinearLayout c = column();
         if (d.game == null) {
             heading(c, "No game yet");
-            note(c, "Put a patch file in Droidipelago/patches first (see Play next).");
+            note(c, "Put a patch file in Droidipelago/patches first (see Games).");
             a.setScreen(scroll(c));
             return;
         }
         Game g = d.game;
         heading(c, "Room for " + g.title());
-        note(c, "The game that plays next (" + g.file.name + "). To set up another one, choose it under Play next first.");
+        note(c, "The game that plays next (" + g.file.name + "). To set up another one, choose it under Games first.");
         runningNote(c);
 
         roomForm(c, g, d.settings, d.own, null);
@@ -680,9 +781,9 @@ final class Screens {
                 + " if a game does not work.",
             new String[][] {{"", "Automatic"}, {"retroarch", "RetroArch"}, {"snes9x", "Snes9x"}}, false),
         sw("AP_PANEL", "1", "Game page for this app",
-            "While a game runs, its messages, hints, chat and tracker appear in the Game tab. Off: nothing appears there."),
+            "While a game runs, its messages, hints, chat and tracker appear in the Running tab. Off: nothing appears there."),
         sw("TRACKER", "1", "Map and item tracker (PopTracker)",
-            "The Game tab's Tracker view, when there is a PopTracker pack for your game."),
+            "The Running tab's Tracker view, when there is a PopTracker pack for your game."),
         sw("TRACKER_DOWNLOAD", "1", "Download tracker packs",
             "The first time you play a game, fetch its PopTracker pack from its author's page. Off: only the packs you put in"
                 + " Droidipelago/trackers."),
@@ -791,7 +892,7 @@ final class Screens {
         heading(c, "New versions");
         note(c, "Ask GitHub whether there is a newer Droidipelago or a newer version of this app, and update them here.");
         button(c, "Check for new versions", v -> a.updates.show());
-        note(c, "Room addresses and passwords for each game are under Room; the game to play next under Play next.");
+        note(c, "Room addresses and passwords for each game are under Room; the game to play next under Games.");
         a.setScreen(scroll(c));
     }
 

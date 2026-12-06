@@ -176,6 +176,22 @@ names `launch.sh` accepts. Each choice says what the player adds in `roms` and w
 `SLOT=`, `SERVER=` and optional `ROOM=` and `PASSWORD=`, and it is set to play next. When a new PC game joins
 `launch.sh`, add it to `Screens.PC_GAMES` too.
 
+## 6. Layout changes after trying it on the Thor
+
+- No folder, no tabs: the app opens on one centred screen ("Choose or Create Your Droidipelago Folder") with two
+  buttons, choose an existing folder or download the latest release. The tabs appear once there is a folder.
+- Tabs renamed: Game is now Running, Play next is now Games. The add tab's icon is drawn (`AddIcon.java`: a thin
+  circle with a smaller, bolder plus); the same icon replaces the ⊕ character in text and buttons.
+- Games: one row per game, its title, file name and date on separate lines, with an edit button (the game's
+  steps) and a delete button (asks first; removes the patch file or game file and the game's own `.conf`, keeps
+  ROMs and saves, and clears `GAME=` if it named that file). The separate "Check or change" button and the notes
+  under the list are gone.
+- Game steps: "Play this next" and "Done"; the DroidDeck-tile paragraph is gone (it belongs in a help tab, not yet
+  made). After a file is picked or a pack downloaded, the screen comes back on the step it was done in, with what
+  happened shown in that step, instead of at the top.
+- Checked on the Android 14 emulator: the first screen, choosing a folder, the Games rows, choosing a game,
+  editing, a wrong ROM picked (the screen stayed on the ROM step with the reason), and deleting a game.
+
 ## What was tested, and where
 
 - Unit tests on a PC (`tools/test-companion.sh --net`): zip index and entries (stored, deflated, zip64 written by
