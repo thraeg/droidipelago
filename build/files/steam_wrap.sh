@@ -10,8 +10,9 @@
 # With a request it starts Archipelago's client for the game beside it, under DroidDeck's FEX, and stops the
 # client when the game ends.
 game=${1:-}; shift
-BASE=${XDG_DATA_HOME:-${HOME:-/root}/.local/share}/archipelago-android
-RT=$BASE/runtime
+# This script lives in <base>/runtime; the request is in <base>/steam.
+RT=$(cd "$(dirname "$0")" 2>/dev/null && pwd) || exec "$@"
+BASE=$(dirname "$RT")
 REQ=$BASE/steam/$game.request
 FEXRUN=${AP_TEST_FEXRUN:-/usr/local/bin/droiddeck-fex}      # (AP_TEST_FEXRUN: for a test on a PC only)
 case "$game" in wargroove) ;; *) exec "$@" ;; esac
@@ -32,6 +33,10 @@ rm -f "$LOGS/client.in"; mkfifo "$LOGS/client.in"; exec 3<>"$LOGS/client.in"
 ARGS=(--connect "$SERVER" --nogui); [ -n "$PASSWORD" ] && ARGS+=(--password "$PASSWORD")
 ( cd "$RT/archipelago" || exit
   unset DD_BINFMT
+  # Steam preloads its overlay into everything it starts; Archipelago's client sees it there and then reads no
+  # commands. Keep every other preload (DroidDeck's own).
+  KEEP=; IFS=': '; for p in ${LD_PRELOAD:-}; do case "$p" in *gameoverlayrenderer*) ;; *) KEEP=${KEEP:+$KEEP:}$p ;; esac; done
+  unset IFS; if [ -n "$KEEP" ]; then export LD_PRELOAD=$KEEP; else unset LD_PRELOAD; fi
   AP_SLOT=$SLOT AP_HEADLESS=1 SKIP_REQUIREMENTS_UPDATE=1 PYTHONOPTIMIZE=1 FEX_SILENTLOG=1 \
     exec setsid "$FEXRUN" run --mode on -- "$RT/runtime/python/bin/python3" "$RT/proton_client.py" \
       "$game" "$PFXUSER" "$GAMEDIR" "${ARGS[@]}" ) <&3 >> "$LOGS/client.log" 2>&1 &

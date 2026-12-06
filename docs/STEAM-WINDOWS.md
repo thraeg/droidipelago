@@ -226,59 +226,86 @@ also calls `SteamAPI_RestartAppIfNecessary`. Removing the wrapper (Steamless and
 which Droidipelago does not do. Undertale has no wrapper, which is why it runs as a copy. A `.bind` section is a
 quick test for the other Windows candidates.
 
-### Route 1 through a Steam launch option (explored 5 Dec 2026; the wrapper tested on PC only)
+### Route 1 through a Steam launch option (explored 5 Dec 2026; tested on the Thor 6 Dec 2026)
 
-Steam runs a game's launch option with `%command%` replaced by the game's whole command: on DroidDeck that is
-`steam-launch-wrapper` and `reaper` (Steam's, outside), then the option's words, then Proton
-(`…/compatibilitytools.d/DroidDeck-Proton …/proton waitforexitandrun …/wargroove64.exe`, as seen on the Thor). A
-program put before `%command%` therefore runs natively, in Steam's session, with the game as its child, and can
-start Archipelago's client beside the game.
+Steam runs a game's launch option with `%command%` replaced by the game's whole command. A program put before
+`%command%` therefore runs in Steam's session with the game as its child, and can start Archipelago's client beside
+the game. On the Thor a probe option recorded the command Steam gives it:
+
+```
+steam-launch-wrapper --oom-score-adjust 900 -- …/steamrtarm64/reaper SteamLaunch AppId=607050 --
+  …/compatibilitytools.d/DroidDeck-Proton …/droiddeck-proton-wrap waitforexitandrun …/win64_bin/wargroove64.exe --dx11
+```
+
+Steam runs the option through `/bin/sh -c`, natively (`uname -m` is `aarch64`), with `STEAM_COMPAT_*`,
+`SteamAppId`, `DD_LAUNCH_DIR` and DroidDeck's other variables set, and with Steam's overlay in `LD_PRELOAD`.
 
 - **Where the option lives:** `userdata/<account>/config/localconfig.vdf`, `UserLocalConfigStore` → `Software`
   → `Valve` → `Steam` → `apps` → `607050` → `LaunchOptions` (DroidDeck's own `droiddeck-proton-run` reads it
   there for "Start without Steam"). DroidDeck does not rewrite it. Like `config.vdf` for `steam-setup`, it can be
-  written only while Steam is closed (Steam writes it back on exit), so only with the player's yes, a copy kept,
-  and never over an option the player set themselves.
+  written only while Steam is closed (Steam writes the file back on exit, keeping the option), so only with the
+  player's yes, a copy kept, and never over an option the player set themselves.
 - **`build/files/steam_wrap.sh`** (prototype, not yet shipped by `05-runtime.sh`): the option would be
-  `/root/.local/share/archipelago-android/runtime/steam_wrap.sh wargroove %command%`.
+  `/root/.local/share/archipelago-android/runtime/steam_wrap.sh wargroove %command%`. It finds the runtime from
+  its own place (Steam sets `XDG_DATA_HOME` itself), so a test copy elsewhere works the same way.
   - With no request it runs the game and nothing else, so playing Wargroove from Steam stays the normal game.
   - With a request from Droidipelago (`archipelago-android/steam/wargroove.request`: room, slot, password, logs
     folder, prefix user, game folder, time made), it uses the request once and ignores it after ten minutes. It
     starts `proton_client.py wargroove` under `droiddeck-fex`, in a process group of its own, reading commands
-    from `logs/client.in` like the launcher's client. It runs the game, then stops the client's group (SIGKILL
-    after SIGTERM, which that client ignores) and passes the game's exit code back to Steam.
-  - Tested on PC with the real client and room, a stand-in for `droiddeck-fex` and a stand-in game: the client
-    joined and wrote its 26 exchange files, it was stopped when the game ended, the exit code came through, and a
-    second start (request used) and another game name both ran the game alone.
+    from `logs/client.in` like the launcher's client, with Steam's overlay taken out of `LD_PRELOAD` (Archipelago's
+    client reads no commands when it sees the overlay there). It runs the game, then stops the client's group
+    (SIGKILL after SIGTERM, which that client ignores) and passes the game's exit code back to Steam.
+- **Tested on the Thor (6 Dec 2026, over adb, the wrapper from a test folder, Archipelago's Python from the
+  installed runtime, a local room through `adb reverse`):**
+  - Steam started Wargroove through the wrapper; the wrapper started the client under FEX; the client joined the
+    room, set up the game's `AP` folder (28 files) and the mod, took an item sent from the room (`AP_52000.item`)
+    and answered a command written to `client.in`.
+  - When the game ended, the wrapper logged `game exited (0); client stopped`, the client was gone and the pipe
+    removed.
+  - `droiddeck-steam-launch bigpicture 607050`, run from a script session (`droiddeck-script-run`), ended that
+    session and opened Steam on Wargroove within about 10 seconds; the script itself is stopped then, so
+    everything after the hand-over must be the wrapper's. Steam then asked which launch to use (below), and after
+    that the game, the wrapper and the client ran as above.
+  - When the game DroidDeck was asked to start ends, DroidDeck closes Steam ("the app asked for a clean exit"),
+    so the player is back in DroidDeck. A session killed that way never runs the wrapper's last lines, but the
+    session's teardown stops the client anyway.
+  - Memory, Steam's client and web helpers, Wargroove and the client together: about 2.7 GB of 7.2 GB available
+    throughout (Wargroove 0.63 GB resident, Steam's client 0.28 GB and web helpers about 0.6 GB, the client
+    67 MB).
+- **Problems found on the Thor:**
+  1. **Launch picker.** Wargroove has three launch entries (Play, OpenGL, No Intro), so Steam asks which to use,
+     with "Don't ask again" or "Ask me each time" under each. After the hand-over from a script session the picker
+     is hidden behind DroidDeck's cover (next point), so the player sees nothing to pick. The tile could open the
+     first entry directly, or tell the player to pick "Play Wargroove" and "Don't ask again" once in Steam.
+     Not tried: a `steam://` address that names the launch entry.
+  2. **DroidDeck's "Starting Steam" cover stays up.** After the hand-over, DroidDeck's loading screen ("Starting
+     Steam / Getting the Linux runtime ready") stayed in the app's view over Steam and over the running game, with
+     the session `READY` and the game focused. Screenshots and the app's UI tree both show it; nobody looked at the
+     screen itself. Steam started directly (`droiddeckctl start steam`) showed normally. To report to DroidDeck if
+     it is seen on the screen.
+  3. **One low-memory kill.** On the first start (Steam started while the app was in picture-in-picture, with
+     Chrome and other apps in the background), Android's low-memory killer stopped DroidDeck itself three seconds
+     after Wargroove's window appeared, at critical pressure, with about 3 GB reported available a second earlier.
+     The next three starts ran normally. Worth watching; a play session should start with few other apps open.
+  4. A Steam session started while the app showed picture-in-picture got a 0 × 0 window ("Invalid browser
+     dimensions") and never started the game; it had to be closed and started again.
 - **The tile's side (not built):** `GAME=wargroove` in a game file would:
   1. check the install and Steam's prefix;
   2. write the mod and campaign files (the client copies them in its constructor, before it connects, and the
      game reads them only at start);
   3. set the launch option if it is missing (asking first, Steam closed);
   4. write the request;
-  5. ask DroidDeck to open Steam on the game. DroidDeck's `droiddeck-steam-launch bigpicture 607050`, run inside a
-     session, writes `steam-launch` (`url=steam://rungameid/607050`) into the session's `DD_LAUNCH_DIR` for the
-     app to act on. It is a bash script that only writes a file, so the launcher can call it from under FEX.
-- **Only a device can answer:**
-  1. Does DroidDeck's Steam run a wrapper option natively, and can it start `droiddeck-fex run` from there (the
-     client under FEX)? A probe option that logs `uname -m`, its arguments and environment, then runs the game,
-     answers both.
-  2. Does `droiddeck-steam-launch` from Droidipelago's session end that session and open Steam on the game?
-     Steam then asks which of Wargroove's three launch options to use; the player picks "Play Wargroove".
-  3. Memory with Steam's client, Wargroove and the client together. On the Thor: Steam's client and web helpers
-     about 1 GB resident, Wargroove 0.6 GB, Wine's services 0.4 GB, the client 0.25 GB.
-  4. Droidipelago's status helpers and companion page do not run in Steam's session in this design; the wrapper
-     could start them the same way if wanted.
-- **Device test (about 45 minutes; needs Wargroove installed and Steam signed in):** back up `localconfig.vdf`
-  and Wargroove's save folder; with Steam closed, set the probe option; open Steam, start Wargroove and read the
-  probe's log; then the real wrapper with a request and a local room, a level started from the Archipelago campaign
-  and an item sent; then (2) from a script session; restore `localconfig.vdf`.
+  5. run `droiddeck-steam-launch bigpicture 607050` (a bash script that only writes `steam-launch` into the
+     session's `DD_LAUNCH_DIR`, so the launcher can call it from under FEX).
+- **Still open:** a level started from the Archipelago campaign with a check sent from play (needs hands on the
+  game); the launch picker and the cover above; Droidipelago's status helpers and companion page do not run in
+  Steam's session in this design (the wrapper could start them the same way if wanted).
 
 ## Thor test plan
 
 Steps 1 to 7, 10 and 11 were done on 5 Dec 2026 (above). Left: the owner's play in steps 8 and 12 (a check from
-each game, an item inside a Wargroove level), the timed memory samples of step 13 with Steam running, and then
-a run from a Droidipelago build once the launcher branches exist.
+each game, an item inside a Wargroove level), and a run from a Droidipelago build once the launcher branches
+exist. Memory with Steam running was sampled on 6 Dec 2026 (Route 1 above).
 
 Before starting, make sure no other test is using the Thor.
 
