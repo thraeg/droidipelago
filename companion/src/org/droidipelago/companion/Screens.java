@@ -947,9 +947,23 @@ final class Screens {
         heading(c, "More");
         text(c, "README.txt in the Droidipelago folder is the full guide: saves, trackers, controller profiles and"
             + " every setting.", 16, TEXT, false);
-        note(c, "Droidipelago is an unofficial fan project, not affiliated with or endorsed by Archipelago or DroidDeck."
-            + " Most of its code was written by an AI coding assistant, under the direction of a person who tested it on"
-            + " real handhelds.");
+
+        heading(c, "About");
+        for (String line : new String[] {
+            "Unofficial fan project; not affiliated with Archipelago or DroidDeck.",
+            "Code is mostly AI-generated under human direction and testing.",
+            "Use only your own legally acquired copyrighted material.",
+            "Downloads are community-sourced but not vetted, and are at your own risk.",
+            "All thanks and credit to all community developers whose work this is built on top of.",
+        }) {
+            // A full-size bullet, with wrapped lines lined up after it (BulletSpan's dot is tiny before Android 9).
+            TextView v = text(c, "", 16, TEXT, false);
+            String mark = "•  ";
+            android.text.SpannableString t = new android.text.SpannableString(mark + line);
+            t.setSpan(new android.text.style.LeadingMarginSpan.Standard(0, Math.round(v.getPaint().measureText(mark))),
+                0, t.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            v.setText(t);
+        }
         a.setScreen(scroll(c));
     }
 

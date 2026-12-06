@@ -200,7 +200,7 @@ names `launch.sh` accepts. Each choice says what the player adds in `roms` and w
   from the fields when pressed, so a room page just typed in works before saving.
 - Tabs: Running, Games, Settings, Help, ⊕. Help is short: adding a game, starting it, the DroidDeck tile (the
   steps that used to repeat on several screens), the two stick buttons, where the logs are, and a pointer to
-  `README.txt`, with the unofficial-project and AI notes.
+  `README.txt`, then an About section: unofficial project, AI-written code, own legally acquired material only, community downloads at your own risk, and thanks to the community developers.
 - The ⊕ start screen is one paragraph and two buttons: "Choose a patch file" and "Use a slot name and room
   address".
 - The form for games without a patch file asks for the room first, then "How the game is played": **From a ROM**
