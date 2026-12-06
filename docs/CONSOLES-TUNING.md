@@ -255,8 +255,43 @@ The same question as above, for the DS and the 3DS:
 - **PINE for the PS2 clients:** a `sitecustomize.py` that, with `DROIDIPELAGO_PINE_TCP=1`, makes any
   `*.pcsx2_interface.pine` module take its TCP branch (in spawned client processes too), without editing the
   community apworld. Tested on PC Linux; not yet against ARMSX2, for want of a game image on the handheld.
-- Not done: Dolphin in the session (the community AppImage was downloaded but not unpacked), ARMSX2 with the
-  Ratchet & Clank 2 client, and anything needing the GameCube/PS2 discs.
+- Not done that day: Dolphin in the session, ARMSX2 with the Ratchet & Clank 2 client, and anything needing
+  the GameCube/PS2 discs. Those followed on 5-6 Dec (next section).
+
+### What the handheld showed with discs (5-6 Dec 2026, AYN Thor, then Odin 2 Portal)
+
+Discs available to the tester: Metroid Prime US Rev 2 (the world's "0-02", supported; patched from the seed on
+PC), The Wind Waker only in its European release (the client needs the US one, `GZLE`), and Ratchet & Clank 2
+only as the US Greatest Hits release (`VER = 2.00`; the world patches only US 1.01). A CD-type CHD of a DVD game
+(2448-byte units) cannot be turned into an ISO with `chdman extractdvd`; ARMSX2 reads the CHD as it is.
+
+- **Dolphin 2609b (official x86-64 AppImage) in the session: the core runs, the picture does not.** Its tools
+  run under FEX (`dolphin-tool`, `--version`) and its empty Qt window opens. Booting a disc ends in a segfault
+  three seconds in with every video backend (Vulkan, OpenGL, Software), through X and through Wayland, with
+  fastmem on or off, with the JIT or the cached interpreter, and also with the AppImage's own Mesa and Vulkan
+  loader moved aside so that DroidDeck's thunked drivers load (the Vulkan device is created, then the crash).
+  With the Null video backend the game runs (a full CPU core busy, no crash), so the GameCube CPU emulation
+  works under FEX and the crash is in Dolphin's video output.
+- **The GameCube clients cannot find Dolphin under FEX.** The Metroid Prime client (with
+  `dolphin-memory-engine` 1.3.0, a ready x86-64 wheel for Python 3.12) joins the room, but the memory engine
+  looks for a process named `dolphin-emu`, and under FEX the process is named `FEX`. Dolphin's emulated RAM is
+  mapped and visible in the process (`.../shm/dolphin-emu.<pid>`); only the lookup by name fails, and the name
+  cannot be changed from outside the process.
+- **Verdict for GameCube in the session: not usable yet**, for those two reasons. The Android Dolphin is no way
+  round it: a client in the session cannot read another app's memory.
+- **ARMSX2 for Android with the PS2 client in the session: the link works.** Started with
+  `--ez armsx2.pine true --ei armsx2.pine_slot 28011`, ARMSX2 3.0.1 listens on 127.0.0.1:28011, and the
+  Ratchet & Clank 2 client running in the DroidDeck session through the PINE shim above logged "Connected to
+  PCSX2 Emulator" (it then refused the BIOS screen as the wrong game, as it should). DroidDeck kept the client
+  running while ARMSX2 was in front.
+- **Still to do for PS2: the game itself with PINE on.** An intent cannot boot a disc: a `file://` URI is taken
+  as a literal file name, a plain path or a `content://media` URI starts the BIOS only, and a shell cannot hand
+  ARMSX2 a Storage Access Framework URI (the kind its library uses). Booting from ARMSX2's library works, but
+  then PINE follows ARMSX2's own setting, which lives in the app's private storage: it rewrites
+  `PCSX2-Android.ini` from it on every launch, and `armsx2-settings.json` does not feed it either. So the
+  player turns PINE on once in ARMSX2's settings and starts the game from its library; that path is the next
+  test, with the client on a current runtime (the Portal's older runtime was still loading worlds after 7
+  minutes).
 
 ### Measurement: the PC builds in the Droidipelago environment, with their clients
 
