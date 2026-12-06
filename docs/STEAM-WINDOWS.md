@@ -219,12 +219,60 @@ launch-pcgame.sh:      waits for rc, as for any other game's exit code
 with the Proton Steam maps to that app id: `--prefix 391540` shares Steam's prefix and saves. If Steam has never
 started Undertale, the first run makes the prefix.
 
-**Wargroove (route 1)** cannot be started by Droidipelago at all, because its exe needs the Steam client. So:
+**Wargroove (route 1)** cannot be started by Droidipelago at all. Its `wargroove64.exe` has a `.bind` section:
+Steam's DRM wrapper (SteamStub), Valve's stock protection, which runs before the game's own code and makes Steam
+start the game when its client is not running (that is the `steam://run` and exit 53 seen under Wine). The game
+also calls `SteamAPI_RestartAppIfNecessary`. Removing the wrapper (Steamless and the like) is circumventing DRM,
+which Droidipelago does not do. Undertale has no wrapper, which is why it runs as a copy. A `.bind` section is a
+quick test for the other Windows candidates.
 
-- first test: the tester starts it from Steam, and the client runs from the Linux side through adb (`tools/dd.sh`
-  `nat`, which needs no session);
-- if that works and memory allows it: a launch option `…/ap-steam-wrap wargroove %command%` that starts
-  `proton_client.py` beside the game (PC-GAMES.md, route 1).
+### Route 1 through a Steam launch option (explored 5 Dec 2026; the wrapper tested on PC only)
+
+Steam runs a game's launch option with `%command%` replaced by the game's whole command: on DroidDeck that is
+`steam-launch-wrapper` and `reaper` (Steam's, outside), then the option's words, then Proton
+(`…/compatibilitytools.d/DroidDeck-Proton …/proton waitforexitandrun …/wargroove64.exe`, as seen on the Thor). A
+program put before `%command%` therefore runs natively, in Steam's session, with the game as its child, and can
+start Archipelago's client beside the game.
+
+- **Where the option lives:** `userdata/<account>/config/localconfig.vdf`, `UserLocalConfigStore` → `Software`
+  → `Valve` → `Steam` → `apps` → `607050` → `LaunchOptions` (DroidDeck's own `droiddeck-proton-run` reads it
+  there for "Start without Steam"). DroidDeck does not rewrite it. Like `config.vdf` for `steam-setup`, it can be
+  written only while Steam is closed (Steam writes it back on exit), so only with the player's yes, a copy kept,
+  and never over an option the player set themselves.
+- **`build/files/steam_wrap.sh`** (prototype, not yet shipped by `05-runtime.sh`): the option would be
+  `/root/.local/share/archipelago-android/runtime/steam_wrap.sh wargroove %command%`.
+  - With no request it runs the game and nothing else, so playing Wargroove from Steam stays the normal game.
+  - With a request from Droidipelago (`archipelago-android/steam/wargroove.request`: room, slot, password, logs
+    folder, prefix user, game folder, time made), it uses the request once and ignores it after ten minutes. It
+    starts `proton_client.py wargroove` under `droiddeck-fex`, in a process group of its own, reading commands
+    from `logs/client.in` like the launcher's client. It runs the game, then stops the client's group (SIGKILL
+    after SIGTERM, which that client ignores) and passes the game's exit code back to Steam.
+  - Tested on PC with the real client and room, a stand-in for `droiddeck-fex` and a stand-in game: the client
+    joined and wrote its 26 exchange files, it was stopped when the game ended, the exit code came through, and a
+    second start (request used) and another game name both ran the game alone.
+- **The tile's side (not built):** `GAME=wargroove` in a game file would:
+  1. check the install and Steam's prefix;
+  2. write the mod and campaign files (the client copies them in its constructor, before it connects, and the
+     game reads them only at start);
+  3. set the launch option if it is missing (asking first, Steam closed);
+  4. write the request;
+  5. ask DroidDeck to open Steam on the game. DroidDeck's `droiddeck-steam-launch bigpicture 607050`, run inside a
+     session, writes `steam-launch` (`url=steam://rungameid/607050`) into the session's `DD_LAUNCH_DIR` for the
+     app to act on. It is a bash script that only writes a file, so the launcher can call it from under FEX.
+- **Only a device can answer:**
+  1. Does DroidDeck's Steam run a wrapper option natively, and can it start `droiddeck-fex run` from there (the
+     client under FEX)? A probe option that logs `uname -m`, its arguments and environment, then runs the game,
+     answers both.
+  2. Does `droiddeck-steam-launch` from Droidipelago's session end that session and open Steam on the game?
+     Steam then asks which of Wargroove's three launch options to use; the player picks "Play Wargroove".
+  3. Memory with Steam's client, Wargroove and the client together. On the Thor: Steam's client and web helpers
+     about 1 GB resident, Wargroove 0.6 GB, Wine's services 0.4 GB, the client 0.25 GB.
+  4. Droidipelago's status helpers and companion page do not run in Steam's session in this design; the wrapper
+     could start them the same way if wanted.
+- **Device test (about 45 minutes; needs Wargroove installed and Steam signed in):** back up `localconfig.vdf`
+  and Wargroove's save folder; with Steam closed, set the probe option; open Steam, start Wargroove and read the
+  probe's log; then the real wrapper with a request and a local room, a level started from the Archipelago campaign
+  and an item sent; then (2) from a script session; restore `localconfig.vdf`.
 
 ## Thor test plan
 

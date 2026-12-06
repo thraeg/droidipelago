@@ -1,0 +1,47 @@
+#!/bin/bash
+# A Steam launch option for Windows games that only start from Steam's own client (Wargroove: its exe carries
+# Steam's DRM wrapper, so Droidipelago cannot start it; docs/STEAM-WINDOWS.md, "Route 1"). Set in Steam as
+#     /root/.local/share/archipelago-android/runtime/steam_wrap.sh wargroove %command%
+# Steam then runs this, natively, with the game's whole command (Proton and the game) after the game's name.
+#
+# It does something only when Droidipelago asked for it: its tile writes a one-time request
+# (archipelago-android/steam/<game>.request: key=value lines, read as data, never run) and then asks DroidDeck to
+# open Steam on the game. Started any other way (the player plays Wargroove from Steam), it only runs the game.
+# With a request it starts Archipelago's client for the game beside it, under DroidDeck's FEX, and stops the
+# client when the game ends.
+game=${1:-}; shift
+BASE=${XDG_DATA_HOME:-${HOME:-/root}/.local/share}/archipelago-android
+RT=$BASE/runtime
+REQ=$BASE/steam/$game.request
+FEXRUN=${AP_TEST_FEXRUN:-/usr/local/bin/droiddeck-fex}      # (AP_TEST_FEXRUN: for a test on a PC only)
+case "$game" in wargroove) ;; *) exec "$@" ;; esac
+[ -f "$REQ" ] && [ -x "$FEXRUN" ] && [ -x "$RT/runtime/python/bin/python3" ] || exec "$@"
+
+SERVER=; SLOT=; PASSWORD=; LOGS=; PFXUSER=; GAMEDIR=; MADE=0
+while IFS='=' read -r k v; do
+  case "$k" in SERVER) SERVER=$v ;; SLOT) SLOT=$v ;; PASSWORD) PASSWORD=$v ;; LOGS) LOGS=$v ;;
+               PFXUSER) PFXUSER=$v ;; GAMEDIR) GAMEDIR=$v ;; MADE) MADE=$v ;; esac
+done < "$REQ"
+# One start per request, and not a stale one (made more than ten minutes before the game started).
+mv -f "$REQ" "$REQ.used"
+[ $(( $(date +%s) - ${MADE:-0} )) -le 600 ] && [ -n "$SERVER" ] && [ -d "$LOGS" ] && [ -d "$PFXUSER" ] && [ -d "$GAMEDIR" ] || exec "$@"
+
+echo "== $(date) steam_wrap.sh $game: $(uname -m), client for $SLOT at $SERVER" >> "$LOGS/launcher.log"
+# The client reads commands from this pipe (as with the launcher's client), which must never hit end-of-file.
+rm -f "$LOGS/client.in"; mkfifo "$LOGS/client.in"; exec 3<>"$LOGS/client.in"
+ARGS=(--connect "$SERVER" --nogui); [ -n "$PASSWORD" ] && ARGS+=(--password "$PASSWORD")
+( cd "$RT/archipelago" || exit
+  unset DD_BINFMT
+  AP_SLOT=$SLOT AP_HEADLESS=1 SKIP_REQUIREMENTS_UPDATE=1 PYTHONOPTIMIZE=1 FEX_SILENTLOG=1 \
+    exec setsid "$FEXRUN" run --mode on -- "$RT/runtime/python/bin/python3" "$RT/proton_client.py" \
+      "$game" "$PFXUSER" "$GAMEDIR" "${ARGS[@]}" ) <&3 >> "$LOGS/client.log" 2>&1 &
+CPID=$!
+echo "== client started (pid $CPID)" >> "$LOGS/launcher.log"
+
+"$@"; RC=$?
+
+# Wargroove's client ignores SIGTERM, so its whole group gets SIGKILL after a moment.
+kill -TERM -- -"$CPID" 2>/dev/null; sleep 2; kill -KILL -- -"$CPID" 2>/dev/null
+exec 3>&-; rm -f "$LOGS/client.in"
+echo "== $(date) game exited ($RC); client stopped" >> "$LOGS/launcher.log"
+exit "$RC"
