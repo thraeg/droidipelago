@@ -623,6 +623,9 @@ final class Screens {
         sw("UPDATE_CHECK", "0", "Tell me about new versions",
             "When a game starts, ask GitHub for Droidipelago's newest release and say so if yours is older. Nothing about you"
                 + " or your game is sent, and nothing is downloaded."),
+        sw("NATIVE_HELPERS", "1", "Run small helpers natively",
+            "The status line and the Game tab's page run on the handheld's own Python instead of under x86 translation,"
+                + " which uses less memory. Turn it off only if the Game tab or the room status stops working."),
         sw("FEX_LOG", "0", "Detailed translation logs",
             "Keeps the x86 translation's own notes in the logs. Only for looking into a crash: it makes the logs much longer."),
     };
