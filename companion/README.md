@@ -4,8 +4,8 @@ A small Android app for the bottom screen of a two-screen handheld. Its Running 
 Droidipelago game serves on the same device (`build/files/ap_panel.py`, `http://127.0.0.1:38290/`): the
 Archipelago client's items, hints and chat, the room status, a link to the room's trackers, and a box for
 `!hint`, chat and client commands. Its other tabs work with no game running: Games (the patch files and game
-files, which one starts, and edit and delete for each), ⊕ (adding a game step by step: patch file or game file, room, .apworld, ROM, tracker, save), Room (a game's room address, password and room page, and the room's tracker) and Settings (the
-options in `settings.conf`). Background, design and test results: [docs/SECOND-SCREEN.md](../docs/SECOND-SCREEN.md).
+files, which one starts, and edit and delete for each), ⊕ (adding a game step by step: patch file or game file, room, .apworld, ROM, tracker, save), Settings (the
+options in `settings.conf`) and Help (the basics, short; `README.txt` has the rest). Background, design and test results: [docs/SECOND-SCREEN.md](../docs/SECOND-SCREEN.md).
 
 Droidipelago is an unofficial fan project, not affiliated with or endorsed by Archipelago or DroidDeck. Most
 of its code, this app included, was written by an AI coding assistant under the direction of a human who
@@ -27,10 +27,10 @@ decided what to build and tested it on real handhelds.
   `saves`. `Roms.java`: a patch's ROM by the checksum the patch names (`RomMatch.java`). `Catalog.java`: which games
   come with Archipelago and run here, and how names are matched. Design and test notes:
   [docs/COMPANION-UX.md](../docs/COMPANION-UX.md).
-- Games writes `GAME=<file name>` to `settings.conf`; Room writes `SERVER=`, `PASSWORD=` and `ROOM=` to
-  `<game>.conf` (or to the game file); Settings writes the other options. The launcher reads only these plain
+- Games writes `GAME=<file name>` to `settings.conf`; a game's room form (on its edit screen) writes `SERVER=`,
+  `PASSWORD=` and `ROOM=` to `<game>.conf` (or to the game file); Settings writes the other options. The launcher reads only these plain
   files.
-- On the Games, ⊕, Room and Settings tabs the window stays focusable (they have text fields); the rules below
+- On the Games, Settings, Help and ⊕ tabs the window stays focusable (they have text fields); the rules below
   are for the Running tab.
 - The Running tab: one WebView of the page, with no browser or system bars. It asks ports 38290-38299 for
   `/api/hello` and shows the first that answers as Droidipelago's page (the page server takes another port

@@ -65,8 +65,8 @@ public class MainActivity extends Activity {
         + "font:18px/1.4 system-ui,sans-serif;display:flex;align-items:center;justify-content:center;"
         + "text-align:center}div{max-width:30em;padding:16px}b{font-size:22px}</style></head><body><div>"
         + "<b>No game is running</b><p>Start Droidipelago from its tile in DroidDeck. This screen shows the"
-        + " game's items, hints and chat as soon as it is running.</p><p>Games chooses the game, Room its room,"
-        + " and Settings the rest.</p></div></body></html>";
+        + " game's items, hints and chat as soon as it is running.</p><p>Games chooses the game, Settings has the rest,"
+        + " and Help explains how it all fits together.</p></div></body></html>";
 
     /**
      * Added to the game's page (next to Messages / Tracker) when it has loaded: a button that shows the tabs. Done
@@ -74,15 +74,15 @@ public class MainActivity extends Activity {
      */
     static final String MENU_BUTTON = "(function(){if(document.getElementById('ddmenu'))return;"
         + "var h=document.querySelector('header');if(!h||!window.DroidipelagoCompanion)return;"
-        + "var b=document.createElement('button');b.id='ddmenu';b.title='Games, Room and Settings';"
+        + "var b=document.createElement('button');b.id='ddmenu';b.title='Games, Settings and Help';"
         + "b.textContent='\u2630';b.style.cssText='background:#2d333b;color:inherit;border:1px solid #444c56;"
         + "border-radius:6px;padding:6px 12px;font:inherit;flex:none;cursor:pointer';"
         + "b.onclick=function(){DroidipelagoCompanion.menu()};"
         + "h.insertBefore(b,document.getElementById('views'));})();";
 
-    static final int GAME = 0, PLAY = 1, ROOM = 2, SETTINGS = 3, ADD = 4;
+    static final int GAME = 0, PLAY = 1, SETTINGS = 2, HELP = 3, ADD = 4;
     static final int PICK_FOLDER = 1, PICK_PLACE = 2, PICK_FILE = 3;
-    static final String[] TABS = {"Running", "Games", "Room", "Settings", "⊕"};
+    static final String[] TABS = {"Running", "Games", "Settings", "Help", "⊕"};
 
     Folder folder;
     Updates updates;
@@ -257,7 +257,7 @@ public class MainActivity extends Activity {
         // focus at the next touch here; the player taps the game screen to give the controller back.
         canFocus();
         if (which == PLAY) screens.showPlay();
-        else if (which == ROOM) screens.showRoom();
+        else if (which == HELP) screens.showHelp();
         else if (which == ADD) newGame.showStart();
         else screens.showSettings();
     }

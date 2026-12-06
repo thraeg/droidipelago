@@ -129,7 +129,7 @@ reads:
   `docs/COMPATIBILITY.md`): played on a handheld; a core game that cannot run (Ocarina of Time, The Wind Waker,
   and the two whose clients are Windows-only), with the reason; a core game not yet working with Droidipelago; or a
   community game, not tried, with the systems where those often work. Not shown for game files.
-- **The room**: the Room tab's form (`Screens.roomForm`): slot (game files) or the patch's slot, address (the patch
+- **The room**: the room form (`Screens.roomForm`): slot (game files) or the patch's slot, address (the patch
   file's shown as the default), password, room page; saved to `<game>.conf` or the game file.
 - **The .apworld** (patch files only): a matching file already in `apworlds` is shown (the game an `.apworld` is
   for comes from its `archipelago.json`, else the `game = "..."` line of its `__init__.py`; cached per file). A
@@ -191,6 +191,23 @@ names `launch.sh` accepts. Each choice says what the player adds in `roms` and w
   happened shown in that step, instead of at the top.
 - Checked on the Android 14 emulator: the first screen, choosing a folder, the Games rows, choosing a game,
   editing, a wrong ROM picked (the screen stayed on the ROM step with the reason), and deleting a game.
+
+## 7. Room tab gone, Help tab added, shorter add screens
+
+- The Room tab only ever showed the game that plays next, and its form was the same `roomForm` as each game's
+  edit screen. The two things only it had, the room's own tracker ("Show items and hints") and "Open the room page
+  in the browser", are now at the end of the room part of the edit screen. They read the address and room page
+  from the fields when pressed, so a room page just typed in works before saving.
+- Tabs: Running, Games, Settings, Help, ⊕. Help is short: adding a game, starting it, the DroidDeck tile (the
+  steps that used to repeat on several screens), the two stick buttons, where the logs are, and a pointer to
+  `README.txt`, with the unofficial-project and AI notes.
+- The ⊕ start screen is one paragraph and two buttons: "Choose a patch file" and "Use a slot name and room
+  address".
+- The form for games without a patch file asks for the room first, then "How the game is played": **From a ROM**
+  (any ROM in `roms`, played as it is; the pattern Final Fantasy and Final Fantasy Mystic Quest use, and any other
+  game whose client talks to the emulator the same way) or **As a PC game** (a drop-down of `Screens.PC_GAMES`,
+  with one line under it saying what that game needs in `roms` and whether it is there). Two patterns instead of
+  one radio button per game with its own paragraph, so a new PC game is one more line in the drop-down.
 
 ## What was tested, and where
 

@@ -444,48 +444,93 @@ final class Screens {
 
     private void buildAddGame(AddData d, java.util.function.Consumer<String> done) {
         LinearLayout c = column();
-        heading(c, "A game that has no patch file");
-        note(c, "Some games have no patch file on their room page. This makes a small game file in Droidipelago/patches"
-            + " that plays your slot in them.");
-        text(c, "Which game", 15, TEXT, false).setPadding(0, dp(10), 0, 0);
-        RadioGroup which = new RadioGroup(a);
-        RadioButton romGame = radio(which, "A game played from its ROM",
-            "Final Fantasy, Final Fantasy Mystic Quest: the ROM you made on the game's own website");
-        List<RadioButton> pcButtons = new ArrayList<>();
-        for (String[] g : PC_GAMES) {
-            boolean there = d.have.contains(g[2].toLowerCase(Locale.ROOT));
-            String need = g[2].isEmpty() ? g[3]
-                : "Needs " + g[2].replaceAll("/$", " folder") + " in roms: " + (there ? "there." : "not there yet. " + g[3]);
-            pcButtons.add(radio(which, g[1], need));
-        }
-        c.addView(which);
-        EditText slot = field(c, "Your slot name in the room", "", "YourName", InputType.TYPE_CLASS_TEXT);
-        EditText server = field(c, "Room address (shown on the room page)", "", "archipelago.gg:12345", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        heading(c, "A game without a patch file");
+        EditText slot = field(c, "Your slot name", "", "YourName", InputType.TYPE_CLASS_TEXT);
+        EditText server = field(c, "Room address", "", "archipelago.gg:12345", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        EditText pass = field(c, "Room password (if it has one)", "", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        EditText room = field(c, "Room page (optional)", "", "https://archipelago.gg/room/xxxxxxxx", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+
+        // Two ways a game without a patch file is played: from a ROM as it is (any game whose Archipelago client
+        // talks to the emulator), or as one of the PC games the launcher knows (launch-pcgame.sh).
+        text(c, "How the game is played", 15, TEXT, false).setPadding(0, dp(14), 0, 0);
+        RadioGroup how = new RadioGroup(a);
+        RadioButton romGame = radio(how, "From a ROM", "In an emulator, from a ROM you made or own");
+        RadioButton pcGame = radio(how, "As a PC game", "A game Droidipelago runs itself");
+        c.addView(how);
+
         LinearLayout romBox = new LinearLayout(a);
         romBox.setOrientation(LinearLayout.VERTICAL);
-        text(romBox, "The game's ROM (in Droidipelago/roms)", 15, TEXT, false).setPadding(0, dp(10), 0, 0);
+        text(romBox, "Which ROM (in Droidipelago/roms)", 15, TEXT, false).setPadding(0, dp(10), 0, 0);
         RadioGroup rg = new RadioGroup(a);
-        if (d.roms.isEmpty()) note(romBox, "Droidipelago/roms is empty: put the game there first.");
-        for (String r : d.roms) radio(rg, r, "").setText(r);
+        if (d.roms.isEmpty()) note(romBox, "Droidipelago/roms is empty: put the ROM there first.");
+        for (String r : d.roms) radio(rg, r, "");
         romBox.addView(rg);
         romBox.setVisibility(View.GONE);
         c.addView(romBox);
-        which.setOnCheckedChangeListener((grp, id) -> romBox.setVisibility(id == romGame.getId() ? View.VISIBLE : View.GONE));
-        EditText room = field(c, "Room page (optional; lets a paused room be woken)", "", "https://archipelago.gg/room/xxxxxxxx", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        EditText pass = field(c, "Room password (only if the room has one)", "", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+
+        LinearLayout pcBox = new LinearLayout(a);
+        pcBox.setOrientation(LinearLayout.VERTICAL);
+        text(pcBox, "Which game", 15, TEXT, false).setPadding(0, dp(10), 0, 0);
+        List<String> names = new ArrayList<>();
+        for (String[] g : PC_GAMES) names.add(g[1]);
+        android.widget.Spinner pick = new android.widget.Spinner(a);
+        android.widget.ArrayAdapter<String> list = new android.widget.ArrayAdapter<String>(a, android.R.layout.simple_spinner_item, names) {
+            @Override
+            public View getView(int i, View old, ViewGroup parent) {
+                TextView t = (TextView) super.getView(i, old, parent);
+                t.setText(names.get(i) + "  ▾");          // a drop-down arrow: the field opens a list
+                t.setTextColor(TEXT);
+                t.setTextSize(16);
+                return t;
+            }
+        };
+        list.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        pick.setAdapter(list);
+        pick.setBackgroundColor(FIELD);
+        pcBox.addView(pick, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)));
+        TextView need = note(pcBox, "");
+        pick.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(android.widget.AdapterView<?> p, View v, int i, long id) {
+                String[] g = PC_GAMES[i];
+                if (g[2].isEmpty()) {
+                    need.setText(g[3]);
+                    need.setTextColor(DIM);
+                } else {
+                    boolean there = d.have.contains(g[2].toLowerCase(Locale.ROOT));
+                    String file = g[2].replaceAll("/$", " folder");
+                    need.setText(there ? file + " is in roms." : "Needs " + file + " in roms. " + g[3]);
+                    need.setTextColor(DIM);              // not an error: the next screen adds it
+                }
+            }
+
+            @Override
+            public void onNothingSelected(android.widget.AdapterView<?> p) {
+            }
+        });
+        pcBox.setVisibility(View.GONE);
+        c.addView(pcBox);
+        how.setOnCheckedChangeListener((grp, id) -> {
+            romBox.setVisibility(id == romGame.getId() ? View.VISIBLE : View.GONE);
+            pcBox.setVisibility(id == pcGame.getId() ? View.VISIBLE : View.GONE);
+        });
+
         TextView err = text(c, "", 15, BAD, false);
-        button(c, "Make the game file", v -> {
+        button(c, "Add the game", v -> {
             String s = slot.getText().toString().trim(), sv = server.getText().toString().trim();
-            int pc = pcButtons.indexOf(which.findViewById(which.getCheckedRadioButtonId()));
-            boolean isRom = which.getCheckedRadioButtonId() == romGame.getId();
+            boolean isRom = how.getCheckedRadioButtonId() == romGame.getId();
+            int pc = how.getCheckedRadioButtonId() == pcGame.getId() ? pick.getSelectedItemPosition() : -1;
             RadioButton picked = rg.getCheckedRadioButtonId() == -1 ? null : rg.findViewById(rg.getCheckedRadioButtonId());
-            if (!isRom && pc < 0) {
-                err.setText("Choose the game.");
+            if (s.isEmpty() || sv.isEmpty()) {
+                err.setText("Fill in your slot name and the room address.");
                 return;
             }
-            if (s.isEmpty() || sv.isEmpty() || (isRom && picked == null)) {
-                err.setText(isRom ? "Fill in the slot name and the room address, and choose the ROM."
-                    : "Fill in the slot name and the room address.");
+            if (!isRom && pc < 0) {
+                err.setText("Choose how the game is played.");
+                return;
+            }
+            if (isRom && picked == null) {
+                err.setText("Choose the ROM.");
                 return;
             }
             Conf conf = new Conf("", true);
@@ -524,63 +569,7 @@ final class Screens {
         a.setScreen(scroll(c));
     }
 
-    // ---------------------------------------------------------------- Room
-
-    static final class RoomData {
-        Game game;
-        Conf settings, own;           // settings.conf, and the game's own .conf (for a patch file)
-    }
-
-    void showRoom() {
-        Folder f = a.folder;
-        load(() -> {
-            RoomData d = new RoomData();
-            List<Game> games = Game.scan(f);
-            d.settings = settings(f);
-            String chosen = d.settings.get("GAME");
-            for (Game g : games) if (g.file.name.equals(chosen)) d.game = g;
-            if (d.game == null && !games.isEmpty()) d.game = games.get(0);
-            if (d.game != null && !d.game.gameFile) d.own = new Conf(f.readText(f.rootId, d.game.confName()), false);
-            return d;
-        }, this::buildRoom);
-    }
-
-    private void buildRoom(RoomData d) {
-        LinearLayout c = column();
-        if (d.game == null) {
-            heading(c, "No game yet");
-            note(c, "Put a patch file in Droidipelago/patches first (see Games).");
-            a.setScreen(scroll(c));
-            return;
-        }
-        Game g = d.game;
-        heading(c, "Room for " + g.title());
-        note(c, "The game that plays next (" + g.file.name + "). To set up another one, choose it under Games first.");
-        runningNote(c);
-
-        roomForm(c, g, d.settings, d.own, null);
-        String globalServer = d.settings.get("SERVER");
-        String server = g.gameFile ? g.server : nz(d.own.get("SERVER")), room = g.gameFile ? g.room : nz(d.own.get("ROOM"));
-        String fromPatch = g.gameFile ? "" : g.server;
-
-        // ---- the room's own tracker: what this slot has received, and its hints; works with no game running
-        heading(c, "Items and hints");
-        String host = Game.host(!server.isEmpty() ? server : !nz(globalServer).isEmpty() ? globalServer : fromPatch);
-        String roomId = Game.roomId(!room.isEmpty() ? room : nz(d.settings.get("ROOM")), g.file.name);
-        if (host.isEmpty() || roomId.isEmpty()) {
-            note(c, "To show them here, the app needs the room page: fill in \"Room page\" above (the address of your"
-                + " room's page on archipelago.gg) and save.");
-        } else {
-            note(c, "From the room's tracker on " + host + ": the items you have received, newest last, and the hints"
-                + " for your slot. Needs internet; works with no game running.");
-            LinearLayout box = new LinearLayout(a);
-            box.setOrientation(LinearLayout.VERTICAL);
-            button(c, "Show the room tracker", v -> loadTracker(box, host, roomId, g));
-            button(c, "Open the room page in the browser", v -> a.openOutside(Uri.parse("https://" + host + "/room/" + roomId)));
-            c.addView(box);
-        }
-        a.setScreen(scroll(c));
-    }
+    // ---------------------------------------------------------------- the room
 
     /**
      * The room fields for a game: slot (a game file's own), address, password and room page. A game file keeps them
@@ -653,6 +642,37 @@ final class Screens {
             }
         });
         note(c, g.gameFile ? "Saved in " + g.file.name + "." : "Saved in " + g.confName() + " in the Droidipelago folder, for this game only.");
+
+        // ---- the room's own tracker: what this slot has received, and its hints; works with no game running.
+        // Read from the fields when pressed, so a room page just typed in works before saving.
+        text(c, "Items and hints", 16, TEXT, true).setPadding(0, dp(14), 0, 0);
+        note(c, "What you have received and your hints, from the room page. Needs internet; works with no game running.");
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        java.util.function.Supplier<String[]> where = () -> {
+            String sv = srv.getText().toString().trim();
+            String r = rm.getText().toString().trim(), page = !r.isEmpty() ? r : nz(settings.get("ROOM"));
+            // The site: from the room page when it is a full address, else from the room address.
+            String host = page.contains("://") ? Game.host(nz(Uri.parse(page).getHost()))
+                : Game.host(!sv.isEmpty() ? sv : !nz(globalServer).isEmpty() ? globalServer : fromPatch);
+            String id = Game.roomId(page, g.file.name);
+            if (host.isEmpty() || id.isEmpty()) {
+                box.removeAllViews();
+                text(box, "Fill in \"Room page\" above first: your room's page, such as"
+                    + " https://archipelago.gg/room/xxxxxxxx.", 15, BAD, false);
+                return null;
+            }
+            return new String[] {host, id};
+        };
+        button(c, "Show items and hints", v -> {
+            String[] w = where.get();
+            if (w != null) loadTracker(box, w[0], w[1], g);
+        });
+        button(c, "Open the room page in the browser", v -> {
+            String[] w = where.get();
+            if (w != null) a.openOutside(Uri.parse("https://" + w[0] + "/room/" + w[1]));
+        });
+        c.addView(box, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     /** Asks the room's public API for the tracker's id and the slot's number, then shows the slot's tracker page. */
@@ -892,7 +912,44 @@ final class Screens {
         heading(c, "New versions");
         note(c, "Ask GitHub whether there is a newer Droidipelago or a newer version of this app, and update them here.");
         button(c, "Check for new versions", v -> a.updates.show());
-        note(c, "Room addresses and passwords for each game are under Room; the game to play next under Games.");
+        note(c, "Each game's room address and password are on its edit screen under Games.");
+        a.setScreen(scroll(c));
+    }
+
+    // ---------------------------------------------------------------- Help
+
+    /** The basics, always one tap away; README.txt in the folder has the rest. */
+    void showHelp() {
+        cancel();
+        LinearLayout c = column();
+        heading(c, "Adding a game");
+        text(c, "Press ⊕. You need the patch file from your room page or, for games without one, your slot name and"
+            + " the room address. The app then guides you through the rest: the ROM, any extra files and the tracker.", 16, TEXT, false);
+
+        heading(c, "Starting a game");
+        text(c, "Open the Droidipelago tile in DroidDeck. It plays the game ticked under Games, or the newest one if none"
+            + " is ticked. The first start after an install or update takes a minute or two on a black screen.", 16, TEXT, false);
+
+        heading(c, "Putting Droidipelago in DroidDeck");
+        text(c, "Once only: on DroidDeck's Desktop tab press \"+\", keep \"Script\" selected, press \"Choose file\", open"
+            + " the Droidipelago folder, pick Droidipelago.sh and press \"Add\".", 16, TEXT, false);
+        note(c, "On Android 14 or newer, also turn on \"Disable child process restrictions\" in Android's Settings, under"
+            + " System, Developer options. After moving the Droidipelago folder, remove the tile and add it again.");
+
+        heading(c, "While you play");
+        text(c, "Click the right stick (R3) for the game's menu, and the left stick (L3) to pause. The Running tab shows"
+            + " your items, hints and chat; its ☰ button brings back these tabs.", 16, TEXT, false);
+
+        heading(c, "If a game does not start");
+        text(c, "A message on the game screen says what is missing and what to do. The details are in"
+            + " Droidipelago/logs, in the game's launcher.log: that is the file to send to whoever is helping you.", 16, TEXT, false);
+
+        heading(c, "More");
+        text(c, "README.txt in the Droidipelago folder is the full guide: saves, trackers, controller profiles and"
+            + " every setting.", 16, TEXT, false);
+        note(c, "Droidipelago is an unofficial fan project, not affiliated with or endorsed by Archipelago or DroidDeck."
+            + " Most of its code was written by an AI coding assistant, under the direction of a person who tested it on"
+            + " real handhelds.");
         a.setScreen(scroll(c));
     }
 

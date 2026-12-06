@@ -67,17 +67,11 @@ final class NewGame {
         s.cancel();
         LinearLayout c = s.column();
         s.heading(c, "Add a game");
-        s.note(c, "You need what your room's host gave you, or what your room's page on archipelago.gg shows: for most"
-            + " games a patch file, for a few only your slot name and the room's address. The app then goes through"
-            + " the rest with you: the room, an .apworld file if the game needs one, the ROM and a tracker.");
-        s.heading(c, "With a patch file");
-        s.note(c, "On your room's page, tap \"Download Patch File\" next to your name. Then choose that file here (it is"
-            + " usually in Download).");
-        s.button(c, "Choose the patch file", v -> a.pickFile(NewGame::patchPicked));
-        s.heading(c, "Without a patch file");
-        s.note(c, "Final Fantasy, Final Fantasy Mystic Quest and the PC games (Meritous, DOOM, VVVVVV, Aquaria...) have no"
-            + " patch file: fill in your slot name and the room's address instead.");
-        s.button(c, "Fill in the game's details", v -> s.showAddGame(this::showSteps));
+        s.text(c, "Depending on the game, you will need either a patch file or your slot name and the room address."
+            + " Check the room page or ask your game host for them. The app will guide you through the rest of setup.",
+            16, Screens.TEXT, false);
+        s.button(c, "Choose a patch file", v -> a.pickFile(NewGame::patchPicked));
+        s.button(c, "Use a slot name and room address", v -> s.showAddGame(this::showSteps));
         a.setScreen(s.scroll(c));
     }
 
