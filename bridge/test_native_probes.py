@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Offline tests for dme_shim (Dolphin GDB stub) and azahar_probe.py (Azahar RPC), against stand-in servers.
+
+The stand-ins copy the behaviour read in the emulators' source (Dolphin 2609b `Core/PowerPC/GDBStub.cpp`,
+Azahar 2127.1 `src/core/rpc/`), including the awkward parts: Dolphin holds the CPU until the debugger sends
+`c`, accepts one connection per boot and acks every packet with `+`; Azahar 2127 drops packets of any version
+but 2 without replying. They are not the emulators: a run against the real ones is still needed.
+
+usage: python3 -I test_native_probes.py      (exits non-zero on failure)
+"""
+from __future__ import annotations
+
+import os
+import socket
+import struct
+import sys
+import threading
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "dme_shim"))
+sys.path.insert(0, HERE)
+
+
+def cs(b: bytes) -> bytes:
+    return b"%02x" % (sum(b) & 0xFF)
+
+
+class FakeDolphin(threading.Thread):
+    """MEM1 at 0x80000000 (24 MiB), game id GM8E01. One client, then the listener closes, like Dolphin."""
+
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.mem = bytearray(0x1800000)
+        self.mem[0:6] = b"GM8E01"
+        self.running = False
+        self.srv = socket.socket()
+        self.srv.bind(("127.0.0.1", 0))
+        self.srv.listen(1)
+        self.port = self.srv.getsockname()[1]
+
+    def reply(self, c, body: bytes):
+        c.sendall(b"+$" + body + b"#" + cs(body))
+
+    def run(self):
+        c, _ = self.srv.accept()
+        self.srv.close()                         # Dolphin closes its listening socket after accept
+        buf = b""
+        while True:
+            data = c.recv(65536)
+            if not data:
+                return
+            buf += data
+            while True:
+                buf = buf.lstrip(b"+")
+                s, e = buf.find(b"$"), buf.find(b"#")
+                if s < 0 or e < 0 or len(buf) < e + 3:
+                    break
+                body, buf = buf[s + 1:e], buf[e + 3:]
+                if body == b"c":
+                    c.sendall(b"+")
+                    self.running = True          # no reply to continue
+                    continue
+                if not self.running:
+                    raise AssertionError("memory request before continue: real Dolphin would answer, "
+                                         "but the shim must let the game run first")
+                if body[:1] == b"m":
+                    a, n = (int(x, 16) for x in body[1:].split(b","))
+                    if not 0x80000000 <= a < 0x81800000:
+                        self.reply(c, b"E00")
+                    else:
+                        o = a - 0x80000000
+                        self.reply(c, self.mem[o:o + n].hex().encode())
+                elif body[:1] == b"M":
+                    head, hexdata = body[1:].split(b":")
+                    a, n = (int(x, 16) for x in head.split(b","))
+                    if not 0x80000000 <= a < 0x81800000:
+                        self.reply(c, b"E00")
+                    else:
+                        o = a - 0x80000000
+                        self.mem[o:o + n] = bytes.fromhex(hexdata.decode())
+                        self.reply(c, b"OK")
+                else:
+                    self.reply(c, b"")
+
+
+class FakeAzahar(threading.Thread):
+    """Version-2-only RPC server with one game process (pid 37, ALBW US title id)."""
+
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.sock.bind(("127.0.0.1", 0))
+        self.port = self.sock.getsockname()[1]
+        self.mem = {0x00100000 + i: (i * 7) & 0xFF for i in range(0x10000)}
+        self.selected = 0xFFFFFFFF
+
+    def run(self):
+        while True:
+            pkt, peer = self.sock.recvfrom(65536)
+            ver, pid, ptype, size = struct.unpack("<IIII", pkt[:16])
+            if ver != 2 or size != len(pkt) - 16:
+                continue                         # Azahar 2127: wrong version, no reply at all
+            a1, a2 = struct.unpack("<II", pkt[16:24])
+            if ptype == 1:
+                out = bytes(self.mem.get(a1 + i, 0) for i in range(a2))
+            elif ptype == 2:
+                for i, b in enumerate(pkt[24:24 + a2]):
+                    self.mem[a1 + i] = b
+                out = b""
+            elif ptype == 3:
+                procs = [(1, 0x0004013000001002, b"sm"), (37, 0x00040000000EC300, b"albw")][a1:a1 + a2]
+                out = struct.pack("<I", len(procs)) + b"".join(
+                    struct.pack("<IQ", p, t) + n.ljust(8, b"\0") for p, t, n in procs)
+            elif ptype == 4:
+                if a1 == 0:
+                    out = struct.pack("<I", self.selected)
+                else:
+                    self.selected, out = a2, b""
+            else:
+                continue
+            self.sock.sendto(struct.pack("<IIII", 2, pid, ptype, len(out)) + out, peer)
+
+
+def test_dolphin():
+    fake = FakeDolphin()
+    fake.start()
+    os.environ["DROIDIPELAGO_DOLPHIN_GDB"] = f"127.0.0.1:{fake.port}"
+    import dolphin_memory_engine as dme
+    assert not dme.is_hooked()
+    dme.hook()
+    assert dme.is_hooked(), dme.get_status()
+    assert dme.read_bytes(0x80000000, 6) == b"GM8E01"
+    big = dme.read_bytes(0x80000000, 0x5000)     # several chunks, pipelined
+    assert big[:6] == b"GM8E01" and len(big) == 0x5000
+    dme.write_word(0x80001800, 0x12345678)
+    assert dme.read_word(0x80001800) == 0x12345678
+    assert dme.read_bytes(0x80001800, 4) == bytes.fromhex("12345678")   # big-endian, as on the console
+    dme.write_float(0x80001804, 1.5)
+    assert dme.read_float(0x80001804) == 1.5
+    dme.write_word(0x80001808, 0x80001800)
+    assert dme.follow_pointers(0x80001808, [4]) == 0x80001804
+    dme.write_bytes(0x80002000, bytes(range(256)) * 20)                 # 5120 bytes, three packets
+    assert dme.read_bytes(0x80002000, 5120) == bytes(range(256)) * 20
+    try:
+        dme.read_bytes(0x10000000, 4)
+        raise AssertionError("read outside RAM should fail")
+    except RuntimeError:
+        pass
+    assert dme.is_hooked()                       # an E00 answer does not drop the connection
+    dme.un_hook()
+    dme.hook()                                   # same connection kept: Dolphin takes no second one
+    assert dme.is_hooked() and dme.read_byte(0x80000000) == ord("G")
+    print("dolphin shim: ok")
+
+
+def test_azahar():
+    import azahar_probe
+    azahar_probe.PORT = None
+    fake = FakeAzahar()
+    fake.start()
+    az = azahar_probe.Azahar.__new__(azahar_probe.Azahar)
+    az.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    az.sock.connect(("127.0.0.1", fake.port))
+    az.sock.settimeout(0.3)
+    az.version, az.id = 0, 0
+    assert az.negotiate() == 2
+    procs = az.processes()
+    assert [p[0] for p in procs] == [1, 37] and procs[1][2] == "albw", procs
+    az.select(37)
+    assert az.read(0x00100000, 4) == bytes([0, 7, 14, 21])
+    az.write(0x00100010, b"\xde\xad\xbe\xef")
+    assert az.read(0x00100010, 4) == b"\xde\xad\xbe\xef"
+    assert len(az.read(0x00100000, 40000)) == 40000                  # two packets at 32 KiB
+    print("azahar probe: ok")
+
+
+if __name__ == "__main__":
+    test_dolphin()
+    test_azahar()

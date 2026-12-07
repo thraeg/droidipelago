@@ -1,0 +1,315 @@
+# Archipelago games in Android-native emulators
+
+Can the Archipelago client in DroidDeck's session talk to an Android emulator app on the same handheld, as it
+does with ARMSX2? This page looks at GameCube (Dolphin), DS (WatermelonDS, and RetroArch for Android) and
+3DS (Azahar).
+
+The PS2 route is the model. ARMSX2 serves PCSX2's PINE protocol on `127.0.0.1:28011` over TCP. The Ratchet &
+Clank 2 client runs in DroidDeck and reaches it through loopback. For the details, see
+`docs/CONSOLES-TUNING.md` §2 on the `consoles-tuning` branch. Three findings from there apply to every route
+below:
+
+- TCP loopback between the DroidDeck session and another app works. UDP was not tested.
+- RetroAchievements Hardcore mode switches the emulator's debug and IPC interfaces off. That is true of PCSX2's
+  PINE, and it is also true of Dolphin's GDB stub.
+- On a handheld with one screen, DroidDeck stops the session while another app is in front. Picture-in-picture
+  counts as visible, so the client keeps running if DroidDeck floats.
+
+**Status.** Research is from source read on 6 Dec 2026, covering Dolphin master and 2609b, Azahar master,
+2127.1 and 2126.1, WatermelonDS master, and the clients listed below. The PC-side code in `bridge/` has passed
+tests against stand-in servers written from that source. It has **not** been run against a real emulator
+yet: on PC, launching the downloaded Dolphin and Azahar builds needs a permission this session was not given.
+Nothing has been tried on a handheld.
+
+## Verdict
+
+| System | What the clients speak | What the Android emulator has | Fork? | Effort | Risk |
+|---|---|---|---|---|---|
+| **3DS** (Azahar) | Citra/Azahar scripting RPC, UDP 45987 | **The same RPC server, built into the Android app**, with a switch in its settings | **No** | Small. The clients run unchanged; only launcher work and player instructions remain. | UDP between apps has not been tried. Each world delivers its patch differently. |
+| **GameCube** (Dolphin) | `dolphin_memory_engine`, which reads another process's memory. That is impossible between Android apps. | A **GDB remote stub, compiled into the Android build**. It is switched on by `GDBPort` in `Dolphin.ini`. It answers memory reads and writes while the game runs. | **No** for the transport. `bridge/dme_shim` replaces the memory module, so the clients stay unchanged. | Medium. The shim is written; next come a test on a real Dolphin, a way for the player to set `GDBPort`, and launcher work. | **Speed:** the stub checks its socket about 4,900 times a second on the emulated CPU's thread. If that costs too much, a two-line patch (a fork, or an upstream pull request) removes it. |
+| **DS** (WatermelonDS) | BizHawk's connector protocol, through BizHawk's melonDS | Nothing. No socket, no scripting. Its melonDS GDB stub is switched off at build time. | Yes, for WatermelonDS | Medium to large: an Android fork kept in step with upstream | High upkeep, for an emulator with a single maintainer |
+| **DS** (RetroArch for Android) | as above | RetroArch's network commands, which `ra_bridge.py` already speaks, with the melonDS DS core | **No** | Small to medium. The bridge must wait for the port without RetroArch's log. | UDP between apps has not been tried. The bridge's probing must never reach a RetroArch that is still loading. |
+
+**Recommended order:**
+
+1. 3DS on Azahar.
+2. GameCube on Dolphin through the GDB stub.
+3. DS through RetroArch for Android.
+4. A WatermelonDS fork, only if RetroArch's melonDS DS turns out too slow or wrong on the handheld.
+
+**First proof of concept: 3DS.** On the Thor, switch on "Enable RPC Server" in Azahar's settings and start any
+3DS game. In the DroidDeck session, run `python3 bridge/azahar_probe.py --read 0x00100000 16`. If it prints
+the protocol version and a process list, UDP loopback between the apps works, and the ALBW and Dream Team
+clients will connect.
+
+Run the GameCube PoC on PC first, against desktop Dolphin 2609b with `GDBPort` set, using
+`bridge/dolphin_probe.py`. Measure the speed with and without the stub. Then try it on the handheld.
+
+## The worlds and what their clients need
+
+This list comes from the Archipelago repo, the community index (`Eijebong/Archipelago-index`) and GitHub, read
+on 6 Dec 2026. Only The Wind Waker is an official world.
+
+### GameCube: all clients use `dolphin_memory_engine`
+
+| Game | World | Notes on the client |
+|---|---|---|
+| The Wind Waker | official `tww` | Checks the game ID at 0x80000000. Writes a give-item array. Polls every 0.1 s and retries every 5 s. |
+| Metroid Prime | community, Electro1512/MetroidAPrime | Accepts only MEM1 addresses (0x80000000-0x81800000). Detects a closed game by probing memory. Polls every 0.5-1 s. |
+| Paper Mario: TTYD | community index, jamesbrq/ArchipelagoTTYD | Ships its own build of the module, `dolphin_memory_engine_ttyd`. Edits Dolphin's per-game settings to turn on the MMU. Reads a table the patcher puts at 0x80003000. |
+| Luigi's Mansion, Super Mario Sunshine, Mario Kart: Double Dash, Kirby Air Ride, Shadow the Hedgehog, Twilight Princess, Star Fox Adventures, Pokemon XD, Crazy Taxi | community | Use the module as it is: game ID check, MEM1 only, writes for items, polling every 0.1-1 s |
+| Pikmin 2 | community, chpas/Pikmin2Archipelago | Unpacks its own build of the module (1.3.2) from the apworld |
+
+What they need from the module:
+
+- `hook`, `is_hooked`, `get_status` and `un_hook`;
+- `read_bytes` and `write_bytes`, plus the big-endian typed reads and writes (`read_word` and the rest);
+- `follow_pointers`.
+
+All of it stays inside MEM1. None of the clients touches MEM2 or ARAM. None needs a read and a write to land in
+the same frame, because they hand items over with "item slot empty" and "received count" handshakes.
+
+### DS: all worlds are BizHawk Client worlds (`system = "NDS"`)
+
+The worlds are Pokemon Platinum and HeartGold/SoulSilver (ljtpetersen), Pokemon Mystery Dungeon: Explorers of
+Sky, Pokemon Black/White and Black 2/White 2, and Phantom Hourglass and Spirit Tracks (the shared
+DSZeldaClient). Mario & Luigi: Bowser's Inside Story is at the research stage. Their memory needs:
+
+- They use `Main RAM`, or `ARM9 System Bus` at absolute 0x02xxxxxx addresses.
+- They read `ROM` to check the seed.
+- They use `guarded_write`.
+- None uses save RAM or the ARM7 domains.
+
+`ra_bridge.py`'s NDS table already covers exactly these domains, and it passed its self-test on melonDS DS,
+DeSmuME and melonDS (`bridge/README.md`).
+
+### 3DS: all working clients use the Citra/Azahar RPC
+
+| Game | World | Protocol |
+|---|---|---|
+| A Link Between Worlds | randomsalience/albw-archipelago (GPL-2.0) | Tries version 2, then version 1. Uses ProcessList and SetGetProcess to select title 0x00040000000EC300, then reads and writes in the game process. |
+| Mario & Luigi: Dream Team | Nepply/APMLDTClient (GPL-3.0) | Same code as ALBW |
+| Kirby: Planet Robobot | WindChill404 (no licence) | Version 1 only. Built for the ALBW CTRPluginFramework plugin on a real 3DS; its code also mentions Azahar. |
+| Miitopia | Chesyon/miipelago (GPL-3.0, work in progress) | Version 1 only |
+
+**Version trap:** Azahar 2127 raised the RPC version to 2, and it **drops packets of any other version without
+replying**. Azahar 2126 and older, and Citra, accept version 1 or lower. ALBW and Dream Team try both, so they
+work with either. Kirby: Planet Robobot and Miitopia send version 1 only, so they need Azahar 2126.x, or a
+small translator.
+
+## 3DS: Azahar for Android
+
+**What it has.** Read in Azahar master, `1de79fa`, 6 Dec 2026:
+
+- **It is built into the Android app.**
+  - `ENABLE_SCRIPTING` (the RPC server) defaults to ON in `CMakeLists.txt`.
+  - The Android Gradle build turns off only Qt, SDL and the GDB stub (`src/android/app/build.gradle.kts`).
+  - The Android settings have "Enable RPC Server" (`BooleanSetting.ENABLE_RPC_SERVER`, section `Debugging`). It is
+    off by default, and its description reads "Enables the RPC server on port 45987".
+  - The app holds the INTERNET permission.
+- **Where it listens.** The server binds UDP 45987 on every IPv4 address (`src/core/rpc/udp_server.cpp`).
+  It starts when a game is loaded (`System::Load`) and stops when the game stops.
+- **Packets.** Each packet is a 16-byte header (`version, id, type, size`, little-endian u32) followed by the
+  data.
+  - Version 2 (2127 and later) carries up to 32 KiB of data a packet. The 2126 and older protocol carries
+    1 KiB, and old Citra 32 bytes.
+  - Writes are allowed only into the process image, the heap, the linear heap and the New 3DS extra RAM.
+  - 2127 and later have `ENABLE_SCRIPTING_SYNC` on: requests run on the emulation thread, in step with the
+    core. Older versions read memory from another thread.
+- **Licence.** Azahar 2127 and later is GPL-3.0-or-later per file; 2126 and older was GPL-2.0-or-later. That
+  makes no difference to us: the player installs Azahar from its own release, and nothing of it ships in
+  Droidipelago.
+
+**Fork?** None needed.
+
+**The Droidipelago side:**
+
+- The 3DS clients are plain Python Archipelago clients. They can run in the session as the PS2 client does, and
+  they need no bridge: `127.0.0.1:45987` reaches Azahar if UDP loopback between apps works, which is the one
+  thing to check first (`bridge/azahar_probe.py`).
+- `azahar_probe.py` speaks the protocol the way the clients do: it negotiates the version, lists processes,
+  selects the game, and reads and writes. On a handheld it answers "can the session reach Azahar" without a
+  world or a room.
+- To be checked per world: how the patched game reaches Azahar. Some worlds write a LayeredFS mod for the
+  title, others a patched file. On Android, Azahar's user folder is one the player picks, normally in shared
+  storage, so the launcher could write `load/mods/<title id>/` there. Check this per world before promising
+  it.
+- **Starting it.** The player starts Azahar and picks the game from its own list, as with ARMSX2. Droidipelago
+  starts the client and tells the player to press Home so DroidDeck floats in picture-in-picture. On the Thor,
+  the second screen can show DroidDeck or the companion instead. Azahar also needs the RPC switch turned on
+  once. The RPC code has no Hardcore-mode check (checked in `rpc_server.cpp`).
+- **What the player installs:** Azahar from its official release or the Play Store, version 2126 or later.
+  For Kirby: Planet Robobot or Miitopia, version 2126.x, until those clients learn version 2.
+
+## GameCube: Dolphin for Android
+
+**What it has.** Read in Dolphin master, `6aa70b5`, 6 Dec 2026, which is the same code as 2609b:
+
+- **GDB remote stub.**
+  - `Source/Core/Core/PowerPC/GDBStub.cpp` is built into `core` on every platform, Android included.
+  - `Core.cpp` starts it when `[General] GDBPort` in `Dolphin.ini` is above 0, unless RetroAchievements
+    Hardcore mode is active. It listens on TCP on every address.
+  - The Android app has no setting for it: no Kotlin or Java code mentions GDB.
+  - The app does expose its user folder through a `DocumentsProvider`. In Android's file picker the folder
+    shows up as "Dolphin", so `Config/Dolphin.ini` can be edited from outside the app with the user's
+    consent.
+- **Memory access while the game runs.** This is the crucial point, and it holds:
+  - After a debugger connects, the stub schedules a CoreTiming event every 100,000 CPU cycles
+    (`GDB_UPDATE_CYCLES`). That event runs `ProcessCommands(false)` on the CPU thread.
+  - So `m` (read) and `M` (write) packets are answered while the game runs, between two of its instructions.
+    That is more consistent than `dolphin_memory_engine`'s reads from another process.
+  - It checks for packets about 4,900 times a second. A request waits at most about 0.2 ms of emulated time.
+  - Reads are limited to RAM addresses (`HostIsRAMAddress`), and a write resets the instruction cache.
+- **Its awkward parts**, all handled in `bridge/dme_shim`:
+  - **Dolphin waits at boot until a debugger connects**, before the game's first instruction. `accept()`
+    blocks, and the CPU starts held. The shim sends `c` on connecting. The client must therefore be running,
+    or start within a short while, when the player boots the game.
+  - **One connection per boot.** After `accept`, Dolphin closes the listening socket. If the shim's connection
+    drops, the game has to be booted again. The shim keeps its connection for the life of the client process,
+    and `un_hook()` keeps it too.
+  - **A read longer than 4,998 bytes overruns the stub's reply buffer.** It sends `E01` and then carries on
+    anyway. The shim reads 2,048 bytes at a time.
+  - **Breakpoints and memory checks** set in Dolphin's debugger stop the CPU and send a stop packet. The shim
+    answers with `c`. A player would never set them.
+- **Memory watcher.** `MemoryWatcher` is a Unix datagram socket in Dolphin's user folder (`USE_MEMORYWATCHER`
+  on Unix). It is read-only, and the socket sits in the app's private storage. No use to us.
+- **Speed risk.** `ProcessCommands(false)` calls `select()` with a 20 µs timeout every time it runs, even when no
+  data is waiting.
+  - On Linux and Android that likely sleeps 20 µs plus timer slack, roughly 50-70 µs, about 4,900 times a
+    second, all on the emulated CPU's thread. That adds up to a quarter or a third of a second per second, and
+    could cost Dolphin a large share of its speed.
+  - On Windows, where the timer is coarse, it may behave differently, so PC numbers will not settle the
+    question. **The handheld has to measure it**, with the stub connected and without.
+  - If it is too slow, the fix is two lines: a zero timeout, and checking less often, perhaps once per frame.
+    That makes a small fork, or better, an upstream pull request ("GDB stub: don't sleep on the CPU thread
+    while polling").
+
+**Fork?** Not for the transport. Maybe for speed (above).
+
+If a fork is needed:
+
+- **Licence:** Dolphin is GPL-2.0-or-later. A forked APK must come with its source and stay free. That fits
+  "free, must stay free".
+- **Build:** Dolphin's Android build is Gradle with CMake, and its CI builds APKs. The fork would be one small
+  patch on a release tag, built in a GitHub Action.
+- **Installing it:** a fork must use another application id, say `…dolphinemu.droidipelago`, so it installs
+  next to the store's Dolphin, with its own settings and user folder.
+- **Upkeep:** rebase two lines per Dolphin release. An upstream pull request makes the fork unnecessary.
+
+**The Droidipelago side, `bridge/dme_shim/dolphin_memory_engine`.** This is a stand-in for the module, written
+in pure Python with no compiled parts. It has the same functions and `DolphinStatus` values, and the same
+big-endian typed reads and writes. It talks to the stub at `DROIDIPELAGO_DOLPHIN_GDB` (default
+`127.0.0.1:2345`).
+
+- **Plain clients.** Put `bridge/dme_shim` first on `PYTHONPATH` and the clients import it instead of the real
+  module. The apworlds stay unchanged. This also removes the native module from the session: it was a compiled
+  wheel, and under FEX it cannot find the emulator anyway (`CONSOLES-TUNING.md`).
+- **Clients that bring their own build** (TTYD's `dolphin_memory_engine_ttyd`, Pikmin 2's unpacked 1.3.2)
+  import another name, or put their copy ahead on `sys.path`. They need the same treatment as the PS2 PINE
+  patch: a `sitecustomize.py` that maps any `dolphin_memory_engine*` import to the shim. Not written yet.
+- **TTYD** also edits Dolphin's per-game settings file, to turn the MMU on. Dolphin for Android keeps that file
+  in its own storage, so the player would make the change by hand, or through the companion.
+- **Tests:**
+  - `bridge/dolphin_probe.py` hooks, prints the game ID, times a 64 KiB read, writes and reads back a scratch
+    word (0x80001800, the cheat-handler area), then polls for N seconds and reports the read times.
+  - `bridge/test_native_probes.py` runs the shim against a stand-in stub that copies the source's behaviour:
+    the CPU held until `c`, one accept, `+` acks, `E00` outside RAM. It passes.
+- **Starting it.** The order is reversed from PS2. The client, with the shim, must be up when the game boots,
+  because Dolphin waits for it at boot:
+  1. Droidipelago starts the client in the session.
+  2. The player presses Home, so DroidDeck floats.
+  3. The player starts the game from Dolphin's library.
+  4. The shim connects when the client first calls `hook()`. The clients retry every few seconds, and Dolphin
+     shows a black screen until then.
+  5. If the client process restarts, the game has to be booted again. Droidipelago's message must say so.
+- **Turning the stub on.** The player adds `GDBPort = 2345` under `[General]` in `Config/Dolphin.ini`, either
+  in the "Dolphin" folder of a file manager that uses Android's file picker, or by importing a prepared user
+  data zip (Settings > User Data > Import). They also switch off Hardcore mode.
+  - The companion app could do the edit itself: open the file through `ACTION_OPEN_DOCUMENT` on Dolphin's
+    provider, with the player picking it once, and write the line.
+  - Dolphin's settings screens rewrite `Dolphin.ini` but keep keys they know, and `GDBPort` is one of them. Check
+    this on the device.
+- **Patched discs.** The Wind Waker's wwrando and Metroid Prime's randomprime run in the session. They write the
+  patched ISO into the shared Droidipelago folder, which the player adds to Dolphin's game folders once.
+
+## DS: WatermelonDS, or RetroArch for Android
+
+**WatermelonDS.** SapphireRhodonite/WatermelonDS, GPL-3.0, master of 5 Dec 2026. It is a fork of
+rafaelvcaetano/melonDS-android, and its core is `melonDS-android-lib`.
+
+- **What it has:** nothing usable. There is no socket, scripting or memory interface for another app.
+  `app/CMakeLists.txt` sets `ENABLE_GDBSTUB OFF`.
+- **melonDS's own GDB stub, if switched on:**
+  - It lives in `src/debug/GdbStub.cpp` and is polled from the ARM interpreter's instruction loop.
+  - It must be on per CPU, with a port setting, and the Android frontend has neither the setting nor the UI.
+  - It belongs to the interpreter. On Android the JIT carries the speed, so the stub would cost a lot.
+- **A fork would be better off adding its own small server.** Once per frame, after `NDS::RunFrame`, it would
+  handle a loopback socket that reads and writes main RAM (and the ROM header).
+  - **Our side.** The simplest protocol to copy is RetroArch's own `READ_CORE_RAM` and `WRITE_CORE_RAM` text
+    commands over UDP 55355. `ra_bridge.py` already maps the NDS domains onto that "ram" space, so it would
+    need no change at all.
+  - **Size.** About 200 lines of C++ in the frontend's emulator loop, plus a settings toggle in Kotlin.
+- **Licence:** GPL-3.0. The source goes with the APK, and the fork stays free.
+- **Build:** Gradle with CMake, with submodules: melonDS-android-lib, oboe, faad2, enet and zstd.
+  Signing and a separate application id let the fork install next to the store build.
+- **Upkeep:** this is the weak point. WatermelonDS is a fork of a fork, maintained by one person, and it
+  changes often. Rebasing a frontend patch on every release is ongoing work for us. An upstream pull request to
+  melonDS-android is more likely to stick than one to WatermelonDS.
+
+**RetroArch for Android needs no fork, and it is installed on the handhelds already:**
+
+- It has the same network commands as the PC build, and the melonDS DS core for arm64.
+- `ra_bridge.py` with its NDS table works unchanged, apart from how it waits for RetroArch:
+  - It cannot watch `retroarch.log`, since the Android app's log is not reachable.
+  - It must not probe RetroArch while a game is loading, because that has crashed RetroArch.
+  - Safest is to wait for the player to say the game is running, through the panel or companion, or to poll
+    with `VERSION` only after a fixed delay. Test which one RetroArch for Android 1.22 tolerates.
+- The same route would also take the x86 translation cost off the PS1, N64 and Genesis games the bridge
+  already serves.
+- What has to be checked on the device:
+  - UDP loopback between the apps;
+  - that the core answers `READ_CORE_RAM`;
+  - that RetroArch keeps running while DroidDeck floats.
+
+## How the player would run any of these
+
+| Step | 3DS | GameCube | DS (RetroArch) |
+|---|---|---|---|
+| Once, in the emulator | Switch on "Enable RPC Server" | Add `GDBPort = 2345` to Dolphin.ini (or let the companion do it). Switch off Hardcore mode. Add the Droidipelago folder to the game folders. | Switch on Network Commands. Leave the port at 55355. |
+| Each play | Start the game in Azahar, then start the client in Droidipelago (either order) | Start Droidipelago (client) first, then the game in Dolphin | Start the game in RetroArch, then Droidipelago (bridge and client) |
+| One screen | Home, so DroidDeck floats in picture-in-picture | same | same |
+| Two screens (Thor) | DroidDeck or the companion on the second screen | same | same |
+
+What the companion could do:
+
+- edit Dolphin's ini through Android's file picker;
+- show "waiting for the emulator" and "connected" from the panel's state, while DroidDeck floats;
+- later, launch the emulator with an intent. Dolphin's `EmulationActivity` takes game paths as an extra,
+  but whether another app may start it was not checked, nor Azahar's equivalent. It is not possible for ARMSX2, which only boots from its library.
+
+## What is in `bridge/` for this
+
+| File | What it is | Tested |
+|---|---|---|
+| `dme_shim/dolphin_memory_engine/__init__.py` | stand-in for the memory module, over Dolphin's GDB stub | against the stand-in stub; not yet against Dolphin |
+| `dolphin_probe.py` | hook, game ID, read/write round trip and read-time check | the same |
+| `azahar_probe.py` | Azahar/Citra RPC probe: version negotiation, process list, read and write | against a version-2-only stand-in; not yet against Azahar |
+| `test_native_probes.py` | the offline tests with the stand-ins | passes (Python 3.14, Windows) |
+
+Nothing here is shipped yet. `05-runtime.sh` does not copy these files.
+
+## Next steps
+
+1. **PC, desktop Dolphin 2609b.**
+   - Set `GDBPort = 2345` (portable `User/Config/Dolphin.ini`) and boot a GameCube disc.
+   - Run `dolphin_probe.py`. Then run the Metroid Prime or The Wind Waker client with `PYTHONPATH=bridge/dme_shim`
+     into a solo room.
+   - Measure the unlimited emulation speed with the stub connected and without (Windows timers differ, see
+     above).
+2. **PC, desktop Azahar 2127.1** with the RPC server on and ALBW.
+   - Run `azahar_probe.py`, then the ALBW client.
+   - Also try a version-1-only request, to confirm the silent drop.
+3. **Handheld, once one is free:** `azahar_probe.py` from the session against Azahar for Android; then
+   `dolphin_probe.py` against Dolphin for Android, with the speed from Dolphin's own overlay, stub on and off.
+4. Depending on step 3: the `sitecustomize` aliasing for TTYD and Pikmin 2, launcher modes for "external
+   emulator" games, and the player guide's setup steps per emulator.
