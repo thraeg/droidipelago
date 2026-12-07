@@ -256,6 +256,7 @@ final class Screens {
     static final class PlayData {
         List<Game> games;
         String chosen;
+        java.util.Map<String, String> retroarch;   // play/retroarch-start.txt: the game waits for the RetroArch app
     }
 
     void showPlay() {
@@ -264,6 +265,7 @@ final class Screens {
             PlayData d = new PlayData();
             d.games = Game.scan(f);
             d.chosen = settings(f).get("GAME");
+            d.retroarch = RetroArchStart.read(f);
             return d;
         }, this::buildPlay);
     }
@@ -273,6 +275,19 @@ final class Screens {
         heading(c, "Your games");
         note(c, "Droidipelago starts the game chosen here when you open its tile in DroidDeck.");
         runningNote(c);
+        if (a.gameRunning() && d.retroarch != null) {
+            // RETROARCH=android: the launcher waits for the game in the RetroArch app (docs/RETROARCH-ANDROID.md).
+            final java.util.Map<String, String> req = d.retroarch;
+            text(c, "Playing in the RetroArch app", 16, TEXT, true).setPadding(0, dp(10), 0, 0);
+            note(c, "Starts " + req.get("ROM").replaceFirst("^/storage/emulated/0/", "") + " in RetroArch with the core "
+                + (req.containsKey("CORE_NAME") ? req.get("CORE_NAME") : req.get("CORE")) + ". If RetroArch is already"
+                + " open with another game, close that game first (Quick Menu > Close Content): RetroArch quits without"
+                + " saving when it is sent a different game. If it only closes, press this again.");
+            button(c, "▶  Start in RetroArch", v -> {
+                String err = RetroArchStart.start(a, req);
+                if (err != null) toast(err);
+            });
+        }
         Game chosen = null;
         if (d.chosen != null && !d.chosen.isEmpty()) {
             for (Game g : d.games) if (g.file.name.equals(d.chosen)) chosen = g;

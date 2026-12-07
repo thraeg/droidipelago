@@ -165,6 +165,27 @@ TESTENV=(AP_TEST_FREE_MB=120)
 run H "start-up check: low storage, player asked" "This handheld is almost out of storage space: 120 MB on internal storage" - - - "$W/E meritous.txt"
 TESTENV=(); PICNAME=; WANTRC=
 
+# RETROARCH=android: a game that runs in RetroArch goes to the RetroArch app on the handheld instead
+# (launch-retroarch-android.sh). A disc in Droidipelago/roms is handed over where it is, at its Android path, and
+# nothing starts the runtime's own RetroArch; ra_wait.py waits on the app's port. (Exit 0: the self-test stops
+# once it has said what the player is to do.)
+printf 'SLOT=Player
+SERVER=archipelago.gg:12345
+ROM=dummy.chd
+' > "$W/I retroarch app.txt"
+android_check() {
+  local why= L; L=$(dirname "$1")
+  grep -qx 'ROM=/storage/emulated/0/Droidipelago/roms/dummy.chd' "$S/play/retroarch-start.txt" 2>/dev/null || why="$why play/retroarch-start.txt lacks the ROM's Android path;"
+  grep -qx 'CORE=pcsx_rearmed_libretro_android.so' "$S/play/retroarch-start.txt" 2>/dev/null || why="$why play/retroarch-start.txt lacks the core;"
+  grep -q 'waiting for RetroArch on UDP 55355' "$L/retroarch.log" 2>/dev/null || why="$why ra_wait.py did not start;"
+  grep -q 'RetroArch exited' "$1" && why="$why the runtime's RetroArch was started;"
+  echo "$why"
+}
+PICNAME=retroarch-app.png; WANTRC=0; POSTCHECK=android_check
+run I "RETROARCH=android: the game goes to the RetroArch app" "waiting for the RetroArch app to run Droidipelago/roms/dummy.chd with pcsx_rearmed_libretro_android.so" - "$W/dummy.chd" - "$W/I retroarch app.txt" "RETROARCH=android"
+PICNAME=; WANTRC=; POSTCHECK=
+rm -rf "$S/play"
+
 # The folder may be anywhere (Download, an SD card), not only at the top of internal storage: the patch file
 # must be found in the folder the script is in. /root/Storage stays, without a Droidipelago folder in it.
 case " $WANT " in *" all "*|*" V "*)

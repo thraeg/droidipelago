@@ -29,6 +29,7 @@ BizHawkClient.py  --TCP 43055-43059, JSON lines-->  ra_bridge.py  --UDP 55355-->
 | `ra_bridge.py` | the bridge (Python 3.12 standard library only) |
 | `systems.py` | per-system, per-core tables: BizHawk memory domain -> RetroArch address |
 | `ra_probe.py` | finds which addresses a running core answers for; also sends raw commands (`--ask`) |
+| `ra_wait.py` | waits for a RetroArch whose log cannot be read (RetroArch for Android); stands in for its "NetCMD" line |
 | `selftest.py` | drives a running bridge like the client does, without Archipelago |
 | `../tools/bridge-test-pc.sh` | PC test: RetroArch + bridge + client (or self-test, or probe) on private ports |
 
@@ -225,6 +226,22 @@ By hand, with RetroArch already running a game with `network_cmd_enable = "true"
 ```
 python3 bridge/ra_bridge.py --rom GAME --core pcsx_rearmed [--system PSX] [--wait-log retroarch.log] [--debug]
 ```
+
+### RetroArch for Android (no log to watch)
+
+RetroArch for Android runs in another app and keeps its log to itself. `ra_wait.py` waits on the command port
+instead (VERSION only until it has answered steadily, then one small memory read) and can write the "NetCMD"
+line into a log of the launcher's own, so `--wait-log` works unchanged; the launcher does this for
+`RETROARCH=android`. By hand, the bridge can do the same wait itself:
+
+```
+python3 bridge/ra_bridge.py --rom GAME --core mupen64plus_next_gles3 --wait-version [--settle 6] [--wait-file FILE]
+python3 bridge/ra_wait.py --system N64 --once          # exits 0 once a game answers memory reads
+```
+
+`--wait-file` sends nothing until the file exists (a "the game is running" confirmation). `--core` takes
+Android core names too (`*_libretro_android.so`). Details and the source findings behind this:
+`docs/RETROARCH-ANDROID.md`.
 
 ## Changes needed elsewhere to ship this (not made)
 

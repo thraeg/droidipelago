@@ -13,6 +13,13 @@
          still asks the player to allow it and to confirm each update. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- To find the RetroArch app, for "Start in RetroArch" (RETROARCH=android route). -->
+    <queries>
+        <package android:name="com.retroarch.aarch64" />
+        <package android:name="com.retroarch" />
+        <package android:name="com.retroarch.ra32" />
+    </queries>
+
     <application
         android:label="Droidipelago Companion"
         android:icon="@drawable/icon"

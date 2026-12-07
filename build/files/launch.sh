@@ -453,7 +453,11 @@ if [ -z "$EMU" ]; then
 fi
 [ "$EMU" = retroarch ] && [ "$NEEDS_SNES9X" = 1 ] && echo "!! $(basename "$PATCH"): this game's guide says it does not work in RetroArch (SNES_EMULATOR=retroarch is set)"
 BRIDGE=0; [ "$CLIENT" = bizhawk ] && [ "$EMU" = retroarch ] && BRIDGE=1
-echo "== ${PCGAME:+game=$PCGAME }rom=$([ -n "$ROM" ] && basename "$ROM") client=$CLIENT emulator=$EMU${BRIDGE_CORE:+ core=$BRIDGE_CORE bridge=$BRIDGE}"
+# RETROARCH=android (settings.conf or the game's .conf): games that run in RetroArch use the RetroArch app
+# installed on the handheld instead of the one in the runtime (launch-retroarch-android.sh).
+RA_ANDROID=0
+[ "$EMU" = retroarch ] && case "${RETROARCH:-}" in android|Android|ANDROID|app) RA_ANDROID=1 ;; esac
+echo "== ${PCGAME:+game=$PCGAME }rom=$([ -n "$ROM" ] && basename "$ROM") client=$CLIENT emulator=$EMU$([ "$RA_ANDROID" = 1 ] && echo ' (the RetroArch app)')${BRIDGE_CORE:+ core=$BRIDGE_CORE bridge=$BRIDGE}"
 
 # x86-64 libraries shipped in the payload come first; the system's C library and GPU drivers are used as-is.
 export LD_LIBRARY_PATH="$BIZ/dll:$BIZ:$APP/runtime/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -512,7 +516,7 @@ DATAROOT=$(dirname "$DATA")
 # This game's folders. BizHawk keeps each system's saves in its own folder (linked to $DATA/bizhawk below).
 BATTERY=; STATES=
 case "$EMU" in
-  retroarch) BATTERY=$DATA/retroarch/saves; STATES=$DATA/retroarch/states ;;
+  retroarch) [ "$RA_ANDROID" = 1 ] || { BATTERY=$DATA/retroarch/saves; STATES=$DATA/retroarch/states; } ;;   # (the app keeps its own)
   snes9x) BATTERY=$DATA/snes9x/saves; STATES=$DATA/snes9x/states ;;
   *) BIZSYS=
      case "$(echo "$ROM" | tr 'A-Z' 'a-z')" in
