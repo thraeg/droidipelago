@@ -119,6 +119,19 @@ run D "Steam game file outside DroidDeck (no FEX)" "is a Steam game" - - - "$W/D
 # and is ignored when the file it names is gone.
 run Y "GAME= picks the older patch file" "ROM not found for Super Metroid" "$W/core/P1_Player_xxxxxxxx.apsm" - - "$W/J missing rom.txt" "GAME='P1_Player_xxxxxxxx.apsm'"
 run Z "GAME= names a missing file: newest starts" "'mgs1.chd' was not found there" "$W/core/P1_Player_xxxxxxxx.apsm" - - "$W/J missing rom.txt" "GAME=gone.apsm"
+# settings.conf is read as data (readconf.sh): a line that bash would run does nothing, and the start goes on with
+# a note in the log.
+settings_check() {
+  [ -e /tmp/norom-ran ] && { echo " a line in settings.conf was run;"; rm -f /tmp/norom-ran; }
+  grep -q '== settings: settings.conf line 3: PASSWORD has a space' "$1" || echo " no note about the password line;"
+  grep -q '== settings: settings.conf line 4 is not KEY=value' "$1" || echo " no note about the bad line;"
+}
+rm -f /tmp/norom-ran; POSTCHECK=settings_check
+run 2 "settings.conf with lines bash would run" "ROM not found for Super Metroid" "$W/core/P1_Player_xxxxxxxx.apsm" - - "$W/J missing rom.txt" "# made by hand
+export GAME=\"P1_Player_xxxxxxxx.apsm\"
+PASSWORD=\$(touch /tmp/norom-ran) ; touch /tmp/norom-ran
+touch /tmp/norom-ran"
+POSTCHECK=
 
 # The start-up check (Droidipelago.sh, start_check): programs an earlier start left running are stopped, only
 # when they are Droidipelago's (by the runtime's path or the AP_DROIDIPELAGO_START mark), never by name alone, and

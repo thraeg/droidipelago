@@ -17,7 +17,8 @@
 # pinned-cores/pinned-retroarch-cores.tar.gz, poptracker-sources/, snes9x-sources/, meritous-sources/,
 # apdoom-sources/, v6ap-sources/ and aquaria-sources/ (the source of the parts built here, which go with each
 # release), messages-norom/ (the test cases' screen pictures).
-# Checks: tools/check-zip.py (layout, no programs outside the layer archives), tools/test-savesync.sh (save
+# Checks: tools/check-zip.py (layout, no programs outside the layer archives), tools/test-readconf.sh (settings
+# read as data), tools/test-savesync.sh (save
 # copying), tools/check-private.sh on the tracked files and on the built payload, tools/test-norom.sh in a clean
 # Debian 11 system. Exit code non-zero on any failure. The pinned inputs are in build/01-download.sh,
 # build/cores.lock and build/python-constraints.txt.
@@ -82,6 +83,8 @@ export_and_check() {
   python3 "$H/tools/test-rom-match.py"
   step "save copying (no ROM needed)"
   bash "$H/tools/test-savesync.sh" "$H/build/files/savesync.sh"
+  step "settings reading (no ROM needed)"
+  bash "$H/tools/test-readconf.sh" "$H/build/files/readconf.sh"
   step "check the payload for personal details"
   bash "$H/tools/check-private.sh" "$APBUILD/payload/tree" "$APBUILD/payload/zip"
 }

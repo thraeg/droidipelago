@@ -537,6 +537,11 @@ IF SOMETHING GOES WRONG
   P3_YourName_xxxxxxxx.aptmc that is  Droidipelago/P3_YourName_xxxxxxxx.conf . The companion app writes
   that file for you when you change a game's room under Games.
 
+  In settings.conf and these .conf files, a value with a space, a quote or a backslash in it goes in
+  single quotes:   PASSWORD='my pass'   (a ' inside it is written  '\''  ; the companion app does
+  this for you). Without quotes the value ends at the first space; launcher.log then says so.
+  A line that is not  NAME=value  is skipped and noted in launcher.log too.
+
   More settings for settings.conf, each on its own line (the companion app's Settings tab has them all):
       WAKE_ROOM=0             never open the room's page to wake a paused room
       SNES_EMULATOR=snes9x    play SNES games in Snes9x instead of RetroArch (or =retroarch to use

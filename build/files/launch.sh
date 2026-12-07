@@ -3,6 +3,9 @@
 # Closing BizHawk stops everything. Called by Droidipelago.sh with the package folder as $1.
 PKG=${1:?package folder}
 APP=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+# Settings files are read as KEY=value data (read_conf), never run: a password with a space or a $ in it stays as
+# written, and a mistake in one line is noted in the log instead of stopping the start where no one can see it.
+. "$APP/readconf.sh"
 # The player's folder (patches, roms, settings, logs) is the one Droidipelago.sh is in, wherever the player
 # put it: the top of internal storage, Download, an SD card. Only an older per-game folder (with game/ inside,
 # from 06-package.sh) keeps its settings and logs in Droidipelago at the top of internal storage.
@@ -29,7 +32,7 @@ FROM_SHARED=0; GAMEFILE=; CHOSEN=; CHOSEN_GONE=
 if [ -z "$PATCH" ] && [ ! -d "$PKG/game" ] && [ -n "$SHARED" ]; then
   # GAME=<file name> in settings.conf (written by the companion app, or by hand) picks a patch file or game file
   # in Droidipelago/patches instead of the newest. If that file is gone, the newest one starts after all.
-  CHOSEN=$( [ -f "$SHARED/settings.conf" ] && . "$SHARED/settings.conf" > /dev/null 2>&1; printf '%s' "${GAME:-}" )
+  CHOSEN=$( GAME=; [ -f "$SHARED/settings.conf" ] && read_conf "$SHARED/settings.conf" GAME; printf '%s' "$GAME" )
   CHOSEN=${CHOSEN##*/}
   if [ -n "$CHOSEN" ]; then
     for f in "$SHARED/patches/$CHOSEN" "$SHARED/$CHOSEN"; do
@@ -54,9 +57,9 @@ fi
 # ---- settings: ap.conf in the game folder, optionally overridden from shared storage without rebuilding
 SERVER=local; PASSWORD=; SLOT=; CLIENT=; EMU=; GUI=0; FULLSCREEN=1; ROOM=
 [ "$FROM_SHARED" = 1 ] && SERVER=auto
-[ -f "$PKG/ap.conf" ] && . "$PKG/ap.conf"
-[ -n "$SHARED" ] && [ -f "$SHARED/settings.conf" ] && . "$SHARED/settings.conf"
-[ -n "$SHARED" ] && [ -f "$SHARED/$NAME.conf" ] && . "$SHARED/$NAME.conf"
+[ -f "$PKG/ap.conf" ] && read_conf "$PKG/ap.conf"
+[ -n "$SHARED" ] && [ -f "$SHARED/settings.conf" ] && read_conf "$SHARED/settings.conf"
+[ -n "$SHARED" ] && [ -f "$SHARED/$NAME.conf" ] && read_conf "$SHARED/$NAME.conf"
 if [ -n "$GAMEFILE" ]; then
   SLOT=$(gf SLOT); v=$(gf SERVER); [ -n "$v" ] && SERVER=$v
   v=$(gf PASSWORD); [ -n "$v" ] && PASSWORD=$v
@@ -83,6 +86,7 @@ if [ -n "$SHARED" ]; then
   rm -f "$SHARED/logs/$NAME"/*.log "$SHARED/logs/$NAME"/*.png "$SHARED/logs/$NAME/previous"/* 2>/dev/null
   cp "$LOGS"/previous/*.log "$SHARED/logs/$NAME/previous/" 2>/dev/null
 fi
+[ -n "$CONF_NOTES" ] && printf '%s' "$CONF_NOTES" | sed 's/^/== settings: /'
 if [ -n "$CHOSEN_GONE" ]; then echo "!! GAME=$CHOSEN_GONE in settings.conf: that file is not in Droidipelago/patches; playing the newest one instead"
 elif [ -n "$CHOSEN" ]; then echo "== playing $CHOSEN, chosen with GAME= in settings.conf"; fi
 
