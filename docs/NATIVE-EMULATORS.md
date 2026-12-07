@@ -44,7 +44,32 @@ maintainer's own discs (6 Dec 2026):
   - ALBW's own client interface, unchanged (with a two-line stand-in for Archipelago's `CommonClient`),
     connected, selected the process and read memory.
 
-Nothing has been tried on a handheld.
+**On the AYN Thor (7 Dec 2026), with the store's Dolphin 2609b, unchanged: a GameCube game received an item.**
+
+- **Setup:**
+  - Three of Dolphin's settings changed for the test and restored after: `GDBPort = 2345`, RetroAchievements off
+    (Hardcore defaults to on and disables the stub), and the touch overlay plus speed counters on.
+  - The disc was the room's patched Metroid Prime, put in Dolphin's own app folder.
+  - In the DroidDeck session, a local Archipelago server ran the same seed. The unchanged Metroid Prime client
+    ran with `bridge/dme_shim` first on `PYTHONPATH`. The Thor's launcher had `FEX_SMCHOTPAGEFAULTS=0` set.
+- **Starting it:**
+  - The client was started first. DroidDeck was then sent to picture-in-picture with Home, and kept running.
+  - Dolphin was started by intent (`MainActivity --es AutoStartFile <path>`).
+  - The client connected to the stub over loopback TCP and read the disc version. Taps on Dolphin's overlay got
+    to play: START, A, A. The client logged "Connected to Metroid Prime" and gave the starting items.
+- **The item:** a location in another slot that held a Missile Launcher was checked on the local server. The
+  game's HUD showed "Missile capacity increased by 5 (CtTWW)", and the missile counter read 005/005.
+- **Speed**, in the same spot at Tallon Overworld's landing site, from Dolphin's overlay:
+  - With the stub connected: 93-95 % speed (56-57 frames a second, headroom "Max" 93-95 %).
+  - With the stub off and the client still running: 100 % (Max 159-169 %).
+  - On menus and the title screen, the stub cut Max from 328-434 % to 129-156 %.
+  - So the stock stub is usable but just short of full speed in play. The patched APK was built but not installed
+    (it waits for the maintainer's OK), so its speed on the handheld is still unmeasured.
+- **Things learned:**
+  - The picture-in-picture window covers the overlay's A button until it is dragged aside.
+  - Overlay taps need a press of about 250 ms; a plain tap is too short.
+  - The session's Python is x86-64 and runs under FEX: run it through `FEX` from a native shell.
+  - Starting a new file writes a save to the memory card.
 
 ## Verdict
 
@@ -238,8 +263,8 @@ small translator.
       emulation plus 0.44 s of `select()` per emulated second.
     - **Patched:** the stub costs 1-4 %.
     - **Reads:** answered in 0.18-0.20 ms (median) in both builds, and the write and read-back passed.
-    - **On the handheld:** Dolphin has much less headroom there, so the stock stub would push most games below
-      full speed. The patched one should not, but that is still to be measured on Android.
+    - **On the handheld (Thor, stock Android Dolphin):** the stub cost less than on desktop, but enough: Metroid
+      Prime's landing site ran at 93-95 % with it, 100 % (Max about 165 %) without it. See Status.
 
 **Fork?** Not for the transport, but yes for speed, until upstream merges the patch:
 
@@ -355,8 +380,8 @@ What the companion could do:
 | `test_native_probes.py` | the offline tests with the stand-ins | passes (Python 3.14, Windows) |
 | `../build/patches/dolphin-gdbstub/` | the one-line Dolphin fix for the stub's speed | built into Dolphin 2609b (headless, x86-64 Linux) and measured; not on Android |
 
-Tested on PC: the Metroid Prime client through the shim, in a room, receiving an item (see Status). Not tested:
-ALBW's client in a room, and anything on a handheld.
+Tested: the Metroid Prime client through the shim receiving an item, on PC and on the Thor with the store's Dolphin
+(see Status). Not tested: ALBW's client in a room, and anything 3DS or DS on a handheld.
 
 Nothing here is shipped yet. `05-runtime.sh` does not copy these files.
 
@@ -370,7 +395,7 @@ Nothing here is shipped yet. `05-runtime.sh` does not copy these files.
      minutes on x86-64 Linux with NDK 30.0.15729638. The debug variant already has its own application id
      (`org.dolphinemu.dolphinemu.debug`) and installs beside the store app; its native code is still built
      RelWithDebInfo. It is for testing only: a release fork still needs its own id and signing key.
-3. **Handheld, Dolphin:** compare the stock APK with the stub off against the patched APK with the shim
-   connected, using Dolphin's speed overlay.
+3. **Handheld, Dolphin:** stock is measured (see Status). Still to do: the patched APK with the shim
+   connected, in the same spot, once the maintainer agrees to install it.
 4. After that: the `sitecustomize` aliasing for TTYD and Pikmin 2, launcher modes for "external emulator"
    games, and the player guide's setup steps per emulator.
