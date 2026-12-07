@@ -54,6 +54,7 @@ with zipfile.ZipFile(sys.argv[1], "w") as z:
 }
 
 PASS=0; FAIL=0; RESULTS=
+TESTENV=(); PICNAME=; POSTCHECK=      # extra environment, the picture to expect, an extra check (cases E to H)
 run() {  # run <letter> <description> <expected text> [patch|-] [rom|-] [apworld|-] [game file|-] [settings.conf line]
   local L=$1 DESC=$2 EXPECT=$3 P=${4:--} R=${5:--} A=${6:--} G=${7:--} CONF=${8:-}
   case " $WANT " in *" all "*|*" $L "*) ;; *) return ;; esac
@@ -67,7 +68,7 @@ run() {  # run <letter> <description> <expected text> [patch|-] [rom|-] [apworld
   [ -n "$CONF" ] && echo "$CONF" > "$S/settings.conf"
   echo; echo "######## $L. $DESC"
   local START=$(date +%s)
-  env -i DISPLAY="${DISPLAY:-}" HOME=/root PATH=/usr/bin:/bin TERM=xterm AP_SELFTEST=300 \
+  env -i DISPLAY="${DISPLAY:-}" HOME=/root PATH=/usr/bin:/bin TERM=xterm AP_SELFTEST=300 "${TESTENV[@]}" \
     bash -c 'cd -P '"$APPDIR"' && timeout '"${TIMEOUT:-300}"' bash ./Droidipelago.sh' > "$W/out.txt" 2>&1
   local RC=$? WHY=
   echo "launcher exit=$RC  elapsed=$(( $(date +%s) - START ))s"
@@ -76,10 +77,11 @@ run() {  # run <letter> <description> <expected text> [patch|-] [rom|-] [apworld
   if [ -n "$MSG" ]; then echo "$MSG" | grep -v '^msgbox' | cut -c1-300; else tail -8 "$W/out.txt"; fi
   [ "$RC" = 2 ] || WHY="$WHY exit code $RC, expected 2;"
   echo "$MSG" | grep -qF -- "$EXPECT" || WHY="$WHY message lacks '$EXPECT';"
-  local PNG; PNG=$(dirname "${LOG:-/x/y}")/message.png
+  local PNG; PNG=$(dirname "${LOG:-/x/y}")/${PICNAME:-message.png}
   if [ -f "$PNG" ]; then [ -n "$PICS" ] && cp "$PNG" "$PICS/$L.png"; else WHY="$WHY no screen picture;"; fi
   if [ "${REQUIRE_DISPLAY:-0}" = 1 ]; then grep -q '^msgbox: .*display open' "$LOG" 2>/dev/null || WHY="$WHY message not shown on the display;"; fi
   ls "$S"/logs/*/launcher.log >/dev/null 2>&1 || WHY="$WHY logs not copied to the player's folder;"
+  [ -n "${POSTCHECK:-}" ] && WHY="$WHY$($POSTCHECK "$LOG")"
   if [ -z "$WHY" ]; then PASS=$((PASS + 1)); RESULTS="$RESULTS
   ok    $L. $DESC"
   else FAIL=$((FAIL + 1)); RESULTS="$RESULTS
@@ -114,6 +116,53 @@ run D "Steam game file outside DroidDeck (no FEX)" "is a Steam game" - - - "$W/D
 # and is ignored when the file it names is gone.
 run Y "GAME= picks the older patch file" "ROM not found for Super Metroid" "$W/core/P1_Player_xxxxxxxx.apsm" - - "$W/J missing rom.txt" "GAME='P1_Player_xxxxxxxx.apsm'"
 run Z "GAME= names a missing file: newest starts" "'mgs1.chd' was not found there" "$W/core/P1_Player_xxxxxxxx.apsm" - - "$W/J missing rom.txt" "GAME=gone.apsm"
+
+# The start-up check (Droidipelago.sh, start_check): programs an earlier start left running are stopped, only
+# when they are Droidipelago's (by the runtime's path or the AP_DROIDIPELAGO_START mark), never by name alone, and
+# never Steam; memory or storage that is short leads to a question (no, in a self-test), and the start stops.
+printf 'SLOT=Player
+SERVER=archipelago.gg:12345
+GAME=meritous
+' > "$W/E meritous.txt"
+printf 'SLOT=Player
+SERVER=archipelago.gg:12345
+GAME=Hollow Knight
+' > "$W/F hollow knight.txt"
+fake() {  # fake <name> <argv0> [VAR=value]: a sleeping program whose parent has gone, as an earlier start's are
+  ( ( exec env ${3:+"$3"} bash -c 'exec -a "$0" sleep 600' "$2" ) & echo $! > "$W/fake-$1" ); }
+alive() { kill -0 "$(cat "$W/fake-$1")" 2>/dev/null; }
+leftovers_check() {  # what the case below expects of the fake programs
+  local why=
+  alive path && why="$why our runtime's program still running;"
+  alive mark && why="$why a marked program still running;"
+  alive held && why="$why a suspended program of ours still running;"
+  alive name || why="$why a program that only shares a name was stopped;"
+  alive steam || why="$why Steam was stopped;"
+  grep -q 'start-up check: stopped 3 programs' "$1" || why="$why launcher.log does not say what was stopped;"
+  grep -q 'start-up check: also running: Steam' "$1" || why="$why launcher.log does not mention Steam;"
+  grep -q 'start-up check took' "$1" || why="$why no time for the check;"
+  echo "$why"
+}
+case " $WANT " in *" all "*|*" E "*)
+  fake path "$D/runtime/runtime/python/bin/python3"
+  fake mark retroarch AP_DROIDIPELAGO_START=1
+  fake held "$D/runtime/retroarch/usr/bin/retroarch"
+  fake name retroarch
+  fake steam /root/.local/share/Steam/ubuntu12_32/steam AP_DROIDIPELAGO_START=1
+  sleep 0.5; kill -STOP "$(cat "$W/fake-held")" ;;     # (once it runs under its new name)
+esac
+POSTCHECK=leftovers_check
+run E "start-up check: earlier start's programs stopped, others left" "No Archipelago patch file was found"
+POSTCHECK=
+for f in path mark held name steam; do [ -f "$W/fake-$f" ] && kill -9 "$(cat "$W/fake-$f")" 2>/dev/null; done
+PICNAME=question.png
+TESTENV=(AP_TEST_MEMAVAIL_MB=600)
+run F "start-up check: low memory, player asked" "This handheld is short of free memory: 0.6 GB is free, and this game needs about 1.0 GB" - - - "$W/E meritous.txt"
+TESTENV=(AP_TEST_MEMAVAIL_MB=2000)
+run G "start-up check: Hollow Knight needs more memory" "needs about 2.7 GB" - - - "$W/F hollow knight.txt"
+TESTENV=(AP_TEST_FREE_MB=120)
+run H "start-up check: low storage, player asked" "This handheld is almost out of storage space: 120 MB on internal storage" - - - "$W/E meritous.txt"
+TESTENV=(); PICNAME=
 
 # The folder may be anywhere (Download, an SD card), not only at the top of internal storage: the patch file
 # must be found in the folder the script is in. /root/Storage stays, without a Droidipelago folder in it.

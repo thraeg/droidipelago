@@ -51,6 +51,148 @@ untar() {  # untar <archive> <folder>: the system's tar, else the busybox a per-
   tar xzf "$1" -C "$2" 2>/dev/null || { chmod +x "$BB" 2>/dev/null; "$BB" tar xzf "$1" -C "$2"; }
 }
 
+# ---- start-up check, before anything is unpacked or started (docs/DEVELOPMENT.md, "Start-up check")
+# 1. What an earlier Droidipelago start left running (a session DroidDeck suspended, a test stopped partway) is
+#    stopped: it holds memory, and ports the new game needs (a second SNI refuses to start). A process is ours
+#    only when it carries the AP_DROIDIPELAGO_START mark exported here (every program a start runs inherits it),
+#    or runs a program or script from the unpacked runtime; never by its name alone. DroidDeck's own programs,
+#    Steam, Wine and the like are never stopped, even when an earlier start left them.
+# 2. Other large programs (Steam, Wine or Proton, another DroidDeck session, any program over 300 MB) are noted.
+# 3. Free memory, swap and storage, and 4. DroidDeck's FEX build, refresh rate and device are noted.
+# It reads /proc with shell builtins, so it costs a few hundredths of a second. The findings go into
+# $AP_STARTCHECK: "== " lines that launch.sh copies into launcher.log, and "@KEY=value" lines it reads to ask the
+# player whether to go on when memory or storage is short. START_CHECK=0 in settings.conf turns it off.
+export AP_DROIDIPELAGO_START=$$
+export AP_STARTCHECK=/tmp/ap-startcheck-$$
+SC_FREE_KB=                                  # free space where the runtime unpacks, for the unpack below
+sc_rt() {  # sc_rt <path>: whether it lies in the unpacked runtime
+  case "$1" in "$RT"/*) return 0 ;; esac
+  [ -n "$SC_RTP" ] && case "$1" in "$SC_RTP"/*) return 0 ;; esac
+  return 1
+}
+sc_mb() { echo "$(( ($1 + 512) / 1024 ))"; }   # kB to MB
+start_check() {
+  local t0=${EPOCHREALTIME:-$SECONDS} d p k v name state ppid rss prog what i q n grp ours never fs blk used avail
+  local -A PP=() ST=() RS=() WH=() OURS=() NEVER=() ANC=() MARK=() GRSS=() GN=()
+  local -a A=() STOP=()
+  SC_RTP=$(cd "$RT" 2>/dev/null && pwd -P)
+  for p in $(grep -lsaF 'AP_DROIDIPELAGO_START=' /proc/[0-9]*/environ); do p=${p#/proc/}; MARK[${p%/environ}]=1; done
+  # This script and the programs that started it (DroidDeck's session, a terminal) are not looked at.
+  q=$$; n=0
+  while [ -n "$q" ] && [ "$q" -gt 0 ] && [ "$n" -lt 64 ]; do
+    ANC[$q]=1; p=$q; q=
+    while read -r k v _; do [ "$k" = PPid: ] && { q=$v; break; }; done < "/proc/$p/status"
+    n=$((n + 1))
+  done
+  for d in /proc/[0-9]*; do
+    p=${d#/proc/}
+    [ -n "${ANC[$p]:-}" ] && continue
+    A=(); mapfile -d '' -n 4 A < "$d/cmdline" || continue
+    [ "${#A[@]}" -gt 0 ] || continue                      # kernel threads
+    name=; state=; ppid=; rss=0
+    while read -r k v _; do
+      case "$k" in State:) state=$v ;; PPid:) ppid=$v ;; VmRSS:) rss=$v; break ;; esac
+    done < "$d/status" || continue
+    # Under x86 translation the program is FEX's, with the x86 program as its first argument.
+    i=0; case "${A[0]##*/}" in FEXInterpreter|FEX|FEXLoader|ld-linux*) i=1 ;; esac
+    prog=${A[$i]##*/}; what=$prog
+    case "$prog" in bash|sh|python3*|mono|env) [ -n "${A[$((i + 1))]:-}" ] && what="$prog ${A[$((i + 1))]##*/}" ;; esac
+    ours=; [ -n "${MARK[$p]:-}" ] && ours=1
+    sc_rt "${A[$i]}" && ours=1
+    case "$prog" in
+      bash|sh|python3*|mono|env) sc_rt "${A[$((i + 1))]:-}" && ours=1
+                                 [ "${A[$((i + 1))]##*/}" = Droidipelago.sh ] && ours=1 ;;
+      sni|sni-arm64) sc_rt "$(readlink "$d/exe")" && ours=1 ;;
+    esac
+    never=
+    case "$prog" in
+      FEXServer|gamescope*|Xwayland|steam*|*webhelper*|wine*|*.exe|proton|pressure-vessel*|srt-*|reaper|droiddeck*|pipewire*|wireplumber|pulseaudio|dbus*|adbd|sshd|login|systemd*|init)
+        never=1 ;;
+    esac
+    PP[$p]=$ppid; ST[$p]=$state; RS[$p]=$rss; WH[$p]=$what; [ -n "$ours" ] && OURS[$p]=1; [ -n "$never" ] && NEVER[$p]=1
+  done
+  # This start's own processes are left alone: those under this script (none yet, but to be sure).
+  for p in "${!OURS[@]}"; do
+    q=${PP[$p]}; n=0; while [ -n "$q" ] && [ "$q" -gt 1 ] && [ "$n" -lt 64 ]; do
+      [ "$q" = $$ ] && { unset "OURS[$p]"; break; }; q=${PP[$q]:-}; n=$((n + 1))
+    done
+  done
+  for p in "${!OURS[@]}"; do [ -z "${NEVER[$p]:-}" ] && STOP+=("$p"); done
+  if [ "${#STOP[@]}" -gt 0 ]; then
+    what=
+    for p in "${STOP[@]}"; do
+      what="$what, ${WH[$p]} (pid $p, $(sc_mb "${RS[$p]}") MB$(case "${ST[$p]}" in T*|t*) echo ', suspended' ;; esac))"
+    done
+    # TERM lets an earlier launcher copy its saves out; CONT wakes what DroidDeck had suspended so it can act on it.
+    kill -TERM "${STOP[@]}" 2>/dev/null; kill -CONT "${STOP[@]}" 2>/dev/null
+    n=0; while [ "$n" -lt 30 ]; do
+      q=; for p in "${STOP[@]}"; do kill -0 "$p" 2>/dev/null && q="$q $p"; done
+      [ -z "$q" ] && break; sleep 0.1; n=$((n + 1))
+    done
+    [ -n "$q" ] && { kill -KILL $q 2>/dev/null; sleep 0.2; }
+    q=; for p in "${STOP[@]}"; do kill -0 "$p" 2>/dev/null && [ "$(sed -n 's/^State:[[:space:]]*//p' "/proc/$p/status")" != "Z (zombie)" ] && q="$q $p"; done
+    echo "== start-up check: stopped ${#STOP[@]} programs an earlier Droidipelago start left running: ${what#, }"
+    [ -n "$q" ] && echo "!! start-up check: these did not stop:$q"
+    echo "@LEFTOVERS=${#STOP[@]}"
+  fi
+  # Other large programs: noted, never stopped. RSS counts shared memory once per process, so sums run high.
+  for p in "${!WH[@]}"; do
+    [ -n "${OURS[$p]:-}" ] && [ -z "${NEVER[$p]:-}" ] && continue
+    prog=${WH[$p]%% *}; grp=; rss=${RS[$p]}
+    case "$prog" in
+      steam|steam.sh|steamwebhelper|steam-runtime*|steamerrorreporter*|pressure-vessel*|srt-bwrap|reaper) grp=Steam ;;
+      wineserver|wine|wine64|wine*-preloader|*.exe|proton) grp="Windows programs (Wine or Proton)" ;;
+      droiddeck-session) grp="another DroidDeck session" ;;
+      dotnet|mono) [ "$rss" -ge 153600 ] && grp="a .NET program ($prog)" ;;
+      *) [ "$rss" -ge 307200 ] && grp=${WH[$p]} ;;
+    esac
+    [ -n "$grp" ] || continue
+    GRSS[$grp]=$(( ${GRSS[$grp]:-0} + rss )); GN[$grp]=$(( ${GN[$grp]:-0} + 1 ))
+  done
+  what=
+  for grp in "${!GRSS[@]}"; do
+    n=$(( (GRSS[$grp] + 51200) / 102400 ))         # tenths of a GB
+    what="$what, $grp ($((n / 10)).$((n % 10)) GB$([ "${GN[$grp]}" -gt 1 ] && echo " in ${GN[$grp]} processes"))"
+  done
+  what=${what#, }
+  if [ -n "$what" ]; then echo "== start-up check: also running: $what"; echo "@OTHERS=$what"; fi
+  # Memory and storage.
+  local mt=0 ma=0 st=0 sf=0
+  while read -r k v _; do
+    case "$k" in MemTotal:) mt=$v ;; MemAvailable:) ma=$v ;; SwapTotal:) st=$v ;; SwapFree:) sf=$v ;; esac
+  done < /proc/meminfo
+  [ -n "${AP_TEST_MEMAVAIL_MB:-}" ] && ma=$((AP_TEST_MEMAVAIL_MB * 1024))
+  local base=${XDG_DATA_HOME:-$HOME/.local/share} rtfree= herefree=
+  while [ ! -d "$base" ] && [ -n "$base" ]; do base=${base%/*}; done
+  { read -r _; read -r fs blk used rtfree _; read -r fs blk used herefree _; } < <(df -Pk "${base:-/}" "$HERE" 2>/dev/null)
+  [ -n "${AP_TEST_FREE_MB:-}" ] && { rtfree=$((AP_TEST_FREE_MB * 1024)); herefree=$rtfree; }
+  SC_FREE_KB=$rtfree
+  echo "== start-up check: memory $(sc_mb "$ma") MB free of $(sc_mb "$mt") MB, swap $(sc_mb "$sf") MB free of $(sc_mb "$st") MB; storage free: $( [ -n "$rtfree" ] && echo "$(sc_mb "$rtfree") MB" || echo unknown) for the runtime and saves (${base:-/}), $( [ -n "$herefree" ] && echo "$(sc_mb "$herefree") MB" || echo unknown) in the Droidipelago folder"
+  echo "@MEM_FREE_MB=$(sc_mb "$ma")"; echo "@MEM_TOTAL_MB=$(sc_mb "$mt")"
+  [ -n "$rtfree" ] && echo "@RT_FREE_MB=$(sc_mb "$rtfree")"
+  [ -n "$herefree" ] && echo "@HERE_FREE_MB=$(sc_mb "$herefree")"
+  # DroidDeck's setup: its own FEX build (the tag changes with every FEX update DroidDeck installs), the screen.
+  # The FEX settings and preset reach only programs run through droiddeck-fex, so launch.sh notes those.
+  local tagf=/usr/local/share/fex-emu/.droiddeck-tag tag= facts=
+  if [ -f "$tagf" ]; then read -r tag < "$tagf"; facts="FEX build ${tag:-unknown} (installed $(date -r "$tagf" '+%Y-%m-%d %H:%M' 2>/dev/null))"
+  elif [ "$ARCH" = aarch64 ]; then facts="FEX build: DroidDeck's own not installed"; fi
+  [ -n "${DD_FEX_TAG:-}" ] && [ "${DD_FEX_TAG}" != "$tag" ] && facts="$facts, DroidDeck asks for $DD_FEX_TAG"
+  [ -f /usr/local/bin/droiddeck-session ] && facts="$facts; DroidDeck's Linux scripts dated $(date -r /usr/local/bin/droiddeck-session '+%Y-%m-%d %H:%M' 2>/dev/null)"
+  [ -n "${DD_DEVICE_NAME:-}" ] && facts="$facts; device $DD_DEVICE_NAME${DD_SOC_NAME:+ ($DD_SOC_NAME)}"
+  [ -n "${DD_REFRESH:-}" ] && facts="$facts; screen ${DD_WIDTH:-?}x${DD_HEIGHT:-?} at $DD_REFRESH Hz"
+  [ -n "$facts" ] && echo "== start-up check: ${facts#; }"
+  if [ -n "${EPOCHREALTIME:-}" ]; then
+    t0=${t0/[.,]/}; q=${EPOCHREALTIME/[.,]/}; echo "== start-up check took $(( (q - t0) / 1000 )) ms"
+  else echo "== start-up check took $((SECONDS - t0)) s"; fi
+  return 0
+}
+rm -f /tmp/ap-startcheck-[0-9]*
+if grep -qs '^START_CHECK=0' "$HERE/settings.conf"; then
+  echo "== start-up check: off (START_CHECK=0 in settings.conf)" > "$AP_STARTCHECK"
+else
+  start_check > "$AP_STARTCHECK" 2>/dev/null
+fi
+
 # Where the runtime may be: in this folder's runtime/ (the download), or on internal storage (an older
 # per-game folder, which has none of its own).
 SRC=
@@ -84,12 +226,13 @@ if [ -n "$SRC" ] && [ -f "$SRC/layers.txt" ]; then
   # An older runtime unpacked from one single archive (payload.id) is replaced as a whole.
   [ -f "$RT/.payload.id" ] && { note "replacing the runtime $(cat "$RT/.payload.id") unpacked from a single archive"; rm -rf "$RT"; }
   mkdir -p "$L" || exit 1
-  NEED=; MISSING=; WANTED=
+  NEED=; MISSING=; WANTED=; NEED_BYTES=0
   while read -r name id file size; do
     case "$name" in ""|\#*) continue ;; esac
     WANTED="$WANTED $name"
     [ "$(cat "$L/$name" 2>/dev/null)" = "$id" ] && continue
     NEED="$NEED $name:$id:$file"
+    case "$size" in ""|*[!0-9]*) ;; *) NEED_BYTES=$((NEED_BYTES + size)) ;; esac
     [ -f "$SRC/$file" ] || MISSING="$MISSING $name"
   done < "$SRC/layers.txt"
   if [ -n "$MISSING" ]; then
@@ -97,11 +240,19 @@ if [ -n "$SRC" ] && [ -f "$SRC/layers.txt" ]; then
     say "Droidipelago could not finish updating: part of the update is missing (${MISSING# }).${BASE:+ This small update only works on top of Droidipelago $BASE, and that is not the version that was here.} Download the full Droidipelago.zip from the releases page and unzip it over this Droidipelago folder (your ROMs, patch files and settings stay), then start this again."
     exit 3
   fi
+  # Unpacked, a layer takes up to 2.7 times its archive's size (the whole runtime: 280 MB of archives, 745 MB
+  # unpacked), and the new copy goes in before the old one is removed. Too little space stops here, with a
+  # clear message, rather than halfway through unpacking.
+  NEED_MB=$(( (NEED_BYTES * 28 / 10) / 1048576 + 50 ))
+  if [ -n "$NEED" ] && [ -n "$SC_FREE_KB" ] && [ $((SC_FREE_KB / 1024)) -lt "$NEED_MB" ]; then
+    say "This handheld does not have enough free storage space for Droidipelago to unpack its programs: about $NEED_MB MB is needed on internal storage, and $((SC_FREE_KB / 1024)) MB is free. Free some space (delete files or apps you no longer need), then start this again."
+    exit 3
+  fi
   for n in $NEED; do
     IFS=: read -r name id file <<< "$n"
     unpack_layer "$name" "$id" "$file" || {
       rm -rf "$RT/.new" "$RT/.new.roots"
-      say "Droidipelago could not unpack part of its runtime ($SRC/$file). The file may be incomplete, or the device may be out of storage space (about 600 MB is needed). Unzip Droidipelago.zip again over this Droidipelago folder, then start this again."
+      say "Droidipelago could not unpack part of its runtime ($SRC/$file). The file may be incomplete, or the device may be out of storage space (about 800 MB is needed). Unzip Droidipelago.zip again over this Droidipelago folder, then start this again."
       exit 3
     }
   done
@@ -131,7 +282,7 @@ elif [ -n "$SRC" ]; then
     if untar "$SRC/payload.tar.gz" "$RT.tmp"; then
       echo "$WANT" > "$RT.tmp/.payload.id"; mv "$RT.tmp" "$RT"
     else
-      rm -rf "$RT.tmp"; say "Droidipelago could not unpack its runtime ($SRC/payload.tar.gz). The file may be incomplete, or the device may be out of storage space (about 600 MB is needed). Copy the Droidipelago/runtime folder from the download again."; exit 3
+      rm -rf "$RT.tmp"; say "Droidipelago could not unpack its runtime ($SRC/payload.tar.gz). The file may be incomplete, or the device may be out of storage space (about 800 MB is needed). Copy the Droidipelago/runtime folder from the download again."; exit 3
     fi
   fi
 fi
