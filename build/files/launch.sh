@@ -545,7 +545,7 @@ ROOM_WAKE=${WAKE_ROOM:-1}
 if [ "$SERVER" = local ]; then
   ROOM_WAKE=0
   MW=$(ls "$PKG"/game/*.archipelago 2>/dev/null | head -1)
-  [ -n "$MW" ] || { echo "!! SERVER=local but no .archipelago file in game/"; exit 2; }
+  [ -n "$MW" ] || stop_early "SERVER=local is set, which plays a multiworld hosted on this handheld, but there is no .archipelago file for it. To play in a room on a website such as archipelago.gg, change the line SERVER=local in ${GAMEFILE:+$(basename "$GAMEFILE"), }settings.conf or $NAME.conf to the room's address (SERVER=host:port, as on the room page)."
   # The server keeps its save next to the multiworld file, so run it from a copy in the data folder.
   cp -n "$MW" "$DATA/save/" 2>/dev/null; MW=$DATA/save/$(basename "$MW")
   # Server console commands can be written to this pipe:  echo '/send Test Double' > .../logs/server.in
@@ -929,10 +929,22 @@ while :; do
   while kill -0 "$EMU" 2>/dev/null; do
     sleep 5; WAITED=$((WAITED + 5))
     grep -q "loaded script" "$LOGS/emuhawk.log" 2>/dev/null && break
-    [ "$ATTEMPT" -lt "$MAX_ATTEMPTS" ] || continue
+    if [ "$ATTEMPT" -ge "$MAX_ATTEMPTS" ]; then
+      # The last attempt gets longer, then stops with a message instead of a black screen that never ends.
+      [ "$WAITED" -ge "${START_LAST_TIMEOUT:-300}" ] && { STALLED=last; break; }
+      continue
+    fi
     if grep -q "x11 not available\|Could not init SDL video" "$LOGS/emuhawk.log" 2>/dev/null; then STALLED="could not reach the display"; break; fi
     if [ "$WAITED" -ge "${START_TIMEOUT:-45}" ]; then STALLED="did not finish starting in ${START_TIMEOUT:-45}s"; break; fi
   done
+  if [ "$STALLED" = last ]; then
+    echo "== BizHawk did not finish starting in ${WAITED}s (attempt $ATTEMPT, the last)"
+    kill -QUIT "$EMU" 2>/dev/null; sleep 2
+    kill "$EMU" 2>/dev/null; sleep 2; kill -9 "$EMU" 2>/dev/null; wait "$EMU" 2>/dev/null
+    stop_early "$(basename "$ROM")
+
+BizHawk, the emulator for this game, did not start after $ATTEMPT tries. Restart the handheld (hold the power button, then Restart) and start this again. If it happens again, see Droidipelago/logs/$NAME/emuhawk.log and include it when you ask for help."
+  fi
   if [ -n "$STALLED" ]; then
     echo "== BizHawk $STALLED (attempt $ATTEMPT); restarting it"
     # Ask Mono for a dump of what every thread is doing, for whoever looks into the cause later.

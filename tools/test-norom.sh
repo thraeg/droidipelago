@@ -29,6 +29,7 @@ printf 'SLOT=Player\nROM=dummy.chd\n' > "$W/L no server.txt"
 printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nROM=dummy.pce\n' > "$W/M unsupported.txt"
 printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=nonesuch\n' > "$W/N unknown game.txt"
 printf 'SLOT=Player\nGAME=meritous\n' > "$W/O meritous no server.txt"
+printf 'SLOT=Player\nSERVER=local\nGAME=meritous\n' > "$W/I meritous local.txt"
 printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=doom\n' > "$W/P doom no wad.txt"
 printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=VVVVVV\n' > "$W/B vvvvvv no data.txt"
 printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=aquaria\n' > "$W/C aquaria no game.txt"
@@ -109,6 +110,7 @@ run L "game file without a SERVER line" "No room address is set for this game" -
 run M "game file for an unsupported system" "this system is not supported yet" - "$W/dummy.pce" - "$W/M unsupported.txt"
 run N "game file names a game the runtime does not have" "is not a game Droidipelago can start this way" - - - "$W/N unknown game.txt"
 run O "Meritous game file without a SERVER line" "No room address is set for this game" - - - "$W/O meritous no server.txt"
+run I "SERVER=local with no multiworld to host" "SERVER=local is set" - - - "$W/I meritous local.txt"
 run P "DOOM game file, no DOOM.WAD" "needs its game data file, DOOM.WAD" - - - "$W/P doom no wad.txt"
 run B "VVVVVV game file, no data.zip" "needs its data file, data.zip" - - - "$W/B vvvvvv no data.txt"
 run C "Aquaria game file, no game folder" "needs the game's own files" - - - "$W/C aquaria no game.txt"
@@ -172,6 +174,28 @@ case " $WANT " in *" all "*|*" V "*)
   rm -f "$APPDIR"; ln -s "$S2" "$APPDIR"; S=$S2 ;;
 esac
 run V "folder elsewhere: core-game patch, no ROM" "ROM not found for Super Metroid" "$W/core/P1_Player_xxxxxxxx.apsm"
+
+# A layer archive damaged on the way (cut short by an unzip app, say) is caught by its checksum before anything is
+# replaced, with Droidipelago.sh's own message (exit code 3: the launcher never starts).
+case " $WANT " in *" all "*|*" 1 "*)
+  echo; echo "######## 1. damaged layer archive"
+  LA=$(ls "$S"/runtime/launcher-*.tar.gz | head -1); cp "$LA" "$W/launcher.good"
+  printf 'x' | dd of="$LA" bs=1 seek=1000 conv=notrunc 2>/dev/null
+  rm -f "$D/runtime/.layers/launcher"; rm -rf "$S/logs"
+  env -i DISPLAY="${DISPLAY:-}" HOME=/root PATH=/usr/bin:/bin TERM=xterm \
+    bash -c 'cd -P '"$APPDIR"' && timeout 120 bash ./Droidipelago.sh' > "$W/out.txt" 2>&1
+  RC=$?; WHY=
+  echo "launcher exit=$RC"; tail -3 "$W/out.txt"
+  [ "$RC" = 3 ] || WHY="$WHY exit code $RC, expected 3;"
+  grep -q "Part of Droidipelago's download is damaged" "$S/logs/start-problem.txt" 2>/dev/null || WHY="$WHY no message in logs/start-problem.txt;"
+  grep -q "is damaged: its checksum" "$S/logs/runtime-updates.txt" 2>/dev/null || WHY="$WHY runtime-updates.txt does not say which file;"
+  [ -f "$D/runtime/launch.sh" ] || WHY="$WHY the unpacked launcher was removed;"
+  cp "$W/launcher.good" "$LA"
+  if [ -z "$WHY" ]; then PASS=$((PASS + 1)); RESULTS="$RESULTS
+  ok    1. damaged layer archive"
+  else FAIL=$((FAIL + 1)); RESULTS="$RESULTS
+  FAIL  1. damaged layer archive:$WHY"; fi ;;
+esac
 
 echo; echo "======== no-ROM failure cases: $PASS passed, $FAIL failed$RESULTS"
 exit "$FAIL"
