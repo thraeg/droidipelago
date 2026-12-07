@@ -169,14 +169,15 @@ and the native helpers; on an x86 PC before it runs `launch.sh`. It was added af
 games ran at half speed (the cause was DroidDeck's FEX update of 5 Dec 2026, `fex-2612-r19`): the facts that
 would have shown that at once now go into every `launcher.log`.
 
-1. **Leftovers of an earlier start** are stopped (TERM, CONT for what DroidDeck suspended, KILL after 3 s) and
-   listed in the log. A process counts as Droidipelago's only if its environment holds `AP_DROIDIPELAGO_START`
-   (which `Droidipelago.sh` exports, so everything a start runs inherits it), or its program (the first argument
-   after FEX's own) or the script an interpreter (bash, python3, mono) runs lies in the unpacked runtime, or it is
-   bash running a `Droidipelago.sh` (an older version's SNI and helper loops), or it is SNI whose program is in
-   the runtime. Never by name alone. The script itself, the programs that started it and anything it started are
-   skipped. FEXServer, gamescope, Steam, Wine, pressure-vessel, DroidDeck's own programs and the like are never
-   stopped, even when an earlier start left them.
+1. **Leftovers of an earlier start** are stopped (TERM, CONT for what DroidDeck suspended, KILL after 3 s; a
+   zombie counts as stopped, since nothing in DroidDeck's Linux may reap it soon) and listed in the log. A process
+   counts as Droidipelago's only if its environment holds `AP_DROIDIPELAGO_START` (which `Droidipelago.sh`
+   exports, so everything a start runs inherits it), or its program (the first argument after FEX's own) or the
+   script an interpreter (bash, python3, mono) runs lies in the unpacked runtime, or it is bash running a
+   `Droidipelago.sh` (an older version's SNI and helper loops), or it is SNI whose program is in the runtime.
+   Never by name alone. The script itself, the programs that started it and anything it started are skipped.
+   FEXServer, gamescope, Steam, Wine, pressure-vessel, DroidDeck's own programs and the like are never stopped,
+   even when an earlier start left them.
 2. **Other large programs** are listed with their resident size, never stopped: Steam (with its web helper and
    pressure-vessel), Wine or Proton, another `droiddeck-session`, a .NET or Mono program over 150 MB, anything
    else over 300 MB. Resident sizes count shared memory in every process, so a group's sum runs high.
@@ -201,14 +202,33 @@ whether to start anyway when:
   large programs found and what to close;
 - internal storage has under 200 MB free, or the `Droidipelago` folder's storage under 50 MB.
 
-No ends the start (exit 2, logs copied). Before unpacking, `Droidipelago.sh` also stops with a message when the
-layers to unpack need more space than is free: 2.8 times their archives' size plus 50 MB (the whole runtime was
-279 MB of archives and 744 MB unpacked on 6 Dec 2026). `START_CHECK=0` in `settings.conf` turns all of it off. With an
-older `Droidipelago.sh` (no `AP_STARTCHECK`) `launch.sh` logs that the check did not run.
+No ends the start with exit code 0 and the logs copied (with exit code 2, as the other early stops use, DroidDeck
+shows "stopped unexpectedly. Share the logs with a bug report", which is wrong for the player's own choice).
+Before unpacking, `Droidipelago.sh` also stops with a message when the layers to unpack need more space than is
+free: 2.8 times their archives' size plus 50 MB (the whole runtime was 279 MB of archives and 744 MB unpacked on 6
+Dec 2026). `START_CHECK=0` in `settings.conf` turns all of it off. With an older `Droidipelago.sh` (no
+`AP_STARTCHECK`) `launch.sh` logs that the check did not run.
 
 No-ROM cases E to H test it: E starts five sleeping programs whose parent has gone (one by the runtime's path,
 one marked, one suspended with SIGSTOP, one only named `retroarch`, one marked but named `steam`) and checks that
 exactly the first three stop; F and G set `AP_TEST_MEMAVAIL_MB`, H `AP_TEST_FREE_MB`, and check the question.
+
+
+On the Thor (AYN Thor, DroidDeck 0.7.11, FEX `fex-2612-r19`, 6 Dec 2026), from a separate test folder:
+
+- The check takes 53 to 72 ms natively with nothing to stop, and 227 ms when it stopped four programs.
+- DroidDeck itself ends every process in its Linux when a session starts, also with `START_CHECK=0`, and
+  ending a suspended session (DroidDeck refuses a new start while one is suspended) ends all of that session's
+  programs. So on this DroidDeck an earlier start leaves nothing for the check to find; it stays for leftovers
+  inside one session and for other versions. Its stopping was tested by running `start_check` alone against
+  programs started outside a session: one by the runtime's path, one marked, one suspended, and a suspended
+  x86 Python under FEX were stopped; one only named `retroarch` and FEXServer were left alone.
+- Programs started through `droiddeckctl native` have SIGTERM blocked (inherited), so they ignore TERM and were
+  stopped only by the KILL after 3 s. A session's own programs do not block it.
+- The facts line has no device or chip: this DroidDeck sets no `DD_DEVICE_NAME` or `DD_SOC_NAME`. The FEX
+  preset of a folder with no game settings in DroidDeck reads as "FEX defaults".
+- The memory question (forced with `MIN_FREE_MEMORY_MB=9000`) was answered by touch: the screen works as a
+  touchpad, so a finger drags the pointer onto Yes or No and a tap answers.
 
 ## Building
 

@@ -71,6 +71,11 @@ sc_rt() {  # sc_rt <path>: whether it lies in the unpacked runtime
   return 1
 }
 sc_mb() { echo "$(( ($1 + 512) / 1024 ))"; }   # kB to MB
+sc_alive() {  # sc_alive <pid>: still running. A zombie is not: under DroidDeck nothing may reap it soon.
+  local s
+  s=$(< "/proc/$1/stat") 2>/dev/null || return 1
+  s=${s##*) }; [ "${s%% *}" != Z ]
+}
 start_check() {
   local t0=${EPOCHREALTIME:-$SECONDS} d p k v name state ppid rss prog what i q n grp ours never fs blk used avail
   local -A PP=() ST=() RS=() WH=() OURS=() NEVER=() ANC=() MARK=() GRSS=() GN=()
@@ -126,11 +131,11 @@ start_check() {
     # TERM lets an earlier launcher copy its saves out; CONT wakes what DroidDeck had suspended so it can act on it.
     kill -TERM "${STOP[@]}" 2>/dev/null; kill -CONT "${STOP[@]}" 2>/dev/null
     n=0; while [ "$n" -lt 30 ]; do
-      q=; for p in "${STOP[@]}"; do kill -0 "$p" 2>/dev/null && q="$q $p"; done
+      q=; for p in "${STOP[@]}"; do sc_alive "$p" && q="$q $p"; done
       [ -z "$q" ] && break; sleep 0.1; n=$((n + 1))
     done
     [ -n "$q" ] && { kill -KILL $q 2>/dev/null; sleep 0.2; }
-    q=; for p in "${STOP[@]}"; do kill -0 "$p" 2>/dev/null && [ "$(sed -n 's/^State:[[:space:]]*//p' "/proc/$p/status")" != "Z (zombie)" ] && q="$q $p"; done
+    q=; for p in "${STOP[@]}"; do sc_alive "$p" && q="$q $p"; done
     echo "== start-up check: stopped ${#STOP[@]} programs an earlier Droidipelago start left running: ${what#, }"
     [ -n "$q" ] && echo "!! start-up check: these did not stop:$q"
     echo "@LEFTOVERS=${#STOP[@]}"

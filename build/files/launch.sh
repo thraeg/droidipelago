@@ -198,7 +198,8 @@ Start the game anyway?"
       echo "== start-up check: the player chose to start anyway"
     else
       echo "== start-up check: not started (the player said no, or did not answer)"
-      drop_sni; drop_native; early_logs; exit 2
+      # Exit code 0: the player chose this, so DroidDeck goes back quietly instead of "stopped unexpectedly".
+      drop_sni; drop_native; early_logs; exit 0
     fi
   fi
 else

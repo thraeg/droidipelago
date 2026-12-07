@@ -7,8 +7,9 @@
 # Run as root inside a clean Debian 11 x86-64 system (build/clean-setup.sh applied): build/build.sh starts it
 # in the clean container, or in the clean chroot on the WSL path. It installs the folder where DroidDeck would
 # see it (/root/Storage/Droidipelago, linked from /opt/droiddeck-apps/test/files) and starts Droidipelago.sh
-# the way DroidDeck does. Each case must stop with exit code 2, show the expected message (and save its
-# picture), and copy the logs to the player's folder. The last case first moves the folder somewhere else.
+# the way DroidDeck does. Each case must stop with exit code 2 (0 when a question is answered no), show the
+# expected message (and save its picture), and copy the logs to the player's folder. The last case first moves
+# the folder somewhere else.
 # With REQUIRE_DISPLAY=1 the message must also have reached the X display named by DISPLAY. Exit code: the
 # number of failed cases.
 set -u
@@ -75,7 +76,7 @@ run() {  # run <letter> <description> <expected text> [patch|-] [rom|-] [apworld
   local LOG; LOG=$(ls -t "$D"/*/logs/launcher.log 2>/dev/null | head -1)
   local MSG=; [ -n "$LOG" ] && MSG=$(sed -n '/^!! /,$p' "$LOG")
   if [ -n "$MSG" ]; then echo "$MSG" | grep -v '^msgbox' | cut -c1-300; else tail -8 "$W/out.txt"; fi
-  [ "$RC" = 2 ] || WHY="$WHY exit code $RC, expected 2;"
+  [ "$RC" = "${WANTRC:-2}" ] || WHY="$WHY exit code $RC, expected ${WANTRC:-2};"
   echo "$MSG" | grep -qF -- "$EXPECT" || WHY="$WHY message lacks '$EXPECT';"
   local PNG; PNG=$(dirname "${LOG:-/x/y}")/${PICNAME:-message.png}
   if [ -f "$PNG" ]; then [ -n "$PICS" ] && cp "$PNG" "$PICS/$L.png"; else WHY="$WHY no screen picture;"; fi
@@ -155,14 +156,14 @@ POSTCHECK=leftovers_check
 run E "start-up check: earlier start's programs stopped, others left" "No Archipelago patch file was found"
 POSTCHECK=
 for f in path mark held name steam; do [ -f "$W/fake-$f" ] && kill -9 "$(cat "$W/fake-$f")" 2>/dev/null; done
-PICNAME=question.png
+PICNAME=question.png; WANTRC=0       # no answer counts as no, and a no ends quietly (exit code 0)
 TESTENV=(AP_TEST_MEMAVAIL_MB=600)
 run F "start-up check: low memory, player asked" "This handheld is short of free memory: 0.6 GB is free, and this game needs about 1.0 GB" - - - "$W/E meritous.txt"
 TESTENV=(AP_TEST_MEMAVAIL_MB=2000)
 run G "start-up check: Hollow Knight needs more memory" "needs about 2.7 GB" - - - "$W/F hollow knight.txt"
 TESTENV=(AP_TEST_FREE_MB=120)
 run H "start-up check: low storage, player asked" "This handheld is almost out of storage space: 120 MB on internal storage" - - - "$W/E meritous.txt"
-TESTENV=(); PICNAME=
+TESTENV=(); PICNAME=; WANTRC=
 
 # The folder may be anywhere (Download, an SD card), not only at the top of internal storage: the patch file
 # must be found in the folder the script is in. /root/Storage stays, without a Droidipelago folder in it.
