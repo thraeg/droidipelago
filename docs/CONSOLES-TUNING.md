@@ -329,7 +329,7 @@ only as the US Greatest Hits release (`VER = 2.00`; the world patches only US 1.
   - For the launcher: Droidipelago would start ARMSX2 (the player picks the game in its library) and tell the
     player to press Home so the session floats. Or it could put the session into picture-in-picture itself, if
     DroidDeck exposes a way to do that.
-- **Played with the v1.01 disc, and items arrive (7 Dec 2026, Odin 2 Portal).**
+- **Played with the v1.01 disc: items arrive and checks go out (7 Dec 2026, Odin 2 Portal).**
   - The disc: US v1.01 (md5 matches the world's `SCUS_97268_HASH`), patched with the room's `.aprac2`. The
     patch is a list of byte writes (`token_data.bin`, applied as the world's `apply_tokens_mmap` does, 1181
     tokens). The patched ISO was put in ARMSX2's library folder, and the player started it from there.
@@ -337,9 +337,18 @@ only as the US Greatest Hits release (`VER = 2.00`; the world patches only US 1.
     (EE 60-66 %, GS 40-50 %) in play, with the client connected and DroidDeck in picture-in-picture.
   - Receiving works. Another slot of the room sent two of its locations (Swingshot and a Bolt Pack for R&C2).
     The client logged both, and the player saw both notices arrive in the game.
-  - **Sending is not checked yet.** No R&C2 location was reached in the time played. The cheapest weapon at a
-    Megacorp vendor costs more bolts than the start gives, and the other locations near the start take some
-    play to reach.
+  - Sending works (checked the same day, later). Buying a weapon at the Oozla Megacorp vendor (5,000 bolts)
+    logged "Location checked: Oozla: Megacorp Vendor - New Weapon 1". The room's tracker counted the check, and
+    its item (the Chopper, for the same slot) came back to the game.
+  - **The client also runs fully in the background**, with no picture-in-picture. Two DroidDeck settings were
+    changed for this: "Background behavior" set to Never (`suspendPolicy.steam = never` in the `session`
+    prefs; script sessions use the Steam mode's setting), and picture-in-picture on leaving the session turned
+    off (`pipAutoEnter = false`). With ARMSX2 in front, the session stayed READY and was not suspended. The
+    client stayed connected to ARMSX2 for about 90 minutes before play, through the purchase, and while the
+    handheld moved between Wi-Fi networks. It lost the room during the network switches and reconnected by
+    itself each time. Both settings were set back to their defaults afterwards. Background behavior also
+    applies to DroidDeck's Steam mode, so the launcher would need to tell the player to change it, not change
+    it for them.
   - Small things seen: the room's server moved to a new port when it went idle and woke up, and the client
     then dropped the connection. A client in a DroidDeck session cannot be restarted with a second `ctl run`
     while one is running; the session has to be stopped first. The apworld logs "Invalid or missing manifest
