@@ -87,10 +87,7 @@ final class NewGame {
             }
             if (!hasManifest(uri)) throw new IOException(name + " is damaged or not a patch file (no archipelago.json in it)");
             String dir = f.mkdir(f.rootId, "patches");
-            try (InputStream in = a.getContentResolver().openInputStream(uri)) {
-                if (in == null) throw new IOException("the file could not be opened");
-                f.write(dir, name, in, new byte[1 << 16], null);
-            }
+            f.copyIn(uri, dir, name);
             return name;
         }, (name, err) -> {
             if (err != null) {
@@ -353,10 +350,7 @@ final class NewGame {
             }
             Folder f = a.folder;
             String dir = f.mkdir(f.rootId, "apworlds");
-            try (InputStream in = a.getContentResolver().openInputStream(uri)) {
-                if (in == null) throw new IOException("the file could not be opened");
-                f.write(dir, name, in, new byte[1 << 16], null);
-            }
+            f.copyIn(uri, dir, name);
             return "Copied " + name + " into Droidipelago/apworlds.";
         });
     }
@@ -626,10 +620,7 @@ final class NewGame {
             if (p == null) throw new IOException(name + " is not a PopTracker pack (no manifest.json with a package_uid in it)");
             Folder f = a.folder;
             String dir = f.mkdir(f.rootId, "trackers");
-            try (InputStream in = a.getContentResolver().openInputStream(uri)) {
-                if (in == null) throw new IOException("the file could not be opened");
-                f.write(dir, name, in, new byte[1 << 16], null);
-            }
+            f.copyIn(uri, dir, name);
             if (!gameConf(g, "TRACKER_PACK", name)) throw new IOException("could not save " + g.confName());
             return "Copied " + name + " into Droidipelago/trackers; this game uses it.";
         });
@@ -668,7 +659,7 @@ final class NewGame {
                 Folder f = a.folder;
                 String dir = f.mkdir(f.rootId, "trackers");
                 try (InputStream in = new FileInputStream(tmp)) {
-                    f.write(dir, name, in, new byte[1 << 16], null);
+                    f.writeWhole(dir, name, in, new byte[1 << 16]);
                 }
             } finally {
                 //noinspection ResultOfMethodCallIgnored
@@ -797,12 +788,22 @@ final class NewGame {
             for (Folder.Entry e : f.list(dir.id)) if (!e.isDir()) names.add(e.name);
             String save = Catalog.batterySave(names);
             if (save == null) throw new IOException("the game has no save to replace yet");
-            f.replace(dir.id, save, save + ".bak");
+            if (f.isSame(uri, dir.id, save)) throw new IOException("that is the save already there; choose the save file you want to bring in");
+            // The new save is copied in whole first (as .part, which the launcher's save copying skips); only then
+            // does the old one move aside, to .bak, or with the time in its name if an earlier .bak is there, so
+            // no save is ever lost.
+            String part = save + ".part";
             try (InputStream in = a.getContentResolver().openInputStream(uri)) {
                 if (in == null) throw new IOException("the file could not be opened");
-                f.write(dir.id, save, in, new byte[1 << 16], null);
+                f.writePart(dir.id, part, in, new byte[1 << 16]);
             }
-            return "Your save is now Droidipelago/saves/" + g.saveName() + "/" + save + " (the old one is " + save + ".bak).";
+            String keep = save + ".bak";
+            if (f.child(dir.id, keep) != null) {
+                keep = save + "." + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new java.util.Date()) + ".bak";
+            }
+            f.replace(dir.id, save, keep);
+            f.replace(dir.id, part, save);
+            return "Your save is now Droidipelago/saves/" + g.saveName() + "/" + save + " (the old one is " + keep + ").";
         });
     }
 

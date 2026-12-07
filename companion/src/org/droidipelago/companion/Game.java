@@ -52,7 +52,7 @@ final class Game {
                 if (isPatch(e.name)) out.add(new Game(e, patches, false));
                 else if (e.name.toLowerCase(Locale.ROOT).endsWith(".txt")) {
                     Game g = new Game(e, patches, true);
-                    Conf c = new Conf(f.readText(patches, e.name), true);
+                    Conf c = new Conf(f.readTextOrNull(patches, e.name), true);  // one unreadable file hides only itself
                     if (c.get("SLOT") == null) continue;              // not a game file
                     g.slot = nz(c.get("SLOT"));
                     g.server = nz(c.get("SERVER"));

@@ -202,7 +202,7 @@ final class Screens {
         });
     }
 
-    private Conf settings(Folder f) {
+    private Conf settings(Folder f) throws IOException {
         return new Conf(f.readText(f.rootId, SETTINGS), false);
     }
 

@@ -164,17 +164,30 @@ final class Folder {
         return cr.openInputStream(uri(e));
     }
 
-    /** A text file's content, or null if there is no such file. */
-    String readText(String dirId, String name) {
+    /**
+     * A text file's content, or null if there is no such file. A file that is there but cannot be read is an
+     * error, not "no file": a settings file read as empty would be written back with only the changed line in it.
+     */
+    String readText(String dirId, String name) throws IOException {
         Entry e = child(dirId, name);
         if (e == null) return null;
         try (InputStream in = open(e)) {
+            if (in == null) throw new IOException(name + " could not be opened");
             ByteArrayOutputStream b = new ByteArrayOutputStream();
             byte[] buf = new byte[8192];
             int n;
             while ((n = in.read(buf)) > 0 && b.size() < 1 << 20) b.write(buf, 0, n);
             return b.toString(StandardCharsets.UTF_8.name());
         } catch (IOException ex) {
+            throw new IOException(name + " could not be read: " + ex.getMessage(), ex);
+        }
+    }
+
+    /** readText for a file only shown, never written back: unreadable counts as missing. */
+    String readTextOrNull(String dirId, String name) {
+        try {
+            return readText(dirId, name);
+        } catch (IOException | RuntimeException ex) {
             return null;
         }
     }
@@ -257,14 +270,88 @@ final class Folder {
         }
     }
 
+    /**
+     * Writes a whole file from a stream: first as {@code name}.part, then put in place of {@code name}. A copy that
+     * fails half way, or whose source is the very file it replaces, never leaves {@code name} cut short; a .part
+     * left behind is removed. (Droidipelago's save copying and Catalog.batterySave skip .part files.)
+     */
+    void writeWhole(String dirId, String name, InputStream in, byte[] buf) throws IOException {
+        String part = name + ".part";
+        writePart(dirId, part, in, buf);
+        replace(dirId, part, name);
+    }
+
+    /** Writes {@code part} from a stream; if that fails, removes what was written and rethrows. */
+    void writePart(String dirId, String part, InputStream in, byte[] buf) throws IOException {
+        try {
+            write(dirId, part, in, buf, null);
+        } catch (IOException | RuntimeException ex) {
+            try {
+                Entry p = child(dirId, part);
+                if (p != null) delete(p);
+            } catch (IOException | RuntimeException ignored) {
+                // the copy's own error is the one to report
+            }
+            throw ex;
+        }
+    }
+
+    /** Whether a picked document is the file {@code name} in {@code dirId} itself (picked from this very folder). */
+    boolean isSame(Uri picked, String dirId, String name) {
+        try {
+            Entry e = child(dirId, name);
+            return e != null && tree.getAuthority().equals(picked.getAuthority())
+                && e.id.equals(DocumentsContract.getDocumentId(picked));
+        } catch (RuntimeException ex) {
+            return false;
+        }
+    }
+
+    /**
+     * Copies a picked document into {@code dirId} as {@code name} (writeWhole). Returns false, and copies nothing,
+     * when the picked document already is that file.
+     */
+    boolean copyIn(Uri picked, String dirId, String name) throws IOException {
+        if (isSame(picked, dirId, name)) return false;
+        try (InputStream in = cr.openInputStream(picked)) {
+            if (in == null) throw new IOException("the file could not be opened");
+            writeWhole(dirId, name, in, new byte[1 << 16]);
+        }
+        return true;
+    }
+
     /** Renames {@code from} to {@code to} in {@code dirId}, replacing a file of that name. */
     void replace(String dirId, String from, String to) throws IOException {
         Entry src = child(dirId, from);
         if (src == null) throw new IOException(from + " is gone");
+        // The file being replaced is moved aside first and deleted only once the new one has its name, so a
+        // rename that fails leaves the old file where it was. (".part": skipped by the launcher's save copying.)
         Entry old = child(dirId, to);
-        if (old != null) DocumentsContract.deleteDocument(cr, uri(old));
-        Uri u = DocumentsContract.renameDocument(cr, uri(src), to);
-        if (u == null) throw new IOException("could not rename " + from);
+        String aside = to + ".old.part";
+        if (old != null) {
+            Entry stale = child(dirId, aside);
+            if (stale != null) delete(stale);
+            if (DocumentsContract.renameDocument(cr, uri(old), aside) == null) throw new IOException("could not move " + to + " aside");
+        }
+        Uri u;
+        try {
+            u = DocumentsContract.renameDocument(cr, uri(src), to);
+        } catch (FileNotFoundException | RuntimeException ex) {
+            u = null;
+        }
+        if (u == null) {
+            Entry back = old == null ? null : child(dirId, aside);
+            if (back != null) DocumentsContract.renameDocument(cr, uri(back), to);
+            throw new IOException("could not rename " + from + " to " + to);
+        }
+        if (old != null) {
+            try {
+                Entry gone = child(dirId, aside);
+                if (gone != null) delete(gone);
+            } catch (IOException | RuntimeException ignored) {
+                // a leftover .old.part harms nothing and goes the next time
+            }
+        }
     }
 
     void delete(Entry e) throws IOException {
