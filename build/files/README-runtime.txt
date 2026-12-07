@@ -544,6 +544,19 @@ IF SOMETHING GOES WRONG
       FEX_LOG=1               keep the x86 translation's own notes in the logs, for looking into a
                               crash (the logs get much longer)
 
+  Before each start, Droidipelago looks at what else is running on the handheld:
+    - Its own programs left running by an earlier start (for example a game DroidDeck kept in the
+      background) are closed, so they do not hold memory or get in the new game's way. Only
+      Droidipelago's own programs are ever closed, never yours.
+    - If memory or storage space is short, it says so on screen, with what else is running (Steam, for
+      example) and what to close, and asks whether to start anyway. Tap Yes or No (or press Enter / Y
+      for yes, Esc / N for no). With No, close what it names and start the tile again.
+  Two settings for this (not in the companion app yet), each on its own line in settings.conf:
+      MIN_FREE_MEMORY_MB=700  ask only when less memory than this is free (in MB; normally 1000, and
+                              2800 for Hollow Knight and Stardew Valley)
+      START_CHECK=0           turn the whole check off (nothing is closed and nothing is asked)
+  What it found is written at the top of launcher.log, which helps whoever looks into a slow game.
+
   If your patch file did not come from the room page (or you renamed it), add the room page's address
   to the same file, so a paused room can be woken:   ROOM=https://archipelago.gg/room/xxxxxxxx
 

@@ -124,6 +124,88 @@ ask_player() {
   local rc=$?; grep '^msgbox: answer' "$LOGS/msgbox.log"; return $rc
 }
 
+# ---- what Droidipelago.sh's start-up check found (programs left over from an earlier start, already stopped;
+# other large programs; free memory and storage; DroidDeck's FEX build). It goes into this log, and when memory
+# or storage is short the player is asked whether to start anyway: a game that runs out of memory is slow, or
+# Android closes DroidDeck with it. Nothing the player runs is stopped.
+SC_FEX=
+for v in ${!FEX_@}; do                       # (not the folders droiddeck-fex points FEX at)
+  case "$v=${!v}" in FEX_SILENTLOG=*|*=/*) ;; *) SC_FEX="$SC_FEX $v=${!v}" ;; esac
+done
+# The FEX preset DroidDeck applies (its settings, Game environment): known by the values it sets.
+SC_PRESET=
+case "${FEX_TSOENABLED-}/${FEX_VECTORTSOENABLED-}/${FEX_MEMCPYSETTSOENABLED-}/${FEX_HALFBARRIERTSOENABLED-}/${FEX_X87REDUCEDPRECISION-}/${FEX_MULTIBLOCK-}/${FEX_SMCCHECKS-}/${FEX_SMALLTSCSCALE-}" in
+  ///////) SC_PRESET="FEX defaults" ;;
+  1/1/1/1/0/0//) SC_PRESET=STABILITY ;;
+  1/1/1/1/0/1//) SC_PRESET=COMPATIBILITY ;;
+  1/0/0/1/1/1//) SC_PRESET=INTERMEDIATE ;;
+  0/0/0/0/1/1//) SC_PRESET=PERFORMANCE ;;
+  1/0/0/0/1/1//) SC_PRESET=PERFORMANCE_TSO ;;
+  0/0/0/0/1/1/none/) SC_PRESET=EXTREME ;;
+  1/0/0/0/1/1/none/) SC_PRESET=EXTREME_TSO ;;
+  0/0/0/0/1/1//1) SC_PRESET=EXTREME_GN ;;
+  0/0/0/0/1/1/full/) SC_PRESET=DENUVO ;;
+  *) SC_PRESET="none of DroidDeck's presets" ;;
+esac
+[ -n "$SC_FEX" ] && echo "== FEX settings (preset: $SC_PRESET):$SC_FEX"
+if [ -n "${AP_STARTCHECK:-}" ] && [ -f "$AP_STARTCHECK" ]; then
+  grep -v '^@' "$AP_STARTCHECK"
+  SC_MEM=; SC_RT=; SC_HERE=; SC_OTHERS=
+  while IFS='=' read -r k v; do
+    case "$k" in @MEM_FREE_MB) SC_MEM=$v ;; @RT_FREE_MB) SC_RT=$v ;; @HERE_FREE_MB) SC_HERE=$v ;; @OTHERS) SC_OTHERS=$v ;; esac
+  done < "$AP_STARTCHECK"
+  rm -f "$AP_STARTCHECK"
+  # Free memory a game needs at the start, in MB (MIN_FREE_MEMORY_MB in settings.conf replaces it). Droidipelago's
+  # own programs take about 0.3 GB, 0.45 GB with the tracker open (docs/PC-GAMES.md); an emulator or a small PC
+  # game about 0.5 GB more. Hollow Knight takes about 2.4 GB with its graphics memory; Stardew Valley is assumed
+  # to be close to that (not measured).
+  case "$PCGAME" in
+    hollowknight|hk|stardew|stardewvalley|sdv) SC_NEED=2800 ;;
+    *) SC_NEED=1000 ;;
+  esac
+  SC_NEED=${MIN_FREE_MEMORY_MB:-$SC_NEED}
+  gb() { local t=$(( ($1 * 10 + 512) / 1024 )); echo "$((t / 10)).$((t % 10))"; }   # MB to GB, one decimal
+  SC_ASK=
+  if [ -n "$SC_MEM" ] && [ "$SC_MEM" -lt "$SC_NEED" ]; then
+    SC_ASK="This handheld is short of free memory: $(gb "$SC_MEM") GB is free, and this game needs about $(gb "$SC_NEED") GB. It may run slowly, or Android may close DroidDeck while you play."
+    if [ -n "$SC_OTHERS" ]; then
+      SC_ASK="$SC_ASK
+
+Still running: $SC_OTHERS."
+      case "$SC_OTHERS" in *Steam*) SC_ASK="$SC_ASK
+- Steam: close it in DroidDeck (end the Steam session) before starting Droidipelago." ;; esac
+      case "$SC_OTHERS" in *"DroidDeck session"*) SC_ASK="$SC_ASK
+- Another DroidDeck session: end it in DroidDeck." ;; esac
+      case "$SC_OTHERS" in *Windows*) SC_ASK="$SC_ASK
+- A Windows game: quit it, or end its DroidDeck session." ;; esac
+    fi
+    SC_ASK="$SC_ASK
+
+Closing other apps on the handheld (swipe them away in Android's recent apps) also frees memory."
+  fi
+  SC_LOW=
+  [ -n "$SC_RT" ] && [ "$SC_RT" -lt 200 ] && SC_LOW="$SC_RT MB on internal storage, where Droidipelago keeps the games' saves"
+  [ -n "$SC_HERE" ] && [ "$SC_HERE" -lt 50 ] && SC_LOW="${SC_LOW:+$SC_LOW, and }$SC_HERE MB where the Droidipelago folder is"
+  [ -n "$SC_LOW" ] && SC_ASK="${SC_ASK:+$SC_ASK
+
+}This handheld is almost out of storage space: $SC_LOW. Saves and logs may not be written. Delete files or apps you no longer need."
+  if [ -n "$SC_ASK" ]; then
+    SC_ASK="$SC_ASK
+
+Start the game anyway?"
+    echo "!! $SC_ASK"
+    if ask_player "$SC_ASK"; then
+      echo "== start-up check: the player chose to start anyway"
+    else
+      echo "== start-up check: not started (the player said no, or did not answer)"
+      # Exit code 0: the player chose this, so DroidDeck goes back quietly instead of "stopped unexpectedly".
+      drop_sni; drop_native; early_logs; exit 0
+    fi
+  fi
+else
+  echo "== start-up check: not run (Droidipelago.sh is from an older version, or did not start this)"
+fi
+
 # ---- community (non-core) games need their world file: from the game folder or Droidipelago/apworlds
 for w in "$PKG"/apworlds/*.apworld ${SHARED:+"$SHARED"/apworlds/*.apworld}; do
   [ -f "$w" ] || continue
