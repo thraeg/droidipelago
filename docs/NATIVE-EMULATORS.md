@@ -28,6 +28,17 @@ maintainer's own discs (6 Dec 2026):
     about 346.
 - **Dolphin 2609b built from source on Linux (headless, 7 Dec 2026), with and without the one-line patch:
   the patch removes the slowdown.** Details under "GameCube" below.
+- **The Metroid Prime client, unchanged, through the shim, against the patched headless build (7 Dec 2026):
+  an item sent from another slot arrived in the game.**
+  - Archipelago 0.6.8 with `metroidprime.apworld` v0.5.0, `bridge/dme_shim` first on `PYTHONPATH`, in a test room
+    on archipelago.gg. The disc was the room's patched Metroid Prime.
+  - The client found the disc ("Disc Version: 0-02") and joined the room. A blind button presser on Dolphin's pipe
+    controller got from the title screen into play in about 25 seconds, and the client logged "Connected to
+    Metroid Prime".
+  - A location in another slot that held the Thermal Visor was then checked from a script. The client wrote the
+    item into the player's inventory, and reading it back from game memory showed it owned (0 -> 1). The
+    starting items (Power Beam, Scan Visor) arrived the same way.
+  - The game ran at 98% of full speed (58.9 frames a second) with the client attached.
 - **Azahar 2127.1, A Link Between Worlds: works.**
   - `azahar_probe.py` negotiated version 2, found the game's process and read 40 KB in 0.4 ms.
   - ALBW's own client interface, unchanged (with a two-line stand-in for Archipelago's `CommonClient`),
@@ -344,8 +355,8 @@ What the companion could do:
 | `test_native_probes.py` | the offline tests with the stand-ins | passes (Python 3.14, Windows) |
 | `../build/patches/dolphin-gdbstub/` | the one-line Dolphin fix for the stub's speed | built into Dolphin 2609b (headless, x86-64 Linux) and measured; not on Android |
 
-Not tested: a full Archipelago client against a room through either route. The GameCube clients were not run
-through the shim (only the probe), and ALBW's interface ran without a room.
+Tested on PC: the Metroid Prime client through the shim, in a room, receiving an item (see Status). Not tested:
+ALBW's client in a room, and anything on a handheld.
 
 Nothing here is shipped yet. `05-runtime.sh` does not copy these files.
 
@@ -354,9 +365,11 @@ Nothing here is shipped yet. `05-runtime.sh` does not copy these files.
 1. **Handheld, once one is free:** run `azahar_probe.py` from the session against Azahar for Android, which
    also tests UDP loopback between the apps. Then run the ALBW client into a solo room.
 2. **Dolphin with the patch:**
-   - Run the Metroid Prime client with `PYTHONPATH=bridge/dme_shim` into a solo room, against the patched build.
    - Open the upstream pull request.
-   - Build a patched Android APK under its own application id for the handheld.
+   - A test APK is built (7 Dec 2026): Dolphin 2609b's debug variant with only the patch, arm64 only, in 14
+     minutes on x86-64 Linux with NDK 30.0.15729638. The debug variant already has its own application id
+     (`org.dolphinemu.dolphinemu.debug`) and installs beside the store app; its native code is still built
+     RelWithDebInfo. It is for testing only: a release fork still needs its own id and signing key.
 3. **Handheld, Dolphin:** compare the stock APK with the stub off against the patched APK with the shim
    connected, using Dolphin's speed overlay.
 4. After that: the `sitecustomize` aliasing for TTYD and Pikmin 2, launcher modes for "external emulator"
