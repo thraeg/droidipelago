@@ -230,4 +230,10 @@ unset DD_BINFMT
 # them, for looking into a crash under translation. (DroidDeck runs a copy of this script from its own folder,
 # so settings.conf is looked for next to the runtime too.)
 grep -qs '^FEX_LOG=1' "$HERE/settings.conf" "${SRC%/runtime}/settings.conf" || export FEX_SILENTLOG=${FEX_SILENTLOG:-1}
+# DroidDeck's FEX builds since FEX-2612 stop write-protecting a code page once it has taken 32 self-modifying-code
+# faults, and check every instruction translated from it instead (the SMCHotPageFaults option). Mono's JIT
+# rewrites its code pages all the time, so BizHawk's cores ran at 20-50 fps instead of 60 (Mega Man 2 on an
+# Odin 2 Portal). 0 keeps FEX's earlier behaviour, the one every emulator here was tested with. A value already
+# set is kept. See docs/DEVELOPMENT.md.
+export FEX_SMCHOTPAGEFAULTS=${FEX_SMCHOTPAGEFAULTS:-0}
 exec "$FEXRUN" run --mode on -- /bin/bash "$RT/launch.sh" "$HERE"
