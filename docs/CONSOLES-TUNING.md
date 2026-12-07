@@ -329,6 +329,21 @@ only as the US Greatest Hits release (`VER = 2.00`; the world patches only US 1.
   - For the launcher: Droidipelago would start ARMSX2 (the player picks the game in its library) and tell the
     player to press Home so the session floats. Or it could put the session into picture-in-picture itself, if
     DroidDeck exposes a way to do that.
+- **Played with the v1.01 disc, and items arrive (7 Dec 2026, Odin 2 Portal).**
+  - The disc: US v1.01 (md5 matches the world's `SCUS_97268_HASH`), patched with the room's `.aprac2`. The
+    patch is a list of byte writes (`token_data.bin`, applied as the world's `apply_tokens_mmap` does, 1181
+    tokens). The patched ISO was put in ARMSX2's library folder, and the player started it from there.
+  - The client followed play: "Loaded planet 24 (Ship_Shack)", then Todano and Endako. ARMSX2 held 59.9 fps
+    (EE 60-66 %, GS 40-50 %) in play, with the client connected and DroidDeck in picture-in-picture.
+  - Receiving works. Another slot of the room sent two of its locations (Swingshot and a Bolt Pack for R&C2).
+    The client logged both, and the player saw both notices arrive in the game.
+  - **Sending is not checked yet.** No R&C2 location was reached in the time played. The cheapest weapon at a
+    Megacorp vendor costs more bolts than the start gives, and the other locations near the start take some
+    play to reach.
+  - Small things seen: the room's server moved to a new port when it went idle and woke up, and the client
+    then dropped the connection. A client in a DroidDeck session cannot be restarted with a second `ctl run`
+    while one is running; the session has to be stopped first. The apworld logs "Invalid or missing manifest
+    file", which is harmless on 0.6.8.
 
 ### Measurement: the PC builds in the Droidipelago environment, with their clients
 
