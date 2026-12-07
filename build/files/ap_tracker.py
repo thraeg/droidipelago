@@ -65,16 +65,11 @@ def norm(s: str) -> str:
 
 
 def parse_manifest(raw: bytes):
-    text = raw.decode("utf-8-sig", "replace")
+    """A pack's manifest.json, read as leniently as PopTracker reads it (comments, trailing commas)."""
     try:
-        return json.loads(text)
-    except ValueError:                       # packs are read by a lenient parser: allow // comments, trailing commas
-        text = re.sub(r"(?m)^\s*//.*$", "", text)
-        text = re.sub(r",(\s*[}\]])", r"\1", text)
-        try:
-            return json.loads(text)
-        except ValueError:
-            return None
+        return json.loads(raw.decode("utf-8-sig", "replace"))
+    except ValueError:
+        return jsonc(raw)
 
 
 def read_pack(path: str):
@@ -202,6 +197,11 @@ def download_pack(entry: dict, dest: str, say) -> str:
             os.remove(part)
             say(f"{repo}: the download is not a PopTracker pack")
             return ""
+        # The pack must be the one the list names: a repository that now publishes something else is not used.
+        if entry.get("uid") and str(m.get("package_uid")) != entry["uid"]:
+            os.remove(part)
+            say(f"{repo}: the download is the pack {m.get('package_uid')!r}, not {entry['uid']!r}; not used")
+            return ""
         final = os.path.join(dest, name)
         os.replace(part, final)
         return final
@@ -217,21 +217,31 @@ def download_pack(entry: dict, dest: str, say) -> str:
 def choose_variant(manifest: dict) -> str:
     """TRACKER_VARIANT from settings.conf if the pack has it; else a variant with Archipelago auto-tracking,
     preferring one made for a tall screen (the bottom screen is taller than wide); else the pack's first."""
-    variants = manifest.get("variants") or {}
-    if not isinstance(variants, dict) or not variants:
+    variants = pack_variants(manifest)
+    if not variants:
         return ""
     want = os.environ.get("TRACKER_VARIANT", "")
     if want in variants:
         return want
-    ap = [k for k, v in variants.items() if isinstance(v, dict) and "ap" in (v.get("flags") or [])] or list(variants)
-    tall = [k for k in ap if "vertical" in (k + " " + str((variants[k] or {}).get("display_name", ""))).lower()]
+    ap = [k for k, v in variants.items() if "ap" in (v.get("flags") or [])] or list(variants)
+    tall = [k for k in ap if "vertical" in (k + " " + str(variants[k].get("display_name", ""))).lower()]
     return (tall or ap)[0]
+
+
+def pack_variants(manifest: dict) -> dict:
+    """The pack's variants that can be used: each a table, with a name that is a plain folder name (it becomes
+    part of a path when the views are installed)."""
+    variants = (manifest or {}).get("variants") if isinstance(manifest, dict) else None
+    if not isinstance(variants, dict):
+        return {}
+    return {k: v for k, v in variants.items()
+            if isinstance(k, str) and k and isinstance(v, dict) and "/" not in k and "\\" not in k and not k.startswith(".")}
 
 
 def has_tall_layout(path: str, variant: str, manifest: dict = None) -> bool:
     """Whether the pack lays itself out for a window taller than wide: a "vertical" variant, or a
     "tracker_vertical" layout (PopTracker uses that one when the window is taller than wide)."""
-    label = str(((manifest or {}).get("variants") or {}).get(variant, {}).get("display_name", ""))
+    label = str(pack_variants(manifest).get(variant, {}).get("display_name", ""))
     if "vertical" in (variant + " " + label).lower():
         return True
     try:

@@ -298,7 +298,9 @@ class Handler(BaseHTTPRequestHandler):
                 start = int(params.get("from", "-1"))
             except ValueError:
                 start = -1
-            if params.get("tracker") == "1":
+            # Starting the tracker is a side effect, so it needs the header too (a web page cannot add it to a
+            # request here without CORS approval, which this server never gives; a plain link or image can't).
+            if params.get("tracker") == "1" and self.headers.get(HEADER) == "1":
                 start_tracker()
             lines, nxt = read_log(start)
             st, bad = status()
@@ -534,7 +536,8 @@ function kind(l) {
 function show(d) { d.hidden = filter !== 'all' && d.className !== filter; }
 async function poll() {
   try {
-    const r = await fetch('/api/log?from=' + from + (document.body.classList.contains('tracker') ? '&tracker=1' : ''));
+    const r = await fetch('/api/log?from=' + from + (document.body.classList.contains('tracker') ? '&tracker=1' : ''),
+                          {headers: {'X-Droidipelago': '1'}});
     const j = await r.json();
     if (j.page && j.page !== PAGE_ID) { location.reload(); return; }
     const end = stick;
