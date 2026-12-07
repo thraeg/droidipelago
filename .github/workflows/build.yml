@@ -89,9 +89,19 @@ jobs:
             dist/aquaria-sources/
             dist/messages-norom/
 
+  # The companion app's parts that need no Android (tools/test-companion.sh): a JDK only, so they run beside the
+  # build instead of inside it. The app itself is built and signed by hand (AGENTS.md, Releasing).
+  companion-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Companion unit tests
+        run: bash tools/test-companion.sh
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, companion-tests]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -139,5 +149,8 @@ jobs:
             fi
             SEEN[$n]=$f; SOURCES+=("$f")
           done
+          # Checksums of every asset, so a download can be checked against what this workflow published.
+          ASSETS=(dist/Droidipelago.zip dist/layers.txt ${UPDATE:+"$UPDATE"} dist/pinned-cores/pinned-retroarch-cores.tar.gz "${SOURCES[@]}")
+          for f in "${ASSETS[@]}"; do (cd "$(dirname "$f")" && sha256sum "$(basename "$f")"); done > dist/SHA256SUMS
           gh release create "$TAG" --verify-tag --title "Droidipelago $TAG" --notes-file notes.md $PRE \
-            dist/Droidipelago.zip dist/layers.txt ${UPDATE:+"$UPDATE"} dist/pinned-cores/pinned-retroarch-cores.tar.gz "${SOURCES[@]}"
+            "${ASSETS[@]}" dist/SHA256SUMS

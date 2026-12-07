@@ -89,7 +89,8 @@ final class Conf {
             } else if (c == '"') {
                 i++;
                 while (i < n && v.charAt(i) != '"') {
-                    if (v.charAt(i) == '\\' && i + 1 < n) i++;
+                    // As in bash: inside "...", a backslash escapes only $ ` " and \ (it is kept before anything else).
+                    if (v.charAt(i) == '\\' && i + 1 < n && "$`\"\\".indexOf(v.charAt(i + 1)) >= 0) i++;
                     out.append(v.charAt(i++));
                 }
                 i++;

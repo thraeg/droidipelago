@@ -160,8 +160,9 @@ final class Screens {
         return e;
     }
 
+    /** Safe from any thread: a toast made off the main thread would throw instead of showing. */
     void toast(String s) {
-        Toast.makeText(a, s, Toast.LENGTH_SHORT).show();
+        a.runOnUiThread(() -> Toast.makeText(a, s, Toast.LENGTH_SHORT).show());
     }
 
     private void runningNote(LinearLayout p) {

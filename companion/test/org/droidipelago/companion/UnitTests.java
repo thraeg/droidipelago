@@ -42,6 +42,7 @@ public class UnitTests {
         plan();
         romMatch();
         catalog();
+        conf();
         if (Arrays.asList(args).contains("--net")) net();
         System.out.println(passed + " passed, " + failed + " failed");
         System.exit(failed == 0 ? 0 : 1);
@@ -296,5 +297,34 @@ public class UnitTests {
         check("Game.AutoSaveRAM.SaveRAM".equals(Catalog.batterySave(Arrays.asList("Game.AutoSaveRAM.SaveRAM"))), "batterySave: auto only");
         check("game.srm".equals(Catalog.batterySave(Arrays.asList("game.srm", "game.srm.bak", ".hidden"))), "batterySave: srm");
         check(Catalog.batterySave(Arrays.asList("a.bak", "b.tmp")) == null, "batterySave: none");
+    }
+
+    // ---------------------------------------------------------------- Conf (the player's settings files)
+
+    static void conf() {
+        String[] values = {"plain", "a b", "it's", "pa$$word", "back\\slash", "x;y&z", "`cmd`", "\"q\"", "trail ", "#hash"};
+        for (String v : values) {
+            Conf c = new Conf("", false);
+            c.set("PASSWORD", v);
+            check(v.equals(new Conf(c.text(), false).get("PASSWORD")), "bash round trip " + v + " -> " + c.text().trim());
+            Conf r = new Conf("", true);
+            r.set("PASSWORD", v);
+            check(v.equals(new Conf(r.text(), true).get("PASSWORD")), "raw round trip " + v);
+        }
+        check("a\\b".equals(Conf.unquote("\"a\\b\"")), "in double quotes a backslash before a letter is kept");
+        check("a\"b$".equals(Conf.unquote("\"a\\\"b\\$\"")), "in double quotes \\\" and \\$ are escapes");
+        check("ab".equals(Conf.unquote("a\\b")), "a backslash outside quotes");
+        check("x".equals(Conf.unquote("x # comment")), "a trailing comment");
+        Conf c = new Conf("# my settings\r\nSERVER=a:1\nSERVER=b:2\nexport NOTIFY_ITEMS=0\n", false);
+        check("b:2".equals(c.get("SERVER")), "bash: the last line wins");
+        check("0".equals(c.get("NOTIFY_ITEMS")), "an export line is read");
+        c.set("SERVER", "c:3");
+        check(c.text().equals("# my settings\nSERVER=c:3\nexport NOTIFY_ITEMS=0\n"), "set keeps comments and replaces the line used: " + c.text());
+        c.set("SERVER", "");
+        check(c.get("SERVER") == null && c.text().startsWith("# my settings\n"), "an empty value removes the key");
+        Conf r = new Conf("SLOT=One\nSLOT=Two\n", true);
+        check("One".equals(r.get("SLOT")), "raw: the first line wins");
+        r.set("SLOT", "Three");
+        check(r.text().equals("SLOT=Three\n"), "raw set: " + r.text());
     }
 }
