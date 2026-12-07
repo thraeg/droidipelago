@@ -11,22 +11,22 @@ are not a reason to take on a system or feature unless a core game needs it too.
 
 ## Order, dependencies and status
 
-Status as of 3 Dec 2026, with `v0.3-test`. "In a release" means a player can get it from a published download.
+Status as of 7 Dec 2026, with `v0.5.1-test`. "In a release" means a player can get it from a published download.
 
 | # | Workstream | Needs a handheld? | Depends on | Status |
 |---|---|---|---|---|
 | 1 | Core catalog sweep | no | - | **Done** ([CATALOG.md](CATALOG.md)) |
 | 2 | Bridge in real play | yes | - | **In progress**: MGS drop fixed, Castlevania 64 played; in `v0.3-test` |
-| 3 | PC games: feasibility | partly | 1 | **In progress**: verdicts written; Meritous and APDOOM in the download and played in a room on a handheld; kinds B and C designed, not built; not merged |
+| 3 | PC games: feasibility | partly | 1 | **In progress**: verdicts written; Meritous, APDOOM, V6AP, the Aquaria randomizer and APQuest in the download; Steam games (kind B: Hollow Knight, Stardew Valley) built and in `v0.5.1-test`; Windows games (kind C) on the `steam-windows` branch |
 | 4 | Trackers (PopTracker and game-specific) | partly | 1 | **Done**, in `v0.2-test` |
 | 5 | Second screen | yes | 4 helps | **Done**, in `v0.2-test` (companion app attached to the release) |
 | 6 | Reproducible build and CI | no | - | **Done**: releases are built and published by the workflow |
 | 7 | Core-game systems sweep | yes | 1 | **Done**, in `v0.3-test`: 26 of 27 core games ([COMPATIBILITY.md](COMPATIBILITY.md)) |
 | 8 | Upstream version tracking | no | 6 helps | **In progress**, together with 9 |
 | 9 | Smaller, layered updates | partly | 6 | **In progress**, together with 8 |
-| 10 | In-game quality of life | yes | - | **In progress**: the companion app's no-game tabs (play next, room, settings, room tracker), tested on the Thor; merged, not released |
+| 10 | In-game quality of life | yes | - | **In progress**: the companion app's no-game tabs (games, adding a game, settings, room tracker), tested on the Thor; in `v0.4-test` and later |
 | 11 | More handhelds and first-run polish | yes | - | **In progress**: first-run polish in `v0.3-test`; no new handhelds yet |
-| 12 | Licences and project health | no | - | Not started |
+| 12 | Licences and project health | no | - | **In progress**: issue templates; the rest in [REVIEW-2026-12.md](REVIEW-2026-12.md) |
 | 13 | Standalone Snes9x (NWA) for SNES games RetroArch can't run | partly | - | **Done**, in `v0.2-test`; items received in both games in `v0.3-test` testing |
 | 14 | More consoles and emulator tuning | yes | 7 | Not started |
 
@@ -218,7 +218,7 @@ handheld.
 
 **Done when:** a launcher-only fix reaches a handheld as a small download with no full unpack.
 
-**Status (3 Dec 2026): done on PC and the AYN Thor; not yet through a real release.** The runtime is five
+**Status (3 Dec 2026): done on PC and the AYN Thor; not yet through a real release.** The runtime is six
 reproducible layers (`python`, `bizhawk`, `retroarch`, `helpers`, `pcgames`, `launcher`; `build/layers.py`), and
 `Droidipelago.sh` unpacks only those whose id changed. The release job attaches `layers.txt` and a
 `Droidipelago-update-from-<previous tag>.zip` holding only the changed layers. On the Thor a launcher-only change

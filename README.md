@@ -30,7 +30,8 @@ usually work the same way.
 Some PC games come with Droidipelago too: Meritous, APQuest, DOOM, DOOM II, Heretic, VVVVVV and Aquaria. You add
 your own copy of the game's data (none for Meritous and APQuest) and a small text file instead of a patch file; the PC games
 section of [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) says what goes where, and `README.txt` in the
-download has the details.
+download has the details. Hollow Knight and Stardew Valley can be played from your own copy in DroidDeck's
+Steam: Droidipelago adds the Archipelago mods to a copy of the game of its own.
 
 Tested on an AYN Thor and an Odin 2 Portal, both on Android 13. These are early test builds: expect rough edges,
 and please report what you find.
@@ -137,7 +138,8 @@ up to v0.2-test) needs adding again once: remove it from the Desktop tab, delete
 Droidipelago's own scripts are under the [MIT licence](LICENSE). The download also passes on other projects'
 work, each under its own licence: [Archipelago](https://github.com/ArchipelagoMW/Archipelago),
 [BizHawk](https://github.com/TASEmulators/BizHawk), [RetroArch](https://github.com/libretro/RetroArch) and its
-cores, [SNI](https://github.com/alttpo/sni), Python and Mono. `LICENSES.txt` in the download lists every part
+cores, [SNI](https://github.com/alttpo/sni), [PopTracker](https://github.com/black-sliver/PopTracker),
+snes9x-nwa, the PC games' open-source ports, Python and Mono. `LICENSES.txt` in the download lists every part
 and where its source is. Some of those parts may only be shared non-commercially, so the download is free and
 must stay free.
 

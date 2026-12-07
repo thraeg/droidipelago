@@ -226,7 +226,7 @@ By hand, with RetroArch already running a game with `network_cmd_enable = "true"
 python3 bridge/ra_bridge.py --rom GAME --core pcsx_rearmed [--system PSX] [--wait-log retroarch.log] [--debug]
 ```
 
-## Changes needed elsewhere to ship this (not made)
+## Changes that were needed elsewhere to ship this (since made: the cores are in `build/cores.lock`)
 
 `build/01-download.sh`
 - Download the extra cores next to bsnes-mercury, same URL pattern:

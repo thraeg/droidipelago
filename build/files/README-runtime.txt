@@ -272,6 +272,8 @@ PLAYING
       Resume game, Pause emulation, Save state, Load state, Reboot core, Quit game, connection status.
       Move with the D-pad, choose with A, go back with B. On Save state and Load state, press left or
       right to pick one of nine slots.
+  BizHawk's own menu bar (at the top of the window) is not on a button. To put it on one, add a line
+  such as  BIZ_MENU_KEYS="X1 RightTrigger"  to the game's .conf file (Droidipelago/<patch name>.conf).
 
   Kirby's Dream Land 3 and Yoshi's Island run in a different emulator (Snes9x), so their menu is
   different: clicking the right stick (R3) leaves full screen and shows a menu bar at the top, which
@@ -482,6 +484,8 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
       TRACKER_VARIANT=name    pick one of the pack's variants (the names are in the pack's
                               manifest.json); normally the one with Archipelago auto-tracking is used
       TRACKER_SIZE=1280x760   the tracker's own window size, if a pack looks cramped or cut off
+      TRACKER_IDLE=300        pause the tracker after 300 seconds (or any number) without anyone
+                              looking at it, to save battery; it joins the room again when you look
 
   The tracker runs on the handheld next to the game, which costs a little battery. Only games that run
   already in Droidipelago can use it: a pack does not make a game playable.

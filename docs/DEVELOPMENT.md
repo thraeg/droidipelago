@@ -259,11 +259,13 @@ What `build.sh` does:
    layer archive it names, and no ELF file outside those archives; with `--ref <zip>` the file list, archives
    compared by layer name, and `Droidipelago.sh`/`README.txt` against an earlier build), `tools/check-private.sh` (see below), and `tools/test-norom.sh`.
 5. `tools/test-norom.sh` runs the unpacked download in a clean Debian 11 system (`clean-setup.sh`: the `clean`
-   image, or the `$APCHROOT/clean` chroot) through fifteen failure cases that need no ROM or room: nothing added,
+   image, or the `$APCHROOT/clean` chroot) through 27 cases that need no ROM or room (a run ends with the list): nothing added,
    a made-up core-game patch with no ROM, a community patch with no apworld, garbage and empty patch files, a
-   damaged apworld, a patch file in a newer format and an apworld that needs a newer Archipelago (W, X), the four
-   game-file cases, `GAME=` in `settings.conf` choosing an older patch file and naming one that is gone (Y, Z),
-   and the folder moved elsewhere. Each must stop with exit code 2, the expected text, a screen
+   damaged apworld, a patch file in a newer format and an apworld that needs a newer Archipelago (W, X), ten
+   game-file cases (a missing ROM or line, an unsupported system, an unknown game, and the PC and Steam games
+   without their data or outside DroidDeck), `GAME=` in `settings.conf` choosing an older patch file and naming
+   one that is gone (Y, Z), `SERVER=local` with nothing to host (I), the start-up check (E-H), the folder moved
+   elsewhere (V), and a damaged layer archive (1: `Droidipelago.sh`'s own message, exit code 3). Each must stop with exit code 2, the expected text, a screen
    picture (`dist/messages-norom/`) and logs copied to the player's folder. In Docker the message must also
    reach a virtual X display, which runs in its own `xvfb` container so its libraries stay out of the clean one;
    on the WSL path the same display is an Xvfb run in the `bullseye` chroot, so no message pops up on the
@@ -628,7 +630,8 @@ Games without a patch file get a "game file" instead: a `.txt` in `Droidipelago/
 - Handhelds other than the two above, and Android 14 or newer.
 - Waking a room that archipelago.gg had really paused, end to end.
 - The very first launch on the Thor hung for 14 minutes before BizHawk's input setup. The launcher now restarts
-  BizHawk if the connector has not loaded within 75 seconds; the restart has been seen to recover a stall once.
+  BizHawk if the connector has not loaded within 45 seconds (`START_TIMEOUT=`); the restart has been seen to
+  recover a stall once.
 
 ## Things the launcher works around
 
@@ -700,7 +703,9 @@ Games without a patch file get a "game file" instead: a `.txt` in `Droidipelago/
   connector and client use `127.0.0.1` on both sides.
 - BizHawk sometimes stalls at startup under translation, before its input setup, using no CPU. Seen twice on the
   Thor (the very first launch, and once on 27 Nov). The launcher restarts it if the connector script has not
-  loaded within 75 seconds; the restart has been seen to recover it.
+  loaded within 45 seconds (`START_TIMEOUT=`), up to five tries (`START_ATTEMPTS=`); the restart has been seen
+  to recover it. The last try gets five minutes (`START_LAST_TIMEOUT=`) and then stops with a message, rather
+  than leaving a black screen.
 
 ## Controls and menus on the handheld
 
