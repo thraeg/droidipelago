@@ -353,6 +353,76 @@ only as the US Greatest Hits release (`VER = 2.00`; the world patches only US 1.
     then dropped the connection. A client in a DroidDeck session cannot be restarted with a second `ctl run`
     while one is running; the session has to be stopped first. The apworld logs "Invalid or missing manifest
     file", which is harmless on 0.6.8.
+  - **How these tests were run: not through the Droidipelago tile.** The client was started from the PC over
+    adb with DroidDeck's developer tool, `droiddeckctl run -- /usr/local/bin/droiddeck-script-run <folder>`,
+    which opens a script session running `<folder>/files/run.sh`. That script drew an `xmessage` window (for
+    picture-in-picture) and started the R&C2 client with the Python and Archipelago of a built
+    `Droidipelago.zip`, unpacked into a test folder, plus `rac2.apworld` and the PINE shim. So the results above
+    show the client, ARMSX2 and DroidDeck working together. They say nothing about `Droidipelago.sh` or the
+    launcher, which had no PS2 route then.
+
+### What another app can ask of DroidDeck (7 Dec 2026, DroidDeck source at a6ffbe7, 0.7.11 installed)
+
+Read from DroidDeck's manifest and source, and from `dumpsys package` on the Portal, to see what the Companion
+could automate:
+
+- **Start a library game: yes.** The `com.droiddeck.launcher.LAUNCH_GAME` action (extras `app_id` and
+  `game_source`: `steam`, `CUSTOM_GAME` for non-Steam "added" games, or a store name; `GameLaunchIntent.kt`),
+  `droiddeck://game/<id>` links, and `.pcgame` files opened with DroidDeck. These cover library games only.
+  The Droidipelago tile is a Desktop-tab script (`UserApps`), which has no outside entry point.
+- **Open a Windows program: yes.** Opening an `.exe` or `.bat` file with DroidDeck (`ACTION_VIEW`,
+  `GameFiles.readIntent`, `GameRequest.PROGRAMS`) runs it under Proton. Not a `.sh`.
+- **Open a settings page: yes, but not change it.** `droiddeck://settings/<section>` opens a settings section
+  (`FrontEndActivity.readGameIntent`). No value is passed.
+- **Change a setting, add a tile, start a script session with arguments: no.** All of these exist only through
+  the agent bridge `droiddeckctl` uses (`AgentBridgeProvider`, `AgentCallReceiver`). Both are exported but
+  require `android.permission.DUMP`, which only the shell (adb) and system apps hold. An ordinary app such as
+  the Companion cannot get it.
+- So the Companion could open DroidDeck's settings at the right section for "Background behavior", and keep
+  choosing the game through `settings.conf`. Starting a game or changing DroidDeck settings from it would need
+  a new interface in DroidDeck (it is open source: a feature request or a pull request upstream).
+
+### The launcher's PS2 route (7 Dec 2026; edited and tested on PC, not yet on a handheld)
+
+What the tests above did by hand, `launch.sh` now does for any patch file that makes a disc for a world whose
+client speaks PINE. Nothing in it names Ratchet & Clank 2 or its file ending: the patch file and the world say
+what to do.
+
+- **What the patch file and the world declare.** The patch file's `archipelago.json` gives the game, what the
+  patch makes (`result_file_ending: ".iso"`), how (`procedure: apply_tokens`) and the base disc's md5
+  (`base_checksum`). The world registers its client with Archipelago's launcher as a `Component` whose
+  `file_identifier` claims the patch file (R&C2: `SuffixIdentifier(".aprac2")`), and carries a
+  `pcsx2_interface` package (`pine.py`), the PINE code the PS2 worlds share. Nothing states "PS2" outright; an
+  `.iso` result from a world with PINE is taken to mean a PS2 disc for ARMSX2.
+- **The disc.** `patch_any.py`: for a patch that makes an `.iso`, it first checks that the world has
+  `pcsx2_interface.pine` (otherwise a message says the game's client cannot reach ARMSX2, before anything is
+  copied), then finds the player's disc among the `.iso` files in `Droidipelago/roms` by the manifest's md5,
+  copies it and makes the token writes in place, with no world code and no reading the disc into memory. It
+  prints `emulator: armsx2`, which the launcher keeps with the patched disc. On PC it produced the same disc as
+  the one played above (same md5) in 71 s. A `.chd`, or no matching disc, gets a message naming the disc the
+  world's settings describe. The disc goes to `Droidipelago/ps2`, where ARMSX2 can open it; a disc made for an
+  earlier patch file is deleted first (about 4 GB each). A screen says that the copy is being made.
+- **The client.** `CLIENT=component` runs `run_client.py`, which loads the worlds and starts the client
+  component that claims the patch file, as Archipelago's launcher does when a patch file is opened. Components
+  usually hand their client to `launch_subprocess`, a new process with no standard input, which would cut it
+  off from the launcher's command pipe; `patch_ap.py` patch 11 makes that run in the same process when
+  `AP_CLIENT_INPROCESS=1`. The slot name comes from the patch file. `pine_tcp/sitecustomize.py` (the shim, now
+  in the runtime) is on `PYTHONPATH` with `DROIDIPELAGO_PINE_TCP=1`. The `.iso` result no longer sends the game
+  to the PlayStation bridge. On PC, `run_client.py` with the R&C2 patch file found "Ratchet & Clank 2 Client"
+  and its connector started looking for the emulator.
+- **The emulator.** `EMU=armsx2` sources `launch-armsx2.sh`, which shows a screen (`msgbox.py`, now with
+  `--title`, `--foot` and `--seconds 0` for no time limit) telling the player to press Home, open ARMSX2 and
+  start the named disc, with the once-only settings (PINE on, Hardcore off, optionally Background behavior
+  Never). The screen is also the window DroidDeck needs for picture-in-picture; tapping it ends the session.
+- **Player guide:** a PlayStation 2 section in `README-runtime.txt`; README and COMPATIBILITY.md list it as
+  experimental.
+- **Limits.** A PS2 world whose patch is not a list of token writes (its own patcher, xdelta and so on) is
+  refused with a message; none is known yet. The PINE slot is assumed to be 28011, as in every PS2 world seen.
+  A world that needs a special client of its own beyond the registered component is not covered.
+- **Not done:** a run of the whole route on a handheld (tile, patching on the device under translation,
+  copying 4 GB to shared storage, the screen, Home, ARMSX2). A `PS2_FOLDER` setting, to write the disc into a
+  folder ARMSX2 already scans, could save the player a step. The full build and the no-ROM tests were not run
+  (they rebuild the shared build area).
 
 ### Measurement: the PC builds in the Droidipelago environment, with their clients
 

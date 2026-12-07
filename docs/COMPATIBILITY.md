@@ -101,3 +101,8 @@ its published source, and Super Mario 64 (sm64ex) and Jak and Daxter (OpenGOAL) 
 
 Games added with an `.apworld` file have not been swept like this. Those tried so far are noted in
 [DEVELOPMENT.md](DEVELOPMENT.md#what-was-tested).
+
+Ratchet & Clank 2 (PlayStation 2, APRac2) was played on the Odin 2 Portal on 7 Dec 2026, in the ARMSX2 app
+with the client in Droidipelago: items both ways, 59.9 fps. It needs the US v1.01 disc as an `.iso`, PINE on
+and RetroAchievements Hardcore mode off in ARMSX2 ([CONSOLES-TUNING.md](CONSOLES-TUNING.md), part 2). That test
+ran the client by hand; the launcher's route for it (`launch-armsx2.sh`) is not yet tried on a handheld.

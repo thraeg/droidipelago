@@ -1,10 +1,11 @@
 """Show a message full screen, for a handheld that has no terminal and no dialog program.
 
-usage: msgbox.py [--seconds N] [--png FILE] <message text>
+usage: msgbox.py [--seconds N] [--title TEXT] [--foot TEXT] [--png FILE] <message text>
 
 The text is drawn with Pillow (both are part of the runtime) and put on screen with plain Xlib, so nothing
 has to be installed on the device. It closes on a key press, a click or tap, or after N seconds (default
-90). --png also saves the picture, which the tests use to check what was shown.
+90; 0: only a key press or a tap closes it). --title replaces the heading, which by default says the game
+could not start, and --foot the line at the bottom. --png also saves the picture, which the tests use to check what was shown.
 Exit code 0 when the message was shown, 1 when it could not be.
 """
 import ctypes
@@ -15,10 +16,14 @@ import sys
 import time
 
 args = sys.argv[1:]
-seconds, png = 90.0, None
+seconds, png, title, foot = 90.0, None, "Droidipelago could not start the game", None
 while args and args[0].startswith("--"):
     if args[0] == "--seconds":
         seconds = float(args[1])
+    elif args[0] == "--title":
+        title = args[1]
+    elif args[0] == "--foot":
+        foot = args[1]
     elif args[0] == "--png":
         png = args[1]
     args = args[2:]
@@ -102,13 +107,13 @@ while True:                                   # shrink the text until the whole 
         break
     size -= 2
 y = int(H * 0.08)
-d.text((margin, y), "Droidipelago could not start the game", font=title_f, fill=(255, 196, 86))
+d.text((margin, y), title, font=title_f, fill=(255, 196, 86))
 y += int(title_f.size * 1.9)
 for ln in lines:
     d.text((margin, y), ln, font=body_f, fill=(236, 238, 242))
     y += step
 d.text((margin, H - int(H * 0.09)),
-       "Tap the screen or press a key to close. This closes by itself after %d seconds." % seconds,
+       foot or "Tap the screen or press a key to close." + (" This closes by itself after %d seconds." % seconds if seconds else ""),
        font=foot_f, fill=(150, 158, 170))
 if png:
     try:
@@ -159,7 +164,7 @@ paint()
 print("msgbox: shown %dx%d depth %d" % (W, H, depth), flush=True)
 ev = ctypes.create_string_buffer(256)
 start = time.time()
-while time.time() - start < seconds:
+while not seconds or time.time() - start < seconds:
     while x.XPending(dpy):
         x.XNextEvent(dpy, ev)
         kind = ctypes.cast(ev, ctypes.POINTER(ctypes.c_int))[0]

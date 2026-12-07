@@ -309,3 +309,27 @@ elif fs.count(old10a) == 1 and fs.count(old10b) == 1:
     print("patch_ap: added APQuest gamepad")
 else:
     sys.exit("patch_ap: APQuest custom_views.py no longer matches; review the patch")
+
+# 11. A game's client started through its launcher component, in the launcher's own process. Community worlds
+#     register their client as a Component whose func usually hands it to launch_subprocess, a new process
+#     with no standard input, which would cut the client off from the launcher's command pipe (client.in).
+#     With AP_CLIENT_INPROCESS=1 (set by run_client.py) it runs in the calling process instead.
+lc = root / "worlds" / "LauncherComponents.py"
+ls_ = lc.read_text(encoding="utf-8")
+old11 = '''def launch_subprocess(func: Callable, name: str | None = None, args: tuple[str, ...] = ()) -> None:
+    import multiprocessing
+'''
+new11 = '''def launch_subprocess(func: Callable, name: str | None = None, args: tuple[str, ...] = ()) -> None:
+    import os as _os
+    if _os.environ.get("AP_CLIENT_INPROCESS"):          # patch_ap.py (11)
+        func(*args)
+        return
+    import multiprocessing
+'''
+if "patch_ap.py (11)" in ls_:
+    print("patch_ap: in-process client launch already present")
+elif ls_.count(old11) == 1:
+    lc.write_text(ls_.replace(old11, new11), encoding="utf-8")
+    print("patch_ap: added in-process client launch")
+else:
+    sys.exit("patch_ap: LauncherComponents.launch_subprocess no longer matches; review the patch")

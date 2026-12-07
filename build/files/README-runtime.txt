@@ -38,7 +38,8 @@ WHAT THIS IS
                           (Adventure), Master System (Zillion).
   Should work, untried:   Game Gear.
   Experimental:           Genesis / Mega Drive, Nintendo DS (wired up, not yet tried with a real
-                          multiworld on a handheld; DS may be slow).
+                          multiworld on a handheld; DS may be slow). PlayStation 2: Ratchet & Clank 2,
+                          played in the ARMSX2 app (see "PlayStation 2" below).
   PC games:               Meritous, which comes with Droidipelago (no ROM needed; see "Meritous"
                           below), and APQuest, which is part of Archipelago itself; DOOM, DOOM II,
                           Heretic, VVVVVV and Aquaria, with your own game data (see below).
@@ -262,6 +263,44 @@ PLAYING
   disconnected are not lost: the game keeps them and they are sent as soon as the room is back.
   RetroArch games also show a notification for every item you send, find or receive. To turn those off,
   put the line  NOTIFY_ITEMS=0  in  Droidipelago/settings.conf  (see "If something goes wrong").
+
+
+PLAYSTATION 2: RATCHET & CLANK 2 IN ARMSX2 (EXPERIMENTAL)
+---------------------------------------------------------
+
+  PS2 games are too heavy for DroidDeck, so they run in ARMSX2, the Android PS2 emulator (install it
+  from its own download page and give it your PS2 BIOS, as its guide says). Droidipelago makes the
+  game disc and runs the Archipelago client, which talks to ARMSX2 while you play. Ratchet & Clank 2
+  is the one played so far; another PS2 game whose patch file makes a disc and whose client talks
+  to PCSX2 should start the same way, with its own patch file, .apworld and disc.
+
+  You need:
+    - the patch file from the room (.aprac2) in Droidipelago/patches, as for any game;
+    - the game's .apworld in Droidipelago/apworlds (Ratchet & Clank 2 is a community game);
+    - your own disc of Ratchet & Clank: Going Commando, the US release, version 1.01 (SCUS-97268),
+      as a plain .iso file in Droidipelago/roms. A .chd or other compressed file will not do, and
+      neither will the Greatest Hits release (version 2.00).
+
+  Once, before your first game:
+    - In ARMSX2's settings, turn PINE on (port 28011). This is how the client talks to the game.
+    - In ARMSX2's achievements settings, turn RetroAchievements Hardcore mode off (or sign out of
+      RetroAchievements). Hardcore mode turns PINE off as soon as a game starts.
+    - Add the Droidipelago/ps2 folder to ARMSX2's game folders.
+    - Optional: in DroidDeck's settings, set Background behavior to Never. Then DroidDeck keeps
+      running behind ARMSX2 without the small window described below. This setting also applies to
+      Steam games started from DroidDeck.
+
+  Each time:
+    1. Open the Droidipelago tile as usual. The first start with a new patch file copies the disc
+       with your room's changes into Droidipelago/ps2, which takes a few minutes. A copy made for an
+       earlier patch file is deleted then, since each one takes about 4 GB.
+    2. A screen then tells you the disc's name. Press Home: DroidDeck shrinks to a small window and
+       keeps running. (With Background behavior set to Never, you can skip this step.)
+    3. Open ARMSX2 and start that disc from its game list. Items and checks go through while you play.
+    4. To stop, close the game in ARMSX2, go back to DroidDeck and tap the Droidipelago screen.
+
+  Your saves are ARMSX2's memory cards, as with any PS2 game in ARMSX2; Droidipelago/saves does not
+  hold them.
 
 
 YOUR SAVES
