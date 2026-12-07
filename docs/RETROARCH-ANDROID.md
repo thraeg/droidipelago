@@ -6,9 +6,40 @@ DroidDeck session and reach the app over loopback, on RetroArch's network comman
 PS2 client reaches ARMSX2 over PINE (`docs/CONSOLES-TUNING.md` on the `consoles-tuning` branch, §2).
 
 **Status (7 Dec 2026).** Source read (RetroArch 1.22.2, SNI v0.0.103), the route implemented as an option
-(`RETROARCH=android`), and tested on PC against desktop RetroArch 1.22.2 and a stand-in RetroArch. **Not yet tried
-on a handheld**: the questions only a device can answer are listed under "Device test plan" below. The
+(`RETROARCH=android`), and tested on PC against desktop RetroArch 1.22.2 and a stand-in RetroArch. **On a
+handheld it is blocked: RetroArch for Android 1.22.2, the newest release, has no network command
+interface at all** (see "On the handheld" below). Upstream switched it on for Android in March 2026
+(commit `c9f7eb0`, "android: enable HAVE_COMMAND for network commands support"), so it is in the nightly
+builds and will be in the next release. Until then the route only works with a nightly build of the app. The
 RetroArch inside DroidDeck stays the default and is unchanged.
+
+## On the handheld (AYN Thor, 7 Dec 2026)
+
+RetroArch for Android 1.22.2 (`com.retroarch.aarch64`, built 20 Nov 2025, from retroarch.com) was already
+installed. It was started with the intent the companion sends, pointing `CONFIGFILE` at a throwaway copy of its
+config in a test folder, with `network_cmd_enable = "true"`. The player's own config and core options were
+checksummed before the test and were identical afterwards.
+
+- **The intent works.** The app used the given config, wrote its log into the test folder, loaded the
+  Mupen64Plus-Next GLES3 core and Castlevania 64 from shared storage (`/storage/emulated/0/...`), and ran it on
+  OpenGL ES 3.2 (Adreno 740). It still read the player's core remaps and system folder from
+  `RetroArch/` (read only).
+- **The command port never opened.** A VERSION from the DroidDeck session to `127.0.0.1:55355` was refused,
+  and the app's log has no `[NetCMD]` line.
+- **Why:** `pkg/android/phoenix-common/jni/Android.mk` in 1.22.2 defines `HAVE_NETWORK_CMD` but not
+  `HAVE_COMMAND`. `HAVE_COMMAND` guards both `input_driver_init_command` (which opens the port) and the
+  `network_cmd_enable` setting itself (`configuration.c`). The app therefore ignores the key: the player's own
+  `retroarch.cfg`, written by the app, has 3,365 settings and no `network_cmd_*` among them. Settings >
+  Network > Network Commands is shown in the menu, but switching it on does nothing, and it is off again at
+  the next start.
+- **Fixed upstream:** commit `c9f7eb0` (25 Mar 2026) adds `-DHAVE_COMMAND` for Android. Its message says it was
+  tested with `READ_CORE_MEMORY` from another app. No release has been made since 1.22.2 (Nov 2025), so only
+  the nightly builds from the libretro buildbot have it.
+
+Not tried, because they need a build with the fix: every step of the device test plan from 2 onwards. The
+nightly APK has the same package name as the retroarch.com build, so trying it means replacing the player's
+RetroArch (their settings and saves stay; the app itself changes). That was not done without the owner's
+say-so.
 
 ## What the source says
 
@@ -73,7 +104,7 @@ used as it is.
 
 | Today (RetroArch in DroidDeck) | With the app |
 |---|---|
-| `network_cmd_enable` / port, written into the runtime's config | The player switches on Settings > Network > Network Commands once. The launcher cannot write the app's config (Android keeps `Android/data/<package>` from other apps). |
+| `network_cmd_enable` / port, written into the runtime's config | The player switches on Settings > Network > Network Commands once (in a build newer than 1.22.2; in 1.22.2 the switch does nothing, see above). The launcher cannot write the app's config (Android keeps `Android/data/<package>` from other apps). |
 | Gauntlet Legends: `mupen64plus-CountPerOp = "1"` per game | The player sets Count Per Op to 1 in Quick Menu > Core Options once (the launcher's screen and the guide say so). The app's `RetroDocumentsProvider` might later let the companion write the `.opt` file. |
 | R3 menu, L3 pause, imported look-and-feel | The player's own app settings. |
 | `apmenu.lua` | BizHawk only; not involved. |
@@ -168,12 +199,16 @@ playing; test seeds and test ROMs only.
    location out; fps in the same scene in both routes.
 8. Hardcore: with Hardcore on, the first write shows RetroArch's "Hardcore mode disabled" and the item arrives.
 
-## Recommendation (to revisit after the device tests)
+## Recommendation
 
 - Keep the RetroArch in DroidDeck as the default: it needs no app, no settings in another app, and keeps
   `Droidipelago/saves`.
-- Offer `RETROARCH=android` as an experimental option now, and recommend it for **N64 and DS** if the device
-  tests show the expected speed gain (N64 is where DroidDeck's thunked GL costs most; melonDS DS has not been run
+- **Do not offer `RETROARCH=android` to players yet.** With the released app (1.22.2) it cannot work: the
+  game starts, but nothing can reach it. The code can stay on this branch (or go in marked experimental, with
+  the guide saying it needs a RetroArch build from 25 March 2026 or later), at no cost to the default route.
+- Next step: run device test plan steps 2-8 with a nightly build, on a handheld whose owner agrees to the
+  RetroArch app being replaced by the nightly; or wait for the next RetroArch release and run them then.
+- If those tests pass, recommend it for **N64 and DS** if they show the expected speed gain (N64 is where DroidDeck's thunked GL costs most; melonDS DS has not been run
   in DroidDeck at all). PS1 and Genesis already reach full speed in DroidDeck; the app helps them only for
   saves kept with the player's other RetroArch games.
 - Next, if the route proves itself: the companion writing the app's network-command setting and Gauntlet

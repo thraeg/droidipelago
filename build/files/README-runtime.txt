@@ -526,10 +526,14 @@ EXPERIMENTAL: PLAY IN THE RETROARCH APP INSTEAD
   can run in the RetroArch app installed on the handheld instead of the RetroArch inside Droidipelago.
   The app runs them without x86 translation, which can be faster for Nintendo 64, DS and PlayStation.
   Droidipelago still connects to the room; it reaches the app on the handheld itself. This is new and
-  not yet tested on every handheld; the usual way stays the default.
+  not yet tested on a handheld; the usual way stays the default.
+
+  It needs a RetroArch app newer than version 1.22.2. Version 1.22.2 (November 2025) and older cannot
+  be reached by other apps on Android: the game starts, but Droidipelago never connects to it.
+  RetroArch's nightly builds from 25 March 2026 on, and its next release, can.
 
   Once:
-    - Install RetroArch from retroarch.com or the Play Store, open it once, and download the game's
+    - Install RetroArch (see above for the version), open it once, and download the game's
       core in Load Core > Download a Core (Mupen64Plus-Next for Nintendo 64, PCSX-ReARMed for
       PlayStation, Genesis Plus GX for Genesis and Zillion, melonDS DS for DS, bsnes-mercury
       Performance for SNES).
