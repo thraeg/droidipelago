@@ -191,7 +191,8 @@ def read_bytes(console_address: int, size: int) -> bytes:
     replies = _stub.transact([b"m%x,%x" % (a, n) for a, n in spans])
     out = bytearray()
     for (a, n), r in zip(spans, replies):
-        if r.startswith(b"E") or len(r) != 2 * n:
+        # Errors are "E" and two digits; data is upper-case hex and may itself start with "E".
+        if len(r) != 2 * n:
             raise RuntimeError(f"Could not read memory at {a}: GDB stub answered {r[:8]!r}")
         out += bytes.fromhex(r.decode("ascii"))
     return bytes(out)

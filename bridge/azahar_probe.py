@@ -5,7 +5,8 @@ Unofficial; not affiliated with or endorsed by Archipelago, Azahar or Citra.
 
 The 3DS clients (A Link Between Worlds, Mario & Luigi: Dream Team) send UDP packets to port 45987:
 a 16-byte header (version, id, type, data length; little-endian u32s) and two u32 arguments. Azahar 2127 and
-later speak version 2 and drop any other version without a reply; 2126 and earlier, and Citra, speak version 1.
+later speak version 2 and answer any other version with an empty reply; 2126 and earlier, and Citra, speak
+version 1.
 The clients try 2, then 1. Memory addresses are the game process's virtual addresses, once the process is
 selected with SetGetProcess.
 
@@ -56,8 +57,10 @@ class Azahar:
         for v in (2, 1):
             self.version = v
             try:
-                self.call(SET_GET_PROCESS, struct.pack("<II", 0, 0), tries=2)
-                return v
+                # A server that does not speak this version answers with an empty body (Azahar 2127 for
+                # version 1) or not at all; a real answer to "get process" carries the 4-byte process id.
+                if len(self.call(SET_GET_PROCESS, struct.pack("<II", 0, 0), tries=2)) >= 4:
+                    return v
             except TimeoutError:
                 pass
         raise TimeoutError("Azahar did not answer (RPC server off, no game running, or not reachable)")

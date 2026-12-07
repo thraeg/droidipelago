@@ -3,8 +3,8 @@
 
 The stand-ins copy the behaviour read in the emulators' source (Dolphin 2609b `Core/PowerPC/GDBStub.cpp`,
 Azahar 2127.1 `src/core/rpc/`), including the awkward parts: Dolphin holds the CPU until the debugger sends
-`c`, accepts one connection per boot and acks every packet with `+`; Azahar 2127 drops packets of any version
-but 2 without replying. They are not the emulators: a run against the real ones is still needed.
+`c`, accepts one connection per boot and acks every packet with `+`; Azahar 2127 answers packets of any version
+but 2 with an empty reply. They are not the emulators: a run against the real ones is still needed.
 
 usage: python3 -I test_native_probes.py      (exits non-zero on failure)
 """
@@ -69,7 +69,7 @@ class FakeDolphin(threading.Thread):
                         self.reply(c, b"E00")
                     else:
                         o = a - 0x80000000
-                        self.reply(c, self.mem[o:o + n].hex().encode())
+                        self.reply(c, self.mem[o:o + n].hex().upper().encode())   # Dolphin: upper case
                 elif body[:1] == b"M":
                     head, hexdata = body[1:].split(b":")
                     a, n = (int(x, 16) for x in head.split(b","))
@@ -98,8 +98,11 @@ class FakeAzahar(threading.Thread):
         while True:
             pkt, peer = self.sock.recvfrom(65536)
             ver, pid, ptype, size = struct.unpack("<IIII", pkt[:16])
-            if ver != 2 or size != len(pkt) - 16:
-                continue                         # Azahar 2127: wrong version, no reply at all
+            if size != len(pkt) - 16:
+                continue
+            if ver != 2:                         # Azahar 2127: wrong version, empty reply (seen on 2127.1)
+                self.sock.sendto(struct.pack("<IIII", ver, pid, ptype, 0), peer)
+                continue
             a1, a2 = struct.unpack("<II", pkt[16:24])
             if ptype == 1:
                 out = bytes(self.mem.get(a1 + i, 0) for i in range(a2))
@@ -132,6 +135,8 @@ def test_dolphin():
     assert dme.read_bytes(0x80000000, 6) == b"GM8E01"
     big = dme.read_bytes(0x80000000, 0x5000)     # several chunks, pipelined
     assert big[:6] == b"GM8E01" and len(big) == 0x5000
+    dme.write_word(0x80001810, 0xEC00F828)
+    assert dme.read_word(0x80001810) == 0xEC00F828             # a reply starting with "E" is data
     dme.write_word(0x80001800, 0x12345678)
     assert dme.read_word(0x80001800) == 0x12345678
     assert dme.read_bytes(0x80001800, 4) == bytes.fromhex("12345678")   # big-endian, as on the console
