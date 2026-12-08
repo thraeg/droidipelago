@@ -432,10 +432,10 @@ what to do.
   path is visible inside the DroidDeck session is still to check on a handheld.
 - **Built (7 Dec 2026, WSL chroots):** `build/build.sh --chroot` passed with these changes: patch_ap.py's new
   patch 11 applied, `launch-armsx2.sh`, `run_client.py` and `pine_tcp/` in the launcher layer, check-zip ok,
-  save copying 41/41, check-private ok, no-ROM failure cases 20/20. No no-ROM case covers the disc route,
-  which needs a community .apworld.
+  save copying 41/41, check-private ok, no-ROM failure cases 20/20. (A no-ROM case for the disc route was
+  added next, case I below; the real route needs a community .apworld.)
 - **Added before the handheld run (7 Dec 2026):** a free-space check before the copy (the disc's size plus
-  64 MB, with a message naming `PS2_FOLDER`); a no-ROM case (21 now) for a patch that makes an `.iso` for a world
+  64 MB, with a message naming `PS2_FOLDER`); a no-ROM case (I) for a patch that makes an `.iso` for a world
   whose client has no PINE; a line on the Companion page when the client has not reached ARMSX2 for three
   minutes (what to check: game started, PINE on, Hardcore off), said again after a later disconnection; and a
   new disc when `PS2_FOLDER` changes (the disc is not in the folder it names now), the old one removed.
@@ -455,6 +455,20 @@ what to do.
     until ARMSX2 closes the game. Worth one line in the guide if players change `PS2_FOLDER` mid-game.
   - A session started while the device is locked stays in PREPARING until it is unlocked (seen with
     droiddeckctl; the tile itself needs an unlocked screen anyway).
+- **After the handheld run (7 Dec 2026, from a fresh-eyes review):**
+  - The old disc is deleted only once the new folder is known to be good: before, a mistyped `PS2_FOLDER`
+    deleted the player's disc and only then stopped with the message.
+  - The three-minute line no longer reads one world's log lines ("Connected to PCSX2" is Ratchet & Clank 2's
+    own client). The PINE shim now records "up" or "down" in `logs/pine.state` around each connection attempt
+    and request of the shared `pcsx2_interface/pine.py`, so it works for any PS2 world that uses it (tested on
+    PC with the real `pine.py` and a stand-in server). Probing port 28011 instead was ruled out: ARMSX2's PINE
+    server serves one client at a time, so probes would queue behind the client.
+  - The "Preparing" screen has no time limit (it is closed when patching ends; checking the disc's md5 alone
+    took about 6.5 minutes on the device), and when no installed world's client claims the patch file
+    (`run_client.py` exit 3) the client is not restarted every two seconds.
+  - Main merged in; the disc case is now no-ROM case I (main's B is VVVVVV), 26 cases.
+  - Still a limit: the base disc is looked for in `Droidipelago/roms` only, not in `PS2_FOLDER` (checking every
+    disc in a player's PS2 library by md5 would take minutes each).
 
 ### Measurement: the PC builds in the Droidipelago environment, with their clients
 
@@ -734,7 +748,7 @@ launcher cannot tell it is Mystic Quest; the player guide tells its players to w
 Saves do not carry over between the emulators, so a game already in progress in RetroArch starts from a new
 save in snes9x-nwa unless it is copied across or sent back with `SNES_EMULATOR=retroarch`.
 
-### Block 2: Gauntlet Legends (paused part-way)
+### Block 2: Gauntlet Legends (paused part-way, then finished on 5 Dec 2026)
 
 Each run: the per-game `.opt` and the game's `retroarch.cfg` changed by hand on the handheld, the game started
 through Droidipelago, read 60 s after the game window appeared (the intro cutscene), with RetroArch's
@@ -806,6 +820,15 @@ So:
 **Thor time in all: about 5 hours**, which fits two sittings: blocks 0-2 (about 2.5 h) and blocks 3-4.
 Block 4 is the one that can be dropped if time runs short.
 
+## For the next release notes
+
+- **Put first: SNES saves.** Lufia II, A Link to the Past, EarthBound and SMZ3 now start in Snes9x (snes9x-nwa)
+  instead of RetroArch, and the two keep separate saves. A player who played one of them in RetroArch with an
+  earlier Droidipelago puts `SNES_EMULATOR=retroarch` in that game's `.conf` file to carry on from that save.
+- PlayStation 2 (experimental): Ratchet & Clank 2 in the ARMSX2 app, with `PS2_FOLDER`; the one-time ARMSX2
+  settings (PINE on, Hardcore off). Raise the Companion's versionCode for its new `PS2_FOLDER` setting.
+- Gauntlet Legends: the occasional crackle is known and kept (the player guide says so).
+
 ## Decisions
 
 Taken 4 Dec 2026:
@@ -817,7 +840,8 @@ Taken 4 Dec 2026:
    are fast enough inside the Droidipelago session with their clients, or whether the Android builds can be
    connected to the clients instead. Part 2 is written that way; ARMSX2 has a route, Dolphin for Android
    does not.
-4. **Genesis "experimental" in the player guide:** decided by the results. Fully working (patch, join, item
+4. **Genesis "experimental" in the player guide:** decided by the results. **Still open:** block 3 (Master
+   System, Genesis, DS) has not been run, so this carries over to the next handheld session. Fully working (patch, join, item
    both ways, no bridge errors, normal speed) drops the label; any problem keeps it, with the problem named.
 5. **A faster SNES game moves to snes9x-nwa by default**, and `SNES_EMULATOR=retroarch` still sends it back
    (part 4).

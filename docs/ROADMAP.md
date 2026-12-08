@@ -28,7 +28,7 @@ Status as of 3 Dec 2026, with `v0.3-test`. "In a release" means a player can get
 | 11 | More handhelds and first-run polish | yes | - | **In progress**: first-run polish in `v0.3-test`; no new handhelds yet |
 | 12 | Licences and project health | no | - | Not started |
 | 13 | Standalone Snes9x (NWA) for SNES games RetroArch can't run | partly | - | **Done**, in `v0.2-test`; items received in both games in `v0.3-test` testing |
-| 14 | More consoles and emulator tuning | yes | 7 | **Prepared**: test plan, picks and settings in [CONSOLES-TUNING.md](CONSOLES-TUNING.md); nothing run on a handheld yet |
+| 14 | More consoles and emulator tuning | yes | 7 | **In progress**: SNES (Snes9x by default for the faster game), Gauntlet Legends (settings kept) and PS2 (Ratchet & Clank 2 in ARMSX2, launcher route tested on the Odin 2 Portal) done; Master System, Genesis and DS still to run. See [CONSOLES-TUNING.md](CONSOLES-TUNING.md) |
 
 ## 1. Core catalog sweep
 

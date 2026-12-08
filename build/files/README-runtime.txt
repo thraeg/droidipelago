@@ -574,6 +574,9 @@ IF SOMETHING GOES WRONG
   first, or to send to whoever is helping you. The logs of the start before are kept in the
   "previous" folder inside it, so if a start went wrong and you tried again, they are still there.
 
+  Gauntlet Legends: the sound crackles now and then. It does for many players on a PC too, and the
+  game plays normally.
+
   To use a room address other than the one inside the patch file, create a text file
   Droidipelago/settings.conf  containing:   SERVER=archipelago.gg:12345
   (and PASSWORD=... if the room has one). That applies to every game. For one game only, put the same
