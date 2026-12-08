@@ -680,6 +680,10 @@ BRIDGE=0; [ "$CLIENT" = bizhawk ] && [ "$EMU" = retroarch ] && BRIDGE=1
 # installed on the handheld instead of the one in the runtime (launch-retroarch-android.sh).
 RA_ANDROID=0
 [ "$EMU" = retroarch ] && case "${RETROARCH:-}" in android|Android|ANDROID|app) RA_ANDROID=1 ;; esac
+# The RetroArch app route's request and state files (launch-retroarch-android.sh) are for this session only:
+# left from an earlier one (the handheld went off mid-game), the companion would offer that game again.
+RA_PLAY_FILES=(); [ -n "$SHARED" ] && RA_PLAY_FILES=("$SHARED/play/retroarch-start.txt" "$SHARED/play/retroarch-state.txt")
+[ "$RA_ANDROID" = 1 ] || rm -f "${RA_PLAY_FILES[@]}"
 echo "== ${PCGAME:+game=$PCGAME }rom=$([ -n "$ROM" ] && basename "$ROM") client=$CLIENT emulator=$EMU$([ "$RA_ANDROID" = 1 ] && echo ' (the RetroArch app)')${BRIDGE_CORE:+ core=$BRIDGE_CORE bridge=$BRIDGE}"
 
 # x86-64 libraries shipped in the payload come first; the system's C library and GPU drivers are used as-is.
@@ -714,6 +718,7 @@ cleanup() {
   kill "$(cat "$LOGS/client.pid" 2>/dev/null)" 2>/dev/null; rm -f "$LOGS/client.pid"
   rm -f "$LOGS/client.in" "$LOGS/server.in" "$LOGS/tracker.start" "$LOGS/tracker.ask" "$LOGS/tracker.go"
   [ -n "${SAVES_READY:-}" ] && saves_out "$DATA" "$NAME"
+  rm -f "${RA_PLAY_FILES[@]}"
   sync_logs
 }
 trap cleanup EXIT

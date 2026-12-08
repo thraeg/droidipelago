@@ -612,9 +612,10 @@ EXPERIMENTAL: PLAY IN THE RETROARCH APP INSTEAD
   so far it has been tried with one game of each of these systems on one handheld. The usual way
   stays the default.
 
-  It needs a RetroArch app newer than version 1.22.2. Version 1.22.2 (November 2025) and older cannot
-  be reached by other apps on Android: the game starts, but Droidipelago never connects to it.
-  RetroArch's nightly builds from 25 March 2026 on, and its next release, can. The nightly build is
+  It needs a RetroArch nightly build from 25 March 2026 or later, or a release after 1.22.2. The
+  1.22.2 release (November 2025) and older cannot be reached by other apps on Android: the game
+  starts, but Droidipelago never connects to it. The nightly builds from 25 March 2026 on can, even
+  though their About screen may still say 1.22.2. The nightly build is
   at buildbot.libretro.com/nightly/android/ (RetroArch_aarch64.apk for most handhelds). It
   installs over the RetroArch from retroarch.com and keeps your settings and saves. Going back to an
   older version means uninstalling first, which deletes RetroArch's settings, so keep a copy of

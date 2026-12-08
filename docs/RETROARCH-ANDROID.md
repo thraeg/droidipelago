@@ -3,7 +3,7 @@
 Can the games Droidipelago runs in RetroArch *inside* DroidDeck (x86-64, under FEX translation) run in the
 native **RetroArch for Android** app instead? The Archipelago client, the bridge and SNI would stay in the
 DroidDeck session and reach the app over loopback, on RetroArch's network command port (UDP 55355), the way the
-PS2 client reaches ARMSX2 over PINE (`docs/CONSOLES-TUNING.md` on the `consoles-tuning` branch, §2).
+PS2 client reaches ARMSX2 over PINE (`docs/CONSOLES-TUNING.md`, §2).
 
 **Status (7 Dec 2026).** Source read (RetroArch 1.22.2, SNI v0.0.103), the route implemented as an option
 (`RETROARCH=android`), tested on PC, and tried on an AYN Thor. **RetroArch for Android 1.22.2, the newest
@@ -104,8 +104,9 @@ the config with achievements and config saving off, test ROMs, and a seed genera
   the focus from RetroArch (the game kept running). When the companion was opened (started), it did take the
   focus, and gamepad key events sent over adb then no longer reached the game, though the game kept running;
   whether a physical controller follows the focus the same way was not checked.
-- **Not tested:** Hardcore (it needs the player's RetroAchievements account), the companion's own button (it
-  starts the app with the player's config), loading a game from the app's menu while being probed.
+- **Not tested:** Hardcore (it needs the player's RetroAchievements account), loading a game from the app's
+  menu while being probed. (The companion's own button was tried later the same day: see "Then, on the Thor"
+  under the device test plan.)
 
 ### Screen off (for unattended tests)
 
@@ -182,7 +183,9 @@ answered while paused**; only the game stands still. Consequences:
 - RetroArch must be the focused app while playing. On a one-screen handheld that works with DroidDeck in
   picture-in-picture (PiP windows do not take focus unless touched).
 - On a two-screen handheld (Thor), touching the companion or DroidDeck on the second screen moves focus there
-  and pauses the game, unless the device gives each display its own focus. To check on the Thor.
+  and pauses the game, unless the device gives each display its own focus. On the Thor it does: with the
+  focus on the second screen the game kept running (see "Two screens" above). Opening the companion takes
+  the focus, though, and whether a physical controller then still reaches the game was not checked.
 - With no window at all (RetroArch fully in the background), what the loop does is not clear from the source.
 
 ### Starting the game from outside
@@ -288,10 +291,10 @@ accepts Android core names (`_libretro_android.so`, `mupen64plus_next_gles3`).
 - `tools/test-norom.sh` case `retroarch-app`: a PS1 game file with `RETROARCH=android` takes the app route, hands over the
   disc in `Droidipelago/roms` at its Android path with `pcsx_rearmed_libretro_android.so`, starts `ra_wait.py`,
   and never starts the runtime's RetroArch.
-- The companion builds (`tools/build-companion.sh`, debug key). Its button is not tried on a device yet.
+- The companion builds (`tools/build-companion.sh`, debug key).
 
-Not tested: loading a game from the menu while being probed (the usual order on Android; the source says it
-cannot interleave), the app itself, any intent.
+Not tested on PC: loading a game from the menu while being probed (the usual order on Android; the source
+says it cannot interleave). The app itself and the companion's intent were tried on the Thor (below).
 
 ## Device test plan
 
@@ -315,9 +318,10 @@ playing; test seeds and test ROMs only.
 
 Done on the Thor with a nightly (above): 1, 2, 3 (one game per system, room joined for N64, PS1, SNES and
 Zillion, link only for Genesis and DS), 4 (not RetroArch fully in the background with the screen on), 6
-without the companion's own button, 7 up to a location coming back to the client and the frame counts.
+(the companion's button in the run below), 7 up to a location coming back to the client and the frame counts.
 Still open: 5, the item arriving in the game in 7 (a real player with the controller), 8, SNI's failed ROM
-reads, and Dawn of Sorrow's ROM check. The DS BIOS files have since been put in the Thor's
+reads, Dawn of Sorrow's ROM check, and switching Network Commands on in the app's own menu (the guide's
+setup step) and seeing it stay on after a restart. The DS BIOS files have since been put in the Thor's
 `RetroArch/system/melonDS DS/` (a player with RetroArch set up for DS has them already), so the DS check can
 be run again.
 
@@ -351,7 +355,8 @@ and a test seed; `RA_APP_WARN_AFTER=60` to save time):
   the app drew about twice the frames of the DroidDeck route on the screen measured.
 - Before recommending it: an item arriving and a location going out with a real player in Castlevania 64,
   a look at SNI's failed ROM-area reads (Super Metroid joined, but SNI saw zeros there), Dawn of Sorrow's ROM
-  check in `patch_any.py` (an existing problem on both routes), and the companion's own button. Each system
+  check in `patch_any.py` (an existing problem on both routes), and Network Commands switched on in the app's
+own menu staying on after a restart (every run so far used a config that already had it on). Each system
   has now connected through the app once (PS1, SNES, Master System and N64 into a room; Genesis and DS link
   only).
 - The screen-off result is the same for both routes, so it does not decide between them. After the screen

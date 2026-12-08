@@ -272,7 +272,7 @@ final class Screens {
         if (pkg == null) return "RetroArch is not installed on this handheld. Install it, or play without RETROARCH=android"
             + " (Settings, \"Emulator for RetroArch games\").";
         if (RetroArchStart.support(pm, pkg) == RetroArchStart.Support.NO) return "This RetroArch is too old: Droidipelago can"
-            + " reach only RetroArch builds from March 2026 on (newer than 1.22.2), which have network commands. The guide"
+            + " reach only RetroArch builds from 25 March 2026 on (nightlies, which may still say 1.22.2, or a release after 1.22.2), which have network commands. The guide"
             + " (README.txt, \"Play in the RetroArch app instead\") says where to get one.";
         if (st == null) return null;
         long since;

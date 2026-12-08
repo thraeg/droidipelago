@@ -98,7 +98,7 @@ MSG="1. On a handheld with one screen, press Home first: this screen keeps runni
    with the core $ACORE_NAME.
    Or tap Start in RetroArch in the Droidipelago Companion.
 
-3. Once only, in RetroArch: Settings > Network > Network Commands ON (port 55355). This needs a RetroArch newer than 1.22.2: with 1.22.2 or older Droidipelago cannot connect to the game.$EXTRA
+3. Once only, in RetroArch: Settings > Network > Network Commands ON (port 55355). This needs a RetroArch nightly from 25 March 2026 or later (it may still call itself 1.22.2), or a release after 1.22.2: the 1.22.2 release and older cannot be reached.$EXTRA
 
 Droidipelago connects to the game by itself once it is running; RetroArch then shows \"Archipelago: connected to the room\". If the screen turns off, open DroidDeck once after turning it back on, then go back to RetroArch.
 
@@ -120,7 +120,7 @@ ra_problem() {
   case "$st" in
     answering) echo "RetroArch answers, but no game has been running in it for $(minutes $(( (now - since) / 60 ))). If you loaded the game and RetroArch showed an error or stayed in its menu, the core $ACORE_NAME is probably missing: in RetroArch, open Main Menu > Online Updater > Core Downloader, get $ACORE_NAME, then load the game again." ;;
     running) ;;
-    *) echo "Droidipelago has not reached RetroArch for $(minutes $(( (now - since) / 60 ))). If the game is already running in RetroArch, either Network Commands is off (step 3 below), or this RetroArch is version 1.22.2 or older, which Droidipelago cannot reach. The guide (README.txt, \"Play in the RetroArch app instead\") says where to get a newer one." ;;
+    *) echo "Droidipelago has not reached RetroArch for $(minutes $(( (now - since) / 60 ))). If the game is already running in RetroArch, either Network Commands is off (step 3 below), or this RetroArch is from before 25 March 2026 (the 1.22.2 release or older), which Droidipelago cannot reach. The guide (README.txt, \"Play in the RetroArch app instead\") says where to get a newer one." ;;
   esac
 }
 
@@ -128,6 +128,7 @@ if [ -n "${AP_SELFTEST:-}" ]; then              # (tools/test-norom.sh: what wou
   echo "!! self-test: waiting for the RetroArch app to run $SHOWN with $ACORE_FILE"
   sleep 3                                         # (ra_wait.py writes its first line and its state)
   PROBLEM=$(ra_problem); [ -n "$PROBLEM" ] && echo "!! self-test: $PROBLEM"
+  cp "$SHARED/play/retroarch-start.txt" "$RA_STATE" "$LOGS/" 2>/dev/null   # (play/'s copies go when the session ends)
   "$PY" "$APP/msgbox.py" --seconds 2 --png "$LOGS/retroarch-app.png" --title "Play in the RetroArch app" "${PROBLEM:-$SHOWN}" 2>&1 | grep '^msgbox'
   exit 0
 fi

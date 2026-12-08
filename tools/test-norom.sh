@@ -206,12 +206,13 @@ ROM=dummy.chd
 ' > "$W/I retroarch app.txt"
 android_check() {
   local why= L; L=$(dirname "$1")
-  grep -qx 'ROM=/storage/emulated/0/Droidipelago/roms/dummy.chd' "$S/play/retroarch-start.txt" 2>/dev/null || why="$why play/retroarch-start.txt lacks the ROM's Android path;"
-  grep -qx 'CORE=pcsx_rearmed_libretro_android.so' "$S/play/retroarch-start.txt" 2>/dev/null || why="$why play/retroarch-start.txt lacks the core;"
+  grep -qx 'ROM=/storage/emulated/0/Droidipelago/roms/dummy.chd' "$L/retroarch-start.txt" 2>/dev/null || why="$why play/retroarch-start.txt lacks the ROM's Android path;"
+  grep -qx 'CORE=pcsx_rearmed_libretro_android.so' "$L/retroarch-start.txt" 2>/dev/null || why="$why play/retroarch-start.txt lacks the core;"
   grep -q 'waiting for RetroArch on UDP 55355' "$L/retroarch.log" 2>/dev/null || why="$why ra_wait.py did not start;"
   grep -q 'RetroArch exited' "$1" && why="$why the runtime's RetroArch was started;"
-  grep -qx 'STATE=waiting' "$S/play/retroarch-state.txt" 2>/dev/null || why="$why play/retroarch-state.txt does not say waiting;"
+  grep -qx 'STATE=waiting' "$L/retroarch-state.txt" 2>/dev/null || why="$why play/retroarch-state.txt does not say waiting;"
   grep -q 'has not reached RetroArch' "$1" || why="$why no warning about RetroArch not answering (RA_APP_WARN_AFTER=0);"
+  ls "$S"/play/retroarch-*.txt >/dev/null 2>&1 && why="$why play/retroarch-*.txt left after the session ended;"
   echo "$why"
 }
 PICNAME=retroarch-app.png; WANTRC=0; POSTCHECK=android_check
