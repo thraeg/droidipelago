@@ -17,9 +17,10 @@
 # pinned-cores/pinned-retroarch-cores.tar.gz, poptracker-sources/, snes9x-sources/, meritous-sources/,
 # apdoom-sources/, v6ap-sources/ and aquaria-sources/ (the source of the parts built here, which go with each
 # release), messages-norom/ (the test cases' screen pictures).
-# Checks: tools/check-zip.py (layout, no programs outside the layer archives), tools/test-savesync.sh (save
-# copying), tools/check-private.sh on the tracked files and on the built payload, tools/test-norom.sh in a clean
-# Debian 11 system. Exit code non-zero on any failure. The pinned inputs are in build/01-download.sh,
+# Checks: tools/test-game-routes.py --strict (the routing table agrees with the launcher's case branches),
+# tools/check-zip.py (layout, no programs outside the layer archives), tools/test-savesync.sh (save copying),
+# tools/check-private.sh on the tracked files and on the built payload, tools/test-norom.sh in a clean Debian 11
+# system. Exit code non-zero on any failure. The pinned inputs are in build/01-download.sh,
 # build/cores.lock and build/python-constraints.txt.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -76,6 +77,8 @@ export_and_check() {
     grep -v '^#' "$HERE/$g.lock" | awk 'NF && $1 !~ /^cmake-/ {print $1}' | while read -r f; do cp "$APBUILD/dl/$f" "$DIST/$g-sources/"; done
   done
   ls -la "$DIST/Droidipelago.zip" "$DIST/pinned-cores/pinned-retroarch-cores.tar.gz"; echo "runtime id $(cat "$DIST/payload.id")"; grep -v '^#' "$DIST/layers.txt"
+  step "game routing table agrees with the launcher"
+  python3 "$H/tools/test-game-routes.py" --strict
   step "check the zip"
   python3 "$H/tools/check-zip.py" "$DIST/Droidipelago.zip" ${REF:+"$REF"}
   step "ROM matching (no ROM needed)"
@@ -144,6 +147,11 @@ docker)
 
 chroot)
   [ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 2; }
+  # One chroot build at a time on this machine. Two at once break each other even with separate build folders:
+  # they share the donor system's work folders (04b-poptracker.sh's /tmp/ptbuild) and the clean system's test
+  # folders (/root/Storage, /root/test-norom.sh). A second build waits here for the first to finish.
+  mkdir -p "$APCHROOT"; exec 9> "$APCHROOT/.build.lock"
+  flock -n 9 || { echo "== another chroot build is running on this machine; waiting for it to finish"; flock 9; }
   check_tracked
   DONOR=${DONOR:-$APCHROOT/bullseye}; export DONOR
   step "Debian 11 library donor ($DONOR)"

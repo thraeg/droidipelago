@@ -313,7 +313,7 @@ do the same by hand:
   `patches/` (or a patch file at the top of the folder). If that file is gone, the newest one starts and
   `launcher.log` says so. The app's "The newest file (automatic)" removes the line. The trade-off: a chosen file
   keeps winning after the player adds a newer patch file; the app and the guide say so, and the choice is one
-  tap to undo. No-ROM cases Y and Z test both paths.
+  tap to undo. No-ROM cases `settings-game-picks-older` and `settings-game-file-gone` test both paths.
 - *The room:* for a patch file, `SERVER=`, `PASSWORD=` and `ROOM=` in `<game>.conf` at the top of the folder,
   which `launch.sh` already sourced after `settings.conf` (`<game>` is the patch file's name without its
   ending, with the launcher's character rules). An empty field removes the line, so the patch file's own

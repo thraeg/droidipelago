@@ -433,9 +433,9 @@ what to do.
 - **Built (7 Dec 2026, WSL chroots):** `build/build.sh --chroot` passed with these changes: patch_ap.py's new
   patch 11 applied, `launch-armsx2.sh`, `run_client.py` and `pine_tcp/` in the launcher layer, check-zip ok,
   save copying 41/41, check-private ok, no-ROM failure cases 20/20. (A no-ROM case for the disc route was
-  added next, case I below; the real route needs a community .apworld.)
+  added next, case I below (now named `disc-no-pine`); the real route needs a community .apworld.)
 - **Added before the handheld run (7 Dec 2026):** a free-space check before the copy (the disc's size plus
-  64 MB, with a message naming `PS2_FOLDER`); a no-ROM case (I) for a patch that makes an `.iso` for a world
+  64 MB, with a message naming `PS2_FOLDER`); a no-ROM case (I, now `disc-no-pine`) for a patch that makes an `.iso` for a world
   whose client has no PINE; a line on the Companion page when the client has not reached ARMSX2 for three
   minutes (what to check: game started, PINE on, Hardcore off), said again after a later disconnection; and a
   new disc when `PS2_FOLDER` changes (the disc is not in the folder it names now), the old one removed.
@@ -466,7 +466,7 @@ what to do.
   - The "Preparing" screen has no time limit (it is closed when patching ends; checking the disc's md5 alone
     took about 6.5 minutes on the device), and when no installed world's client claims the patch file
     (`run_client.py` exit 3) the client is not restarted every two seconds.
-  - Main merged in; the disc case is now no-ROM case I (main's B is VVVVVV), 26 cases.
+  - Main merged in; the disc case is now no-ROM case I (main's B is VVVVVV), 26 cases. (Since renamed `disc-no-pine`.)
   - Still a limit: the base disc is looked for in `Droidipelago/roms` only, not in `PS2_FOLDER` (checking every
     disc in a player's PS2 library by md5 would take minutes each).
 
