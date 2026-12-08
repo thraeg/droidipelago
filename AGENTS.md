@@ -25,7 +25,7 @@ to build and tested it on real handhelds. Keep both statements when editing thos
 | `build/files/licenses/`, `build/files/mknotices.py`, `build/cores.lock` | Licence texts, the generator for `LICENSES.txt`, and the pinned RetroArch cores. |
 | `bridge/` | `ra_bridge.py` + `systems.py`: speaks BizHawk's connector protocol to the Archipelago client and RetroArch's network commands to the emulator. Has its own README. |
 | `companion/` | The Droidipelago Companion Android app: a WebView of the page `ap_panel.py` serves, for a handheld's second screen, plus native tabs that work with no game running (Games with each game's room, adding a game step by step, Settings, Help; they edit `settings.conf` and `<game>.conf` in the player's folder). Built by `tools/build-companion.sh`; shipped as a separate release asset, not in the zip. |
-| `tools/` | Test, check and device helpers. `env.sh` is sourced by everything; `dd.sh` drives a handheld over adb; `check-zip.py`, `check-private.sh` and `test-norom.sh` are the checks `build.sh` and CI run. |
+| `tools/` | Test, check and device helpers. `env.sh` is sourced by everything; `dd.sh` drives a handheld over adb; `check-zip.py`, `check-private.sh`, `test-game-routes.py` and `test-norom.sh` are among the checks `build.sh` and CI run. |
 | `dist/` | Git-ignored. Built zip, unpacked copy, test screenshots. |
 
 Build state lives outside the repo and is made on first use: with Docker, the volume `droidipelago-apbuild`
@@ -42,8 +42,8 @@ bash build/build.sh --ref <earlier Droidipelago.zip>       # also compare the fi
 ```
 
 `build.sh` runs `01-download.sh`, `02-stage.sh`, `04b-poptracker.sh`, `04c-snes9x.sh`, `04d-soeclient.sh`, `04e-meritous.sh`, `04f-apdoom.sh`, `04g-v6ap.sh`, `04h-aquaria.sh` and `05-runtime.sh` (and `04-chroot.sh` on the WSL path), then
-`tools/check-zip.py` (layout, no ELF files outside the layer archives), `tools/test-rom-match.py` (ROM checksums), `tools/test-savesync.sh` (save copying, made-up files), `tools/test-readconf.sh` (reading `settings.conf` as data), `tools/test-arrival.sh` (which game is the newest: by arrival, `patches/.arrived`), `tools/test-bridge.py` (the bridge against a fake RetroArch), `tools/test-helpers.py` (`steam_mods`, `ap_tracker`, `ap_panel` and `ap_status` on made-up inputs), `tools/check-private.sh` (tracked files and
-payload) and `tools/test-norom.sh` (32 cases in a clean Debian 11 system with a virtual display: failures that need no ROM, the start-up check, a damaged layer archive, a `settings.conf` bash would run, layer updates, and APQuest joining a room hosted in the test: the one case where a game starts). Output: `dist/Droidipelago.zip`, `dist/payload.id`, `dist/layers.txt`, `dist/unzipped/`,
+`tools/test-game-routes.py --strict` (the routing table agrees with the launcher), `tools/check-zip.py` (layout, no ELF files outside the layer archives), `tools/test-rom-match.py` (ROM checksums), `tools/test-savesync.sh` (save copying, made-up files), `tools/test-readconf.sh` (reading `settings.conf` as data), `tools/test-arrival.sh` (which game is the newest: by arrival, `patches/.arrived`), `tools/test-bridge.py` (the bridge against a fake RetroArch), `tools/test-helpers.py` (`steam_mods`, `ap_tracker`, `ap_panel` and `ap_status` on made-up inputs), `tools/check-private.sh` (tracked files and
+payload) and `tools/test-norom.sh` (32 named cases in a clean Debian 11 system with a virtual display: failures that need no ROM, the start-up check, a damaged layer archive, a `settings.conf` bash would run, layer updates, and APQuest joining a room hosted in the test: the one case where a game starts). Output: `dist/Droidipelago.zip`, `dist/payload.id`, `dist/layers.txt`, `dist/unzipped/`,
 `dist/pinned-cores/pinned-retroarch-cores.tar.gz`, `dist/poptracker-sources/` (the GPL source of the PopTracker
 build), `dist/snes9x-sources/` (the snes9x-nwa source it was built from), `dist/meritous-sources/` (Meritous's source and Droidipelago's patches), `dist/apdoom-sources/` (APDOOM's source), `dist/v6ap-sources/` and `dist/aquaria-sources/` (V6AP's and the Aquaria randomizer's), `dist/messages-norom/`. The steps still run one by one
 (`sudo bash build/05-runtime.sh` after a launcher change, then `tools/export-dist.sh`).
@@ -58,7 +58,7 @@ in `tools/private-patterns.txt` (git-ignored); CI reads them from the `PRIVATE_P
 Tests that need a room, ROMs or a handheld stay manual:
 
 ```
-sudo bash tools/test-failures.sh [letters]                 # 11 failure cases with your own ROMs and patches
+sudo bash tools/test-failures.sh [case names]              # 11 failure cases with your own ROMs and patches
 sudo bash tools/test-sleep.sh                              # start a real game, suspend it, check it rejoins
 sudo bash tools/test-snes9x.sh                             # KDL3 + Yoshi's Island through snes9x-nwa, solo seed
 sudo bash tools/test-saves.sh <patch> <rom> [frames] [apworld ...]   # Droidipelago/saves: copy out, then bring a changed save in
@@ -103,6 +103,10 @@ true; they are different claims.
 - **Player-facing text is for non-technical readers.** On a handheld there is no terminal: a failure must end
   in a full-screen message (`stop_early` in `launch.sh`) that says what is wrong and what to do, and anything
   the player must know belongs in `README-runtime.txt`.
+- **A new game, file ending or core needs a row in `build/files/game_routes.py`.** The launcher does not read
+  the table yet, but `build.sh` checks it against the launcher's `case` branches
+  (`tools/test-game-routes.py --strict`) and fails when they disagree; its output names the missing or
+  different row.
 - **Commits:** author name `thraeg` (set in this repo's git config; keep the configured no-reply email), plain
   descriptive messages that say what was tested and on what, and no `Co-Authored-By` or tool-attribution
   trailers.

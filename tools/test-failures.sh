@@ -3,7 +3,9 @@
 # broken" cases that need ROMs and patch files of your own, and prints what the launcher said. Nothing here
 # should start a game. The cases that need neither (nothing added, game files, made-up patch files) are in
 # tools/test-norom.sh, which build/build.sh and CI run.
-# usage: test-failures.sh [case letters, default all]
+# usage: test-failures.sh [case names, default all]
+# Each case has a descriptive name (as in test-norom.sh); a name used twice, or a chosen name no case has, stops
+# the script before anything runs.
 . "$(dirname "$0")/env.sh"
 B=$APBUILD; H=$H
 C=$APCHROOT/clean; S=$C/root/Storage/Droidipelago; D=$C/root/.local/share/archipelago-android
@@ -25,7 +27,7 @@ head -c 40000 /dev/urandom > $W/badworld/tmc.apworld
 head -c 9000000 "$EU" > "$W/badrom/Minish Cap (Europe) damaged.gba"
 head -c 50000 /dev/urandom > "$W/badzip/Super Metroid.zip"
 
-run() {  # run <letter> <description> <patch|none> <rom|none> [apworld] ; env GF=<game file>
+run() {  # run <name> <description> <patch|none> <rom|none> [apworld] ; env GF=<game file>
   local L=$1 DESC=$2 P=$3 R=$4 A=${5:-}
   case " $WANT " in *" all "*|*" $L "*) ;; *) return ;; esac
   # start clean: the player's folders, per-game data, installed community worlds (the unpacked runtime stays)
@@ -44,14 +46,20 @@ run() {  # run <letter> <description> <patch|none> <rom|none> [apworld] ; env GF
   if [ -f "$PNG" ]; then cp "$PNG" "$H/dist/messages/$L.png"; echo "   screen picture saved: $L.png"; else echo "   NO SCREEN PICTURE"; fi
 }
 WANT=${*:-all}
-run B "community patch, ROM present, no apworld" "$TMC" "$EU"
-run C "patch + apworld, no ROM at all" "$TMC" none "$TMCW"
-run D "patch + apworld, wrong version of the ROM (USA instead of Europe)" "$TMC" "$US" "$TMCW"
-run E "patch + apworld, damaged ROM (cut short)" "$TMC" "$W/badrom/Minish Cap (Europe) damaged.gba" "$TMCW"
-run F "patch file cut short (incomplete download)" "$W/trunc/$TMCN" "$EU" "$TMCW"
-run G "patch file is garbage" "$W/garbage/$SMN" "$SMROM"
-run P "patch file is empty (0 bytes)" "$W/empty/$SMN" "$SMROM"
-run H "core-game patch, only a different game's ROM present" "$SM" "$EU"
-run O "core-game patch, ROM zip is damaged" "$SM" "$W/badzip/Super Metroid.zip"
-run I "patch + damaged apworld file + right ROM" "$TMC" "$EU" "$W/badworld/tmc.apworld"
-run N "patch from the host (no room address inside), right ROM, no settings.conf" "$COTM" "$B/seed/base.gba"
+CASES=$(sed -n 's/^run \([^ ]*\) .*/\1/p' "$0")
+DUPS=$(printf '%s\n' $CASES | sort | uniq -d)
+[ -z "$DUPS" ] || { echo "test-failures: case names used more than once: $(echo $DUPS)"; exit 99; }
+for c in $WANT; do
+  [ "$c" = all ] || case " $(echo $CASES) " in *" $c "*) ;; *) echo "test-failures: no case is named '$c'. Cases: $(echo $CASES)"; exit 99 ;; esac
+done
+run community-no-apworld "community patch, ROM present, no apworld" "$TMC" "$EU"
+run apworld-no-rom "patch + apworld, no ROM at all" "$TMC" none "$TMCW"
+run rom-wrong-version "patch + apworld, wrong version of the ROM (USA instead of Europe)" "$TMC" "$US" "$TMCW"
+run rom-damaged "patch + apworld, damaged ROM (cut short)" "$TMC" "$W/badrom/Minish Cap (Europe) damaged.gba" "$TMCW"
+run patch-cut-short "patch file cut short (incomplete download)" "$W/trunc/$TMCN" "$EU" "$TMCW"
+run patch-garbage "patch file is garbage" "$W/garbage/$SMN" "$SMROM"
+run patch-empty "patch file is empty (0 bytes)" "$W/empty/$SMN" "$SMROM"
+run core-other-games-rom "core-game patch, only a different game's ROM present" "$SM" "$EU"
+run rom-zip-damaged "core-game patch, ROM zip is damaged" "$SM" "$W/badzip/Super Metroid.zip"
+run apworld-damaged-rom-ok "patch + damaged apworld file + right ROM" "$TMC" "$EU" "$W/badworld/tmc.apworld"
+run host-patch-no-server "patch from the host (no room address inside), right ROM, no settings.conf" "$COTM" "$B/seed/base.gba"
