@@ -161,6 +161,28 @@ hollowknight|stardew)
   # without them the game's window aborts in Gamescope's Vulkan layer.
   GAME_LIBS=$(printf '%s' "$LD_LIBRARY_PATH" | tr ':' '\n' | grep -v "^$APP/" | paste -sd:); GAME_PRELOAD=
   ;;
+undertale)
+  # A Windows game (the patched copy launch.sh had steam_mods.py build, $IWAD), started under DroidDeck's Proton
+  # by Droidipelago.sh's native loop: droiddeck-proton-run cannot be started from here, under translation.
+  # proton_game stands in for the game's process: it hands the start over and waits for the game to end.
+  GD=$(dirname "$IWAD")
+  GAME_NAME=Undertale
+  proton_game() {
+    rm -f "$AP_PROTON_REQ/pid" "$AP_PROTON_REQ/rc" "$AP_PROTON_REQ/stop"
+    printf 'PREFIX=%s
+EXE=%s
+LOG=%s
+' "$PROTON_APPID" "$IWAD" "$LOGS/game.log" > "$AP_PROTON_REQ/go.tmp" &&
+      mv "$AP_PROTON_REQ/go.tmp" "$AP_PROTON_REQ/go"
+    # Stopped from here (the player closed Droidipelago's side first): the loop stops the game.
+    trap 'touch "$AP_PROTON_REQ/stop"; exit 143' TERM INT
+    n=0; until [ -f "$AP_PROTON_REQ/pid" ] || [ "$n" -ge 30 ]; do sleep 1; n=$((n + 1)); done
+    [ -f "$AP_PROTON_REQ/pid" ] || { echo "== the Proton starter did not answer"; exit 70; }
+    until [ -f "$AP_PROTON_REQ/rc" ]; do sleep 1 & wait $!; done
+    exit "$(cat "$AP_PROTON_REQ/rc")"
+  }
+  GAME_CMD=(proton_game)
+  ;;
 apquest)
   # APQuest is a game inside Archipelago itself: its client's window (Kivy) is the whole game, with its own
   # connection to the room. patch_ap.py (10) adds the pad; Kivy reads the full-screen setting from the
@@ -182,7 +204,9 @@ n=0; until x_ready || [ "$n" -ge 15 ]; do sleep 1; n=$((n + 1)); done
 # Wait until the room answers (the text client beside the game has joined; launch.sh's loop wakes a paused
 # room meanwhile). APDOOM gives up on a room that does not answer within about a minute and stops with an
 # error box, so the game starts only once the room is there, or after a minute and a half regardless.
-n=0; until grep -q '^Connected$\|has joined' "$LOGS/client.log" 2>/dev/null || [ "$n" -ge 90 ]; do sleep 2; n=$((n + 2)); done
+# (Undertale does not talk to the room itself: its client passes files to it, so it starts at once.)
+n=0; [ "$PCGAME" = undertale ] && n=-1
+[ "$n" = 0 ] && until grep -q '^Connected$\|has joined' "$LOGS/client.log" 2>/dev/null || [ "$n" -ge 90 ]; do sleep 2; n=$((n + 2)); done
 if [ "$n" -ge 90 ]; then echo "== the room has not answered after ${n}s; starting the game anyway"
 elif [ "$n" -gt 0 ]; then echo "== the room answered after ${n}s"; fi
 ATTEMPT=0
@@ -190,7 +214,11 @@ while :; do
   ATTEMPT=$((ATTEMPT + 1)); STARTED=$(date +%s)
   # (Its output line by line, for the log, through coreutils' stdbuf helper, which comes with snes9x-nwa; not
   # for the Steam games, which start through droiddeck-fex, a script for DroidDeck's own native Python.)
-  LD_LIBRARY_PATH="$GAME_LIBS" LD_PRELOAD=${GAME_PRELOAD-$APP/snes9x/lib/libstdbuf.so} _STDBUF_O=L "${GAME_CMD[@]}" > "$LOGS/game.log" 2>&1 &
+  if [ "$PCGAME" = undertale ]; then
+    ( "${GAME_CMD[@]}" ) >> "$LOGS/launcher-proton.log" 2>&1 &     # (the game's own output goes to game.log)
+  else
+    LD_LIBRARY_PATH="$GAME_LIBS" LD_PRELOAD=${GAME_PRELOAD-$APP/snes9x/lib/libstdbuf.so} _STDBUF_O=L "${GAME_CMD[@]}" > "$LOGS/game.log" 2>&1 &
+  fi
   GPID=$!
   echo "== $GAME_NAME started (attempt $ATTEMPT)"
   wait "$GPID"; RC=$?

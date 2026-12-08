@@ -2,7 +2,11 @@
 (steam_mods.lock) and builds a modded copy of the game that only Droidipelago starts.
 
 usage: steam_mods.py prepare <game> <work folder>        prints the program to start (exit 0), or an error line
+       steam_mods.py prepare undertale <work folder> <Archipelago folder>
        steam_mods.py steam-setup <game> <work folder>   sets Steam up to download the version the mods need
+       steam_mods.py prepare wargroove                  prints the prefix's user folder and the game folder
+       steam_mods.py launch-option wargroove <work folder> <option> [check]   sets the game's Steam launch
+                     option (check: only prints NEEDED when it is not set)
        steam_mods.py hk-settings <server> <slot> [password]
 
 The copy is a folder of symbolic links to the Steam install, with real copies of only what the mods change
@@ -11,11 +15,29 @@ Steam's own install stays as Steam left it: playing the game from Steam is still
 update or "Verify integrity" cannot break the mods, and the mod versions stay the pinned ones. The copy is
 rebuilt when the game's Steam build or the pinned mods change.
 
+Undertale (a Windows game, run under DroidDeck's Proton) has no mod to download: its copy is the Windows build
+with data.win patched by the bsdiff patch in Archipelago's own Undertale world, as the Undertale client's
+/auto_patch makes it, and without steam_api.dll (so that it runs without Steam, as /auto_patch also leaves it).
+
 Errors are printed as one line "ERROR <code> <detail>" (exit 2), for launch-pcgame.sh to turn into a message:
   not-installed   the game is in no Steam library on this device
   wrong-branch    Hollow Knight is not on its 1.5.78.11833 branch (the mods need it)
+  wrong-build     Undertale's install is not the Windows build the patch is for (Steam set to "Linux x86 (FEX)"
+                  for it, or another version); Wargroove's has no win64_bin/wargroove64.exe
+  not-started     Wargroove has no Proton prefix yet: it was never started from Steam on this device
   download        a mod could not be downloaded (no network?)
   checksum        a download did not match its sha256
+
+Wargroove only starts from Steam's own client (its program carries Steam's DRM wrapper), so Droidipelago does
+not start it: Steam does, with the launch option
+    <runtime>/steam_wrap.sh wargroove %command%
+which starts Archipelago's client beside the game when Droidipelago asked for it (steam_wrap.sh;
+docs/STEAM-WINDOWS.md, "Route 1"). The client puts its mod and campaign files into the prefix by itself.
+launch-option writes that option into Steam's per-account settings (userdata/<account>/config/localconfig.vdf,
+for every account that has signed in on this device), with Steam closed and the file backed up first, as
+steam-setup does. It prints "OK <what was done>" or "ERROR <code> <detail>": steam-running, no-steam,
+steam-layout as below, or
+  player-option   the player has a launch option of their own for the game; nothing was changed
 
 steam-setup is what launch.sh offers the player after not-installed or wrong-branch (it asks first: these are
 the player's own Steam settings). With Steam closed, it writes into Steam's own files what the player would
@@ -50,7 +72,14 @@ GAMES = {
     # game: Steam app id, the program to start in the modded copy
     "hollowknight": ("367520", "hollow_knight.x86_64"),
     "stardew": ("413150", "StardewModdingAPI"),
+    "undertale": ("391540", "UNDERTALE.exe"),
+    "wargroove": ("607050", "win64_bin/wargroove64.exe"),
 }
+# Games whose Windows build runs under Proton: steam-setup does not apply to them (DroidDeck's Steam gives a
+# game with a Windows build its Proton by default).
+PROTON_GAMES = {"undertale", "wargroove"}
+# Undertale's Windows data.win from Steam (version 1.08), the file Archipelago 0.6.8's patch.bsdiff is made for
+UNDERTALE_DATA = "b718f8223a5bb31979ffeed10be6140c857b882fc0d0462b89d6287ae38c81c7"
 HK_BRANCH = "1.5.78.11833"
 # Steam's install folder names (installdir) and display names, for the seed install record
 STEAM_NAMES = {"hollowknight": "Hollow Knight", "stardew": "Stardew Valley"}
@@ -219,6 +248,47 @@ def unity_version(data_folder):
     return m.group(1).decode() if m else ""
 
 
+def prepare_undertale(work, ap):
+    appid, program = GAMES["undertale"]
+    inst = find_install(appid)
+    data = os.path.join(inst["folder"], "data.win")
+    if not os.path.isfile(os.path.join(inst["folder"], program)) or not os.path.isfile(data):
+        raise Fail("wrong-build", "no UNDERTALE.exe and data.win (the Linux build?)")
+    patch = os.path.join(ap, "worlds", "undertale", "data", "patch.bsdiff")
+    dst = os.path.join(work, "undertale")
+    stamp = json.dumps(dict(folder=inst["folder"], build=inst["buildid"], data=sha256(data),
+                            patch=sha256(patch)), sort_keys=True)
+    stamp_file = os.path.join(dst, ".droidipelago-mods")
+    if os.path.isfile(stamp_file) and open(stamp_file, encoding="utf-8").read() == stamp:
+        log(f"== undertale: patched copy up to date (Steam build {inst['buildid']})")
+        print(os.path.join(dst, program))
+        return
+    if json.loads(stamp)["data"] != UNDERTALE_DATA:
+        raise Fail("wrong-build", f"data.win {json.loads(stamp)['data'][:12]} is not the Windows 1.08 one")
+    import bsdiff4
+    log(f"== undertale: building the patched copy from {inst['folder']} (Steam build {inst['buildid']})")
+    shutil.rmtree(dst, ignore_errors=True)
+    tmp = dst + ".new"
+    shutil.rmtree(tmp, ignore_errors=True)
+    link_copy(inst["folder"], tmp, real=set())
+    for name in ("data.win", "steam_api.dll"):
+        os.remove(os.path.join(tmp, name))
+    with open(data, "rb") as f, open(patch, "rb") as p:
+        patched = bsdiff4.patch(f.read(), p.read())
+    with open(os.path.join(tmp, "data.win"), "wb") as f:
+        f.write(patched)
+    # The patched game reads which sprites to draw the player with from this file, and stops with "File is not
+    # opened for reading" on entering the first room without it (/auto_patch writes the same).
+    os.makedirs(os.path.join(tmp, "Custom Sprites"))
+    with open(os.path.join(tmp, "Custom Sprites", "Which Character.txt"), "w") as f:
+        f.write("// Put the folder name of the sprites you want to play as, make sure it is the only line "
+                "other than this one.\nfrisk")
+    with open(os.path.join(tmp, ".droidipelago-mods"), "w", encoding="utf-8") as f:
+        f.write(stamp)
+    os.rename(tmp, dst)
+    print(os.path.join(dst, program))
+
+
 def prepare(game, work):
     appid, program = GAMES[game]
     inst = find_install(appid)
@@ -290,6 +360,142 @@ def prepare(game, work):
         f.write(stamp)
     os.rename(tmp, dst)
     print(os.path.join(dst, program))
+
+
+def prepare_wargroove():
+    appid, program = GAMES["wargroove"]
+    inst = find_install(appid)
+    if not os.path.isfile(os.path.join(inst["folder"], program)):
+        raise Fail("wrong-build", f"no {program} (the Linux build?)")
+    # The prefix Proton made at the game's first start, in the same library as the game
+    lib = os.path.dirname(os.path.dirname(os.path.dirname(inst["folder"])))
+    user = os.path.join(lib, "steamapps/compatdata", appid, "pfx/drive_c/users/steamuser")
+    if not os.path.isdir(user):
+        raise Fail("not-started", user)
+    log(f"== wargroove: Steam build {inst['buildid']} in {inst['folder']}")
+    print(user)
+    print(inst["folder"])
+
+
+# ---- launch options, in Steam's per-account settings (localconfig.vdf)
+
+def vdf_child(lines, open_at, key):
+    """In the block whose "{" is lines[open_at]: the line numbers (key, "{", "}") of its child block key
+    (case ignored, as Steam does), or None. Steam writes one key, value or brace per line."""
+    depth, n = 0, open_at + 1
+    while n < len(lines):
+        s = lines[n].strip()
+        if s == "{":
+            depth += 1
+        elif s == "}":
+            if depth == 0:
+                return None
+            depth -= 1
+        elif depth == 0 and s.lower() == f'"{key.lower()}"' and n + 1 < len(lines) and lines[n + 1].strip() == "{":
+            return n, n + 1, vdf_close(lines, n + 1)
+        n += 1
+    return None
+
+
+def vdf_close(lines, open_at):
+    depth = 0
+    for n in range(open_at, len(lines)):
+        s = lines[n].strip()
+        if s == "{":
+            depth += 1
+        elif s == "}":
+            depth -= 1
+            if depth == 0:
+                return n
+    raise Fail("steam-layout", "a block is not closed")
+
+
+def vdf_quote(text):
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def vdf_unquote(text):
+    return re.sub(r'\\(.)', r'\1', text)
+
+
+def set_launch_option(text, appid, option, ours):
+    """localconfig.vdf's text with the game's LaunchOptions set to option (the app's block made when missing),
+    or None when it already is. Fail player-option when it holds another option that ours() does not claim."""
+    lines = text.split("\n")
+    if not lines or lines[0].strip() != '"UserLocalConfigStore"' or len(lines) < 2 or lines[1].strip() != "{":
+        raise Fail("steam-layout", "localconfig.vdf does not start with UserLocalConfigStore")
+    at = 1
+    for key in ("Software", "Valve", "Steam", "apps"):
+        found = vdf_child(lines, at, key)
+        if not found:
+            raise Fail("steam-layout", f"localconfig.vdf has no {key} block")
+        at = found[1]
+    ind = lines[at][:len(lines[at]) - len(lines[at].lstrip())] + "\t"
+    app = vdf_child(lines, at, appid)
+    if not app:
+        lines[at + 1:at + 1] = [f'{ind}"{appid}"', f"{ind}{{", f"{ind}}}"]
+        app = (at + 1, at + 2, at + 3)
+    ind += "\t"
+    old, old_at, depth = None, None, 0
+    for n in range(app[1] + 1, app[2]):
+        s = lines[n].strip()
+        depth += (s == "{") - (s == "}")
+        m = re.match(r'"LaunchOptions"\s+"(.*)"$', s, re.I)
+        if depth == 0 and m:
+            old, old_at = vdf_unquote(m.group(1)), n
+    if old == option or (old is None and not option):
+        return None
+    if old and old.strip() and not ours(old):
+        raise Fail("player-option", old)
+    new = f'{ind}"LaunchOptions"\t\t{vdf_quote(option)}'
+    if old_at is None:
+        lines.insert(app[1] + 1, new)
+    else:
+        lines[old_at] = new
+    return "\n".join(lines)
+
+
+def account_configs():
+    """localconfig.vdf of every account that has signed in to Steam on this device."""
+    out = []
+    for root in steam_roots():
+        users = os.path.join(root, "userdata")
+        for acct in sorted(os.listdir(users)) if os.path.isdir(users) else ():
+            cfg = os.path.join(users, acct, "config/localconfig.vdf")
+            if acct.isdigit() and acct != "0" and os.path.isfile(cfg):
+                out.append(cfg)
+    return out
+
+
+def launch_option(game, work, option, check=False):
+    """With check, only says whether the option is set: "OK launch option already set" or "NEEDED"."""
+    appid = GAMES[game][0]
+    cfgs = account_configs()
+    if not cfgs:
+        raise Fail("no-steam", "no userdata/<account>/config/localconfig.vdf")
+    ours = lambda o: "steam_wrap.sh" in o
+    # Work out every change before writing any, as steam-setup does.
+    changes = []
+    for cfg in cfgs:
+        new = set_launch_option(open(cfg, encoding="utf-8", errors="replace").read(), appid, option, ours)
+        if new is not None:
+            changes.append((cfg, new))
+    if not changes:
+        log(f"== Steam already starts {game} ({appid}) with {option}")
+        print("OK launch option already set")
+        return
+    if check:
+        print("NEEDED")
+        return
+    running = steam_running()
+    if running:
+        raise Fail("steam-running", running)
+    log(f"== setting the launch option of {game} ({appid}) to {option}")
+    for cfg, new in changes:
+        backup(cfg, work)
+        write_atomic(cfg, new)
+        log(f"   {cfg}")
+    print(f"OK launch option set for {len(changes)} Steam account(s)")
 
 
 # ---- setting Steam up: the compatibility tool, the branch, a seed install (see the top of this file)
@@ -466,10 +672,16 @@ def hk_settings(server, slot, password=""):
 
 def main(argv):
     try:
-        if len(argv) >= 3 and argv[0] == "prepare" and argv[1] in GAMES:
+        if len(argv) >= 4 and argv[0] == "prepare" and argv[1] == "undertale":
+            prepare_undertale(argv[2], argv[3])
+        elif len(argv) >= 2 and argv[0] == "prepare" and argv[1] == "wargroove":
+            prepare_wargroove()
+        elif len(argv) >= 3 and argv[0] == "prepare" and argv[1] in GAMES and argv[1] not in PROTON_GAMES:
             prepare(argv[1], argv[2])
-        elif len(argv) >= 3 and argv[0] == "steam-setup" and argv[1] in GAMES:
+        elif len(argv) >= 3 and argv[0] == "steam-setup" and argv[1] in GAMES and argv[1] not in PROTON_GAMES:
             steam_setup(argv[1], argv[2])
+        elif len(argv) >= 4 and argv[0] == "launch-option" and argv[1] == "wargroove":
+            launch_option(argv[1], argv[2], argv[3], argv[4:5] == ["check"])
         elif len(argv) >= 3 and argv[0] == "hk-settings":
             hk_settings(*argv[1:4])
         else:

@@ -38,17 +38,17 @@ Droidipelago supports.
 | The Legend of Zelda | NES | BizHawk (NesHawk) + Zelda 1 Client | seen in the game: Small Key, keys 0 to 1 | 57.8 | needs the PRG0 ROM |
 | Adventure | Atari 2600 | BizHawk (Atari2600Hawk) + Adventure Client | seen in the game: Magnet, appeared in the castle | 59.9 | the room page offers no `.apadvn`: take yours from the room host's generated zip, and put `SERVER=` in the game's `.conf` (that file has no room address) |
 | Super Metroid | SNES | RetroArch (bsnes-mercury) + SNI | seen in the game: Missile, in-game message | 59.9 |  |
-| A Link to the Past | SNES | RetroArch (bsnes-mercury) + SNI | seen in the game: Boss Heart Container, 3 to 4 hearts | 57.9 | needs the Japan 1.0 ROM |
-| SMZ3 | SNES | RetroArch (bsnes-mercury) + SNI | seen in the game: 20 Rupees, in-game message | 57.7 | needs two ROMs in `roms/`: Super Metroid and A Link to the Past Japan 1.0 |
+| A Link to the Past | SNES | snes9x-nwa + SNI | seen in the game: Boss Heart Container, 3 to 4 hearts | 59.9 | needs the Japan 1.0 ROM; snes9x-nwa by default since workstream 14 (RetroArch 54.7 in the same scene) |
+| SMZ3 | SNES | snes9x-nwa + SNI | seen in the game: 20 Rupees, in-game message (in RetroArch) | 57.8 | needs two ROMs in `roms/`: Super Metroid and A Link to the Past Japan 1.0; snes9x-nwa by default since workstream 14 (title screen 57.8 against 53.7 in RetroArch) |
 | Super Mario World | SNES | RetroArch (bsnes-mercury) + SNI | seen in the game: Red Switch Palace | 59.9 |  |
-| EarthBound | SNES | RetroArch (bsnes-mercury) + SNI | seen in the game: Progressive Poo PSI | 57.9 |  |
-| Final Fantasy Mystic Quest | SNES | RetroArch (bsnes-mercury) + SNI | seen in the game: Cure book, in the Spell menu of a new game | 57.8 | make the ROM from your `.apmq` on [ap.ffmqrando.net](https://ap.ffmqrando.net/Archipelago), then play it with a game file |
+| EarthBound | SNES | snes9x-nwa + SNI | seen in the game: Progressive Poo PSI (in RetroArch) | 57.8 | snes9x-nwa by default since workstream 14 (RetroArch 53.5 in the same scene) |
+| Final Fantasy Mystic Quest | SNES | RetroArch (bsnes-mercury) + SNI | seen in the game: Cure book, in the Spell menu of a new game | 57.8 | make the ROM from your `.apmq` on [ap.ffmqrando.net](https://ap.ffmqrando.net/Archipelago), then play it with a game file; faster in snes9x-nwa (57.8 against 53.5 in the same demo): `SNES_EMULATOR=snes9x` in its `.conf` |
 | Secret of Evermore | SNES | RetroArch (bsnes-mercury) + SNI + ap-soeclient | client got it: Call beads; no in-game message, ring menu not opened | 59.9 | needs the USA ROM |
-| Lufia II Ancient Cave | SNES | RetroArch (bsnes-mercury) + SNI | seen in the game: Agony helm, in the inventory | 53.5 | fps measured in a menu |
+| Lufia II Ancient Cave | SNES | snes9x-nwa + SNI | seen in the game: Agony helm, in the inventory (in RetroArch) | 60.0 | fps measured in a menu; snes9x-nwa by default since workstream 14 (RetroArch 49.2 in the same menu) |
 | Kirby's Dream Land 3 | SNES | snes9x-nwa + SNI | client got it: Eject Ability | 60.0 | some items show nothing on screen |
 | Yoshi's Island | SNES | snes9x-nwa + SNI | client got it: Ice Melon | 57.9 | needs the US 1.0 ROM (Rev 1 is refused) |
 | Castlevania 64 | N64 | RetroArch (Mupen64Plus-Next) + bridge | seen in the game: Red jewel, jewels 0 to 5 | 60.0 |  |
-| Gauntlet Legends | N64 | RetroArch (Mupen64Plus-Next) + Gauntlet Legends client | seen in the game: Key, 1 key on the HUD of a new game | 57.7 |  |
+| Gauntlet Legends | N64 | RetroArch (Mupen64Plus-Next) + Gauntlet Legends client | seen in the game: Key, 1 key on the HUD of a new game | 57.7 | sound crackles now and then; the unpatched game does too, and no setting that keeps up under x86 translation fixes it (workstream 14, `docs/CONSOLES-TUNING.md`) |
 | Zillion | Master System | RetroArch (Genesis Plus GX) + Zillion Client | client got it: Bread | 60.0 |  |
 
 "Runs in" is chosen by Droidipelago from the patch file; nothing needs setting. SNES games other than the two in
@@ -101,3 +101,10 @@ its published source, and Super Mario 64 (sm64ex) and Jak and Daxter (OpenGOAL) 
 
 Games added with an `.apworld` file have not been swept like this. Those tried so far are noted in
 [DEVELOPMENT.md](DEVELOPMENT.md#what-was-tested).
+
+Ratchet & Clank 2 (PlayStation 2, APRac2) was played on the Odin 2 Portal on 7 Dec 2026, in the ARMSX2 app
+with the client in Droidipelago: items both ways, 59.9 fps. It needs the US v1.01 disc as an `.iso`, PINE on
+and RetroAchievements Hardcore mode off in ARMSX2 ([CONSOLES-TUNING.md](CONSOLES-TUNING.md), part 2). The
+launcher's route (`launch-armsx2.sh`: disc patched on the device, client started from the patch file, PINE
+connection while ARMSX2 is in front) was then run from a tile on the same handheld, also with `PS2_FOLDER` on the
+SD card.

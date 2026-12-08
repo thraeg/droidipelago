@@ -38,12 +38,15 @@ WHAT THIS IS
                           (Adventure), Master System (Zillion).
   Should work, untried:   Game Gear.
   Experimental:           Genesis / Mega Drive, Nintendo DS (wired up, not yet tried with a real
-                          multiworld on a handheld; DS may be slow).
+                          multiworld on a handheld; DS may be slow). PlayStation 2: Ratchet & Clank 2,
+                          played in the ARMSX2 app (see "PlayStation 2" below).
   PC games:               Meritous, which comes with Droidipelago (no ROM needed; see "Meritous"
                           below), and APQuest, which is part of Archipelago itself; DOOM, DOOM II,
                           Heretic, VVVVVV and Aquaria, with your own game data (see below).
   Steam games (new):      Hollow Knight and Stardew Valley, from your own Steam library in
                           DroidDeck; Droidipelago adds the Archipelago mods (see below).
+                          Undertale (experimental), the Windows version, the same way, and
+                          Wargroove (experimental), started through Steam.
   Not yet:        other systems.
   Each game played so far, and what it needs (a particular ROM version, say), is listed at
       https://github.com/thraeg/droidipelago/blob/main/docs/COMPATIBILITY.md
@@ -215,6 +218,39 @@ WHERE YOUR FILES GO
     The messages and the companion page work as usual. There is no PopTracker pack for these two
     games yet; the Tracker tab's "Room" view shows the room's own tracker page.
 
+  Undertale (experimental): a Windows game from your own Steam library
+    Undertale runs under DroidDeck's Proton (its Windows version), without Steam running. Install it
+    in DroidDeck's Steam on internal storage and leave its Compatibility setting as it is. Then create a
+    text file in Droidipelago/patches, for example "Undertale.txt", containing:
+        GAME=undertale
+        SLOT=YourName
+        SERVER=archipelago.gg:12345
+    (plus  PASSWORD=  and  ROOM=  as above). Droidipelago makes a copy of the game with Archipelago's
+    changes in it; Steam's own install stays as it was. Nothing is downloaded.
+    The game first asks "What save slot?": tap OK (or press A) to keep slot 1. Archipelago's guide
+    says its save files are kept apart from your normal Undertale save.
+    The first start takes a little longer while DroidDeck sets up Proton for the game.
+
+  Wargroove (experimental): a Windows game from your own Steam library, started through Steam
+    Wargroove only starts from Steam itself, so Droidipelago opens DroidDeck's Steam on it and
+    Archipelago's client runs beside the game. Install Wargroove in DroidDeck's Steam on internal
+    storage, leave its Compatibility setting as it is, start it once from Steam to its title screen,
+    and close it and Steam. Then create a text file in Droidipelago/patches, for example
+    "Wargroove.txt", containing:
+        GAME=wargroove
+        SLOT=YourName
+        SERVER=archipelago.gg:12345
+    (plus  PASSWORD=  as above; a room on this device, SERVER=local, does not work for Wargroove).
+    The first time, Droidipelago asks to add a launch option to Wargroove in your Steam (Steam must
+    be closed for that). It only does something when you start Wargroove from Droidipelago; started
+    from Steam, Wargroove is the normal game. To remove it, clear Wargroove's Launch options box in
+    Steam (Properties, General).
+    Then Droidipelago shows a message and Steam opens. If Steam asks which way to start Wargroove,
+    choose "Play Wargroove". In the game, start the Archipelago campaign (Archipelago's guide for
+    Wargroove explains it). When you quit Wargroove, Steam closes too.
+    The messages, the companion page and the tracker do not run for Wargroove yet. Its logs are in
+    Droidipelago/logs/Wargroove (named after your text file).
+
 
 ONE-TIME SETUP (about 20 minutes, mostly waiting)
 -------------------------------------------------
@@ -277,8 +313,8 @@ PLAYING
   BizHawk's own menu bar (at the top of the window) is not on a button. To put it on one, add a line
   such as  BIZ_MENU_KEYS="X1 RightTrigger"  to the game's .conf file (Droidipelago/<patch name>.conf).
 
-  Kirby's Dream Land 3 and Yoshi's Island run in a different emulator (Snes9x), so their menu is
-  different: clicking the right stick (R3) leaves full screen and shows a menu bar at the top, which
+  Kirby's Dream Land 3 and Yoshi's Island run in a different emulator (Snes9x), and so do Lufia II,
+  A Link to the Past, EarthBound and SMZ3, which run faster in it. Their menu is different: clicking the right stick (R3) leaves full screen and shows a menu bar at the top, which
   you use by touching the screen. File has Save State, Load State (ten slots each) and Quit. Click
   the right stick again to go back to full screen. L3 pauses as usual.
 
@@ -301,6 +337,53 @@ PLAYING
   disconnected are not lost: the game keeps them and they are sent as soon as the room is back.
   RetroArch games also show a notification for every item you send, find or receive. To turn those off,
   put the line  NOTIFY_ITEMS=0  in  Droidipelago/settings.conf  (see "If something goes wrong").
+
+
+PLAYSTATION 2: RATCHET & CLANK 2 IN ARMSX2 (EXPERIMENTAL)
+---------------------------------------------------------
+
+  PS2 games are too heavy for DroidDeck, so they run in ARMSX2, the Android PS2 emulator (install it
+  from its own download page and give it your PS2 BIOS, as its guide says). Droidipelago makes the
+  game disc and runs the Archipelago client, which talks to ARMSX2 while you play. Ratchet & Clank 2
+  is the one played so far; another PS2 game whose patch file makes a disc and whose client talks
+  to PCSX2 should start the same way, with its own patch file, .apworld and disc.
+
+  You need:
+    - the patch file from the room (.aprac2) in Droidipelago/patches, as for any game;
+    - the game's .apworld in Droidipelago/apworlds (Ratchet & Clank 2 is a community game);
+    - your own disc of Ratchet & Clank: Going Commando, the US release, version 1.01 (SCUS-97268),
+      as a plain .iso file in Droidipelago/roms. A .chd or other compressed file will not do, and
+      neither will the Greatest Hits release (version 2.00).
+
+  Once, before your first game:
+    - In ARMSX2's settings, turn PINE on (port 28011). This is how the client talks to the game.
+    - In ARMSX2's achievements settings, turn RetroAchievements Hardcore mode off (or sign out of
+      RetroAchievements). Hardcore mode turns PINE off as soon as a game starts.
+    - Choose where the game disc goes. Normally that is the Droidipelago/ps2 folder, which you then
+      add to ARMSX2's game folders. If ARMSX2 already lists a folder of yours (for your other PS2
+      games), you can have the disc put there instead: put a line in Droidipelago/settings.conf
+      with that folder's place from the top of internal storage, for example
+          PS2_FOLDER=ROMs/ps2
+      or its full path for a folder on an SD card, for example  PS2_FOLDER=/storage/XXXX-XXXX/ROMs/ps2 .
+      The companion app's Settings tab has this setting too. If you change it later, the next start
+      makes the disc again in the new folder and deletes the old one (close the game in ARMSX2
+      first, or the old disc keeps its space until you do).
+    - Optional: in DroidDeck's settings, set Background behavior to Never. Then DroidDeck keeps
+      running behind ARMSX2 without the small window described below. This setting also applies to
+      Steam games started from DroidDeck.
+
+  Each time:
+    1. Open the Droidipelago tile as usual. The first start with a new patch file copies the disc
+       with your room's changes into that folder, which takes a few minutes. The copy Droidipelago
+       made for an earlier patch file is deleted then, since each one takes about 4 GB (your own
+       discs are never touched).
+    2. A screen then tells you the disc's name. Press Home: DroidDeck shrinks to a small window and
+       keeps running. (With Background behavior set to Never, you can skip this step.)
+    3. Open ARMSX2 and start that disc from its game list. Items and checks go through while you play.
+    4. To stop, close the game in ARMSX2, go back to DroidDeck and tap the Droidipelago screen.
+
+  Your saves are ARMSX2's memory cards, as with any PS2 game in ARMSX2; Droidipelago/saves does not
+  hold them.
 
 
 YOUR SAVES
@@ -536,6 +619,9 @@ IF SOMETHING GOES WRONG
   first, or to send to whoever is helping you. The logs of the start before are kept in the
   "previous" folder inside it, so if a start went wrong and you tried again, they are still there.
 
+  Gauntlet Legends: the sound crackles now and then. It does for many players on a PC too, and the
+  game plays normally.
+
   To use a room address other than the one inside the patch file, create a text file
   Droidipelago/settings.conf  containing:   SERVER=archipelago.gg:12345
   (and PASSWORD=... if the room has one). That applies to every game. For one game only, put the same
@@ -550,14 +636,18 @@ IF SOMETHING GOES WRONG
 
   More settings for settings.conf, each on its own line (the companion app's Settings tab has them all):
       WAKE_ROOM=0             never open the room's page to wake a paused room
-      SNES_EMULATOR=snes9x    play SNES games in Snes9x instead of RetroArch (or =retroarch to use
-                              RetroArch even for the two games that normally use Snes9x); only if a
-                              game does not work
+      SNES_EMULATOR=snes9x    play SNES games in Snes9x instead of RetroArch (Final Fantasy Mystic
+                              Quest runs faster that way: put it in that game's own .conf file)
+      SNES_EMULATOR=retroarch play the games that normally use Snes9x in RetroArch instead. The two
+                              emulators keep separate saves: if you played Lufia II, A Link to the
+                              Past, EarthBound or SMZ3 in RetroArch with an older Droidipelago, put
+                              this in that game's .conf file to carry on from your save there
       NATIVE_HELPERS=0        run the status line and the companion page under x86 translation like
                               the rest, instead of on the handheld's own Python; only if the Game tab
                               or the room status stops working
       FEX_LOG=1               keep the x86 translation's own notes in the logs, for looking into a
                               crash (the logs get much longer)
+      PS2_FOLDER=ROMs/ps2     where to put the PS2 game disc Droidipelago makes (see "PlayStation 2")
 
   Before each start, Droidipelago looks at what else is running on the handheld:
     - Its own programs left running by an earlier start (for example a game DroidDeck kept in the

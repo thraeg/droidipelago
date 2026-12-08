@@ -114,13 +114,15 @@ notify() {
 drop_sni() { [ -n "${AP_SNI_PID:-}" ] && { pkill -P "$AP_SNI_PID" 2>/dev/null; kill "$AP_SNI_PID" 2>/dev/null; }; AP_SNI_PID=; }
 # The same for the loop that would run the Python helpers natively (Droidipelago.sh), when they run here instead.
 drop_native() { [ -n "${AP_NATIVE_PID:-}" ] && { pkill -P "$AP_NATIVE_PID" 2>/dev/null; kill "$AP_NATIVE_PID" 2>/dev/null; }; AP_NATIVE_PID=; }
+# The same for the loop that starts a Windows game under DroidDeck's Proton (Droidipelago.sh), for other games.
+drop_proton() { [ -n "${AP_PROTON_PID:-}" ] && { pkill -P "$AP_PROTON_PID" 2>/dev/null; kill "$AP_PROTON_PID" 2>/dev/null; }; AP_PROTON_PID=; }
 # Copy the logs where a file manager on the device can read them (plain mkdir: see sync_logs below).
 early_logs() {
   [ -n "$SHARED" ] || return 0
   mkdir "$SHARED" 2>/dev/null; mkdir "$SHARED/logs" 2>/dev/null; mkdir "$SHARED/logs/$NAME" 2>/dev/null
   cp "$LOGS"/*.log "$SHARED/logs/$NAME/" 2>/dev/null; return 0
 }
-stop_early() { drop_sni; drop_native; early_logs; notify "$@"; early_logs; exit 2; }
+stop_early() { drop_sni; drop_native; drop_proton; early_logs; notify "$@"; early_logs; exit 2; }
 # An emulator or game that ends on a signal (a crash, or Android stopping it for memory) leaves a message that
 # cleanup shows once everything is shut down and the saves are copied out, instead of a black screen.
 # SIGINT and SIGTERM (130, 143) are someone stopping it on purpose, the session closing or the companion's Quit.
@@ -141,6 +143,21 @@ ask_player() {
   if [ -n "${AP_SELFTEST:-}" ]; then "$PY" "$APP/msgbox.py" --ask --seconds 2 --png "$LOGS/question.png" "$*" 2>&1 | grep '^msgbox'; return 1; fi
   "$PY" "$APP/msgbox.py" --ask --seconds 180 "$*" > "$LOGS/msgbox.log" 2>&1
   local rc=$?; grep '^msgbox: answer' "$LOGS/msgbox.log"; return $rc
+}
+# The folder a PS2_FOLDER setting names, as this session sees it, if it exists and can be written to. Players
+# copy the place a file manager shows: a path from the top of internal storage ("ROMs/ps2", with or without
+# "Internal storage/" in front) or a full path ("/storage/XXXX-XXXX/ROMs/ps2" on an SD card).
+ps2_folder() {
+  local want=${1#Internal storage/} rest d
+  want=${want%/}
+  case "$want" in
+    /storage/emulated/0/*|/sdcard/*) rest=${want#/storage/emulated/0/}; rest=${rest#/sdcard/}
+      set -- "$want" "/root/Storage/$rest" "/sdcard/$rest" "/storage/emulated/0/$rest" ;;
+    /*) set -- "$want" ;;
+    *) set -- "/storage/emulated/0/$want" "/root/Storage/$want" "/sdcard/$want" "$HOME/Storage/$want" ;;
+  esac
+  for d in "$@"; do [ -d "$d" ] && [ -w "$d" ] && { echo "$d"; return 0; }; done
+  return 1
 }
 
 # ---- what Droidipelago.sh's start-up check found (programs left over from an earlier start, already stopped;
@@ -366,6 +383,124 @@ $OUT" ;;
       [ -x "$IWAD" ] || stop_early "$(basename "$GAMEFILE")
 
 The modded copy of $GTITLE has no program at $IWAD. See Droidipelago/logs/$NAME/steam_mods.log." ;;
+    undertale)
+      # A Windows game from the player's Steam library, run under DroidDeck's Proton without Steam's client
+      # (docs/STEAM-WINDOWS.md). steam_mods.py builds a copy of Steam's install with data.win patched by
+      # Archipelago's Undertale world; Droidipelago.sh starts it (droiddeck-proton-run is native, and this
+      # script runs under translation) in Steam's own prefix for Undertale, so the saves are where Steam's
+      # copy keeps them. Archipelago's Undertale Client is the client, with its folder in that prefix.
+      GTITLE=Undertale
+      [ -n "${AP_PROTON_PID:-}" ] && [ -d "${AP_PROTON_REQ:-}" ] || stop_early "$(basename "$GAMEFILE")
+
+Undertale is a Steam game for Windows: Droidipelago starts it inside DroidDeck, from your own copy installed by Steam there. Start Droidipelago from DroidDeck to play it. (If you did, your DroidDeck is too old for this: update it.)"
+      STEAMWORK=${XDG_DATA_HOME:-$HOME/.local/share}/archipelago-android/steam
+      echo "== preparing the patched copy of Undertale in $STEAMWORK"
+      OUT=$("$PY" "$APP/steam_mods.py" prepare undertale "$STEAMWORK" "$AP" 2> "$LOGS/steam_mods.log")
+      cat "$LOGS/steam_mods.log"
+      case "$OUT" in
+        "ERROR not-installed"*) stop_early "$(basename "$GAMEFILE")
+
+Undertale is not installed in DroidDeck's Steam on this device. In DroidDeck, open Steam, install Undertale from your library (on internal storage), start it once from Steam to its first screen, then close it and Steam. Then start this game file again." ;;
+        "ERROR wrong-build"*) stop_early "$(basename "$GAMEFILE")
+
+Archipelago's Undertale patch needs the Windows version of Undertale (1.08), and this is not it. In DroidDeck's Steam: Undertale, Properties, Compatibility: leave it on DroidDeck's Proton (not \"Linux x86 (FEX)\"), and let Steam download that version. Then start this game file again.
+
+${OUT#ERROR wrong-build }" ;;
+        ERROR*|"") stop_early "$(basename "$GAMEFILE")
+
+The patched copy of Undertale could not be made. See Droidipelago/logs/$NAME/steam_mods.log.
+
+$OUT" ;;
+      esac
+      IWAD=$(printf '%s
+' "$OUT" | tail -1)
+      [ -f "$IWAD" ] || stop_early "$(basename "$GAMEFILE")
+
+The patched copy of Undertale has no program at $IWAD. See Droidipelago/logs/$NAME/steam_mods.log."
+      # Steam's prefix for Undertale (droiddeck-proton-run --prefix 391540 uses this folder); Proton's user is
+      # always steamuser.
+      PROTON_APPID=391540
+      PROTON_PFX=${STEAM_COMPAT_CLIENT_INSTALL_PATH:-$HOME/.local/share/Steam}/steamapps/compatdata/$PROTON_APPID
+      ;;
+    wargroove)
+      # A Windows game from the player's Steam library that starts only from Steam's own client (its program
+      # carries Steam's DRM wrapper), so Droidipelago does not start it: Steam does, through the launch option
+      # steam_wrap.sh, which starts Archipelago's Wargroove Client beside the game when this launcher has left
+      # it a request (docs/STEAM-WINDOWS.md, "Route 1"). Here: check the install and its prefix, set the launch
+      # option (asking first), then, below, write the request and hand over to Steam.
+      GTITLE=Wargroove
+      STEAMLAUNCH=$(command -v droiddeck-steam-launch 2>/dev/null || ls /usr/local/bin/droiddeck-steam-launch 2>/dev/null)
+      [ -n "$STEAMLAUNCH" ] && [ -n "${DD_LAUNCH_DIR:-}" ] || stop_early "$(basename "$GAMEFILE")
+
+Wargroove is a Steam game for Windows: Droidipelago starts it through DroidDeck's Steam, from your own copy installed there. Start Droidipelago from DroidDeck to play it. (If you did, your DroidDeck is too old for this: update it.)"
+      STEAMWORK=${XDG_DATA_HOME:-$HOME/.local/share}/archipelago-android/steam
+      mkdir -p "$STEAMWORK"
+      OUT=$("$PY" "$APP/steam_mods.py" prepare wargroove 2> "$LOGS/steam_mods.log")
+      cat "$LOGS/steam_mods.log"
+      case "$OUT" in
+        "ERROR not-installed"*) stop_early "$(basename "$GAMEFILE")
+
+Wargroove is not installed in DroidDeck's Steam on this device. In DroidDeck, open Steam, install Wargroove from your library (on internal storage), start it once from Steam to its title screen, then close it and Steam. Then start this game file again." ;;
+        "ERROR wrong-build"*) stop_early "$(basename "$GAMEFILE")
+
+Archipelago's Wargroove client needs the Windows version of Wargroove, and this is not it. In DroidDeck's Steam: Wargroove, Properties, Compatibility: leave it on DroidDeck's Proton (not \"Linux x86 (FEX)\"), and let Steam download that version. Then start this game file again." ;;
+        "ERROR not-started"*) stop_early "$(basename "$GAMEFILE")
+
+Wargroove has not been started on this device yet. In DroidDeck, open Steam and start Wargroove once, to its title screen, then close it and Steam. Then start this game file again." ;;
+        ERROR*|"") stop_early "$(basename "$GAMEFILE")
+
+Droidipelago could not find Wargroove's files. See Droidipelago/logs/$NAME/steam_mods.log.
+
+$OUT" ;;
+      esac
+      WG_USER=$(printf '%s\n' "$OUT" | sed -n 1p); WG_DIR=$(printf '%s\n' "$OUT" | sed -n 2p)
+      # Steam starts the game through this; it does nothing more unless this launcher asked for it.
+      WG_OPTION="$APP/steam_wrap.sh wargroove %command%"
+      [ -x "$APP/steam_wrap.sh" ] || stop_early "$(basename "$GAMEFILE")
+
+This copy of Droidipelago's runtime has no steam_wrap.sh. Download Droidipelago again (a newer version)."
+      SOUT=$("$PY" "$APP/steam_mods.py" launch-option wargroove "$STEAMWORK" "$WG_OPTION" check 2>> "$LOGS/steam_mods.log")
+      echo "== Steam's launch option for Wargroove: $SOUT"
+      case "$SOUT" in
+        "ERROR player-option"*) stop_early "$(basename "$GAMEFILE")
+
+Wargroove has a launch option of your own in Steam (Properties, General, Launch options):
+
+${SOUT#ERROR player-option }
+
+Droidipelago needs to put its own there, so that Steam starts Archipelago's client beside the game. Clear that box in Steam, close Steam, then start this game file again." ;;
+        NEEDED)
+          ask_player "To play Wargroove with Archipelago, Droidipelago needs to add a launch option to Wargroove in your Steam (Properties, General, Launch options). Steam then starts Archipelago's client beside the game, but only when you start it from here; started from Steam, Wargroove stays the normal game.
+
+This changes Wargroove's settings in your Steam (a copy of the old ones is kept). Add it?" || stop_early "$(basename "$GAMEFILE")
+
+Wargroove needs Droidipelago's launch option in Steam to play with Archipelago. Start this game file again and choose Yes to add it."
+          SOUT=$("$PY" "$APP/steam_mods.py" launch-option wargroove "$STEAMWORK" "$WG_OPTION" 2>> "$LOGS/steam_mods.log")
+          echo "$SOUT"
+          case "$SOUT" in
+            OK*) ;;
+            "ERROR steam-running"*) stop_early "$(basename "$GAMEFILE")
+
+Steam is open, so its settings could not be changed (Steam writes them back when it closes). Close Steam in DroidDeck, then start this game file again." ;;
+            "ERROR no-steam"*) stop_early "$(basename "$GAMEFILE")
+
+DroidDeck's Steam has not been set up on this device yet. Open Steam in DroidDeck and sign in once, close it, then start this game file again." ;;
+            *) stop_early "$(basename "$GAMEFILE")
+
+Droidipelago could not add its launch option to Wargroove in Steam. See Droidipelago/logs/$NAME/steam_mods.log.
+
+$SOUT" ;;
+          esac ;;
+        OK*) ;;
+        "ERROR no-steam"*) stop_early "$(basename "$GAMEFILE")
+
+DroidDeck's Steam has not been set up on this device yet. Open Steam in DroidDeck and sign in once, close it, then start this game file again." ;;
+        *) stop_early "$(basename "$GAMEFILE")
+
+Droidipelago could not read Wargroove's settings in Steam. See Droidipelago/logs/$NAME/steam_mods.log.
+
+$SOUT" ;;
+      esac ;;
     apquest)
       # APQuest is a game inside Archipelago itself (worlds/apquest); nothing to add.
       [ -d "$AP/worlds/apquest/client" ] || stop_early "$(basename "$GAMEFILE")
@@ -373,7 +508,7 @@ The modded copy of $GTITLE has no program at $IWAD. See Droidipelago/logs/$NAME/
 APQuest is not in this copy of Droidipelago's runtime. Download Droidipelago again (a newer version) and replace the whole Droidipelago folder, keeping your own patches and roms folders." ;;
     *) stop_early "$(basename "$GAMEFILE")
 
-GAME=$(gf GAME) is not a game Droidipelago can start this way. The games that use a GAME= line are: Meritous (GAME=meritous), DOOM (GAME=doom), DOOM II (GAME=doom2), Heretic (GAME=heretic), VVVVVV (GAME=vvvvvv), Aquaria (GAME=aquaria), APQuest (GAME=apquest), and from your own Steam copy in DroidDeck Hollow Knight (GAME=hollowknight) and Stardew Valley (GAME=stardew)." ;;
+GAME=$(gf GAME) is not a game Droidipelago can start this way. The games that use a GAME= line are: Meritous (GAME=meritous), DOOM (GAME=doom), DOOM II (GAME=doom2), Heretic (GAME=heretic), VVVVVV (GAME=vvvvvv), Aquaria (GAME=aquaria), APQuest (GAME=apquest), and from your own Steam copy in DroidDeck Hollow Knight (GAME=hollowknight), Stardew Valley (GAME=stardew), Undertale (GAME=undertale) and Wargroove (GAME=wargroove)." ;;
   esac
   [ -n "$SLOT" ] || stop_early "$(basename "$GAMEFILE")
 
@@ -392,11 +527,55 @@ elif [ -n "$PATCH" ]; then
   mkdir -p "$DATA/rom"
   STAMP=$(cksum < "$PATCH")
   ROM=$(cat "$DATA/rom/.rom" 2>/dev/null)
-  if [ ! -f "$ROM" ] || [ "$(cat "$DATA/rom/.patch" 2>/dev/null)" != "$STAMP" ]; then
+  # A PS2 disc is made again when PS2_FOLDER now names another folder than the one it is in (or one that is
+  # missing, so that the message about it is shown).
+  REDO=0
+  if [ "$(cat "$DATA/rom/.emulator" 2>/dev/null)" = armsx2 ] && [ -f "$ROM" ]; then
+    WANTDIR=$SHARED/ps2; [ -n "${PS2_FOLDER:-}" ] && WANTDIR=$(ps2_folder "$PS2_FOLDER")
+    if [ -z "$WANTDIR" ] || [ "$(cd "$(dirname "$ROM")" && pwd -P)" != "$(cd "$WANTDIR" 2>/dev/null && pwd -P)" ]; then
+      echo "== the PS2 disc is not in the folder PS2_FOLDER names now; making it again"; REDO=1
+    fi
+  fi
+  if [ ! -f "$ROM" ] || [ "$(cat "$DATA/rom/.patch" 2>/dev/null)" != "$STAMP" ] || [ "$REDO" = 1 ]; then
     echo "== patching $(basename "$PATCH") with the player's own ROM"
-    rm -f "$DATA"/rom/* 2>/dev/null
+    # The disc made before (for an earlier patch file, or in the folder PS2_FOLDER named then) is removed once
+    # the folder for the new one is known to be good (below): each is several GB.
+    OLDDISC=; [ "$(cat "$DATA/rom/.emulator" 2>/dev/null)" = armsx2 ] && [ -f "$ROM" ] && OLDDISC=$ROM
     ROMDIRS="$PKG/game:$PKG/roms${SHARED:+:$SHARED/roms:$SHARED}"
-    ( cd "$AP" && SKIP_REQUIREMENTS_UPDATE=1 AP_HEADLESS=1 "$PY" "$APP/patch_any.py" "$PATCH" "$ROMDIRS" "$DATA/rom" ) > "$LOGS/patch.log" 2>&1
+    # A patch file that makes a disc image (.iso: PS2 games) is played in ARMSX2, an Android app, which can
+    # only open the disc in shared storage: it goes to the folder PS2_FOLDER names (one ARMSX2 already lists,
+    # say), or else Droidipelago/ps2. Copying a disc takes minutes, so the player is told what is happening.
+    # (The patch file's manifest says what it makes; patch_any.py decides whether the game's client can reach
+    # ARMSX2.)
+    OUTDIR=$DATA/rom; DISC_NOTE=
+    MAKES=$("$PY" -c 'import json, sys, zipfile; print(json.loads(zipfile.ZipFile(sys.argv[1]).read("archipelago.json")).get("result_file_ending") or "")' "$PATCH" 2>/dev/null | grep '^\.' | tail -1)
+    if [ "$(echo "$MAKES" | tr 'A-Z' 'a-z')" = .iso ]; then
+      [ -n "$SHARED" ] || stop_early "$(basename "$PATCH")
+
+Games played from a disc need the Droidipelago folder from the download, with its patches and roms folders."
+      if [ -n "${PS2_FOLDER:-}" ]; then
+        OUTDIR=$(ps2_folder "$PS2_FOLDER")
+        [ -n "$OUTDIR" ] || stop_early "PS2_FOLDER=$PS2_FOLDER
+
+This folder (from settings.conf, or this game's .conf file) was not found, or Droidipelago cannot write to it. Write it as the folder's place from the top of the handheld's internal storage, such as  PS2_FOLDER=ROMs/ps2 , or as a full path, such as  PS2_FOLDER=/storage/XXXX-XXXX/ROMs/ps2  for a folder on an SD card. Or remove the line, and the disc goes to the Droidipelago/ps2 folder."
+        DISC_WHERE=$PS2_FOLDER
+      else
+        mkdir "$SHARED/ps2" 2>/dev/null; OUTDIR=$SHARED/ps2; DISC_WHERE=Droidipelago/ps2
+      fi
+    fi
+    rm -f "$DATA"/rom/* 2>/dev/null
+    if [ -n "$OLDDISC" ]; then
+      rm -f "$OLDDISC" && echo "== removed the disc made before: $OLDDISC"
+    fi
+    if [ "$(echo "$MAKES" | tr 'A-Z' 'a-z')" = .iso ]; then
+      echo "$DISC_WHERE" > "$DATA/rom/.where"
+      if [ -z "${AP_SELFTEST:-}" ]; then
+        "$PY" "$APP/msgbox.py" --seconds 0 --title "Preparing your game disc" "Droidipelago is making your own copy of the game disc with this room's changes, in the $DISC_WHERE folder. This takes a few minutes and happens once for each patch file. Please wait." > /dev/null 2>&1 &
+        DISC_NOTE=$!
+      fi
+    fi
+    ( cd "$AP" && SKIP_REQUIREMENTS_UPDATE=1 AP_HEADLESS=1 "$PY" "$APP/patch_any.py" "$PATCH" "$ROMDIRS" "$OUTDIR" ) > "$LOGS/patch.log" 2>&1
+    [ -n "$DISC_NOTE" ] && kill "$DISC_NOTE" 2>/dev/null
     ROM=$(tail -1 "$LOGS/patch.log")
     grep -E '^(patch:|base rom:|!!)' "$LOGS/patch.log"
     if [ ! -f "$ROM" ]; then
@@ -413,6 +592,9 @@ $WHY"
     fi
     echo "$ROM" > "$DATA/rom/.rom"; echo "$STAMP" > "$DATA/rom/.patch"
     sed -n 's/^patch: .*  server: \([^ ]*\)$/\1/p' "$LOGS/patch.log" | grep -v '^-$' > "$DATA/rom/.server"
+    # Disc games: which emulator, and the game's name for the screens (patch_any.py).
+    sed -n 's/^emulator: //p' "$LOGS/patch.log" | tail -1 > "$DATA/rom/.emulator"
+    sed -n 's/^patch: .*  game: \(.*\)  player: .*/\1/p' "$LOGS/patch.log" | head -1 > "$DATA/rom/.game"
   fi
   # Patch files downloaded from a room page know the room's address.
   if [ -z "$SERVER" ] || [ "$SERVER" = auto ]; then SERVER=$(cat "$DATA/rom/.server" 2>/dev/null); fi
@@ -446,9 +628,45 @@ case "$(echo "${PATCH:-}" | tr 'A-Z' 'a-z')" in
   *.apzl) [ -n "$CLIENT" ] || CLIENT=zillion; BRIDGE_CORE=genesis_plus_gx ;;
   *.apgl) [ -n "$CLIENT" ] || CLIENT=gl ;;
 esac
+# Disc games (PS2): the game runs in ARMSX2 for Android, outside DroidDeck, and the game's own client (the one
+# its world registers for the patch file) reaches it over PINE (launch-armsx2.sh). patch_any.py chose this
+# route when it made the disc; the .iso must not send the game to the PlayStation bridge.
+if [ -n "$PATCH" ] && [ "$(cat "$DATA/rom/.emulator" 2>/dev/null)" = armsx2 ]; then
+  CLIENT=component; BRIDGE_CORE=; EMU=armsx2; GTITLE=$(cat "$DATA/rom/.game" 2>/dev/null)
+fi
 # A PC game joins the room itself; Archipelago's text client joins the same slot beside it, for the companion
 # page (messages, hints, chat) and the room-connection loop below.
 [ -n "$PCGAME" ] && { CLIENT=text; EMU=pcgame; }
+# Undertale is the exception: it talks to the room only through Archipelago's Undertale Client.
+[ "$PCGAME" = undertale ] && CLIENT=undertale
+# Only Undertale uses the Proton starter Droidipelago.sh keeps waiting.
+[ "$PCGAME" = undertale ] || drop_proton
+# Wargroove: Steam starts the game and steam_wrap.sh its client, so this launcher only leaves the wrapper a
+# request (one start, within ten minutes; key=value lines, read as data) and asks DroidDeck to open Steam on the
+# game. DroidDeck ends this session then, so everything after that is the wrapper's: it starts the client under
+# FEX with its commands from logs/client.in, logs to this game's logs folder and copies the logs to
+# Droidipelago/logs, and stops the client when the game ends.
+if [ "$PCGAME" = wargroove ]; then
+  [ "$SERVER" != local ] || stop_early "$(basename "$GAMEFILE")
+
+SERVER=local (a room on this device) does not work for Wargroove: the room would stop when Steam opens. Use a room on archipelago.gg or another computer."
+  {
+    echo "SERVER=$SERVER"; echo "SLOT=$SLOT"; echo "PASSWORD=${PASSWORD:-}"; echo "LOGS=$LOGS"
+    echo "PFXUSER=$WG_USER"; echo "GAMEDIR=$WG_DIR"; echo "COPYTO=${SHARED:+$SHARED/logs/$NAME}"; echo "MADE=$(date +%s)"
+  } > "$STEAMWORK/wargroove.request.new" && mv -f "$STEAMWORK/wargroove.request.new" "$STEAMWORK/wargroove.request"
+  rm -f "$STEAMWORK/wargroove.request.used"
+  echo "== request for steam_wrap.sh written; handing over to Steam ($STEAMLAUNCH bigpicture 607050)"
+  MSG_TITLE="Steam opens next" notify "Wargroove starts from DroidDeck's Steam, with Archipelago's client beside it for $SLOT.
+
+If Steam asks which way to start Wargroove, choose \"Play Wargroove\" (and \"Don't ask again\" if you like). In the game, start the Archipelago campaign.
+
+When you quit Wargroove, Steam closes too. If DroidDeck's \"Starting Steam\" screen stays over the game, update DroidDeck."
+  early_logs
+  "$STEAMLAUNCH" bigpicture 607050
+  echo "== droiddeck-steam-launch returned $?"
+  early_logs
+  exit 0
+fi
 # Which Archipelago client the game uses: SNES games go through SNI, everything else here is BizHawk Client.
 if [ -z "$CLIENT" ]; then
   case "$(echo "$ROM" | tr 'A-Z' 'a-z')" in *.sfc|*.smc) CLIENT=sni ;; *) CLIENT=bizhawk ;; esac
@@ -456,15 +674,20 @@ fi
 # Which emulator: SNES games use RetroArch (BizHawk's SNES cores cannot run on Android); the rest use BizHawk.
 # Kirby's Dream Land 3 and Yoshi's Island do not work in RetroArch and use snes9x-nwa instead. Any other SNES
 # game can be moved to it with SNES_EMULATOR=snes9x in settings.conf or the game's own .conf file.
+# A few more run faster in snes9x-nwa on the handhelds (docs/CONSOLES-TUNING.md, part 4) and use it unless
+# SNES_EMULATOR=retroarch sends them back.
 NEEDS_SNES9X=0
-case "$(echo "${PATCH:-}" | tr 'A-Z' 'a-z')" in *.apkdl3|*.apyi) NEEDS_SNES9X=1 ;; esac
+case "$(echo "${PATCH:-}" | tr 'A-Z' 'a-z')" in
+  *.apkdl3|*.apyi) NEEDS_SNES9X=1 ;;
+  *.apl2ac|*.aplttp|*.apeb|*.apsmz3) NEEDS_SNES9X=2 ;;
+esac
 if [ -z "$EMU" ]; then
   EMU=bizhawk
   if [ "$CLIENT" = sni ]; then
     case "${SNES_EMULATOR:-}" in
       snes9x) EMU=snes9x ;;
       retroarch) EMU=retroarch ;;
-      *) if [ "$NEEDS_SNES9X" = 1 ]; then EMU=snes9x; elif [ -x "$APP/retroarch/usr/bin/retroarch" ]; then EMU=retroarch; fi ;;
+      *) if [ "$NEEDS_SNES9X" = 1 ] || { [ "$NEEDS_SNES9X" = 2 ] && [ -x "$APP/snes9x/snes9x-gtk" ]; }; then EMU=snes9x; elif [ -x "$APP/retroarch/usr/bin/retroarch" ]; then EMU=retroarch; fi ;;
     esac
   fi
   [ "$CLIENT" = bizhawk ] && [ -n "$BRIDGE_CORE" ] && EMU=retroarch
@@ -588,12 +811,22 @@ case "$(echo "${PATCH:-}" | tr 'A-Z' 'a-z')" in
 esac
 [ "$CLIENT" = zillion ] && CLIENT_CMD=(ZillionClient.py)
 [ "$CLIENT" = text ] && { CLIENT_CMD=(CommonClient.py); CLIENT_NAME="Text Client (the game joins the room itself)"; }
+# Undertale Client, pointed at the save folder in the game's Wine prefix (proton_client.py).
+[ "$CLIENT" = undertale ] && { CLIENT_CMD=("$APP/proton_client.py" undertale "$PROTON_PFX/pfx/drive_c/users/steamuser"); CLIENT_NAME="Undertale Client"; }
 # The Gauntlet Legends client's status check is changed to one RetroArch survives (patch_ap.py, patch 8).
 if [ "$CLIENT" = gl ]; then
   # (Run this way it has no log of its own until one is set up, as the Archipelago launcher would.)
   CLIENT_CMD=(-c 'import sys, Utils; Utils.init_logging("GauntletLegendsClient", exception_logger="Client")
 from worlds.gl.GauntletLegendsClient import launch; launch(*sys.argv[1:])')
   CLIENT_NAME="Gauntlet Legends client"
+fi
+# Disc games: the client the game's world registers for its patch files (run_client.py). It talks to the
+# emulator over PINE, which ARMSX2 serves on loopback TCP. The PS2 worlds' PINE code uses TCP only on Windows;
+# the runtime's sitecustomize.py (pine_tcp/) makes it take that branch here, without changing the .apworld.
+if [ "$CLIENT" = component ]; then
+  CLIENT_CMD=("$APP/run_client.py" "$PATCH")
+  CLIENT_NAME="${GTITLE:-disc game} client (ARMSX2 over PINE)"
+  rm -f "$LOGS/pine.state"; export DROIDIPELAGO_PINE_TCP=1 DROIDIPELAGO_PINE_STATE="$LOGS/pine.state" PYTHONPATH="$APP/pine_tcp${PYTHONPATH:+:$PYTHONPATH}"
 fi
 # A few games played in BizHawk have an Archipelago client of their own rather than BizHawk Client, and talk
 # to it through their own connector script (loaded into BizHawk below). The patch file says which game it is.
@@ -629,8 +862,8 @@ CLIENT_ARGS=(--connect "$SERVER")
 [ -n "$PASSWORD" ] && CLIENT_ARGS+=(--password "$PASSWORD")
 # Games whose ROM is not patched cannot tell the client who they are, so the slot name is passed in
 # (read by the bundled client through AP_SLOT, see patch_ap.py).
-# The Gauntlet Legends client asks for its slot name; the patch file has it.
-if [ -z "$SLOT" ] && [ "$CLIENT" = gl ] && [ -n "${PATCH:-}" ]; then
+# The Gauntlet Legends client and the disc games' clients ask for the slot name; the patch file has it.
+if [ -z "$SLOT" ] && { [ "$CLIENT" = gl ] || [ "$CLIENT" = component ]; } && [ -n "${PATCH:-}" ]; then
   SLOT=$("$PY" -c 'import json, sys, zipfile; print(json.loads(zipfile.ZipFile(sys.argv[1]).read("archipelago.json"))["player_name"])' "$PATCH" 2>/dev/null)
 fi
 [ -n "$SLOT" ] && export AP_SLOT="$SLOT"
@@ -654,6 +887,12 @@ fi
   if [ "$RA_WAIT" = 1 ]; then
     until [ -f "$LOGS/ra.ready" ] || [ -f "$LOGS/.stop" ]; do sleep 1; done
   fi
+  # Undertale's client makes its save folder inside the game's Wine prefix. On the first start Proton makes
+  # that prefix itself (when the game starts, a moment later), and a half-made folder there could stop it: so
+  # the client waits until the prefix is there.
+  if [ "$CLIENT" = undertale ]; then
+    until [ -f "$PROTON_PFX/pfx/user.reg" ] || [ -f "$LOGS/.stop" ]; do sleep 1; done
+  fi
   while [ ! -f "$LOGS/.stop" ]; do
     if [ -n "$CLIENT_EXE" ]; then
       # (Line by line: written to a file, its output would otherwise reach the log only in large blocks. The
@@ -674,7 +913,13 @@ fi
       CPID=$!
     fi
     echo "$CPID" > "$LOGS/client.pid"
-    wait "$CPID"
+    wait "$CPID"; rc=$?
+    # run_client.py exits 3 when no installed world has a client for the patch file: starting it again
+    # would not change that.
+    if [ "$CLIENT" = component ] && [ "$rc" = 3 ]; then
+      echo "== no Archipelago client claims this patch file; check that its game's .apworld is in Droidipelago/apworlds" >> "$LOGS/client.log"
+      break
+    fi
     [ -f "$LOGS/.stop" ] || { echo "== client exited, restarting" >> "$LOGS/client.log"; sleep 2; }
   done
 ) &
@@ -843,6 +1088,7 @@ PYEOF
 if [ "$EMU" = retroarch ]; then . "$APP/launch-retroarch.sh"; fi
 if [ "$EMU" = snes9x ]; then . "$APP/launch-snes9x.sh"; fi
 if [ "$EMU" = pcgame ]; then . "$APP/launch-pcgame.sh"; fi
+if [ "$EMU" = armsx2 ]; then . "$APP/launch-armsx2.sh"; fi
 
 # ---- BizHawk settings: created once, then BizHawk keeps them (controller remaps etc. persist)
 CFG=$DATA/bizhawk/config.ini
