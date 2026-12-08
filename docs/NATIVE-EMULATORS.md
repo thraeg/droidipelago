@@ -256,7 +256,14 @@ small translator.
     - `build/patches/dolphin-gdbstub/0001-GDBStub-poll-without-sleeping.patch` holds it.
     - Side effect: while a debugger holds the CPU (the moment at boot, or a breakpoint), the stub's wait loop
       spins instead of sleeping. That does not matter for our use.
-    - It should go upstream as a pull request ("GDB stub: don't sleep on the CPU thread while polling").
+    - **For upstream** (8 Dec 2026): `upstream-master.patch` in the same folder is a narrower form, made on
+      Dolphin master. It zeroes the timeout only when the stub is polled during emulation. The wait while the
+      debugger holds the CPU stays as it was, so nothing spins.
+      - On master in the Linux build: stock fell to 34-45 % of its stub-off speed with the shim connected. The
+        patched build stayed within 15 % of its own.
+      - `UPSTREAM-PR.md` there has the pull request draft. It also covers Dolphin's rules: they accept pull
+        requests from humans only. A pull request an AI agent submits is closed, and AI help must be disclosed
+        with 🤖 in the commit and the title. So the maintainer submits it, or nobody does.
   - **Measured in a real build (7 Dec 2026).** Dolphin 2609b was built from source as `dolphin-emu-nogui`
     in a separate Ubuntu 24.04 chroot in WSL, with the Null video backend, HLE audio off and the speed
     limit off. Metroid Prime ran from a local copy of the disc, about 120 s per run, with `dolphin_probe.py`
@@ -406,7 +413,8 @@ Nothing here is shipped yet. `05-runtime.sh` does not copy these files.
 1. **Handheld, once one is free:** run `azahar_probe.py` from the session against Azahar for Android, which
    also tests UDP loopback between the apps. Then run the ALBW client into a solo room.
 2. **Dolphin with the patch:**
-   - Open the upstream pull request.
+   - Upstream pull request: drafted, with its patch, in `build/patches/dolphin-gdbstub/`. It waits for the
+     maintainer to submit it under their own name, if they choose to.
    - A test APK is built (7 Dec 2026): Dolphin 2609b's debug variant with only the patch, arm64 only, in 14
      minutes on x86-64 Linux with NDK 30.0.15729638. The debug variant already has its own application id
      (`org.dolphinemu.dolphinemu.debug`) and installs beside the store app; its native code is still built

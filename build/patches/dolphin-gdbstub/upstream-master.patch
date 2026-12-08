@@ -1,0 +1,65 @@
+From 7e6243ded36ad439496a86bbc9c89806a19e33e5 Mon Sep 17 00:00:00 2001
+From: thraeg <8421676+garethbhughes@users.noreply.github.com>
+Date: Tue, 8 Dec 2026 02:01:07 +0000
+Subject: [PATCH] =?UTF-8?q?GDBStub:=20Don't=20wait=20in=20select()=20while?=
+ =?UTF-8?q?=20the=20game=20is=20running=20=F0=9F=A4=96?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+While a debugger is attached and the game runs, ProcessCommands(false) is
+called on the CPU thread every GDB_UPDATE_CYCLES (100000) to check for
+incoming packets. IsDataAvailable() passed a 20 us timeout to select(), so
+every poll could block the CPU thread even when nothing was waiting.
+
+The real cost is much higher than 20 us: about 90 us per call on Linux and
+about 1 ms on Windows. That is roughly 4900 polls per emulated second, so
+connecting a debugger that only reads memory from time to time made
+emulation far slower (unthrottled Metroid Prime: 329 -> ~95 VI/s on Linux,
+346 -> ~9 VI/s on Windows).
+
+Poll with a zero timeout in that case. The wait while the CPU is held for
+the debugger (ProcessCommands(true)) is unchanged.
+
+Written with AI assistance (Claude).
+---
+ Source/Core/Core/PowerPC/GDBStub.cpp | 8 +++++---
+ 1 file changed, 5 insertions(+), 3 deletions(-)
+
+diff --git a/Source/Core/Core/PowerPC/GDBStub.cpp b/Source/Core/Core/PowerPC/GDBStub.cpp
+index f8e6c51..5e99421 100644
+--- a/Source/Core/Core/PowerPC/GDBStub.cpp
++++ b/Source/Core/Core/PowerPC/GDBStub.cpp
+@@ -254,7 +254,7 @@ static void ReadCommand()
+   Ack();
+ }
+ 
+-static bool IsDataAvailable()
++static bool IsDataAvailable(bool wait)
+ {
+   timeval t;
+   fd_set _fds, *fds = &_fds;
+@@ -262,8 +262,10 @@ static bool IsDataAvailable()
+   FD_ZERO(fds);
+   FD_SET(s_sock, fds);
+ 
++  // While the game runs, this is polled on the CPU thread every GDB_UPDATE_CYCLES, so it must not
++  // wait: even a 20 us timeout costs far more than that in practice and slows emulation down a lot.
+   t.tv_sec = 0;
+-  t.tv_usec = 20;
++  t.tv_usec = wait ? 20 : 0;
+ 
+   if (select(s_sock + 1, fds, nullptr, nullptr, &t) < 0)
+   {
+@@ -959,7 +961,7 @@ void ProcessCommands(bool loop_until_continue)
+       return;
+     }
+ 
+-    if (!IsDataAvailable())
++    if (!IsDataAvailable(loop_until_continue))
+     {
+       if (loop_until_continue)
+         continue;
+-- 
+2.43.0
+
