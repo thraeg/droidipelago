@@ -4,7 +4,8 @@
 - steam_mods.py: the edits it makes to the player's own Steam files (config.vdf's CompatToolMapping, a game's
   install record) and how it reads a room address.
 - ap_tracker.py: reading a pack's manifest as PopTracker does, which variants count, which one is chosen, and
-  which pack is chosen for a game.
+  which pack is chosen for a game; downloading a pack (GitHub replaced by a fake): the pinned file and its
+  sha256, the listed uid, TRACKER_DOWNLOAD=latest; and the pinned entries of tracker_packs.json.
 - ap_panel.py, run as the launcher runs it: only 127.0.0.1/localhost as Host, POST only with X-Droidipelago,
   /connect, /disconnect and /exit refused, a line sent reaching the client's pipe, and the tracker started
   only with the header.
@@ -119,6 +120,76 @@ with tempfile.TemporaryDirectory() as d:
     os.environ.pop("TRACKER_PACK")
     got, _ = ap_tracker.choose_pack([d], "Pokemon Emerald")
     check("pack: none for another game", got is None, got and got[0])
+
+# download_pack with GitHub replaced by a fake: the pinned file must match its sha256 and the listed uid
+with tempfile.TemporaryDirectory() as d:
+    def zipped(uid):
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, "w") as z:
+            z.writestr("pack/manifest.json", json.dumps({"package_uid": uid, "game_name": "Test"}))
+        return b.getvalue()
+    good = zipped("tp")
+    served = {"body": good, "asked": []}
+
+    class Answer(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            self.close()
+
+    def fake_urlopen(req, timeout=None, context=None):
+        url = req.full_url if hasattr(req, "full_url") else req
+        served["asked"].append(url)
+        if url.startswith("https://api.github.com/"):
+            return Answer(json.dumps({"tag_name": "v9", "assets": [
+                {"name": "tp.zip", "browser_download_url": "https://github.com/a/tp/releases/download/v9/tp.zip"}]}).encode())
+        return Answer(served["body"])
+    import hashlib
+    real_urlopen = urllib.request.urlopen
+    urllib.request.urlopen = fake_urlopen
+    try:
+        said = []
+        entry = {"repo": "a/tp", "uid": "tp", "tag": "v1", "url": "https://github.com/a/tp/releases/download/v1/tp.zip",
+                 "sha256": hashlib.sha256(good).hexdigest()}
+        got = ap_tracker.download_pack(entry, d, said.append)
+        check("download: the pinned file", os.path.basename(got) == "a_tp-v1.zip" and served["asked"] == [entry["url"]],
+              f"{got} {served['asked']} {said}")
+        served["body"] = zipped("tp") + b"x"
+        said.clear()
+        check("download: a changed file is refused",
+              ap_tracker.download_pack(dict(entry, tag="v2"), d, said.append) == ""
+              and "sha256" in " ".join(said) and not os.path.exists(os.path.join(d, "a_tp-v2.zip")), said)
+        said.clear(); served["asked"].clear()
+        check("download: another repository's address is refused",
+              ap_tracker.download_pack(dict(entry, url="https://github.com/b/tp/releases/download/v1/tp.zip"), d, said.append) == ""
+              and not served["asked"], said)
+        said.clear()
+        check("download: no pinned version, nothing fetched",
+              ap_tracker.download_pack({"repo": "a/tp", "uid": "tp"}, d, said.append) == "" and not served["asked"]
+              and "TRACKER_DOWNLOAD=latest" in " ".join(said), said)
+        served["body"] = zipped("other")
+        said.clear()
+        check("download: latest, but another pack's uid is refused",
+              ap_tracker.download_pack(entry, d, said.append, latest=True) == "" and "not 'tp'" in " ".join(said), said)
+        served["body"] = good
+        said.clear()
+        got = ap_tracker.download_pack(entry, d, said.append, latest=True)
+        check("download: latest takes the newest release", os.path.basename(got) == "a_tp-v9.zip", f"{got} {said}")
+        for v, want in (("", "pinned"), ("1", "pinned"), ("0", "never"), ("off", "never"), ("latest", "latest")):
+            os.environ["TRACKER_DOWNLOAD"] = v
+            check(f"TRACKER_DOWNLOAD={v!r} is {want}", ap_tracker.download_mode() == want, ap_tracker.download_mode())
+        os.environ.pop("TRACKER_DOWNLOAD")
+    finally:
+        urllib.request.urlopen = real_urlopen
+
+# the shipped list: every pinned pack has its address checked the same way and a full checksum
+packs = json.load(open(os.path.join(FILES, "tracker_packs.json"), encoding="utf-8"))["packs"]
+bad = [e["game"] for e in packs if e.get("sha256") and not (
+    len(e["sha256"]) == 64 and e.get("uid") and e.get("tag")
+    and (e["url"].startswith(f"https://github.com/{e['repo']}/releases/download/")
+         or e["url"].startswith(f"https://codeload.github.com/{e['repo']}/zip/")))]
+check("tracker_packs.json: pinned entries are well formed", not bad, bad[:5])
 
 
 # ---------------------------------------------------------------- ap_panel and ap_status, as the launcher runs them

@@ -50,7 +50,9 @@ build), `dist/snes9x-sources/` (the snes9x-nwa source it was built from), `dist/
 
 Every input is pinned: versions and sha256 in `01-download.sh`, cores in `cores.lock` (missing ones come from
 the release it names), Python packages in `python-constraints.txt`, the Debian image by digest in
-`Dockerfile`. Put strings that must never be published (your user name, room ids, device address) one per line
+`Dockerfile`. The PopTracker packs players download are pinned too: release file and sha256 per pack in
+`build/files/tracker_packs.json`, refreshed with `python3 tools/pin-tracker-packs.py` (it checks each pack's
+uid; commit the result and say which packs changed). Put strings that must never be published (your user name, room ids, device address) one per line
 in `tools/private-patterns.txt` (git-ignored); CI reads them from the `PRIVATE_PATTERNS` secret.
 
 Tests that need a room, ROMs or a handheld stay manual:

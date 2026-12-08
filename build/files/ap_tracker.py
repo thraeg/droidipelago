@@ -153,14 +153,35 @@ def choose_pack(dirs, game: str):
     return None, len(packs)
 
 
-def download_pack(entry: dict, dest: str, say) -> str:
-    """Best effort: fetch the latest release of a known pack from GitHub into the player's trackers folder,
-    the way a player would by hand (the zip the release offers, else its source zip). Returns the path or
-    "" (and why, through say)."""
+def download_mode() -> str:
+    """TRACKER_DOWNLOAD in settings.conf: "0" never, "latest" each pack's newest release, else (the default)
+    the release tracker_packs.json pins, checked against its sha256."""
+    v = (os.environ.get("TRACKER_DOWNLOAD") or "1").strip().lower()
+    return "never" if v in ("0", "no", "off") else "latest" if v == "latest" else "pinned"
+
+
+def download_pack(entry: dict, dest: str, say, latest: bool = False) -> str:
+    """Best effort: fetch a known pack from GitHub into the player's trackers folder. Normally the exact file
+    tracker_packs.json pins (tools/pin-tracker-packs.py), which must match its sha256: a pack is code that
+    PopTracker runs, so only a file someone has looked at is fetched. With latest, the repository's newest
+    release instead (its zip, else its source zip). Either way it must be a pack with the listed package_uid.
+    Returns the path or "" (and why, through say)."""
+    import hashlib
     import urllib.request
     repo = entry.get("repo", "")
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
         return ""
+    want_sha = None
+    if not latest:
+        url, tag, want_sha = entry.get("url", ""), entry.get("tag", ""), entry.get("sha256", "")
+        if not (url and want_sha):
+            say(f"{repo}: no checked version of this pack is known (TRACKER_DOWNLOAD=latest in settings.conf "
+                "fetches its newest release)")
+            return ""
+        if not (url.startswith(f"https://github.com/{repo}/releases/download/") or
+                url.startswith(f"https://codeload.github.com/{repo}/zip/")):
+            say(f"{repo}: the listed download address is not this repository's")
+            return ""
     head = {"User-Agent": "Droidipelago", "Accept": "application/vnd.github+json"}
     try:                                        # the bundled Python has no certificates of its own (as wake_room.py)
         import certifi
@@ -169,19 +190,22 @@ def download_pack(entry: dict, dest: str, say) -> str:
     except Exception:
         context = None
     try:
-        with urllib.request.urlopen(urllib.request.Request(f"https://api.github.com/repos/{repo}/releases/latest",
-                                                           headers=head), timeout=20, context=context) as r:
-            rel = json.load(r)
-        zips = [a for a in rel.get("assets", []) if a.get("name", "").lower().endswith(".zip")]
-        pick = [a for a in zips if a.get("name") == entry.get("asset")] or zips
-        url = pick[0]["browser_download_url"] if pick else rel.get("zipball_url")
-        tag = re.sub(r"[^\w.-]", "_", rel.get("tag_name") or "latest")
-        if not url:
-            say(f"{repo}: its latest release has nothing to download")
-            return ""
+        if latest:
+            with urllib.request.urlopen(urllib.request.Request(f"https://api.github.com/repos/{repo}/releases/latest",
+                                                               headers=head), timeout=20, context=context) as r:
+                rel = json.load(r)
+            zips = [a for a in rel.get("assets", []) if a.get("name", "").lower().endswith(".zip")]
+            pick = [a for a in zips if a.get("name") == entry.get("asset")] or zips
+            url = pick[0]["browser_download_url"] if pick else rel.get("zipball_url")
+            tag = rel.get("tag_name") or "latest"
+            if not url:
+                say(f"{repo}: its latest release has nothing to download")
+                return ""
+        tag = re.sub(r"[^\w.-]", "_", tag or "latest")
         name = f"{repo.replace('/', '_')}-{tag}.zip"
         part = os.path.join(dest, "." + name + ".part")
         size = 0
+        digest = hashlib.sha256()
         with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Droidipelago"}),
                                     timeout=60, context=context) as r, open(part, "wb") as f:
             while True:
@@ -189,9 +213,15 @@ def download_pack(entry: dict, dest: str, say) -> str:
                 if not chunk:
                     break
                 size += len(chunk)
-                if size > 300 << 20:
-                    raise OSError("bigger than 300 MB")
+                if size > 600 << 20:
+                    raise OSError("bigger than 600 MB")
+                digest.update(chunk)
                 f.write(chunk)
+        if want_sha and digest.hexdigest() != want_sha.lower():
+            os.remove(part)
+            say(f"{repo}: the file at {url} is not the one that was checked (its sha256 differs); not used. "
+                "TRACKER_DOWNLOAD=latest in settings.conf takes it anyway, if it is still this pack")
+            return ""
         m = read_pack(part)
         if not (isinstance(m, dict) and m.get("package_uid")):
             os.remove(part)
@@ -995,7 +1025,8 @@ def main() -> int:
     # No pack for this game: fetch a known one (TRACKER_DOWNLOAD=0 in settings.conf: never). It goes into the
     # player's own trackers folder, as if they had downloaded it, and is used from then on.
     known = known_packs(game) if game else []
-    if not found and known and os.environ.get("TRACKER_DOWNLOAD", "1") != "0":
+    mode = download_mode()
+    if not found and known and mode != "never":
         dest = dirs[-1] if dirs else ""
         if dest and not os.path.isdir(dest):
             try:
@@ -1006,7 +1037,7 @@ def main() -> int:
             publish(problem=f"Downloading the PopTracker pack for {game} from github.com/{entry['repo']} ...",
                     busy=True)
             log(f"tracker: downloading {entry['repo']} into {dest}")
-            got = download_pack(entry, dest, lambda m: log(f"tracker: download failed: {m}"))
+            got = download_pack(entry, dest, lambda m: log(f"tracker: download failed: {m}"), latest=mode == "latest")
             if got:
                 log(f"tracker: downloaded {os.path.basename(got)}")
                 break
@@ -1014,7 +1045,7 @@ def main() -> int:
     if not found:
         why = (f"No PopTracker pack names {game or 'this game'}." if count else "No PopTracker pack was found.")
         hint = (f" One is known for this game (github.com/{known[0]['repo']}), but it could not be downloaded."
-                if known and os.environ.get("TRACKER_DOWNLOAD", "1") != "0" else "")
+                if known and mode != "never" else "")
         publish(problem=why + hint + " To see a map tracker here, put the game's PopTracker pack (the .zip from "
                 "the pack's download page) in the Droidipelago/trackers folder, then start the "
                 "game again.")

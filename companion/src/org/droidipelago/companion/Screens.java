@@ -806,8 +806,9 @@ final class Screens {
         sw("TRACKER", "1", "Map and item tracker (PopTracker)",
             "The Running tab's Tracker view, when there is a PopTracker pack for your game."),
         sw("TRACKER_DOWNLOAD", "1", "Download tracker packs",
-            "The first time you play a game, fetch its PopTracker pack from its author's page. Off: only the packs you put in"
-                + " Droidipelago/trackers."),
+            "The first time you play a game, fetch its PopTracker pack from its author's page: the version"
+                + " Droidipelago's list has checked (TRACKER_DOWNLOAD=latest in settings.conf: the newest instead). Off: only"
+                + " the packs you put in Droidipelago/trackers."),
         new Opt("TRACKER_PACK", "", "Tracker pack",
             "Automatic uses the pack made for your game (the newest, if there are several).", null, true),
         new Opt("TRACKER_VARIANT", "", "Tracker variant",

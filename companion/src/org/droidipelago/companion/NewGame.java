@@ -590,13 +590,14 @@ final class NewGame {
         } else if (!t.known.isEmpty()) {
             JSONObject k = t.known.get(0);
             String repo = k.optString("repo");
-            boolean auto = !"0".equals(t.settings.get("TRACKER_DOWNLOAD"));
+            String mode = Net.downloadMode(t.settings.get("TRACKER_DOWNLOAD"));
+            boolean auto = !mode.equals("never");
             s.note(box, "A pack is known for " + game + ": github.com/" + repo + ". " + (auto
                 ? "Droidipelago downloads it the first time you open the tracker; or download it now."
                 : "Downloading it by itself is turned off in settings.conf (TRACKER_DOWNLOAD=0): download it now, or add one of your own."));
             sum.put("tracker", auto ? new Line(1, "Tracker: github.com/" + repo + ", downloaded when first opened")
                 : new Line(-1, "Tracker: none yet"));
-            s.button(box, "Download it now", v -> downloadPack(name, k));
+            s.button(box, "Download it now", v -> downloadPack(name, k, mode.equals("latest")));
             s.button(box, "Open its page", v -> a.openOutside(Uri.parse("https://github.com/" + repo)));
         } else {
             s.note(box, game.isEmpty() ? "With exactly one pack in Droidipelago/trackers, Droidipelago uses that one."
@@ -626,35 +627,59 @@ final class NewGame {
         });
     }
 
-    /** As ap_tracker.download_pack: the latest release's zip (the one tracker_packs.json names, else the first). */
-    private void downloadPack(String gameFile, JSONObject k) {
+    /**
+     * As ap_tracker.download_pack: the exact file tracker_packs.json pins, which must match its sha256 (a pack is
+     * code PopTracker runs); with TRACKER_DOWNLOAD=latest, the latest release's zip instead (the one the list
+     * names, else the first). Either way it must be a pack with the listed package_uid.
+     */
+    private void downloadPack(String gameFile, JSONObject k, boolean latest) {
         String repo = k.optString("repo");
         act("The tracker", "Downloading the pack from github.com/" + repo + "...", gameFile, g -> {
             if (!repo.matches("[\\w.-]+/[\\w.-]+")) throw new IOException("the pack's address is not valid");
-            JSONObject rel = new JSONObject(Net.get("https://api.github.com/repos/" + repo + "/releases/latest",
-                "application/vnd.github+json", 1 << 20));
-            JSONArray assets = rel.optJSONArray("assets");
-            String url = null;
-            if (assets != null) {
-                for (int i = 0; i < assets.length(); i++) {
-                    JSONObject x = assets.getJSONObject(i);
-                    String n = x.optString("name");
-                    if (!n.toLowerCase(Locale.ROOT).endsWith(".zip")) continue;
-                    if (url == null || n.equals(k.optString("asset"))) url = x.optString("browser_download_url");
-                    if (n.equals(k.optString("asset"))) break;
+            String url = null, tag, sha = null;
+            if (!latest) {
+                url = Net.packUrl(repo, k.optString("url", null));
+                sha = k.optString("sha256", "").toLowerCase(Locale.ROOT);
+                tag = k.optString("tag", "latest");
+                if (url == null || sha.isEmpty()) {
+                    throw new IOException(repo + ": no checked version of this pack is known (TRACKER_DOWNLOAD=latest in"
+                        + " settings.conf fetches its newest release)");
                 }
+            } else {
+                JSONObject rel = new JSONObject(Net.get("https://api.github.com/repos/" + repo + "/releases/latest",
+                    "application/vnd.github+json", 1 << 20));
+                JSONArray assets = rel.optJSONArray("assets");
+                if (assets != null) {
+                    for (int i = 0; i < assets.length(); i++) {
+                        JSONObject x = assets.getJSONObject(i);
+                        String n = x.optString("name");
+                        if (!n.toLowerCase(Locale.ROOT).endsWith(".zip")) continue;
+                        if (url == null || n.equals(k.optString("asset"))) url = x.optString("browser_download_url");
+                        if (n.equals(k.optString("asset"))) break;
+                    }
+                }
+                if (url == null) url = rel.optString("zipball_url", null);
+                if (url == null || !url.startsWith("https://")) throw new IOException(repo + ": its latest release has nothing to download");
+                tag = rel.optString("tag_name", "latest");
             }
-            if (url == null) url = rel.optString("zipball_url", null);
-            if (url == null || !url.startsWith("https://")) throw new IOException(repo + ": its latest release has nothing to download");
-            String tag = rel.optString("tag_name", "latest").replaceAll("[^\\w.-]", "_");
-            String name = repo.replace('/', '_') + "-" + tag + ".zip";
+            String name = repo.replace('/', '_') + "-" + tag.replaceAll("[^\\w.-]", "_") + ".zip";
             File tmp = new File(a.getCacheDir(), "pack.zip");
             try (FileOutputStream out = new FileOutputStream(tmp)) {
-                Net.download(url, out, 300L << 20);
+                Net.download(url, out, 600L << 20);
             }
             try {
+                if (sha != null && !sha.equals(Net.sha256(tmp))) {
+                    throw new IOException(repo + ": the file at " + url + " is not the one that was checked (its sha256"
+                        + " differs), so it was not used. TRACKER_DOWNLOAD=latest in settings.conf takes it anyway.");
+                }
+                Pack p;
                 try (InputStream in = new FileInputStream(tmp)) {
-                    if (packOf(name, in) == null) throw new IOException(repo + ": the download is not a PopTracker pack");
+                    p = packOf(name, in);
+                }
+                if (p == null) throw new IOException(repo + ": the download is not a PopTracker pack");
+                String uid = k.optString("uid");
+                if (!uid.isEmpty() && !uid.equals(p.uid)) {
+                    throw new IOException(repo + ": the download is the pack " + p.uid + ", not " + uid + ", so it was not used");
                 }
                 Folder f = a.folder;
                 String dir = f.mkdir(f.rootId, "trackers");

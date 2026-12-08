@@ -438,7 +438,10 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
       downloads that game's pack from its author's GitHub page into  Droidipelago/trackers  (the
       handheld needs internet; some packs are large, so the first time takes a little longer before
       the tracker appears). Packs are made by their own authors and are not part of
-      Droidipelago. To never download, put  TRACKER_DOWNLOAD=0  in settings.conf.
+      Droidipelago. It downloads the exact version that was checked when this Droidipelago was
+      made, so a pack can be a little older than its newest release. To never download, put
+      TRACKER_DOWNLOAD=0  in settings.conf; for each pack's newest release instead, put
+      TRACKER_DOWNLOAD=latest .
     - Or get it yourself: your game's setup guide links it (look for "PopTracker" or "tracker"). On the
       pack's download page take the .zip of the newest release; if the release offers no .zip of its
       own, take "Source code (zip)". Put the .zip in  Droidipelago/trackers  as it is; do not unpack it.
@@ -482,6 +485,7 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
                               open the Tracker tab (it takes some seconds then), to leave the game
                               its memory until you want the tracker
       TRACKER_DOWNLOAD=0      never download packs; use only the ones you put in Droidipelago/trackers
+      TRACKER_DOWNLOAD=latest download each pack's newest release, not the version that was checked
       TRACKER_PACK=file.zip   use this pack (a file name in Droidipelago/trackers)
       TRACKER_VARIANT=name    pick one of the pack's variants (the names are in the pack's
                               manifest.json); normally the one with Archipelago auto-tracking is used

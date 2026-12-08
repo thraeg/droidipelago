@@ -43,6 +43,7 @@ public class UnitTests {
         romMatch();
         catalog();
         conf();
+        trackerPacks(dir);
         if (Arrays.asList(args).contains("--net")) net();
         System.out.println(passed + " passed, " + failed + " failed");
         System.exit(failed == 0 ? 0 : 1);
@@ -326,5 +327,27 @@ public class UnitTests {
         check("One".equals(r.get("SLOT")), "raw: the first line wins");
         r.set("SLOT", "Three");
         check(r.text().equals("SLOT=Three\n"), "raw set: " + r.text());
+    }
+
+    // ---------------------------------------------------------------- tracker pack downloads (as ap_tracker.py)
+
+    static void trackerPacks(File dir) throws IOException {
+        check("pinned".equals(Net.downloadMode(null)) && "pinned".equals(Net.downloadMode("1")), "TRACKER_DOWNLOAD unset or 1: pinned");
+        check("never".equals(Net.downloadMode("0")) && "never".equals(Net.downloadMode(" Off ")), "TRACKER_DOWNLOAD=0 or off: never");
+        check("latest".equals(Net.downloadMode("Latest")), "TRACKER_DOWNLOAD=latest");
+        String rel = "https://github.com/someone/pack/releases/download/v1.0/pack.zip";
+        String src = "https://codeload.github.com/someone/pack/zip/refs/tags/v1.0";
+        check(rel.equals(Net.packUrl("someone/pack", rel)), "a release file of the pack's repository");
+        check(src.equals(Net.packUrl("someone/pack", src)), "a source zip of the pack's repository");
+        check(Net.packUrl("someone/pack2", rel) == null, "another repository's file is refused");
+        check(Net.packUrl("someone/pack", rel.replace("https:", "http:")) == null, "plain http is refused");
+        check(Net.packUrl("someone/pack", "https://example.com/someone/pack/releases/download/x.zip") == null, "another site is refused");
+        check(Net.packUrl("someone/pack", "https://github.com/someone/pack.evil/releases/download/x.zip") == null, "a look-alike repository is refused");
+        check(Net.packUrl("../x", rel) == null && Net.packUrl("someone/pack", null) == null, "no repository or no address");
+        File f = new File(dir, "abc.bin");
+        try (FileOutputStream o = new FileOutputStream(f)) {
+            o.write("abc".getBytes(StandardCharsets.UTF_8));
+        }
+        check("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad".equals(Net.sha256(f)), "sha256 of abc");
     }
 }

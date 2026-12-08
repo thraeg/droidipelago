@@ -210,10 +210,14 @@ ap_panel.py ◄── companion page: GET /api/tracker/frame  (BMP of PopTracker
   auto-tracking or not checked for it, a few without releases or not on GitHub, and the sheet's links that
   are not PopTracker packs (Discord posts, web trackers, a Java program); the guide's `palex00/rb_tracker` is
   archived and replaced by its successor `palex00/rby-ap-tracker`. When the started game has no pack in the
-  folder, `ap_tracker.py` asks GitHub for the latest release of the first known pack (the guide's first),
-  downloads its zip (or the source zip when the release has none; at most 300 MB) into
-  `Droidipelago/trackers` as `<owner>_<repo>-<tag>.zip`, checks it is a PopTracker pack, and uses it. The
-  page says it is downloading meanwhile. `TRACKER_DOWNLOAD=0` turns this off. Nothing is bundled: the
+  folder, `ap_tracker.py` downloads the first known pack (the guide's first) into `Droidipelago/trackers` as
+  `<owner>_<repo>-<tag>.zip` and uses it. It downloads the exact file `tracker_packs.json` pins for that
+  pack (`tag`, `url`, `sha256`, `size`; `tools/pin-tracker-packs.py` sets them, from each repository's newest
+  release, and checks that every one is a pack with the listed `uid`), and refuses a file whose sha256
+  differs: packs carry Lua that PopTracker runs. `TRACKER_DOWNLOAD=latest` asks GitHub for the newest release
+  instead (its zip, or the source zip; at most 600 MB); either way the pack's `package_uid` must be the listed
+  one. The page says it is downloading meanwhile. `TRACKER_DOWNLOAD=0` turns this off. The companion app's
+  "Download it now" follows the same rules. Nothing is bundled: the
   player's handheld fetches the author's own release, as the player would by hand. Requests carry only a
   generic `User-Agent: Droidipelago`. The bundled Python has no certificates of its own, so it uses
   `certifi` from Archipelago's packages, as `wake_room.py` does.
