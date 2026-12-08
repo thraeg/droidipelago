@@ -288,10 +288,10 @@ final class Screens {
                 return null;
             case "answering":
                 return minutes < 2 ? null : "RetroArch answers, but no game has been running in it for " + minutes
-                    + " minutes. If RetroArch showed an error or stayed in its menu, the core " + core + " is probably"
+                    + (minutes == 1 ? " minute" : " minutes") + ". If RetroArch showed an error or stayed in its menu, the core " + core + " is probably"
                     + " missing: in RetroArch, Main Menu > Online Updater > Core Downloader, get it, then start the game again.";
             default:
-                return minutes < 3 ? null : "Droidipelago has not reached RetroArch for " + minutes + " minutes. If the game"
+                return minutes < 3 ? null : "Droidipelago has not reached RetroArch for " + minutes + (minutes == 1 ? " minute" : " minutes") + ". If the game"
                     + " is running in RetroArch, turn on Settings > Network > Network Commands there (once), then restart the game.";
         }
     }

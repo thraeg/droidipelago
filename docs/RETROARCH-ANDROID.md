@@ -69,7 +69,12 @@ the config with achievements and config saving off, test ROMs, and a seed genera
   could no longer close once the companion had the focus; see below).
 - **RetroArch quitting and starting again:** the bridge noticed in 3 s and `ra_wait.py` in 7 s; after a new
   start both were ready again 15 s later and the client was connected again, with nothing restarted in
-  DroidDeck.
+  DroidDeck. **Zillion's and Gauntlet Legends' own clients did not recover**: zilliandomizer's UDP socket
+  (`zri/rai.py`) stays closed after RetroArch quits ("send... no connection" for good). The launcher now stops
+  those clients when `ra_wait.py` removes `ra.ready` and starts them again with the next game; on the Thor,
+  Zillion went from "everything connected" through "RetroArch went away" back to "everything connected" and
+  rejoined the room. Side effect: on a one-screen handheld, bringing another app to the front for more than
+  20 s (RetroArch pauses) restarts these two clients too; they reconnect by themselves.
 - **Two screens:** with the game on the main screen and the system's focus on the second screen's launcher,
   the game kept running (RetroArch was not paused). Starting RetroArch put the DroidDeck session into
   picture-in-picture on its own, and it stayed READY (running) behind the game.
@@ -127,6 +132,14 @@ setting for the session is changed (not done here). A long unattended test needs
 Going back from the nightly to 1.22.2 is a downgrade, which Android allows only after uninstalling, and
 uninstalling deletes the app's `Android/data` folder (its `retroarch.cfg`). Back it up first. Cores, BIOS
 files, saves and core options under `RetroArch/` stay.
+
+**The nightly rewrites the player's config the first time it runs with it** (seen when the companion's button
+started it with the Thor owner's `retroarch.cfg`): about 540 new settings are added, and the stored
+passwords and tokens (RetroAchievements, streaming keys) move out of `retroarch.cfg` into new
+`retroarch-keychain.cfg` and `retroarch-keychain.key` next to it. A copy of `retroarch.cfg` made before
+installing the nightly is therefore the one to keep for going back. (For the test the owner's files were put
+back exactly as they were, from that copy.) The same run also added the game to RetroArch's history
+playlist and created shader caches, as any start does.
 
 ## What the source says
 
@@ -306,7 +319,27 @@ without the companion's own button, 7 up to a location coming back to the client
 Still open: 5, the item arriving in the game in 7 (a real player with the controller), 8, SNI's failed ROM
 reads, and Dawn of Sorrow's ROM check. The DS BIOS files have since been put in the Thor's
 `RetroArch/system/melonDS DS/` (a player with RetroArch set up for DS has them already), so the DS check can
-be run again. Not tried on a handheld yet: the new warnings and the companion's Settings and Emulator choices.
+be run again.
+
+Then, on the Thor (same day, with a scratch build of the companion under its own package name, a test folder
+and a test seed; `RA_APP_WARN_AFTER=60` to save time):
+
+- **Companion choices:** Settings > "Emulator for RetroArch games" wrote `RETROARCH=android` to
+  `settings.conf` and removed it again; a game's Emulator choice wrote `RETROARCH=android` or
+  `RETROARCH=droidipelago` to its `.conf`, and "As in Settings" removed the line.
+- **Warnings:** with Network Commands off, the state stayed `waiting` and the launcher's screen (title
+  "Droidipelago cannot reach the game in RetroArch") gave the Network Commands / version warning. With a core
+  that does not exist, RetroArch answered from its menu, the state went to `answering`, and the warning named
+  the missing core. A normal start went to `running`; the screen's title said "connected" and the companion's
+  Games tab "Droidipelago is connected to the game in RetroArch".
+- **DS with the BIOS files:** melonDS DS logged the firmware and both BIOS files loaded, the intro ran at 60
+  fps, main RAM changed between samples, and `READ_CORE_MEMORY 2000000` and `READ_CORE_RAM 0` returned the
+  same bytes (the bridge's DS map). The earlier static sample was the game's unchanging code at the start of RAM.
+- **The companion's Start in RetroArch button** started the game (from `play/`, with the named core) on the
+  main screen, with the player's own config. It did not connect: that config has
+  `network_cmd_enable = "false"`, which is exactly the case the warnings are for.
+- **The companion's Running tab** hides the other tabs while a game runs; its menu button shows them.
+- The companion's version check was not seen failing (only the nightly is installed).
 
 ## Recommendation
 

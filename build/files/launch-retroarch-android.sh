@@ -110,6 +110,7 @@ Stop playing now?"
 WARN_AFTER=${RA_APP_WARN_AFTER:-180}
 T0=$(date +%s)
 ra_state() { sed -n "s/^$1=//p" "$RA_STATE" 2>/dev/null | tr -d '\r' | head -1; }
+minutes() { [ "$1" = 1 ] && echo "1 minute" || echo "$1 minutes"; }
 ra_problem() {
   local st since now
   st=$(ra_state STATE); since=$(ra_state SINCE); now=$(date +%s)
@@ -117,9 +118,9 @@ ra_problem() {
   [ "$since" -lt "$T0" ] && since=$T0
   [ $((now - since)) -ge "$WARN_AFTER" ] || return 0
   case "$st" in
-    answering) echo "RetroArch answers, but no game has been running in it for $(( (now - since) / 60 )) minutes. If you loaded the game and RetroArch showed an error or stayed in its menu, the core $ACORE_NAME is probably missing: in RetroArch, open Main Menu > Online Updater > Core Downloader, get $ACORE_NAME, then load the game again." ;;
+    answering) echo "RetroArch answers, but no game has been running in it for $(minutes $(( (now - since) / 60 ))). If you loaded the game and RetroArch showed an error or stayed in its menu, the core $ACORE_NAME is probably missing: in RetroArch, open Main Menu > Online Updater > Core Downloader, get $ACORE_NAME, then load the game again." ;;
     running) ;;
-    *) echo "Droidipelago has not reached RetroArch for $(( (now - since) / 60 )) minutes. If the game is already running in RetroArch, either Network Commands is off (step 3 below), or this RetroArch is version 1.22.2 or older, which Droidipelago cannot reach. The guide (README.txt, \"Play in the RetroArch app instead\") says where to get a newer one." ;;
+    *) echo "Droidipelago has not reached RetroArch for $(minutes $(( (now - since) / 60 ))). If the game is already running in RetroArch, either Network Commands is off (step 3 below), or this RetroArch is version 1.22.2 or older, which Droidipelago cannot reach. The guide (README.txt, \"Play in the RetroArch app instead\") says where to get a newer one." ;;
   esac
 }
 

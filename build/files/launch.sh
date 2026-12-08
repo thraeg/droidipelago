@@ -635,10 +635,11 @@ fi
   cd "$AP" || exit
   CPID=
   trap 'kill "$CPID" 2>/dev/null; exit 0' TERM INT
-  if [ "$RA_WAIT" = 1 ]; then
-    until [ -f "$LOGS/ra.ready" ] || [ -f "$LOGS/.stop" ]; do sleep 1; done
-  fi
   while [ ! -f "$LOGS/.stop" ]; do
+    if [ "$RA_WAIT" = 1 ]; then
+      until [ -f "$LOGS/ra.ready" ] || [ -f "$LOGS/.stop" ]; do sleep 1; done
+      [ -f "$LOGS/.stop" ] && break
+    fi
     if [ -n "$CLIENT_EXE" ]; then
       # (Line by line: written to a file, its output would otherwise reach the log only in large blocks. The
       # helper is coreutils' stdbuf library, which comes with snes9x-nwa.)
@@ -658,6 +659,15 @@ fi
       CPID=$!
     fi
     echo "$CPID" > "$LOGS/client.pid"
+    # The RetroArch app (RETROARCH=android) can quit and start again under a running session. Zillion's and
+    # Gauntlet Legends' clients keep a socket to it that stays closed after that, so when ra_wait.py sees
+    # RetroArch go (it removes ra.ready) the client is stopped, and started again once the next game is up.
+    if [ "$RA_WAIT" = 1 ] && [ "$RA_ANDROID" = 1 ]; then
+      ( while kill -0 "$CPID" 2>/dev/null; do
+          [ -f "$LOGS/ra.ready" ] || { echo "== RetroArch went away: the client starts again with the next game" >> "$LOGS/client.log"; kill "$CPID"; break; }
+          sleep 2
+        done ) &
+    fi
     wait "$CPID"
     [ -f "$LOGS/.stop" ] || { echo "== client exited, restarting" >> "$LOGS/client.log"; sleep 2; }
   done

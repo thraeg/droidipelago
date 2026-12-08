@@ -535,7 +535,9 @@ EXPERIMENTAL: PLAY IN THE RETROARCH APP INSTEAD
   at buildbot.libretro.com/nightly/android/ (RetroArch_aarch64.apk for most handhelds). It
   installs over the RetroArch from retroarch.com and keeps your settings and saves. Going back to an
   older version means uninstalling first, which deletes RetroArch's settings, so keep a copy of
-  Android/data/com.retroarch.aarch64/files/retroarch.cfg.
+  Android/data/com.retroarch.aarch64/files/retroarch.cfg, made before installing the new one: the
+  first time the new RetroArch starts, it adds its new settings to that file and moves your saved
+  passwords (RetroAchievements and others) into a separate keychain file next to it.
 
   Once:
     - Install RetroArch (see above for the version), open it once, and download the game's
