@@ -935,7 +935,8 @@ final class Screens {
             + " games, but a game played in a separate emulator app needs Droidipelago to keep running. To change it:"
             + " press the button below, then Options under Play Steam (or swipe up), choose Session and set Background"
             + " behavior to Never. This also applies to Steam games, and uses more battery while a game is left open.");
-        note(c, "While Droidipelago is running you can change the same setting from DroidDeck's in-game menu, under Session.");
+        note(c, "If you don't see Options or Session there, start Droidipelago and change the same setting from"
+            + " DroidDeck's in-game menu, under Session.");
         button(c, "Open DroidDeck's Steam tab", v -> AppLinks.open(a, AppLinks.DROIDDECK, AppLinks.droidDeckPage("steam")));
     }
 

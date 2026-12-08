@@ -650,8 +650,12 @@ IF SOMETHING GOES WRONG
   If your patch file did not come from the room page (or you renamed it), add the room page's address
   to the same file, so a paused room can be woken:   ROOM=https://archipelago.gg/room/xxxxxxxx
 
-  To keep the game running with the screen off (so it never disconnects, at the cost of battery), set
-  "Background behavior" to "Never" in DroidDeck's session settings.
+  To keep the game running with the screen off or behind another app (so it never disconnects, at the
+  cost of battery), set "Background behavior" to "Never". Droidipelago uses the value on DroidDeck's
+  Steam tab, not the Desktop tab: on the Steam tab press Options under Play Steam (or swipe up), choose
+  Session, then Background behavior. This also applies to Steam games. While Droidipelago is running you
+  can change the same setting from DroidDeck's in-game menu, under Session. The Companion app's Settings
+  tab has a button that opens the Steam tab.
 
   To update, unzip the new download over your Droidipelago folder and let it replace the files that
   are already there. Your roms, patches, settings and saves are not touched, and the tile uses the new
