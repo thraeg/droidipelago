@@ -165,6 +165,14 @@ def disc_patch():
         die(f"!! Disc not found for {game}. Needed in Droidipelago/roms: {wanted}.{hint} (Its md5 checksum is "
             f"{want}.)")
     print(f"base rom: {os.path.basename(found)} (disc)  md5 {want}", flush=True)
+    # The copy is as big as the disc (about 4 GB for a DVD game): a full card would otherwise stop it part-way.
+    need = os.path.getsize(found) + (64 << 20)
+    free = shutil.disk_usage(outdir).free
+    if free < need:
+        die(f"!! There is not enough free space for your game disc. Droidipelago makes a copy of the disc with the "
+            f"room's changes, which needs {need / (1 << 30):.1f} GB, and only {free / (1 << 30):.1f} GB is free where it "
+            "goes (the Droidipelago/ps2 folder, or the folder PS2_FOLDER names in settings.conf). Free up some space "
+            "there, or set PS2_FOLDER to a folder on a card with more room, then start this again.")
     tokens = zipfile.ZipFile(patch).read(procedure[0][1][0])
     final = os.path.join(outdir, os.path.splitext(os.path.basename(patch))[0] + (meta.get("result_file_ending") or ".iso"))
     part = final + ".part"

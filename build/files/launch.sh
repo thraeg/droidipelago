@@ -220,10 +220,19 @@ elif [ -n "$PATCH" ]; then
   mkdir -p "$DATA/rom"
   STAMP=$(cksum < "$PATCH")
   ROM=$(cat "$DATA/rom/.rom" 2>/dev/null)
-  if [ ! -f "$ROM" ] || [ "$(cat "$DATA/rom/.patch" 2>/dev/null)" != "$STAMP" ]; then
+  # A PS2 disc is made again when PS2_FOLDER now names another folder than the one it is in (or one that is
+  # missing, so that the message about it is shown).
+  REDO=0
+  if [ "$(cat "$DATA/rom/.emulator" 2>/dev/null)" = armsx2 ] && [ -f "$ROM" ]; then
+    WANTDIR=$SHARED/ps2; [ -n "${PS2_FOLDER:-}" ] && WANTDIR=$(ps2_folder "$PS2_FOLDER")
+    if [ -z "$WANTDIR" ] || [ "$(cd "$(dirname "$ROM")" && pwd -P)" != "$(cd "$WANTDIR" 2>/dev/null && pwd -P)" ]; then
+      echo "== the PS2 disc is not in the folder PS2_FOLDER names now; making it again"; REDO=1
+    fi
+  fi
+  if [ ! -f "$ROM" ] || [ "$(cat "$DATA/rom/.patch" 2>/dev/null)" != "$STAMP" ] || [ "$REDO" = 1 ]; then
     echo "== patching $(basename "$PATCH") with the player's own ROM"
-    # A disc made for an earlier patch file of this game is removed first: each is several GB.
-    [ "$(cat "$DATA/rom/.emulator" 2>/dev/null)" = armsx2 ] && [ -f "$ROM" ] && rm -f "$ROM" && echo "== removed the disc made for the earlier patch file: $ROM"
+    # The disc made before (for an earlier patch file, or in the folder PS2_FOLDER named then) is removed first: each is several GB.
+    [ "$(cat "$DATA/rom/.emulator" 2>/dev/null)" = armsx2 ] && [ -f "$ROM" ] && rm -f "$ROM" && echo "== removed the disc made before: $ROM"
     rm -f "$DATA"/rom/* 2>/dev/null
     ROMDIRS="$PKG/game:$PKG/roms${SHARED:+:$SHARED/roms:$SHARED}"
     # A patch file that makes a disc image (.iso: PS2 games) is played in ARMSX2, an Android app, which can

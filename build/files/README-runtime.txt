@@ -291,7 +291,9 @@ PLAYSTATION 2: RATCHET & CLANK 2 IN ARMSX2 (EXPERIMENTAL)
       with that folder's place from the top of internal storage, for example
           PS2_FOLDER=ROMs/ps2
       or its full path for a folder on an SD card, for example  PS2_FOLDER=/storage/XXXX-XXXX/ROMs/ps2 .
-      The companion app's Settings tab has this setting too.
+      The companion app's Settings tab has this setting too. If you change it later, the next start
+      makes the disc again in the new folder and deletes the old one (close the game in ARMSX2
+      first, or the old disc keeps its space until you do).
     - Optional: in DroidDeck's settings, set Background behavior to Never. Then DroidDeck keeps
       running behind ARMSX2 without the small window described below. This setting also applies to
       Steam games started from DroidDeck.

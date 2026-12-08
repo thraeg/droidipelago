@@ -382,7 +382,7 @@ could automate:
   choosing the game through `settings.conf`. Starting a game or changing DroidDeck settings from it would need
   a new interface in DroidDeck (it is open source: a feature request or a pull request upstream).
 
-### The launcher's PS2 route (7 Dec 2026; edited and tested on PC, not yet on a handheld)
+### The launcher's PS2 route (7 Dec 2026; tested on PC, then on the Odin 2 Portal)
 
 What the tests above did by hand, `launch.sh` now does for any patch file that makes a disc for a world whose
 client speaks PINE. Nothing in it names Ratchet & Clank 2 or its file ending: the patch file and the world say
@@ -434,6 +434,27 @@ what to do.
   patch 11 applied, `launch-armsx2.sh`, `run_client.py` and `pine_tcp/` in the launcher layer, check-zip ok,
   save copying 41/41, check-private ok, no-ROM failure cases 20/20. No no-ROM case covers the disc route,
   which needs a community .apworld.
+- **Added before the handheld run (7 Dec 2026):** a free-space check before the copy (the disc's size plus
+  64 MB, with a message naming `PS2_FOLDER`); a no-ROM case (21 now) for a patch that makes an `.iso` for a world
+  whose client has no PINE; a line on the Companion page when the client has not reached ARMSX2 for three
+  minutes (what to check: game started, PINE on, Hardcore off), said again after a later disconnection; and a
+  new disc when `PS2_FOLDER` changes (the disc is not in the folder it names now), the old one removed.
+- **On the Odin 2 Portal (7 Dec 2026, DroidDeck 0.8.0, the build above).** A test tile with its own
+  `XDG_DATA_HOME`, the base disc on the SD card, Background behavior left at its default:
+  - The tile patched the disc on the device in about 3 minutes (1181 token writes, base md5 matched) into
+    `Droidipelago/ps2`, showed the "Preparing" screen, then the ARMSX2 screen (text as intended), and the client
+    joined the room. `run_client.py` found "Ratchet & Clank 2 Client" from the patch file.
+  - Gareth pressed Home (DroidDeck went to picture-in-picture, not suspended), added the folder to ARMSX2's
+    game folders and started the disc. The client logged "Connected to PCSX2 Emulator", "Connected to Ratchet &
+    Clank 2", "Loaded planet 1 (Oozla)" and stayed connected. The three-minute line had appeared once while the
+    disc was being started, as designed.
+  - `PS2_FOLDER` set to a full SD-card path (`/storage/XXXX-XXXX/...`): the next start said the disc was not in
+    that folder, removed the old one, made the disc there, and the client joined and reconnected to the
+    running game. SD-card paths are visible inside the session.
+  - A disc that ARMSX2 still has open is only unlinked: the SD card keeps it (as a hidden `.fuse_hidden` file)
+    until ARMSX2 closes the game. Worth one line in the guide if players change `PS2_FOLDER` mid-game.
+  - A session started while the device is locked stays in PREPARING until it is unlocked (seen with
+    droiddeckctl; the tile itself needs an unlocked screen anyway).
 
 ### Measurement: the PC builds in the Droidipelago environment, with their clients
 

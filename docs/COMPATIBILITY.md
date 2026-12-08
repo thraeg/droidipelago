@@ -104,5 +104,7 @@ Games added with an `.apworld` file have not been swept like this. Those tried s
 
 Ratchet & Clank 2 (PlayStation 2, APRac2) was played on the Odin 2 Portal on 7 Dec 2026, in the ARMSX2 app
 with the client in Droidipelago: items both ways, 59.9 fps. It needs the US v1.01 disc as an `.iso`, PINE on
-and RetroAchievements Hardcore mode off in ARMSX2 ([CONSOLES-TUNING.md](CONSOLES-TUNING.md), part 2). That test
-ran the client by hand; the launcher's route for it (`launch-armsx2.sh`) is not yet tried on a handheld.
+and RetroAchievements Hardcore mode off in ARMSX2 ([CONSOLES-TUNING.md](CONSOLES-TUNING.md), part 2). The
+launcher's route (`launch-armsx2.sh`: disc patched on the device, client started from the patch file, PINE
+connection while ARMSX2 is in front) was then run from a tile on the same handheld, also with `PS2_FOLDER` on the
+SD card.
