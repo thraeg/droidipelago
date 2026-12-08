@@ -355,9 +355,10 @@ def find_rom(rom_type, tag):
             names = ", ".join(c[0] for c in alike)
             print(f"no checksum known for {game}; {len(alike)} {ending} files: {names}")
             die(f"!! There are {len(alike)} {ending} files in Droidipelago/roms ({names}), and {game} gives no "
-                f"checksum to tell which one is its ROM ({wanted}). Move the others out of Droidipelago/roms for "
-                f"now, leaving only the {game} ROM, then start this again"
-                + (f", or rename the {game} ROM to {usual}." if usual else "."))
+                f"checksum to tell which one is its ROM ({wanted}). "
+                + (f"Rename the {game} ROM to {usual}, or move the others out of Droidipelago/roms for now, "
+                   if usual else "Move the others out of Droidipelago/roms for now, ")
+                + f"leaving only the {game} ROM. Then start this again.")
         label, load, name = pick[0]
         try:
             data = load()
