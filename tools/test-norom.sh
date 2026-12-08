@@ -39,11 +39,15 @@ head -c 30000 /dev/urandom > "$W/garbage/P1_Player_xxxxxxxx.apsm"
 : > "$W/empty/P1_Player_xxxxxxxx.apsm"
 head -c 40000 /dev/urandom > "$W/badworld/tmc.apworld"
 # A patch file that reads as a real one (only its archipelago.json), for a core game and a community game.
-mkpatch() {  # mkpatch <file> <game> [patch format version]
+mkpatch() {  # mkpatch <file> <game> [patch format version] [what it makes, e.g. .iso]
   "$PY" -c 'import json, sys, zipfile
+m = {"game": sys.argv[2], "player_name": "Player", "player": 1, "server": "archipelago.gg:12345",
+     "compatible_version": int(sys.argv[3]), "version": 6}
+if sys.argv[4]:
+    m.update(result_file_ending=sys.argv[4], procedure=[["apply_tokens", ["token_data.bin"]]],
+             base_checksum="0" * 32)
 with zipfile.ZipFile(sys.argv[1], "w") as z:
-    z.writestr("archipelago.json", json.dumps({"game": sys.argv[2], "player_name": "Player", "player": 1,
-                                               "server": "archipelago.gg:12345", "compatible_version": int(sys.argv[3]), "version": 6}))' "$1" "$2" "${3:-5}"
+    z.writestr("archipelago.json", json.dumps(m))' "$1" "$2" "${3:-5}" "${4:-}"
 }
 # An .apworld that says it needs a far newer Archipelago (only its manifest and an empty module: it never loads).
 mkworld() {  # mkworld <file> <game> <minimum Archipelago version>
@@ -95,12 +99,15 @@ mkpatch "$W/core/P1_Player_xxxxxxxx.apsm" "Super Metroid"
 mkpatch "$W/community/P1_Player_xxxxxxxx.aptmc" "The Minish Cap"
 mkdir "$W/newer" "$W/newworld"
 mkpatch "$W/newer/P1_Player_xxxxxxxx.apsm" "Super Metroid" 99
+# A patch file that makes a disc (.iso), for a game whose client cannot reach ARMSX2 over PINE.
+mkdir -p "$W/disc"; mkpatch "$W/disc/P1_Player_xxxxxxxx.apsm" "Super Metroid" 5 .iso
 mkworld "$W/newworld/tmc.apworld" "The Minish Cap" 9.9.9
 run Q "core-game patch, no ROM at all" "ROM not found for Super Metroid" "$W/core/P1_Player_xxxxxxxx.apsm"
 run R "community patch, no apworld" "is a community game" "$W/community/P1_Player_xxxxxxxx.aptmc"
 run S "patch file is garbage, no ROM" "This patch file is damaged or incomplete (30000 bytes)" "$W/garbage/P1_Player_xxxxxxxx.apsm"
 run T "patch file is empty (0 bytes), no ROM" "This patch file is damaged or incomplete (0 bytes)" "$W/empty/P1_Player_xxxxxxxx.apsm"
 run U "damaged apworld file" "This .apworld file in Droidipelago/apworlds is damaged" "$W/community/P1_Player_xxxxxxxx.aptmc" - "$W/badworld/tmc.apworld"
+run I "disc patch for a game whose client has no PINE" "its Archipelago client does not talk to ARMSX2" "$W/disc/P1_Player_xxxxxxxx.apsm"
 run W "patch file from a newer Archipelago" "made by a newer Archipelago than this Droidipelago can read" "$W/newer/P1_Player_xxxxxxxx.apsm"
 run X "apworld that needs a newer Archipelago" "tmc.apworld (for 'The Minish Cap') needs Archipelago 9.9.9 or newer" "$W/community/P1_Player_xxxxxxxx.aptmc" - "$W/newworld/tmc.apworld"
 run J "game file names a ROM that is not there" "'mgs1.chd' was not found there" - - - "$W/J missing rom.txt"

@@ -21,7 +21,7 @@ You bring your own ROM and the patch file from your room. No games, ROMs or BIOS
 |---|---|
 | Played on a handheld | Game Boy, Game Boy Color, Game Boy Advance, NES, SNES, Nintendo 64, PlayStation, Atari 2600, Master System |
 | Should work, not yet tried | Game Gear |
-| Experimental | Genesis / Mega Drive, Nintendo DS |
+| Experimental | Genesis / Mega Drive, Nintendo DS; PlayStation 2 (Ratchet & Clank 2, played in the ARMSX2 app: see the player guide) |
 
 Each of the 26 games listed in [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) has been patched, started
 and connected to a real room on an AYN Thor, and was sent an item there. Other games on the same systems

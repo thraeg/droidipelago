@@ -125,6 +125,21 @@ ask_player() {
   "$PY" "$APP/msgbox.py" --ask --seconds 180 "$*" > "$LOGS/msgbox.log" 2>&1
   local rc=$?; grep '^msgbox: answer' "$LOGS/msgbox.log"; return $rc
 }
+# The folder a PS2_FOLDER setting names, as this session sees it, if it exists and can be written to. Players
+# copy the place a file manager shows: a path from the top of internal storage ("ROMs/ps2", with or without
+# "Internal storage/" in front) or a full path ("/storage/XXXX-XXXX/ROMs/ps2" on an SD card).
+ps2_folder() {
+  local want=${1#Internal storage/} rest d
+  want=${want%/}
+  case "$want" in
+    /storage/emulated/0/*|/sdcard/*) rest=${want#/storage/emulated/0/}; rest=${rest#/sdcard/}
+      set -- "$want" "/root/Storage/$rest" "/sdcard/$rest" "/storage/emulated/0/$rest" ;;
+    /*) set -- "$want" ;;
+    *) set -- "/storage/emulated/0/$want" "/root/Storage/$want" "/sdcard/$want" "$HOME/Storage/$want" ;;
+  esac
+  for d in "$@"; do [ -d "$d" ] && [ -w "$d" ] && { echo "$d"; return 0; }; done
+  return 1
+}
 
 # ---- what Droidipelago.sh's start-up check found (programs left over from an earlier start, already stopped;
 # other large programs; free memory and storage; DroidDeck's FEX build). It goes into this log, and when memory
@@ -493,11 +508,55 @@ elif [ -n "$PATCH" ]; then
   mkdir -p "$DATA/rom"
   STAMP=$(cksum < "$PATCH")
   ROM=$(cat "$DATA/rom/.rom" 2>/dev/null)
-  if [ ! -f "$ROM" ] || [ "$(cat "$DATA/rom/.patch" 2>/dev/null)" != "$STAMP" ]; then
+  # A PS2 disc is made again when PS2_FOLDER now names another folder than the one it is in (or one that is
+  # missing, so that the message about it is shown).
+  REDO=0
+  if [ "$(cat "$DATA/rom/.emulator" 2>/dev/null)" = armsx2 ] && [ -f "$ROM" ]; then
+    WANTDIR=$SHARED/ps2; [ -n "${PS2_FOLDER:-}" ] && WANTDIR=$(ps2_folder "$PS2_FOLDER")
+    if [ -z "$WANTDIR" ] || [ "$(cd "$(dirname "$ROM")" && pwd -P)" != "$(cd "$WANTDIR" 2>/dev/null && pwd -P)" ]; then
+      echo "== the PS2 disc is not in the folder PS2_FOLDER names now; making it again"; REDO=1
+    fi
+  fi
+  if [ ! -f "$ROM" ] || [ "$(cat "$DATA/rom/.patch" 2>/dev/null)" != "$STAMP" ] || [ "$REDO" = 1 ]; then
     echo "== patching $(basename "$PATCH") with the player's own ROM"
-    rm -f "$DATA"/rom/* 2>/dev/null
+    # The disc made before (for an earlier patch file, or in the folder PS2_FOLDER named then) is removed once
+    # the folder for the new one is known to be good (below): each is several GB.
+    OLDDISC=; [ "$(cat "$DATA/rom/.emulator" 2>/dev/null)" = armsx2 ] && [ -f "$ROM" ] && OLDDISC=$ROM
     ROMDIRS="$PKG/game:$PKG/roms${SHARED:+:$SHARED/roms:$SHARED}"
-    ( cd "$AP" && SKIP_REQUIREMENTS_UPDATE=1 AP_HEADLESS=1 "$PY" "$APP/patch_any.py" "$PATCH" "$ROMDIRS" "$DATA/rom" ) > "$LOGS/patch.log" 2>&1
+    # A patch file that makes a disc image (.iso: PS2 games) is played in ARMSX2, an Android app, which can
+    # only open the disc in shared storage: it goes to the folder PS2_FOLDER names (one ARMSX2 already lists,
+    # say), or else Droidipelago/ps2. Copying a disc takes minutes, so the player is told what is happening.
+    # (The patch file's manifest says what it makes; patch_any.py decides whether the game's client can reach
+    # ARMSX2.)
+    OUTDIR=$DATA/rom; DISC_NOTE=
+    MAKES=$("$PY" -c 'import json, sys, zipfile; print(json.loads(zipfile.ZipFile(sys.argv[1]).read("archipelago.json")).get("result_file_ending") or "")' "$PATCH" 2>/dev/null | grep '^\.' | tail -1)
+    if [ "$(echo "$MAKES" | tr 'A-Z' 'a-z')" = .iso ]; then
+      [ -n "$SHARED" ] || stop_early "$(basename "$PATCH")
+
+Games played from a disc need the Droidipelago folder from the download, with its patches and roms folders."
+      if [ -n "${PS2_FOLDER:-}" ]; then
+        OUTDIR=$(ps2_folder "$PS2_FOLDER")
+        [ -n "$OUTDIR" ] || stop_early "PS2_FOLDER=$PS2_FOLDER
+
+This folder (from settings.conf, or this game's .conf file) was not found, or Droidipelago cannot write to it. Write it as the folder's place from the top of the handheld's internal storage, such as  PS2_FOLDER=ROMs/ps2 , or as a full path, such as  PS2_FOLDER=/storage/XXXX-XXXX/ROMs/ps2  for a folder on an SD card. Or remove the line, and the disc goes to the Droidipelago/ps2 folder."
+        DISC_WHERE=$PS2_FOLDER
+      else
+        mkdir "$SHARED/ps2" 2>/dev/null; OUTDIR=$SHARED/ps2; DISC_WHERE=Droidipelago/ps2
+      fi
+    fi
+    rm -f "$DATA"/rom/* 2>/dev/null
+    if [ -n "$OLDDISC" ]; then
+      rm -f "$OLDDISC" && echo "== removed the disc made before: $OLDDISC"
+    fi
+    if [ "$(echo "$MAKES" | tr 'A-Z' 'a-z')" = .iso ]; then
+      echo "$DISC_WHERE" > "$DATA/rom/.where"
+      if [ -z "${AP_SELFTEST:-}" ]; then
+        "$PY" "$APP/msgbox.py" --seconds 0 --title "Preparing your game disc" "Droidipelago is making your own copy of the game disc with this room's changes, in the $DISC_WHERE folder. This takes a few minutes and happens once for each patch file. Please wait." > /dev/null 2>&1 &
+        DISC_NOTE=$!
+      fi
+    fi
+    ( cd "$AP" && SKIP_REQUIREMENTS_UPDATE=1 AP_HEADLESS=1 "$PY" "$APP/patch_any.py" "$PATCH" "$ROMDIRS" "$OUTDIR" ) > "$LOGS/patch.log" 2>&1
+    [ -n "$DISC_NOTE" ] && kill "$DISC_NOTE" 2>/dev/null
     ROM=$(tail -1 "$LOGS/patch.log")
     grep -E '^(patch:|base rom:|!!)' "$LOGS/patch.log"
     if [ ! -f "$ROM" ]; then
@@ -514,6 +573,9 @@ $WHY"
     fi
     echo "$ROM" > "$DATA/rom/.rom"; echo "$STAMP" > "$DATA/rom/.patch"
     sed -n 's/^patch: .*  server: \([^ ]*\)$/\1/p' "$LOGS/patch.log" | grep -v '^-$' > "$DATA/rom/.server"
+    # Disc games: which emulator, and the game's name for the screens (patch_any.py).
+    sed -n 's/^emulator: //p' "$LOGS/patch.log" | tail -1 > "$DATA/rom/.emulator"
+    sed -n 's/^patch: .*  game: \(.*\)  player: .*/\1/p' "$LOGS/patch.log" | head -1 > "$DATA/rom/.game"
   fi
   # Patch files downloaded from a room page know the room's address.
   if [ -z "$SERVER" ] || [ "$SERVER" = auto ]; then SERVER=$(cat "$DATA/rom/.server" 2>/dev/null); fi
@@ -547,6 +609,12 @@ case "$(echo "${PATCH:-}" | tr 'A-Z' 'a-z')" in
   *.apzl) [ -n "$CLIENT" ] || CLIENT=zillion; BRIDGE_CORE=genesis_plus_gx ;;
   *.apgl) [ -n "$CLIENT" ] || CLIENT=gl ;;
 esac
+# Disc games (PS2): the game runs in ARMSX2 for Android, outside DroidDeck, and the game's own client (the one
+# its world registers for the patch file) reaches it over PINE (launch-armsx2.sh). patch_any.py chose this
+# route when it made the disc; the .iso must not send the game to the PlayStation bridge.
+if [ -n "$PATCH" ] && [ "$(cat "$DATA/rom/.emulator" 2>/dev/null)" = armsx2 ]; then
+  CLIENT=component; BRIDGE_CORE=; EMU=armsx2; GTITLE=$(cat "$DATA/rom/.game" 2>/dev/null)
+fi
 # A PC game joins the room itself; Archipelago's text client joins the same slot beside it, for the companion
 # page (messages, hints, chat) and the room-connection loop below.
 [ -n "$PCGAME" ] && { CLIENT=text; EMU=pcgame; }
@@ -587,15 +655,20 @@ fi
 # Which emulator: SNES games use RetroArch (BizHawk's SNES cores cannot run on Android); the rest use BizHawk.
 # Kirby's Dream Land 3 and Yoshi's Island do not work in RetroArch and use snes9x-nwa instead. Any other SNES
 # game can be moved to it with SNES_EMULATOR=snes9x in settings.conf or the game's own .conf file.
+# A few more run faster in snes9x-nwa on the handhelds (docs/CONSOLES-TUNING.md, part 4) and use it unless
+# SNES_EMULATOR=retroarch sends them back.
 NEEDS_SNES9X=0
-case "$(echo "${PATCH:-}" | tr 'A-Z' 'a-z')" in *.apkdl3|*.apyi) NEEDS_SNES9X=1 ;; esac
+case "$(echo "${PATCH:-}" | tr 'A-Z' 'a-z')" in
+  *.apkdl3|*.apyi) NEEDS_SNES9X=1 ;;
+  *.apl2ac|*.aplttp|*.apeb|*.apsmz3) NEEDS_SNES9X=2 ;;
+esac
 if [ -z "$EMU" ]; then
   EMU=bizhawk
   if [ "$CLIENT" = sni ]; then
     case "${SNES_EMULATOR:-}" in
       snes9x) EMU=snes9x ;;
       retroarch) EMU=retroarch ;;
-      *) if [ "$NEEDS_SNES9X" = 1 ]; then EMU=snes9x; elif [ -x "$APP/retroarch/usr/bin/retroarch" ]; then EMU=retroarch; fi ;;
+      *) if [ "$NEEDS_SNES9X" = 1 ] || { [ "$NEEDS_SNES9X" = 2 ] && [ -x "$APP/snes9x/snes9x-gtk" ]; }; then EMU=snes9x; elif [ -x "$APP/retroarch/usr/bin/retroarch" ]; then EMU=retroarch; fi ;;
     esac
   fi
   [ "$CLIENT" = bizhawk ] && [ -n "$BRIDGE_CORE" ] && EMU=retroarch
@@ -727,6 +800,14 @@ if [ "$CLIENT" = gl ]; then
 from worlds.gl.GauntletLegendsClient import launch; launch(*sys.argv[1:])')
   CLIENT_NAME="Gauntlet Legends client"
 fi
+# Disc games: the client the game's world registers for its patch files (run_client.py). It talks to the
+# emulator over PINE, which ARMSX2 serves on loopback TCP. The PS2 worlds' PINE code uses TCP only on Windows;
+# the runtime's sitecustomize.py (pine_tcp/) makes it take that branch here, without changing the .apworld.
+if [ "$CLIENT" = component ]; then
+  CLIENT_CMD=("$APP/run_client.py" "$PATCH")
+  CLIENT_NAME="${GTITLE:-disc game} client (ARMSX2 over PINE)"
+  rm -f "$LOGS/pine.state"; export DROIDIPELAGO_PINE_TCP=1 DROIDIPELAGO_PINE_STATE="$LOGS/pine.state" PYTHONPATH="$APP/pine_tcp${PYTHONPATH:+:$PYTHONPATH}"
+fi
 # A few games played in BizHawk have an Archipelago client of their own rather than BizHawk Client, and talk
 # to it through their own connector script (loaded into BizHawk below). The patch file says which game it is.
 # (The Link's Awakening client's --no-magpie switch is not used: in Archipelago 0.6.8 it makes the client's
@@ -761,8 +842,8 @@ CLIENT_ARGS=(--connect "$SERVER")
 [ -n "$PASSWORD" ] && CLIENT_ARGS+=(--password "$PASSWORD")
 # Games whose ROM is not patched cannot tell the client who they are, so the slot name is passed in
 # (read by the bundled client through AP_SLOT, see patch_ap.py).
-# The Gauntlet Legends client asks for its slot name; the patch file has it.
-if [ -z "$SLOT" ] && [ "$CLIENT" = gl ] && [ -n "${PATCH:-}" ]; then
+# The Gauntlet Legends client and the disc games' clients ask for the slot name; the patch file has it.
+if [ -z "$SLOT" ] && { [ "$CLIENT" = gl ] || [ "$CLIENT" = component ]; } && [ -n "${PATCH:-}" ]; then
   SLOT=$("$PY" -c 'import json, sys, zipfile; print(json.loads(zipfile.ZipFile(sys.argv[1]).read("archipelago.json"))["player_name"])' "$PATCH" 2>/dev/null)
 fi
 [ -n "$SLOT" ] && export AP_SLOT="$SLOT"
@@ -812,7 +893,13 @@ fi
       CPID=$!
     fi
     echo "$CPID" > "$LOGS/client.pid"
-    wait "$CPID"
+    wait "$CPID"; rc=$?
+    # run_client.py exits 3 when no installed world has a client for the patch file: starting it again
+    # would not change that.
+    if [ "$CLIENT" = component ] && [ "$rc" = 3 ]; then
+      echo "== no Archipelago client claims this patch file; check that its game's .apworld is in Droidipelago/apworlds" >> "$LOGS/client.log"
+      break
+    fi
     [ -f "$LOGS/.stop" ] || { echo "== client exited, restarting" >> "$LOGS/client.log"; sleep 2; }
   done
 ) &
@@ -981,6 +1068,7 @@ PYEOF
 if [ "$EMU" = retroarch ]; then . "$APP/launch-retroarch.sh"; fi
 if [ "$EMU" = snes9x ]; then . "$APP/launch-snes9x.sh"; fi
 if [ "$EMU" = pcgame ]; then . "$APP/launch-pcgame.sh"; fi
+if [ "$EMU" = armsx2 ]; then . "$APP/launch-armsx2.sh"; fi
 
 # ---- BizHawk settings: created once, then BizHawk keeps them (controller remaps etc. persist)
 CFG=$DATA/bizhawk/config.ini
