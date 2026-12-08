@@ -18,7 +18,8 @@ The change in `upstream-master.patch` is made against Dolphin master (d15875a, 7
 - **So:** Claude prepared this and must not submit it. If the maintainer submits it under their own name, the
   commit and the title keep the 🤖 marker, and the description says so.
 
-**To submit:** fork dolphin-emu/dolphin on GitHub and apply the patch on master (`git am upstream-master.patch`).
+**To submit:** fork dolphin-emu/dolphin on GitHub and apply the patch on master (`git am upstream-master.patch`,
+then `git commit --amend --reset-author --no-edit` to make it yours).
 Push a branch and open the pull request with the title and description below.
 
 ---

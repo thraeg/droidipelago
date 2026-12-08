@@ -1,5 +1,5 @@
 From 7e6243ded36ad439496a86bbc9c89806a19e33e5 Mon Sep 17 00:00:00 2001
-From: thraeg <8421676+garethbhughes@users.noreply.github.com>
+From: YourName <you@example.com>
 Date: Tue, 8 Dec 2026 02:01:07 +0000
 Subject: [PATCH] =?UTF-8?q?GDBStub:=20Don't=20wait=20in=20select()=20while?=
  =?UTF-8?q?=20the=20game=20is=20running=20=F0=9F=A4=96?=
