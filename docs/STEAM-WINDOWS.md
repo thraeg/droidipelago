@@ -245,7 +245,7 @@ Steam runs the option through `/bin/sh -c`, natively (`uname -m` is `aarch64`), 
   there for "Start without Steam"). DroidDeck does not rewrite it. Like `config.vdf` for `steam-setup`, it can be
   written only while Steam is closed (Steam writes the file back on exit, keeping the option), so only with the
   player's yes, a copy kept, and never over an option the player set themselves.
-- **`build/files/steam_wrap.sh`** (prototype, not yet shipped by `05-runtime.sh`): the option would be
+- **`build/files/steam_wrap.sh`** (shipped in the runtime by `05-runtime.sh`): the option is
   `/root/.local/share/archipelago-android/runtime/steam_wrap.sh wargroove %command%`. It finds the runtime from
   its own place (Steam sets `XDG_DATA_HOME` itself), so a test copy elsewhere works the same way.
   - With no request it runs the game and nothing else, so playing Wargroove from Steam stays the normal game.
@@ -300,17 +300,35 @@ Steam runs the option through `/bin/sh -c`, natively (`uname -m` is `aarch64`), 
      The next three starts ran normally. Worth watching; a play session should start with few other apps open.
   4. A Steam session started while the app showed picture-in-picture got a 0 × 0 window ("Invalid browser
      dimensions") and never started the game; it had to be closed and started again.
-- **The tile's side (not built):** `GAME=wargroove` in a game file would:
-  1. check the install and Steam's prefix;
-  2. write the mod and campaign files (the client copies them in its constructor, before it connects, and the
-     game reads them only at start);
-  3. set the launch option if it is missing (asking first, Steam closed);
-  4. write the request;
-  5. run `droiddeck-steam-launch bigpicture 607050` (a bash script that only writes `steam-launch` into the
-     session's `DD_LAUNCH_DIR`, so the launcher can call it from under FEX), first saying in a message that Steam
-     will open and to pick "Play Wargroove" if it asks. On DroidDeck older than 0.8.0 (cover bug), tell the player
-     to start Wargroove from DroidDeck's Steam within ten minutes instead.
-- **Still open:** the launch picker above; Droidipelago's status helpers and companion page do not
+- **The tile's side** (`GAME=wargroove` in a game file; `launch.sh`, `steam_mods.py`, shipped `steam_wrap.sh`):
+  1. `steam_mods.py prepare wargroove` checks the install (`wrong-build` without `win64_bin/wargroove64.exe`)
+     and Steam's prefix for it (`not-started`: the game was never started from Steam, so Proton has made no
+     prefix), and prints the prefix's user folder and the game folder. It writes no mod files: the client
+     copies them in its constructor, before it connects, and the game reads them only when the player starts
+     the campaign.
+  2. `steam_mods.py launch-option wargroove <work> "<runtime>/steam_wrap.sh wargroove %command%" check` says
+     whether the option is set in every signed-in account's `localconfig.vdf`. If not, the launcher asks the
+     player (`ask_player`), then sets it with Steam closed, each file backed up into `steam/steam-backup`
+     (`steam-running` and `no-steam` as for `steam-setup`). An option of the player's own (one without
+     `steam_wrap.sh` in it) is never replaced: `player-option` tells the player to clear it.
+  3. After the room checks (`SERVER=local` is refused: a room on the device would stop with the launcher), it
+     writes `steam/wargroove.request` (room, slot, password, the game's logs folder, prefix user, game folder,
+     `COPYTO` = `Droidipelago/logs/<name>`, time made), shows a message that Steam opens next and to pick
+     "Play Wargroove", and runs `droiddeck-steam-launch bigpicture 607050`. The wrapper copies the logs to
+     `COPYTO` every ten seconds and when the game ends, since the launcher has gone by then.
+  4. There is no DroidDeck version to check from a script, so the message also says to update DroidDeck if
+     the "Starting Steam" screen stays over the game (the 0.7.11 cover bug).
+- **Tested from a build on the Odin 2 Portal (7 Dec 2026, DroidDeck 0.8.0):** the build in a test tile with its
+  own data folder, a local room through `adb reverse`. The launcher found the install and prefix, asked about
+  the launch option (answered Yes), set it with Steam closed (backup kept), wrote the request, showed the
+  "Steam opens next" message and handed over; Steam showed the launch picker, then the game. The wrapper started
+  the client, which joined the room, set up the game's `AP` folder and took an item sent from the room; when the
+  game ended the wrapper stopped the client, and the logs reached `Droidipelago/logs/<name>` (inside Steam's
+  session `/root/Storage` is shared storage, as it is for the launcher). On 0.8.0 the launcher was still running
+  when `droiddeck-steam-launch` returned (it logged the return), so its own exit ran as usual.
+  - On a PC, a client that cannot reach the room tries to show Archipelago's error window and its server loop
+    ends; the launcher's clients have a restart loop, this one does not yet.
+- **Still open:** the launch picker above; a client restart if the room is unreachable at the start; Droidipelago's status helpers and companion page do not
   run in Steam's session in this design (the wrapper could start them the same way if wanted).
 
 ## Thor test plan

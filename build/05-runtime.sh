@@ -160,6 +160,7 @@ cp "$HERE/files/launch-snes9x.sh" "$OUT/launch-snes9x.sh"
 cp "$HERE/files/launch-pcgame.sh" "$OUT/launch-pcgame.sh"
 cp "$HERE/files/savesync.sh" "$OUT/savesync.sh"
 cp "$HERE/files/steam_mods.py" "$HERE/files/steam_mods.lock" "$HERE/files/proton_client.py" "$OUT/"
+cp "$HERE/files/steam_wrap.sh" "$OUT/steam_wrap.sh"     # Wargroove's Steam launch option (docs/STEAM-WINDOWS.md)
 cp "$HERE/files/s9x_config.py" "$OUT/s9x_config.py"
 cp "$HERE/files/ra_import.py" "$OUT/ra_import.py"
 cp "$HERE/files/wake_room.py" "$OUT/wake_room.py"

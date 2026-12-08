@@ -8,7 +8,7 @@
 # (archipelago-android/steam/<game>.request: key=value lines, read as data, never run) and then asks DroidDeck to
 # open Steam on the game. Started any other way (the player plays Wargroove from Steam), it only runs the game.
 # With a request it starts Archipelago's client for the game beside it, under DroidDeck's FEX, and stops the
-# client when the game ends.
+# client when the game ends. (Its request also names the folder to copy the logs to.)
 game=${1:-}; shift
 # This script lives in <base>/runtime; the request is in <base>/steam.
 RT=$(cd "$(dirname "$0")" 2>/dev/null && pwd) || exec "$@"
@@ -18,10 +18,10 @@ FEXRUN=${AP_TEST_FEXRUN:-/usr/local/bin/droiddeck-fex}      # (AP_TEST_FEXRUN: f
 case "$game" in wargroove) ;; *) exec "$@" ;; esac
 [ -f "$REQ" ] && [ -x "$FEXRUN" ] && [ -x "$RT/runtime/python/bin/python3" ] || exec "$@"
 
-SERVER=; SLOT=; PASSWORD=; LOGS=; PFXUSER=; GAMEDIR=; MADE=0
+SERVER=; SLOT=; PASSWORD=; LOGS=; PFXUSER=; GAMEDIR=; COPYTO=; MADE=0
 while IFS='=' read -r k v; do
   case "$k" in SERVER) SERVER=$v ;; SLOT) SLOT=$v ;; PASSWORD) PASSWORD=$v ;; LOGS) LOGS=$v ;;
-               PFXUSER) PFXUSER=$v ;; GAMEDIR) GAMEDIR=$v ;; MADE) MADE=$v ;; esac
+               PFXUSER) PFXUSER=$v ;; GAMEDIR) GAMEDIR=$v ;; COPYTO) COPYTO=$v ;; MADE) MADE=$v ;; esac
 done < "$REQ"
 # One start per request, and not a stale one (made more than ten minutes before the game started).
 mv -f "$REQ" "$REQ.used"
@@ -42,6 +42,11 @@ ARGS=(--connect "$SERVER" --nogui); [ -n "$PASSWORD" ] && ARGS+=(--password "$PA
       "$game" "$PFXUSER" "$GAMEDIR" "${ARGS[@]}" ) <&3 >> "$LOGS/client.log" 2>&1 &
 CPID=$!
 echo "== client started (pid $CPID)" >> "$LOGS/launcher.log"
+# The launcher's own copying stopped with it: the logs also go to Droidipelago/logs/<game> (COPYTO) every ten
+# seconds, since DroidDeck may end this session as soon as the game has gone.
+copy_logs() { [ -n "$COPYTO" ] && [ -d "$COPYTO" ] && cp "$LOGS"/*.log "$COPYTO/" 2>/dev/null; return 0; }
+( while kill -0 "$CPID" 2>/dev/null; do copy_logs; sleep 10; done ) &
+COPIER=$!
 
 "$@"; RC=$?
 
@@ -49,4 +54,5 @@ echo "== client started (pid $CPID)" >> "$LOGS/launcher.log"
 kill -TERM -- -"$CPID" 2>/dev/null; sleep 2; kill -KILL -- -"$CPID" 2>/dev/null
 exec 3>&-; rm -f "$LOGS/client.in"
 echo "== $(date) game exited ($RC); client stopped" >> "$LOGS/launcher.log"
+kill "$COPIER" 2>/dev/null; copy_logs
 exit "$RC"

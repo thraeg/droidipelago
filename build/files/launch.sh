@@ -388,6 +388,85 @@ The patched copy of Undertale has no program at $IWAD. See Droidipelago/logs/$NA
       PROTON_APPID=391540
       PROTON_PFX=${STEAM_COMPAT_CLIENT_INSTALL_PATH:-$HOME/.local/share/Steam}/steamapps/compatdata/$PROTON_APPID
       ;;
+    wargroove)
+      # A Windows game from the player's Steam library that starts only from Steam's own client (its program
+      # carries Steam's DRM wrapper), so Droidipelago does not start it: Steam does, through the launch option
+      # steam_wrap.sh, which starts Archipelago's Wargroove Client beside the game when this launcher has left
+      # it a request (docs/STEAM-WINDOWS.md, "Route 1"). Here: check the install and its prefix, set the launch
+      # option (asking first), then, below, write the request and hand over to Steam.
+      GTITLE=Wargroove
+      STEAMLAUNCH=$(command -v droiddeck-steam-launch 2>/dev/null || ls /usr/local/bin/droiddeck-steam-launch 2>/dev/null)
+      [ -n "$STEAMLAUNCH" ] && [ -n "${DD_LAUNCH_DIR:-}" ] || stop_early "$(basename "$GAMEFILE")
+
+Wargroove is a Steam game for Windows: Droidipelago starts it through DroidDeck's Steam, from your own copy installed there. Start Droidipelago from DroidDeck to play it. (If you did, your DroidDeck is too old for this: update it.)"
+      STEAMWORK=${XDG_DATA_HOME:-$HOME/.local/share}/archipelago-android/steam
+      mkdir -p "$STEAMWORK"
+      OUT=$("$PY" "$APP/steam_mods.py" prepare wargroove 2> "$LOGS/steam_mods.log")
+      cat "$LOGS/steam_mods.log"
+      case "$OUT" in
+        "ERROR not-installed"*) stop_early "$(basename "$GAMEFILE")
+
+Wargroove is not installed in DroidDeck's Steam on this device. In DroidDeck, open Steam, install Wargroove from your library (on internal storage), start it once from Steam to its title screen, then close it and Steam. Then start this game file again." ;;
+        "ERROR wrong-build"*) stop_early "$(basename "$GAMEFILE")
+
+Archipelago's Wargroove client needs the Windows version of Wargroove, and this is not it. In DroidDeck's Steam: Wargroove, Properties, Compatibility: leave it on DroidDeck's Proton (not \"Linux x86 (FEX)\"), and let Steam download that version. Then start this game file again." ;;
+        "ERROR not-started"*) stop_early "$(basename "$GAMEFILE")
+
+Wargroove has not been started on this device yet. In DroidDeck, open Steam and start Wargroove once, to its title screen, then close it and Steam. Then start this game file again." ;;
+        ERROR*|"") stop_early "$(basename "$GAMEFILE")
+
+Droidipelago could not find Wargroove's files. See Droidipelago/logs/$NAME/steam_mods.log.
+
+$OUT" ;;
+      esac
+      WG_USER=$(printf '%s\n' "$OUT" | sed -n 1p); WG_DIR=$(printf '%s\n' "$OUT" | sed -n 2p)
+      # Steam starts the game through this; it does nothing more unless this launcher asked for it.
+      WG_OPTION="$APP/steam_wrap.sh wargroove %command%"
+      [ -x "$APP/steam_wrap.sh" ] || stop_early "$(basename "$GAMEFILE")
+
+This copy of Droidipelago's runtime has no steam_wrap.sh. Download Droidipelago again (a newer version)."
+      SOUT=$("$PY" "$APP/steam_mods.py" launch-option wargroove "$STEAMWORK" "$WG_OPTION" check 2>> "$LOGS/steam_mods.log")
+      echo "== Steam's launch option for Wargroove: $SOUT"
+      case "$SOUT" in
+        "ERROR player-option"*) stop_early "$(basename "$GAMEFILE")
+
+Wargroove has a launch option of your own in Steam (Properties, General, Launch options):
+
+${SOUT#ERROR player-option }
+
+Droidipelago needs to put its own there, so that Steam starts Archipelago's client beside the game. Clear that box in Steam, close Steam, then start this game file again." ;;
+        NEEDED)
+          ask_player "To play Wargroove with Archipelago, Droidipelago needs to add a launch option to Wargroove in your Steam (Properties, General, Launch options). Steam then starts Archipelago's client beside the game, but only when you start it from here; started from Steam, Wargroove stays the normal game.
+
+This changes Wargroove's settings in your Steam (a copy of the old ones is kept). Add it?" || stop_early "$(basename "$GAMEFILE")
+
+Wargroove needs Droidipelago's launch option in Steam to play with Archipelago. Start this game file again and choose Yes to add it."
+          SOUT=$("$PY" "$APP/steam_mods.py" launch-option wargroove "$STEAMWORK" "$WG_OPTION" 2>> "$LOGS/steam_mods.log")
+          echo "$SOUT"
+          case "$SOUT" in
+            OK*) ;;
+            "ERROR steam-running"*) stop_early "$(basename "$GAMEFILE")
+
+Steam is open, so its settings could not be changed (Steam writes them back when it closes). Close Steam in DroidDeck, then start this game file again." ;;
+            "ERROR no-steam"*) stop_early "$(basename "$GAMEFILE")
+
+DroidDeck's Steam has not been set up on this device yet. Open Steam in DroidDeck and sign in once, close it, then start this game file again." ;;
+            *) stop_early "$(basename "$GAMEFILE")
+
+Droidipelago could not add its launch option to Wargroove in Steam. See Droidipelago/logs/$NAME/steam_mods.log.
+
+$SOUT" ;;
+          esac ;;
+        OK*) ;;
+        "ERROR no-steam"*) stop_early "$(basename "$GAMEFILE")
+
+DroidDeck's Steam has not been set up on this device yet. Open Steam in DroidDeck and sign in once, close it, then start this game file again." ;;
+        *) stop_early "$(basename "$GAMEFILE")
+
+Droidipelago could not read Wargroove's settings in Steam. See Droidipelago/logs/$NAME/steam_mods.log.
+
+$SOUT" ;;
+      esac ;;
     apquest)
       # APQuest is a game inside Archipelago itself (worlds/apquest); nothing to add.
       [ -d "$AP/worlds/apquest/client" ] || stop_early "$(basename "$GAMEFILE")
@@ -395,7 +474,7 @@ The patched copy of Undertale has no program at $IWAD. See Droidipelago/logs/$NA
 APQuest is not in this copy of Droidipelago's runtime. Download Droidipelago again (a newer version) and replace the whole Droidipelago folder, keeping your own patches and roms folders." ;;
     *) stop_early "$(basename "$GAMEFILE")
 
-GAME=$(gf GAME) is not a game Droidipelago can start this way. The games that use a GAME= line are: Meritous (GAME=meritous), DOOM (GAME=doom), DOOM II (GAME=doom2), Heretic (GAME=heretic), VVVVVV (GAME=vvvvvv), Aquaria (GAME=aquaria), APQuest (GAME=apquest), and from your own Steam copy in DroidDeck Hollow Knight (GAME=hollowknight), Stardew Valley (GAME=stardew) and Undertale (GAME=undertale)." ;;
+GAME=$(gf GAME) is not a game Droidipelago can start this way. The games that use a GAME= line are: Meritous (GAME=meritous), DOOM (GAME=doom), DOOM II (GAME=doom2), Heretic (GAME=heretic), VVVVVV (GAME=vvvvvv), Aquaria (GAME=aquaria), APQuest (GAME=apquest), and from your own Steam copy in DroidDeck Hollow Knight (GAME=hollowknight), Stardew Valley (GAME=stardew), Undertale (GAME=undertale) and Wargroove (GAME=wargroove)." ;;
   esac
   [ -n "$SLOT" ] || stop_early "$(basename "$GAMEFILE")
 
@@ -475,6 +554,32 @@ esac
 [ "$PCGAME" = undertale ] && CLIENT=undertale
 # Only Undertale uses the Proton starter Droidipelago.sh keeps waiting.
 [ "$PCGAME" = undertale ] || drop_proton
+# Wargroove: Steam starts the game and steam_wrap.sh its client, so this launcher only leaves the wrapper a
+# request (one start, within ten minutes; key=value lines, read as data) and asks DroidDeck to open Steam on the
+# game. DroidDeck ends this session then, so everything after that is the wrapper's: it starts the client under
+# FEX with its commands from logs/client.in, logs to this game's logs folder and copies the logs to
+# Droidipelago/logs, and stops the client when the game ends.
+if [ "$PCGAME" = wargroove ]; then
+  [ "$SERVER" != local ] || stop_early "$(basename "$GAMEFILE")
+
+SERVER=local (a room on this device) does not work for Wargroove: the room would stop when Steam opens. Use a room on archipelago.gg or another computer."
+  {
+    echo "SERVER=$SERVER"; echo "SLOT=$SLOT"; echo "PASSWORD=${PASSWORD:-}"; echo "LOGS=$LOGS"
+    echo "PFXUSER=$WG_USER"; echo "GAMEDIR=$WG_DIR"; echo "COPYTO=${SHARED:+$SHARED/logs/$NAME}"; echo "MADE=$(date +%s)"
+  } > "$STEAMWORK/wargroove.request.new" && mv -f "$STEAMWORK/wargroove.request.new" "$STEAMWORK/wargroove.request"
+  rm -f "$STEAMWORK/wargroove.request.used"
+  echo "== request for steam_wrap.sh written; handing over to Steam ($STEAMLAUNCH bigpicture 607050)"
+  MSG_TITLE="Steam opens next" notify "Wargroove starts from DroidDeck's Steam, with Archipelago's client beside it for $SLOT.
+
+If Steam asks which way to start Wargroove, choose \"Play Wargroove\" (and \"Don't ask again\" if you like). In the game, start the Archipelago campaign.
+
+When you quit Wargroove, Steam closes too. If DroidDeck's \"Starting Steam\" screen stays over the game, update DroidDeck."
+  early_logs
+  "$STEAMLAUNCH" bigpicture 607050
+  echo "== droiddeck-steam-launch returned $?"
+  early_logs
+  exit 0
+fi
 # Which Archipelago client the game uses: SNES games go through SNI, everything else here is BizHawk Client.
 if [ -z "$CLIENT" ]; then
   case "$(echo "$ROM" | tr 'A-Z' 'a-z')" in *.sfc|*.smc) CLIENT=sni ;; *) CLIENT=bizhawk ;; esac

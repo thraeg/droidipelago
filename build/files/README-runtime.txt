@@ -44,7 +44,8 @@ WHAT THIS IS
                           Heretic, VVVVVV and Aquaria, with your own game data (see below).
   Steam games (new):      Hollow Knight and Stardew Valley, from your own Steam library in
                           DroidDeck; Droidipelago adds the Archipelago mods (see below).
-                          Undertale (experimental), the Windows version, the same way.
+                          Undertale (experimental), the Windows version, the same way, and
+                          Wargroove (experimental), started through Steam.
   Not yet:        other systems.
   Each game played so far, and what it needs (a particular ROM version, say), is listed at
       https://github.com/thraeg/droidipelago/blob/main/docs/COMPATIBILITY.md
@@ -228,6 +229,26 @@ WHERE YOUR FILES GO
     The game first asks "What save slot?": tap OK (or press A) to keep slot 1. Archipelago's guide
     says its save files are kept apart from your normal Undertale save.
     The first start takes a little longer while DroidDeck sets up Proton for the game.
+
+  Wargroove (experimental): a Windows game from your own Steam library, started through Steam
+    Wargroove only starts from Steam itself, so Droidipelago opens DroidDeck's Steam on it and
+    Archipelago's client runs beside the game. Install Wargroove in DroidDeck's Steam on internal
+    storage, leave its Compatibility setting as it is, start it once from Steam to its title screen,
+    and close it and Steam. Then create a text file in Droidipelago/patches, for example
+    "Wargroove.txt", containing:
+        GAME=wargroove
+        SLOT=YourName
+        SERVER=archipelago.gg:12345
+    (plus  PASSWORD=  as above; a room on this device, SERVER=local, does not work for Wargroove).
+    The first time, Droidipelago asks to add a launch option to Wargroove in your Steam (Steam must
+    be closed for that). It only does something when you start Wargroove from Droidipelago; started
+    from Steam, Wargroove is the normal game. To remove it, clear Wargroove's Launch options box in
+    Steam (Properties, General).
+    Then Droidipelago shows a message and Steam opens. If Steam asks which way to start Wargroove,
+    choose "Play Wargroove". In the game, start the Archipelago campaign (Archipelago's guide for
+    Wargroove explains it). When you quit Wargroove, Steam closes too.
+    The messages, the companion page and the tracker do not run for Wargroove yet. Its logs are in
+    Droidipelago/logs/Wargroove (named after your text file).
 
 
 ONE-TIME SETUP (about 20 minutes, mostly waiting)
