@@ -144,6 +144,11 @@ docker)
 
 chroot)
   [ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 2; }
+  # One chroot build at a time on this machine. Two at once break each other even with separate build folders:
+  # they share the donor system's work folders (04b-poptracker.sh's /tmp/ptbuild) and the clean system's test
+  # folders (/root/Storage, /root/test-norom.sh). A second build waits here for the first to finish.
+  mkdir -p "$APCHROOT"; exec 9> "$APCHROOT/.build.lock"
+  flock -n 9 || { echo "== another chroot build is running on this machine; waiting for it to finish"; flock 9; }
   check_tracked
   DONOR=${DONOR:-$APCHROOT/bullseye}; export DONOR
   step "Debian 11 library donor ($DONOR)"
