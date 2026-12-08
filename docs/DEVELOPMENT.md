@@ -143,7 +143,11 @@ not legal advice.
 ## Failure messages
 
 `launch.sh` stops with `stop_early`, which shows the text full screen through `build/files/msgbox.py` (Pillow
-plus plain Xlib, so nothing has to be installed on the device; the Thor's Linux has no zenity). Before 28 Nov
+plus plain Xlib, so nothing has to be installed on the device; the Thor's Linux has no zenity). Its time limit
+counts only time on screen: each loop step adds at most half a second, because DroidDeck stops the session while
+the screen is off and every clock, `time.monotonic` included, keeps running meanwhile. An emulator or PC game
+that ends on a signal other than SIGINT or SIGTERM (`emu_ended`) leaves a message that `cleanup` shows after
+the saves are copied out, so a crash mid-game does not end in a black screen. Before 28 Nov
 2026 the only path was zenity, so on the Thor a failure showed nothing but DroidDeck's "The session ended".
 Until December 2026 `tools/test-failures.sh` ran sixteen cases in the clean chroot (nothing added; missing,
 wrong-version, damaged ROM; damaged ROM zip; cut-short, garbage and empty patch file; missing and damaged

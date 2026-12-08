@@ -121,6 +121,21 @@ early_logs() {
   cp "$LOGS"/*.log "$SHARED/logs/$NAME/" 2>/dev/null; return 0
 }
 stop_early() { drop_sni; drop_native; early_logs; notify "$@"; early_logs; exit 2; }
+# An emulator or game that ends on a signal (a crash, or Android stopping it for memory) leaves a message that
+# cleanup shows once everything is shut down and the saves are copied out, instead of a black screen.
+# SIGINT and SIGTERM (130, 143) are someone stopping it on purpose, the session closing or the companion's Quit.
+emu_ended() {  # emu_ended <what> <exit code> <its log file>
+  local rc=$2 why="it crashed"
+  [ "$rc" -ge 128 ] || return 0
+  case $rc in 130|143) return 0 ;; esac
+  [ "$rc" = 137 ] && why="it was stopped, most likely because the handheld ran out of memory"
+  echo "== $1 ended on signal $((rc - 128)): $why"
+  CRASH_MSG="$1 stopped unexpectedly: $why (exit code $rc).
+
+Your saves are kept in Droidipelago/saves/$NAME. Start the game again to carry on: the room keeps the items you have already sent and received.
+
+If it happens again, see Droidipelago/logs/$NAME/$3 and launcher.log next to it, and include them when you ask for help."
+}
 # A yes/no question on screen (msgbox.py --ask): true for yes. No display, or no answer in time, is no.
 ask_player() {
   if [ -n "${AP_SELFTEST:-}" ]; then "$PY" "$APP/msgbox.py" --ask --seconds 2 --png "$LOGS/question.png" "$*" 2>&1 | grep '^msgbox'; return 1; fi
@@ -492,6 +507,7 @@ cleanup() {
   rm -f "$LOGS/client.in" "$LOGS/server.in" "$LOGS/tracker.start" "$LOGS/tracker.ask" "$LOGS/tracker.go"
   [ -n "${SAVES_READY:-}" ] && saves_out "$DATA" "$NAME"
   sync_logs
+  if [ -n "${CRASH_MSG:-}" ]; then MSG_TITLE="The game stopped unexpectedly" notify "$CRASH_MSG"; sync_logs; fi
 }
 trap cleanup EXIT
 ( while [ ! -f "$LOGS/.stop" ]; do nap 10; sync_logs; done ) &
@@ -959,7 +975,8 @@ BizHawk, the emulator for this game, did not start after $ATTEMPT tries. Restart
     continue
   fi
   echo "== BizHawk up after ${WAITED}s (attempt $ATTEMPT)"
-  wait "$EMU"
-  echo "== BizHawk exited ($?)"
+  wait "$EMU"; RC=$?
+  echo "== BizHawk exited ($RC)"
+  emu_ended BizHawk "$RC" emuhawk.log
   break
 done

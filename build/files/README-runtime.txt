@@ -260,8 +260,10 @@ PLAYING
   If something is missing or damaged (no patch file, a patch file or .apworld that did not download
   completely, no matching ROM, the wrong version of the ROM, no .apworld), the game does not start
   and a full-screen message says what is wrong and what to add. It stays for 90 seconds or until you
-  tap the screen; after it, DroidDeck shows its own "The session ended" screen, which is expected.
-  The same text is kept in Droidipelago/logs/<game>/launcher.log.
+  tap the screen (time with the screen off does not count); after it, DroidDeck shows its own "The
+  session ended" screen, which is expected. The same text is kept in Droidipelago/logs/<game>/launcher.log.
+  If the emulator or game crashes while you play, a message says so once your saves are copied to
+  Droidipelago/saves; start the game again to carry on.
 
   The same two buttons work in every game:
       click the right stick (R3)   open or close the menu

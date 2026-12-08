@@ -124,5 +124,6 @@ while :; do
   fi
   break
 done
+emu_ended RetroArch "$RC" retroarch.log
 cp "$RDATA"/screenshots/*.png "$LOGS/selftest.png" 2>/dev/null
 exit 0

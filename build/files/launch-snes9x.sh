@@ -79,4 +79,5 @@ while :; do
   fi
   break
 done
+emu_ended Snes9x "$RC" snes9x.log
 exit 0
