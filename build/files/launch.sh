@@ -676,7 +676,15 @@ if [ -z "$EMU" ]; then
 fi
 [ "$EMU" = retroarch ] && [ "$NEEDS_SNES9X" = 1 ] && echo "!! $(basename "$PATCH"): this game's guide says it does not work in RetroArch (SNES_EMULATOR=retroarch is set)"
 BRIDGE=0; [ "$CLIENT" = bizhawk ] && [ "$EMU" = retroarch ] && BRIDGE=1
-echo "== ${PCGAME:+game=$PCGAME }rom=$([ -n "$ROM" ] && basename "$ROM") client=$CLIENT emulator=$EMU${BRIDGE_CORE:+ core=$BRIDGE_CORE bridge=$BRIDGE}"
+# RETROARCH=android (settings.conf or the game's .conf): games that run in RetroArch use the RetroArch app
+# installed on the handheld instead of the one in the runtime (launch-retroarch-android.sh).
+RA_ANDROID=0
+[ "$EMU" = retroarch ] && case "${RETROARCH:-}" in android|Android|ANDROID|app) RA_ANDROID=1 ;; esac
+# The RetroArch app route's request and state files (launch-retroarch-android.sh) are for this session only:
+# left from an earlier one (the handheld went off mid-game), the companion would offer that game again.
+RA_PLAY_FILES=(); [ -n "$SHARED" ] && RA_PLAY_FILES=("$SHARED/play/retroarch-start.txt" "$SHARED/play/retroarch-state.txt")
+[ "$RA_ANDROID" = 1 ] || rm -f "${RA_PLAY_FILES[@]}"
+echo "== ${PCGAME:+game=$PCGAME }rom=$([ -n "$ROM" ] && basename "$ROM") client=$CLIENT emulator=$EMU$([ "$RA_ANDROID" = 1 ] && echo ' (the RetroArch app)')${BRIDGE_CORE:+ core=$BRIDGE_CORE bridge=$BRIDGE}"
 
 # x86-64 libraries shipped in the payload come first; the system's C library and GPU drivers are used as-is.
 export LD_LIBRARY_PATH="$BIZ/dll:$BIZ:$APP/runtime/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -710,6 +718,7 @@ cleanup() {
   kill "$(cat "$LOGS/client.pid" 2>/dev/null)" 2>/dev/null; rm -f "$LOGS/client.pid"
   rm -f "$LOGS/client.in" "$LOGS/server.in" "$LOGS/tracker.start" "$LOGS/tracker.ask" "$LOGS/tracker.go"
   [ -n "${SAVES_READY:-}" ] && saves_out "$DATA" "$NAME"
+  rm -f "${RA_PLAY_FILES[@]}"
   sync_logs
 }
 trap cleanup EXIT
@@ -735,7 +744,7 @@ DATAROOT=$(dirname "$DATA")
 # This game's folders. BizHawk keeps each system's saves in its own folder (linked to $DATA/bizhawk below).
 BATTERY=; STATES=
 case "$EMU" in
-  retroarch) BATTERY=$DATA/retroarch/saves; STATES=$DATA/retroarch/states ;;
+  retroarch) [ "$RA_ANDROID" = 1 ] || { BATTERY=$DATA/retroarch/saves; STATES=$DATA/retroarch/states; } ;;   # (the app keeps its own)
   snes9x) BATTERY=$DATA/snes9x/saves; STATES=$DATA/snes9x/states ;;
   *) BIZSYS=
      case "$(echo "$ROM" | tr 'A-Z' 'a-z')" in
@@ -864,9 +873,6 @@ fi
   cd "$AP" || exit
   CPID=
   trap 'kill "$CPID" 2>/dev/null; exit 0' TERM INT
-  if [ "$RA_WAIT" = 1 ]; then
-    until [ -f "$LOGS/ra.ready" ] || [ -f "$LOGS/.stop" ]; do sleep 1; done
-  fi
   # Undertale's client makes its save folder inside the game's Wine prefix. On the first start Proton makes
   # that prefix itself (when the game starts, a moment later), and a half-made folder there could stop it: so
   # the client waits until the prefix is there.
@@ -874,6 +880,10 @@ fi
     until [ -f "$PROTON_PFX/pfx/user.reg" ] || [ -f "$LOGS/.stop" ]; do sleep 1; done
   fi
   while [ ! -f "$LOGS/.stop" ]; do
+    if [ "$RA_WAIT" = 1 ]; then
+      until [ -f "$LOGS/ra.ready" ] || [ -f "$LOGS/.stop" ]; do sleep 1; done
+      [ -f "$LOGS/.stop" ] && break
+    fi
     if [ -n "$CLIENT_EXE" ]; then
       # (Line by line: written to a file, its output would otherwise reach the log only in large blocks. The
       # helper is coreutils' stdbuf library, which comes with snes9x-nwa.)
@@ -893,6 +903,15 @@ fi
       CPID=$!
     fi
     echo "$CPID" > "$LOGS/client.pid"
+    # The RetroArch app (RETROARCH=android) can quit and start again under a running session. Zillion's and
+    # Gauntlet Legends' clients keep a socket to it that stays closed after that, so when ra_wait.py sees
+    # RetroArch go (it removes ra.ready) the client is stopped, and started again once the next game is up.
+    if [ "$RA_WAIT" = 1 ] && [ "$RA_ANDROID" = 1 ]; then
+      ( while kill -0 "$CPID" 2>/dev/null; do
+          [ -f "$LOGS/ra.ready" ] || { echo "== RetroArch went away: the client starts again with the next game" >> "$LOGS/client.log"; kill "$CPID"; break; }
+          sleep 2
+        done ) &
+    fi
     wait "$CPID"; rc=$?
     # run_client.py exits 3 when no installed world has a client for the patch file: starting it again
     # would not change that.
