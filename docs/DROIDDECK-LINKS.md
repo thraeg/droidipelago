@@ -5,7 +5,7 @@ Notes from 7 Dec 2026, read from DroidDeck's source (github.com/Droid-Deck/Droid
 starting point was the PS2 route: a game played in a separate emulator app (ARMSX2) needs the Droidipelago
 session to keep running while that app is in front, and DroidDeck pauses it unless its "Background behavior"
 is Never (or the session is in picture-in-picture). See also "What another app can ask of DroidDeck" in
-`docs/CONSOLES-TUNING.md` (consoles-tuning branch).
+[CONSOLES-TUNING.md](CONSOLES-TUNING.md).
 
 ## What an ordinary app can do
 
