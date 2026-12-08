@@ -155,7 +155,7 @@ Building); `test-failures.sh` keeps the eleven that need your own ROMs and patch
 seen on screen for the missing-ROM game-file case; closing it by tap was not confirmed there, and the
 screenshot tool only captured DroidDeck's overlay. A patch file in a newer format than the bundled Archipelago reads,
 and an `.apworld` whose `minimum_ap_version` is newer (or `maximum_ap_version` older) than the bundled
-Archipelago, stop with a message naming both versions (`patch_any.py`; no-ROM cases W and X). Not covered: an
+Archipelago, stop with a message naming both versions (`patch_any.py`; no-ROM cases `patch-too-new` and `apworld-too-new`). Not covered: an
 .apworld that is a valid zip but fails to load for another reason, a core game added in a newer Archipelago (the
 "community game" message then says it may be that), and a patch made by a newer Archipelago in the same format.
 The messages from `Droidipelago.sh` before the runtime is unpacked go through an earlier unpacked runtime's
@@ -209,9 +209,10 @@ free: 2.8 times their archives' size plus 50 MB (the whole runtime was 279 MB of
 Dec 2026). `START_CHECK=0` in `settings.conf` turns all of it off. With an older `Droidipelago.sh` (no
 `AP_STARTCHECK`) `launch.sh` logs that the check did not run.
 
-No-ROM cases E to H test it: E starts five sleeping programs whose parent has gone (one by the runtime's path,
+No-ROM cases `startcheck-*` test it: `startcheck-leftovers` starts five sleeping programs whose parent has gone (one by the runtime's path,
 one marked, one suspended with SIGSTOP, one only named `retroarch`, one marked but named `steam`) and checks that
-exactly the first three stop; F and G set `AP_TEST_MEMAVAIL_MB`, H `AP_TEST_FREE_MB`, and check the question.
+exactly the first three stop; `startcheck-low-memory` and `startcheck-steam-memory` set `AP_TEST_MEMAVAIL_MB`,
+`startcheck-low-storage` `AP_TEST_FREE_MB`, and check the question.
 
 
 On the Thor (AYN Thor, DroidDeck 0.7.11, FEX `fex-2612-r19`, 6 Dec 2026), from a separate test folder:
@@ -259,12 +260,16 @@ What `build.sh` does:
    layer archive it names, and no ELF file outside those archives; with `--ref <zip>` the file list, archives
    compared by layer name, and `Droidipelago.sh`/`README.txt` against an earlier build), `tools/check-private.sh` (see below), and `tools/test-norom.sh`.
 5. `tools/test-norom.sh` runs the unpacked download in a clean Debian 11 system (`clean-setup.sh`: the `clean`
-   image, or the `$APCHROOT/clean` chroot) through fifteen failure cases that need no ROM or room: nothing added,
+   image, or the `$APCHROOT/clean` chroot) through the cases that need no ROM or room (26 today): nothing added,
    a made-up core-game patch with no ROM, a community patch with no apworld, garbage and empty patch files, a
-   damaged apworld, a patch file in a newer format and an apworld that needs a newer Archipelago (W, X), the four
-   game-file cases, `GAME=` in `settings.conf` choosing an older patch file and naming one that is gone (Y, Z),
-   and the folder moved elsewhere. Each must stop with exit code 2, the expected text, a screen
-   picture (`dist/messages-norom/`) and logs copied to the player's folder. In Docker the message must also
+   damaged apworld, a disc patch whose client has no PINE, a patch file in a newer format and an apworld that
+   needs a newer Archipelago (`patch-too-new`, `apworld-too-new`), the game-file cases (PC and Steam games
+   included), `GAME=` in `settings.conf` choosing an older patch file and naming one that is gone
+   (`settings-game-picks-older`, `settings-game-file-gone`), the start-up check, and the folder moved elsewhere.
+   Each case has a descriptive name, used to choose it, in the results and for its picture
+   (`dist/messages-norom/<name>.png`); a name used twice stops the script before anything runs. Each must stop
+   with exit code 2 (0 where the player is asked and says no), the expected text, a screen picture and logs
+   copied to the player's folder. In Docker the message must also
    reach a virtual X display, which runs in its own `xvfb` container so its libraries stay out of the clean one;
    on the WSL path the same display is an Xvfb run in the `bullseye` chroot, so no message pops up on the
    Windows desktop through WSLg.
@@ -395,7 +400,7 @@ Archipelago (and the clients bundled with it):
    per-patch clients; RetroArch with SNI; snes9x-nwa; the N64 bridge; Zillion and Gauntlet Legends clients;
    SoE's ap-soeclient) and list the rest as not retested.
 8. Write in the release notes which Archipelago it bundles: a patch file or `.apworld` from a newer Archipelago
-   is refused with a message that names both versions (no-ROM cases W and X).
+   is refused with a message that names both versions (no-ROM cases `patch-too-new` and `apworld-too-new`).
 
 BizHawk: `BIZHAWK_VER` and sha256; `LastWrittenFrom` is taken from the new version by itself; check that
 `apmenu.lua` and the connector scripts still load, the Mono version still runs it (Debian 11's 6.8), and that the

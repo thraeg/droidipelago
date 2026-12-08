@@ -57,7 +57,7 @@ in `tools/private-patterns.txt` (git-ignored); CI reads them from the `PRIVATE_P
 Tests that need a room, ROMs or a handheld stay manual:
 
 ```
-sudo bash tools/test-failures.sh [letters]                 # 11 failure cases with your own ROMs and patches
+sudo bash tools/test-failures.sh [case names]              # 11 failure cases with your own ROMs and patches
 sudo bash tools/test-sleep.sh                              # start a real game, suspend it, check it rejoins
 sudo bash tools/test-snes9x.sh                             # KDL3 + Yoshi's Island through snes9x-nwa, solo seed
 sudo bash tools/test-saves.sh <patch> <rom> [frames] [apworld ...]   # Droidipelago/saves: copy out, then bring a changed save in

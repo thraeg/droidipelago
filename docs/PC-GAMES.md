@@ -298,7 +298,7 @@ Meritous is now part of the download, started by `Droidipelago.sh` like the emul
   from the runtime), so its save and settings stay per game file. Archipelago's text client joins the same
   slot beside it (`TextOnly`), which feeds the companion page and the launcher's room-connection loop. A game
   file naming a game the runtime lacks, or one without `SERVER=`, ends in the usual full-screen message (no-ROM
-  test cases N and O).
+  test cases `gamefile-unknown-game` and `meritous-no-server`).
 
 Tested on PC, 3 Dec 2026: `build/build.sh --chroot` built the download, and every check and all 13 no-ROM
 cases passed. In a copy of the clean Debian 11 system with a virtual display, `Droidipelago.sh` was started
@@ -340,7 +340,7 @@ APDOOM is now part of the download, started the same way as Meritous:
 - **Player:** their own IWAD in `Droidipelago/roms` (`DOOM.WAD`, which must be The Ultimate DOOM;
   `DOOM2.WAD`; `HERETIC.WAD`; any case, or named in `ROM=`), and a game file with `GAME=doom`, `doom2` or
   `heretic`, `SLOT=` and `SERVER=`. Without the IWAD the launcher stops with a message naming the file
-  (no-ROM case P).
+  (no-ROM case `doom-no-wad`).
 - **Launcher:** the game runs from `<data>/game` with the two APDOOM WADs linked in, so its saves
   (`AP_<seed>_<slot>`) stay per game file. The server address goes in without `ws://` or `wss://` (APCpp tries
   `wss://` first, then `ws://`). On the first start both of Crispy's settings files are written with the

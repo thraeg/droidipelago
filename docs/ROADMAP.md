@@ -201,7 +201,7 @@ randomizers it installs on demand, what else reads Archipelago from outside, the
 SoE client, the tests and the core-game sweep with `COMPATIBILITY.md` as its table), then BizHawk, RetroArch,
 cores and the other bundled programs. `tools/upstream-versions.py` compares every pin with upstream. A patch file
 in a newer format, or an `.apworld` that needs a newer (or older) Archipelago, now stops with a message naming
-both versions (no-ROM cases W and X). Followed on 3 Dec: Archipelago 0.6.8 is still the newest release (and
+both versions (no-ROM cases `patch-too-new` and `apworld-too-new`). Followed on 3 Dec: Archipelago 0.6.8 is still the newest release (and
 BizHawk, RetroArch, SNI, PopTracker, snes9x-nwa and ap-soeclient are current too), so there was nothing to move
 to and no core-game retest; the next Archipelago release is the first real run of steps 3-7.
 
@@ -246,7 +246,7 @@ layers to the same bytes is seen only then.
 
 Status: the companion app (version 0.2, merged, not released) has native tabs that
 work with no game running: **Play next** chooses the patch file or game file (`GAME=` in `settings.conf`, read
-by `launch.sh`; no-ROM cases Y and Z), **Room** sets the address, password and room page per game
+by `launch.sh`; no-ROM cases `settings-game-picks-older` and `settings-game-file-gone`), **Room** sets the address, password and room page per game
 (`<game>.conf`, or the game file itself) and shows the room's own tracker (items received and hints, from
 archipelago.gg's public API), and **Settings** edits the common `settings.conf` options with plain labels. The
 folder is reached through Android's folder picker, with no storage permission. PopTracker's right click (which
