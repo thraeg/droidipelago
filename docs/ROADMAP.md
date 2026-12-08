@@ -11,13 +11,16 @@ are not a reason to take on a system or feature unless a core game needs it too.
 
 ## Order, dependencies and status
 
-Status as of 7 Dec 2026, with `v0.5.1-test`. "In a release" means a player can get it from a published download.
+Status as of 8 Dec 2026, with `v0.6-test`. "In a release" means a player can get it from a published download.
+This line and the table below are the one place that says what the newest release is and what is in it; other
+docs point here rather than naming a current release, so a release updates only this section (and its notes in
+`docs/release-notes/`).
 
 | # | Workstream | Needs a handheld? | Depends on | Status |
 |---|---|---|---|---|
 | 1 | Core catalog sweep | no | - | **Done** ([CATALOG.md](CATALOG.md)) |
 | 2 | Bridge in real play | yes | - | **In progress**: MGS drop fixed, Castlevania 64 played; in `v0.3-test` |
-| 3 | PC games: feasibility | partly | 1 | **In progress**: verdicts written; Meritous, APDOOM, V6AP, the Aquaria randomizer and APQuest in the download; Steam games (kind B: Hollow Knight, Stardew Valley) built and in `v0.5.1-test`; Windows games (kind C) on the `steam-windows` branch |
+| 3 | PC games: feasibility | partly | 1 | **In progress**: verdicts written; Meritous, APDOOM, V6AP, the Aquaria randomizer and APQuest in the download; Steam games (kind B: Hollow Knight, Stardew Valley) built and in `v0.5.1-test`; Windows games from Steam (kind C: Undertale, Wargroove, experimental) in `v0.6-test` |
 | 4 | Trackers (PopTracker and game-specific) | partly | 1 | **Done**, in `v0.2-test` |
 | 5 | Second screen | yes | 4 helps | **Done**, in `v0.2-test` (companion app attached to the release) |
 | 6 | Reproducible build and CI | no | - | **Done**: releases are built and published by the workflow |
@@ -244,11 +247,13 @@ layers to the same bytes is seen only then.
   item history, so the player does not have to edit `settings.conf` or file names. Today the app only shows
   the page `ap_panel.py` serves while a game runs.
 
-Status: the companion app (version 0.2, merged, not released) has native tabs that
-work with no game running: **Play next** chooses the patch file or game file (`GAME=` in `settings.conf`, read
-by `launch.sh`; no-ROM cases `settings-game-picks-older` and `settings-game-file-gone`), **Room** sets the address, password and room page per game
-(`<game>.conf`, or the game file itself) and shows the room's own tracker (items received and hints, from
-archipelago.gg's public API), and **Settings** edits the common `settings.conf` options with plain labels. The
+Status: the companion app is attached to every release since `v0.2-test` (version 0.4 in `v0.6-test`). Its
+tabs are **Running** (the page `ap_panel.py` serves while a game runs), **Games**, **Settings**, **Help** and
+**⊕** (adding a game step by step). With no game running, **Games** chooses the patch file or game file to play
+next (`GAME=` in `settings.conf`, read by `launch.sh`; no-ROM cases `settings-game-picks-older` and
+`settings-game-file-gone`), sets the address, password and room page per game (`<game>.conf`, or the game file
+itself) and shows the room's own tracker (items received and hints, from archipelago.gg's public API), and
+**Settings** edits the common `settings.conf` options with plain labels. The
 folder is reached through Android's folder picker, with no storage permission. PopTracker's right click (which
 switches items off) now works in the app, by long press or a "Right click" toggle. Tested on the AYN Thor from
 DroidDeck's tile; details and the design choices are in SECOND-SCREEN.md ("Without a game"). PopTracker for a

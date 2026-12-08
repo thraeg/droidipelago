@@ -251,9 +251,23 @@ public class UnitTests {
     // ---------------------------------------------------------------- the real release, over the network
 
     static void net() throws Exception {
-        String base = "https://github.com/" + Updates_REPO + "/releases/download/v0.4-test/";
+        // The newest release with layers.txt, as the app's update check picks it (the test releases are
+        // pre-releases, which GitHub's "latest" link skips).
+        String json = Net.get("https://api.github.com/repos/" + Updates_REPO + "/releases?per_page=15",
+            "application/vnd.github+json", 4 << 20);
+        java.util.regex.Matcher tags = java.util.regex.Pattern.compile("\"tag_name\"\\s*:\\s*\"([^\"]+)\"").matcher(json);
+        String base = null, layersTxt = null;
+        while (layersTxt == null && tags.find()) {
+            base = "https://github.com/" + Updates_REPO + "/releases/download/" + tags.group(1) + "/";
+            try {
+                layersTxt = Net.get(base + "layers.txt", null, 1 << 16);
+            } catch (java.io.IOException e) {
+                if (!e.getMessage().startsWith("HTTP 404")) throw e;  // a release from before the layers
+            }
+        }
+        check(layersTxt != null, "a release with layers.txt");
+        System.out.println("net: " + base);
         RemoteZip z = RemoteZip.read(new RemoteZip.Http(base + "Droidipelago.zip"));
-        String layersTxt = Net.get(base + "layers.txt", null, 1 << 16);
         Map<String, String[]> want = Release.layers(layersTxt);
         check(want.size() >= 5, "release layers " + want.size());
         RemoteZip.Entry inZip = null, launcher = null;

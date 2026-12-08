@@ -3,7 +3,7 @@
 # planning a folder update, ROM checksums, the game list and name matching (Catalog). Runs on a PC with a JDK 11
 # or later; no Android SDK needed.
 #   bash tools/test-companion.sh          # offline
-#   bash tools/test-companion.sh --net    # also reads the v0.4-test release's Droidipelago.zip from GitHub in pieces
+#   bash tools/test-companion.sh --net    # also reads the newest release's Droidipelago.zip from GitHub in pieces
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 if [ -z "${JAVA_HOME:-}" ]; then
