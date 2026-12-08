@@ -16,7 +16,7 @@ W=dist/companion-tests
 rm -rf "$W"; mkdir -p "$W/classes"
 S=companion/src/org/droidipelago/companion
 "${J}javac" -encoding UTF-8 -d "$W/classes" "$S/RemoteZip.java" "$S/Net.java" "$S/Release.java" "$S/RomMatch.java" \
-  "$S/Catalog.java" "$S/Conf.java" companion/test/org/droidipelago/companion/UnitTests.java
+  "$S/Catalog.java" "$S/Conf.java" "$S/Arrival.java" companion/test/org/droidipelago/companion/UnitTests.java
 ARGS=()
 PY=$(command -v python3 || command -v python || true)
 if [ -n "$PY" ]; then

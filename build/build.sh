@@ -18,7 +18,7 @@
 # apdoom-sources/, v6ap-sources/ and aquaria-sources/ (the source of the parts built here, which go with each
 # release), messages-norom/ (the test cases' screen pictures).
 # Checks: tools/check-zip.py (layout, no programs outside the layer archives), tools/test-readconf.sh (settings
-# read as data), tools/test-savesync.sh (save
+# read as data), tools/test-arrival.sh (which game is the newest), tools/test-savesync.sh (save
 # copying), tools/check-private.sh on the tracked files and on the built payload, tools/test-norom.sh in a clean
 # Debian 11 system. Exit code non-zero on any failure. The pinned inputs are in build/01-download.sh,
 # build/cores.lock and build/python-constraints.txt.
@@ -85,6 +85,8 @@ export_and_check() {
   bash "$H/tools/test-savesync.sh" "$H/build/files/savesync.sh"
   step "settings reading (no ROM needed)"
   bash "$H/tools/test-readconf.sh" "$H/build/files/readconf.sh"
+  step "the newest game, by when it arrived (no ROM needed)"
+  bash "$H/tools/test-arrival.sh" "$H/build/files/launch.sh"
   # With the runtime's own Python (the bridge needs 3.10 or newer; Debian 11's is 3.9).
   step "the bridge against a fake RetroArch (no emulator needed)"
   "$APBUILD/stage/python/bin/python3" "$H/tools/test-bridge.py"

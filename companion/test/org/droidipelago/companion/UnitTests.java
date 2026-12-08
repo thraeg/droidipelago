@@ -46,6 +46,7 @@ public class UnitTests {
         conf();
         trackerPacks(dir);
         manifest();
+        arrival();
         if (Arrays.asList(args).contains("--net")) net();
         System.out.println(passed + " passed, " + failed + " failed");
         System.exit(failed == 0 ? 0 : 1);
@@ -389,5 +390,41 @@ public class UnitTests {
         check(u.contains("static volatile Job job") && u.contains("static final class Job"), "the download belongs to the process");
         check(u.contains("isSystemActivity(ctx, confirm)"), "only the system installer's screen is opened");
         check(u.contains("id != installSession"), "reports about other install sessions are ignored");
+    }
+
+    // ---------------------------------------------------------------- the newest game (Arrival)
+
+    static List<String> L(String... a) { return Arrays.asList(a); }
+
+    /** The same cases as tools/test-arrival.sh, which runs the launcher's own copy of the rule. */
+    static void arrival() {
+        List<String> t1 = L("patches/Ann - x.txt", "patches/AP_2.apsmz3", "patches/AP_1.apsm");
+        check(Arrival.order(t1, null).equals(t1), "no record: file time");
+        String r1 = Arrival.record(t1, null, null);
+        check(r1.equals("patches/AP_1.apsm\npatches/AP_2.apsmz3\npatches/Ann - x.txt\n"), "first record, oldest first: " + r1);
+        // an old-dated copy arrives: it is listed last by file time, but comes first
+        List<String> t2 = L("patches/Ann - x.txt", "patches/AP_2.apsmz3", "patches/AP_1.apsm", "patches/AP_3.apsoe");
+        check(Arrival.order(t2, r1).equals(L("patches/AP_3.apsoe", "patches/Ann - x.txt", "patches/AP_2.apsmz3", "patches/AP_1.apsm")),
+            "an old-dated file that arrived last: " + Arrival.order(t2, r1));
+        String r2 = Arrival.record(t2, r1, null);
+        check(r2.endsWith("patches/Ann - x.txt\npatches/AP_3.apsoe\n"), "it goes last in the record");
+        // a touched recorded file does not move
+        List<String> t3 = L("patches/AP_1.apsm", "patches/Ann - x.txt", "patches/AP_2.apsmz3", "patches/AP_3.apsoe");
+        check(Arrival.order(t3, r2).get(0).equals("patches/AP_3.apsoe"), "a newer file time changes nothing");
+        // the app adds a file: it is last, after files not yet recorded (by file time)
+        List<String> t4 = L("patches/NEW.apz5", "AP_5.apl2ac", "patches/AP_1.apsm", "patches/Ann - x.txt", "patches/AP_2.apsmz3", "patches/AP_3.apsoe");
+        String r4 = Arrival.record(t4, r2, "patches/NEW.apz5");
+        check(r4.endsWith("patches/AP_3.apsoe\nAP_5.apl2ac\npatches/NEW.apz5\n"), "added by the app: last of all: " + r4);
+        check(Arrival.order(t4, r4).get(0).equals("patches/NEW.apz5"), "added by the app: newest");
+        // CR, doubled, empty and unknown lines; deleted files leave
+        String messy = "patches/AP_2.apsmz3\r\npatches/gone.apsm\r\n\r\npatches/AP_1.apsm\r\npatches/AP_2.apsmz3\r\n";
+        List<String> t5 = L("patches/Ann - x.txt", "patches/AP_2.apsmz3", "patches/AP_1.apsm", "patches/AP_3.apsoe");
+        check(Arrival.order(t5, messy).equals(L("patches/Ann - x.txt", "patches/AP_3.apsoe", "patches/AP_1.apsm", "patches/AP_2.apsmz3")),
+            "messy record: " + Arrival.order(t5, messy));
+        check(Arrival.record(t5, messy, null).equals("patches/AP_2.apsmz3\npatches/AP_1.apsm\npatches/AP_3.apsoe\npatches/Ann - x.txt\n"),
+            "messy record tidied: " + Arrival.record(t5, messy, null));
+        check(Arrival.order(L(), "patches/x.apsm\n").isEmpty(), "no games");
+        // a file added again under a name already recorded counts as new
+        check(Arrival.record(t5, r1, "patches/AP_1.apsm").endsWith("patches/AP_1.apsm\n"), "re-added: last");
     }
 }

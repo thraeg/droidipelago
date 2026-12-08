@@ -64,7 +64,10 @@ WHERE YOUR FILES GO
                                  (see "Your saves" below)
 
   1. The patch file: the source of truth
-    The newest patch file in Droidipelago/patches is the game that starts. The patch file says which
+    The newest patch file in Droidipelago/patches is the game that starts: the one put there last,
+    whatever date the file itself carries (Droidipelago notes when each file first appears, in
+    patches/.arrived; leave that file alone). For a few seconds at the start, a screen says which game,
+    which player and which folder it is. The patch file says which
     game it is, which player you are and which room to join, and therefore which ROM (and, for a
     community game, which .apworld) has to be present. To play a different game or a new multiworld,
     put its patch file in the folder; older ones can stay.
@@ -101,7 +104,7 @@ WHERE YOUR FILES GO
         ROOM=https://archipelago.gg/room/xxxxxxxx
     SLOT is your player name in the room, SERVER the address shown on the room page, ROOM the room
     page itself (optional; it lets a paused room be woken). This file then plays the part of the patch
-    file: the newest of all patch files and such text files is what starts.
+    file: the newest of all patch files and such text files (the one put there last) is what starts.
 
   Meritous: a PC game that comes with Droidipelago
     Meritous needs no ROM: the game itself is part of Droidipelago. Its room page offers no patch
@@ -410,7 +413,8 @@ YOUR SAVES
   To move a game to another handheld, quit the game on both, then copy the game's folder from
   Droidipelago/saves on the first handheld into Droidipelago/saves on the second (replace the files
   there). The patch file, ROM and any .apworld must be in that handheld's Droidipelago folder too, and
-  the patch file must be the newest one there. Start the game and you continue where you left off.
+  the patch file must be the newest one there (put there last, or chosen under Games in the companion
+  app). Start the game and you continue where you left off.
 
   To bring in a save from elsewhere (a PC emulator, say), quit the game, then put the file in the game's
   folder with the same name as the save file already there (start the game once first if the folder is
@@ -635,6 +639,7 @@ IF SOMETHING GOES WRONG
   A line that is not  NAME=value  is skipped and noted in launcher.log too.
 
   More settings for settings.conf, each on its own line (the companion app's Settings tab has them all):
+      START_SCREEN=0          no "Starting ..." screen (the game, your slot and the folder) at the start
       WAKE_ROOM=0             never open the room's page to wake a paused room
       SNES_EMULATOR=snes9x    play SNES games in Snes9x instead of RetroArch (Final Fantasy Mystic
                               Quest runs faster that way: put it in that game's own .conf file)

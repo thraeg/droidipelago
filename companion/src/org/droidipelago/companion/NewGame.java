@@ -87,7 +87,7 @@ final class NewGame {
             }
             if (!hasManifest(uri)) throw new IOException(name + " is damaged or not a patch file (no archipelago.json in it)");
             String dir = f.mkdir(f.rootId, "patches");
-            f.copyIn(uri, dir, name);
+            if (f.copyIn(uri, dir, name)) Game.arrived(f, name);
             return name;
         }, (name, err) -> {
             if (err != null) {

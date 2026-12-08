@@ -81,8 +81,9 @@ Open the Droidipelago tile on DroidDeck's Desktop tab. The first start unpacks t
 or two on a black screen; after that a game starts in under a minute, full screen and already connected to your
 room.
 
-- **The newest patch file decides what starts.** To play another game or a new multiworld, drop its patch file
-  into `patches` (and its ROM into `roms`). Nothing needs adding in DroidDeck again. To go back to an older one,
+- **The newest patch file decides what starts**: the one put in the folder last, whatever date it carries. A
+  short screen at the start says which game and which folder it is. To play another game or a new multiworld,
+  drop its patch file into `patches` (and its ROM into `roms`). Nothing needs adding in DroidDeck again. To go back to an older one,
   choose it in the companion app (below) or name it with `GAME=` in `settings.conf`.
 - **Click the right stick** for the menu (save and load states, quit, connection status) and **the left stick**
   to pause.

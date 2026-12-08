@@ -592,6 +592,7 @@ final class Screens {
                         problem = "There is already a game file named " + name + ".";
                     } else {
                         f.writeText(dir, name, text);
+                        Game.arrived(f, name);
                         writeSetting(f, "GAME", name);
                     }
                 } catch (IOException | RuntimeException e) {
@@ -854,6 +855,9 @@ final class Screens {
     static final Opt[] OPTS = {
         sw("NOTIFY_ITEMS", "1", "Item messages on the game screen",
             "Games that run in RetroArch show a short message for every item you send, find or receive."),
+        sw("START_SCREEN", "1", "Say which game is starting",
+            "For a few seconds at each start, a screen names the game, your slot, the file and the Droidipelago folder it"
+                + " is in. Off: straight to the black screen while the game loads."),
         sw("WAKE_ROOM", "1", "Wake a paused room",
             "archipelago.gg pauses a room nobody has used for two hours. Droidipelago opens the room's page to start it again."),
         new Opt("SNES_EMULATOR", "", "Emulator for SNES games",

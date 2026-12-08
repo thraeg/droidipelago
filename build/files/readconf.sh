@@ -11,7 +11,7 @@
 
 CONF_NOTES=
 # Names a settings file must not change: the shell's own, and the launcher's idea of where things are.
-CONF_REFUSED=" PATH HOME IFS SHELL SHELLOPTS BASHOPTS BASH_ENV ENV PS4 CDPATH GLOBIGNORE PKG APP SHARED NAME PATCH GAMEFILE FROM_SHARED DATA LOGS PY "
+CONF_REFUSED=" PATH HOME IFS SHELL SHELLOPTS BASHOPTS BASH_ENV ENV PS4 CDPATH GLOBIGNORE PKG APP SHARED NAME PATCH GAMEFILE FROM_SHARED PICKED START_BOX DATA LOGS PY "
 
 # conf_unquote <text after the = sign>: prints the value; returns 1 if text was left over after it.
 conf_unquote() {

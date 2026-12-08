@@ -27,8 +27,46 @@ is_patch() { grep -E '\.ap[a-z0-9]+$' | grep -Ev '\.(apsave|apworld|apk)$'; }
 # starts one of the PC games built into the runtime (launch-pcgame.sh), which join the room themselves.
 is_gamefile() { case "$1" in *.txt) grep -q '^SLOT=' "$1" 2>/dev/null ;; *) return 1 ;; esac; }
 gf() { sed -n "s/^$1=//p" "$GAMEFILE" | tr -d '\r' | head -1; }
+# The same test as is_patch for one path, with no programs started (arrival_order runs it on every file).
+is_patch_name() { [[ $1 =~ \.ap[a-z0-9]+$ ]] && ! [[ $1 =~ \.(apsave|apworld|apk)$ ]]; }
+# The patch files and game files in Droidipelago (patches/, or the top of the folder), the one that arrived last
+# first. "Arrived" is when a start first saw the file, kept in patches/.arrived (one name per line, from the top
+# of the Droidipelago folder, oldest first), not the file's own time: a patch file copied with its original date,
+# or downloaded long after the room was made, still counts as the newest. Files not yet in the record are newer
+# than every recorded one, and among themselves go by file time (the only sign there is), so with no record (the
+# first start, or a folder from an older Droidipelago) the order is the file-time order it always was. The
+# companion app keeps the same record when it adds a file (Arrival.java).
+arrival_order() {
+  local rec="$SHARED/patches/.arrived" f n i old= new=
+  local -a now=() fresh=() kept=()
+  local -A here=() known=()
+  while IFS= read -r f; do
+    if ! is_patch_name "$f"; then
+      case "$f" in "$SHARED"/patches/*) is_gamefile "$f" || continue ;; *) continue ;; esac
+    fi
+    n=${f#"$SHARED"/}; here[$n]=1; now+=("$n")
+  done < <(ls -td "$SHARED"/patches/* "$SHARED"/* 2>/dev/null)
+  if [ -f "$rec" ]; then
+    old=$(cat "$rec")
+    while IFS= read -r n; do
+      n=${n%$'\r'}
+      [ -n "$n" ] && [ -n "${here[$n]:-}" ] && [ -z "${known[$n]:-}" ] || continue
+      known[$n]=1; kept+=("$n")
+    done <<< "$old"
+  fi
+  for n in "${now[@]}"; do [ -n "${known[$n]:-}" ] || fresh+=("$n"); done
+  for n in "${fresh[@]}"; do printf '%s\n' "$SHARED/$n"; done
+  for ((i = ${#kept[@]} - 1; i >= 0; i--)); do printf '%s\n' "$SHARED/${kept[i]}"; done
+  # The record from now on: what is still there, oldest first, then the files seen for the first time.
+  for n in "${kept[@]}"; do new+=$n$'\n'; done
+  for ((i = ${#fresh[@]} - 1; i >= 0; i--)); do new+=${fresh[i]}$'\n'; done
+  if [ -d "$SHARED/patches" ] && [ "$new" != "${old:+$old$'\n'}" ]; then
+    { printf '%s' "$new" > "$rec.part" && mv -f "$rec.part" "$rec"; } 2>/dev/null || rm -f "$rec.part" 2>/dev/null
+  fi
+  return 0
+}
 PATCH=$(ls "$PKG"/game/* 2>/dev/null | is_patch | head -1)
-FROM_SHARED=0; GAMEFILE=; CHOSEN=; CHOSEN_GONE=
+FROM_SHARED=0; GAMEFILE=; CHOSEN=; CHOSEN_GONE=; PICKED=
 if [ -z "$PATCH" ] && [ ! -d "$PKG/game" ] && [ -n "$SHARED" ]; then
   # GAME=<file name> in settings.conf (written by the companion app, or by hand) picks a patch file or game file
   # in Droidipelago/patches instead of the newest. If that file is gone, the newest one starts after all.
@@ -42,10 +80,15 @@ if [ -z "$PATCH" ] && [ ! -d "$PKG/game" ] && [ -n "$SHARED" ]; then
     done
     [ -n "$PATCH$GAMEFILE" ] || CHOSEN_GONE=$CHOSEN
   fi
-  [ -z "$PATCH$GAMEFILE" ] && while IFS= read -r f; do
-    if echo "$f" | is_patch > /dev/null; then PATCH=$f; break; fi
-    case "$f" in "$SHARED"/patches/*) is_gamefile "$f" && { GAMEFILE=$f; break; } ;; esac
-  done < <(ls -td "$SHARED"/patches/* "$SHARED"/* 2>/dev/null)
+  # Always run, so the record of arrivals stays up to date while GAME= picks the game.
+  ORDER=$(arrival_order)
+  if [ -n "$PATCH$GAMEFILE" ]; then
+    PICKED="chosen in the companion app or settings.conf (GAME=)"
+  elif [ -n "$ORDER" ]; then
+    f=${ORDER%%$'\n'*}
+    if is_patch_name "$f"; then PATCH=$f; else GAMEFILE=$f; fi
+    PICKED="the file that arrived last in the Droidipelago folder"
+  fi
   [ -n "$PATCH$GAMEFILE" ] && FROM_SHARED=1
 fi
 if [ -f "$PKG/name" ]; then NAME=$(cat "$PKG/name")
@@ -101,6 +144,7 @@ AP=$APP/archipelago
 # Show a problem on screen as well as in the log (the handheld has no terminal to read).
 notify() {
   echo "!! $*"
+  drop_start_box
   # The runtime's own full-screen message needs nothing installed; a tap, a key or 90 seconds closes it.
   # MSG_TITLE replaces the heading ("Droidipelago could not start the game") for a message that is not a failure
   local t=(); [ -n "${MSG_TITLE:-}" ] && t=(--title "$MSG_TITLE")
@@ -109,6 +153,49 @@ notify() {
   if command -v zenity >/dev/null 2>&1; then zenity --error --width=700 --title="Droidipelago" --text="$*" 2>/dev/null
   elif command -v xmessage >/dev/null 2>&1; then xmessage -center "$*" 2>/dev/null; fi
   return 0
+}
+# The "Starting ..." screen (show_start), closed early when another message or question needs the screen.
+START_BOX=
+drop_start_box() { [ -n "$START_BOX" ] && kill "$START_BOX" 2>/dev/null; START_BOX=; return 0; }
+# A place in the handheld's storage the way a file manager shows it.
+pretty_place() {
+  case "$1" in
+    /storage/emulated/0|/root/Storage|/sdcard) echo "Internal storage" ;;
+    /storage/emulated/0/*) echo "Internal storage/${1#/storage/emulated/0/}" ;;
+    /root/Storage/*) echo "Internal storage/${1#/root/Storage/}" ;;
+    /sdcard/*) echo "Internal storage/${1#/sdcard/}" ;;
+    /storage/*/*) local v=${1#/storage/}; echo "SD card ${v%%/*}/${v#*/}" ;;
+    *) echo "$1" ;;
+  esac
+}
+# What is starting, and from where, on screen for a few seconds while the game is made ready (patching, the
+# client, the emulator): with several patch files, or several Droidipelago folders, the player sees which one
+# this is before the black screen. In the background, so it adds no time; the game's name and slot come from the
+# patch file's archipelago.json. The log gets the same line.
+show_start() {
+  local file=${PATCH:-$GAMEFILE} game= slot= place why=$PICKED
+  [ -n "$file" ] || return 0
+  [ -n "$why" ] || why="the patch file in this game's own folder"
+  place=$(pretty_place "$(dirname "$file")")
+  if [ -n "$GAMEFILE" ]; then
+    game=$(gf GAME); [ -n "$game" ] || game=$(gf ROM); slot=$SLOT
+  fi
+  echo "== starting $(basename "$file") from $place ($why)"
+  [ -z "${AP_SELFTEST:-}" ] || return 0
+  [ "${START_SCREEN:-1}" = 0 ] && return 0
+  (
+    if [ -n "$PATCH" ]; then
+      IFS=$'\t' read -r game slot < <("$PY" -c 'import json, sys, zipfile
+j = json.loads(zipfile.ZipFile(sys.argv[1]).read("archipelago.json"))
+print(str(j.get("game") or "") + "\t" + str(j.get("player_name") or ""))' "$PATCH" 2>/dev/null)
+    fi
+    exec "$PY" "$APP/msgbox.py" --seconds 6 --title "Starting ${game:-your game}${slot:+ as $slot}" "File: $(basename "$file")
+In: $place
+Picked because it is $why.
+
+To play another game, choose it under Games in the companion app, or put its name in settings.conf as GAME=<file name>." > /dev/null 2>&1
+  ) &
+  START_BOX=$!
 }
 # The native SNI helper that Droidipelago.sh keeps waiting is only wanted for SNES games.
 drop_sni() { [ -n "${AP_SNI_PID:-}" ] && { pkill -P "$AP_SNI_PID" 2>/dev/null; kill "$AP_SNI_PID" 2>/dev/null; }; AP_SNI_PID=; }
@@ -140,6 +227,7 @@ If it happens again, see Droidipelago/logs/$NAME/$3 and launcher.log next to it,
 }
 # A yes/no question on screen (msgbox.py --ask): true for yes. No display, or no answer in time, is no.
 ask_player() {
+  drop_start_box
   if [ -n "${AP_SELFTEST:-}" ]; then "$PY" "$APP/msgbox.py" --ask --seconds 2 --png "$LOGS/question.png" "$*" 2>&1 | grep '^msgbox'; return 1; fi
   "$PY" "$APP/msgbox.py" --ask --seconds 180 "$*" > "$LOGS/msgbox.log" 2>&1
   local rc=$?; grep '^msgbox: answer' "$LOGS/msgbox.log"; return $rc
@@ -241,6 +329,8 @@ Start the game anyway?"
 else
   echo "== start-up check: not run (Droidipelago.sh is from an older version, or did not start this)"
 fi
+
+show_start
 
 # ---- community (non-core) games need their world file: from the game folder or Droidipelago/apworlds
 for w in "$PKG"/apworlds/*.apworld ${SHARED:+"$SHARED"/apworlds/*.apworld}; do
@@ -723,6 +813,7 @@ PIDS=()
 nap() { local n=$1; while [ "$n" -gt 0 ] && [ ! -f "$LOGS/.stop" ]; do sleep 1; n=$((n - 1)); done; }
 cleanup() {
   touch "$LOGS/.stop"
+  drop_start_box
   for p in "${PIDS[@]}"; do pkill -P "$p" 2>/dev/null; kill "$p" 2>/dev/null; done
   # The client runs under a restart loop; stop the loop first, then the client itself, so nothing is left
   # behind to hold the session open or to grab the next game's connector.

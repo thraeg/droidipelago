@@ -70,8 +70,48 @@ final class Game {
             if (!e.isDir() && isPatch(e.name)) out.add(new Game(e, f.rootId, false));
         }
         Collections.sort(out, (a, b) -> Long.compare(b.file.modified, a.file.modified));
+        // Then by when each arrived, as the launcher chooses (Arrival, patches/.arrived).
+        java.util.Map<String, Game> byName = new java.util.LinkedHashMap<>();
+        for (Game g : out) byName.put(g.recordName(patches), g);
+        String record = patches == null ? null : f.readTextOrNull(patches, Arrival.RECORD);
+        out.clear();
+        for (String n : Arrival.order(new ArrayList<>(byName.keySet()), record)) out.add(byName.get(n));
         for (Game g : out) if (!g.gameFile) g.readPatch(f);
         return out;
+    }
+
+    /** Its name in patches/.arrived: from the top of the Droidipelago folder. */
+    private String recordName(String patches) {
+        return dirId.equals(patches) ? "patches/" + file.name : file.name;
+    }
+
+    /**
+     * Notes in patches/.arrived that the app has just put {@code name} in patches/, so the launcher's "newest"
+     * (and this app's) is that file, whatever its file time. A failure only leaves the order to file times.
+     */
+    static void arrived(Folder f, String name) {
+        try {
+            String patches = f.dir("patches");
+            if (patches == null) return;
+            List<Folder.Entry> files = new ArrayList<>();
+            for (Folder.Entry e : f.list(patches)) if (!e.isDir()) files.add(e);
+            List<String> byTime = new ArrayList<>();
+            List<Folder.Entry> top = new ArrayList<>();
+            for (Folder.Entry e : f.list(f.rootId)) if (!e.isDir() && isPatch(e.name)) top.add(e);
+            // patches/ and the top together, newest file time first (game files are kept whatever they hold:
+            // a name that is not a game is simply never chosen)
+            List<Object[]> all = new ArrayList<>();
+            for (Folder.Entry e : files) {
+                if (isPatch(e.name) || e.name.toLowerCase(Locale.ROOT).endsWith(".txt")) all.add(new Object[] {"patches/" + e.name, e.modified});
+            }
+            for (Folder.Entry e : top) all.add(new Object[] {e.name, e.modified});
+            Collections.sort(all, (a, b) -> Long.compare((Long) b[1], (Long) a[1]));
+            for (Object[] o : all) byTime.add((String) o[0]);
+            String rec = Arrival.record(byTime, f.readTextOrNull(patches, Arrival.RECORD), "patches/" + name);
+            f.writeText(patches, Arrival.RECORD, rec);
+        } catch (java.io.IOException | RuntimeException e) {
+            // the launcher records it at the next start, by its file time
+        }
     }
 
     /** A patch file is a zip with archipelago.json in it, which names the game, the slot and the room's address. */

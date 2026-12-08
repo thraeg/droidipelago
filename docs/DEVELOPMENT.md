@@ -20,7 +20,7 @@ Download and an SD card work too). `launch.sh` takes the player's files from the
 | `Droidipelago.sh` | at the top of the folder; the only thing added in DroidDeck (Desktop tab > + > Script). The folder holds no program (ELF) files, so DroidDeck links to it and runs the script in place, natively, instead of copying the folder (DroidDeck's `UserApps.planScript`: any ELF file in the first four levels means a copy). The tile is named after the file, hence the name. The tile stores the folder and the file name, so a newer `Droidipelago.sh` in the same folder is used without adding the tile again |
 | `retroarch/` | optional and manual only: if the player puts their own `retroarch.cfg` here, `ra_import.py` takes an allowlist of look-and-feel settings from it. Nothing is searched for elsewhere |
 | `roms/` | the player's own ROMs (matched by checksum, zips fine) |
-| `patches/` | the patch file from the room page; the newest one is the game that starts |
+| `patches/` | the patch file from the room page; the newest one (by arrival, `patches/.arrived`) is the game that starts |
 | `apworlds/` | `.apworld` files, community games only |
 
 A launcher folder with no `game/` inside takes the newest patch in `Droidipelago/patches`, names the save/log
@@ -630,6 +630,13 @@ game (Roast chicken, Forest of Silence) went out to the room as a check. 55-60 f
 
 Games without a patch file get a "game file" instead: a `.txt` in `Droidipelago/patches` with `SLOT=`,
 `SERVER=`, `ROM=` and optionally `ROOM=`. The newest of all patch files and game files is what starts.
+"Newest" is by arrival, not file time (`arrival_order` in `launch.sh`, `Arrival.java` in the companion, tested by
+`tools/test-arrival.sh` and the companion's unit tests): `patches/.arrived` lists the names a start has seen, oldest
+first, and a file not in it is newer than all of them (among themselves, by file time; with no record that is the
+old order). The companion appends a file it adds. A copy that keeps its original date (`adb push`) therefore
+still starts. At each start a "Starting <game> as <slot>" screen names the file, its folder and why it was
+picked, for six seconds in the background (`show_start`; `START_SCREEN=0` turns it off), and the log has the
+same line.
 
 ## Not tested
 
