@@ -231,9 +231,9 @@ elif [ -n "$PATCH" ]; then
   fi
   if [ ! -f "$ROM" ] || [ "$(cat "$DATA/rom/.patch" 2>/dev/null)" != "$STAMP" ] || [ "$REDO" = 1 ]; then
     echo "== patching $(basename "$PATCH") with the player's own ROM"
-    # The disc made before (for an earlier patch file, or in the folder PS2_FOLDER named then) is removed first: each is several GB.
-    [ "$(cat "$DATA/rom/.emulator" 2>/dev/null)" = armsx2 ] && [ -f "$ROM" ] && rm -f "$ROM" && echo "== removed the disc made before: $ROM"
-    rm -f "$DATA"/rom/* 2>/dev/null
+    # The disc made before (for an earlier patch file, or in the folder PS2_FOLDER named then) is removed once
+    # the folder for the new one is known to be good (below): each is several GB.
+    OLDDISC=; [ "$(cat "$DATA/rom/.emulator" 2>/dev/null)" = armsx2 ] && [ -f "$ROM" ] && OLDDISC=$ROM
     ROMDIRS="$PKG/game:$PKG/roms${SHARED:+:$SHARED/roms:$SHARED}"
     # A patch file that makes a disc image (.iso: PS2 games) is played in ARMSX2, an Android app, which can
     # only open the disc in shared storage: it goes to the folder PS2_FOLDER names (one ARMSX2 already lists,
@@ -255,9 +255,15 @@ This folder (from settings.conf, or this game's .conf file) was not found, or Dr
       else
         mkdir "$SHARED/ps2" 2>/dev/null; OUTDIR=$SHARED/ps2; DISC_WHERE=Droidipelago/ps2
       fi
+    fi
+    rm -f "$DATA"/rom/* 2>/dev/null
+    if [ -n "$OLDDISC" ]; then
+      rm -f "$OLDDISC" && echo "== removed the disc made before: $OLDDISC"
+    fi
+    if [ "$(echo "$MAKES" | tr 'A-Z' 'a-z')" = .iso ]; then
       echo "$DISC_WHERE" > "$DATA/rom/.where"
       if [ -z "${AP_SELFTEST:-}" ]; then
-        "$PY" "$APP/msgbox.py" --seconds 600 --title "Preparing your game disc" "Droidipelago is making your own copy of the game disc with this room's changes, in the $DISC_WHERE folder. This takes a few minutes and happens once for each patch file. Please wait." > /dev/null 2>&1 &
+        "$PY" "$APP/msgbox.py" --seconds 0 --title "Preparing your game disc" "Droidipelago is making your own copy of the game disc with this room's changes, in the $DISC_WHERE folder. This takes a few minutes and happens once for each patch file. Please wait." > /dev/null 2>&1 &
         DISC_NOTE=$!
       fi
     fi
@@ -480,7 +486,7 @@ fi
 if [ "$CLIENT" = component ]; then
   CLIENT_CMD=("$APP/run_client.py" "$PATCH")
   CLIENT_NAME="${GTITLE:-disc game} client (ARMSX2 over PINE)"
-  export DROIDIPELAGO_PINE_TCP=1 PYTHONPATH="$APP/pine_tcp${PYTHONPATH:+:$PYTHONPATH}"
+  rm -f "$LOGS/pine.state"; export DROIDIPELAGO_PINE_TCP=1 DROIDIPELAGO_PINE_STATE="$LOGS/pine.state" PYTHONPATH="$APP/pine_tcp${PYTHONPATH:+:$PYTHONPATH}"
 fi
 # A few games played in BizHawk have an Archipelago client of their own rather than BizHawk Client, and talk
 # to it through their own connector script (loaded into BizHawk below). The patch file says which game it is.
@@ -561,7 +567,13 @@ fi
       CPID=$!
     fi
     echo "$CPID" > "$LOGS/client.pid"
-    wait "$CPID"
+    wait "$CPID"; rc=$?
+    # run_client.py exits 3 when no installed world has a client for the patch file: starting it again
+    # would not change that.
+    if [ "$CLIENT" = component ] && [ "$rc" = 3 ]; then
+      echo "== no Archipelago client claims this patch file; check that its game's .apworld is in Droidipelago/apworlds" >> "$LOGS/client.log"
+      break
+    fi
     [ -f "$LOGS/.stop" ] || { echo "== client exited, restarting" >> "$LOGS/client.log"; sleep 2; }
   done
 ) &

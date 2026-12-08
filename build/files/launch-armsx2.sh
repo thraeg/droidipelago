@@ -27,15 +27,14 @@ if [ -n "${AP_SELFTEST:-}" ]; then
 fi
 # The player has no client window: when the client has not reached ARMSX2 for three minutes of play time
 # (the clock is not used, since DroidDeck may stop everything for a while), one line on the companion page
-# says what to check. Said again after the next connection is lost. The messages are those of the PS2
-# worlds' shared PINE code (pcsx2_interface).
+# says what to check. Said again after the next connection is lost. The state comes from the PINE shim
+# (pine_tcp/sitecustomize.py), which writes "up" or "down" to $LOGS/pine.state for the PINE code every PS2
+# world shares (pcsx2_interface/pine.py); no file yet means no connection yet.
 (
   failing=0; said=0
   while [ ! -f "$LOGS/.stop" ]; do
     nap 15
-    ok=$(grep -n 'Connected to PCSX2' "$LOGS/client.log" 2>/dev/null | tail -1 | cut -d: -f1)
-    bad=$(grep -n 'Unable to connect to the PCSX2 instance' "$LOGS/client.log" 2>/dev/null | tail -1 | cut -d: -f1)
-    if [ -n "$bad" ] && [ "$bad" -gt "${ok:-0}" ]; then failing=$((failing + 15)); else failing=0; said=0; fi
+    if [ "$(cat "$LOGS/pine.state" 2>/dev/null)" = up ]; then failing=0; said=0; else failing=$((failing + 15)); fi
     if [ "$failing" -ge 180 ] && [ "$said" = 0 ]; then
       echo "== ARMSX2 is not answering. Check that the game has started in ARMSX2, that PINE is on in ARMSX2's settings (port 28011), and that RetroAchievements Hardcore mode is off there." | tee -a "$LOGS/client.log"
       said=1
