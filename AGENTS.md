@@ -25,7 +25,7 @@ to build and tested it on real handhelds. Keep both statements when editing thos
 | `build/files/licenses/`, `build/files/mknotices.py`, `build/cores.lock` | Licence texts, the generator for `LICENSES.txt`, and the pinned RetroArch cores. |
 | `bridge/` | `ra_bridge.py` + `systems.py`: speaks BizHawk's connector protocol to the Archipelago client and RetroArch's network commands to the emulator. Has its own README. |
 | `companion/` | The Droidipelago Companion Android app: a WebView of the page `ap_panel.py` serves, for a handheld's second screen, plus native tabs that work with no game running (game to play next, room, settings; they edit `settings.conf` and `<game>.conf` in the player's folder). Built by `tools/build-companion.sh`; shipped as a separate release asset, not in the zip. |
-| `tools/` | Test, check and device helpers. `env.sh` is sourced by everything; `dd.sh` drives a handheld over adb; `check-zip.py`, `check-private.sh` and `test-norom.sh` are the checks `build.sh` and CI run. |
+| `tools/` | Test, check and device helpers. `env.sh` is sourced by everything; `dd.sh` drives a handheld over adb; `check-zip.py`, `check-private.sh`, `test-game-routes.py` and `test-norom.sh` are among the checks `build.sh` and CI run. |
 | `dist/` | Git-ignored. Built zip, unpacked copy, test screenshots. |
 
 Build state lives outside the repo and is made on first use: with Docker, the volume `droidipelago-apbuild`

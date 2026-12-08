@@ -76,6 +76,8 @@ export_and_check() {
     grep -v '^#' "$HERE/$g.lock" | awk 'NF && $1 !~ /^cmake-/ {print $1}' | while read -r f; do cp "$APBUILD/dl/$f" "$DIST/$g-sources/"; done
   done
   ls -la "$DIST/Droidipelago.zip" "$DIST/pinned-cores/pinned-retroarch-cores.tar.gz"; echo "runtime id $(cat "$DIST/payload.id")"; grep -v '^#' "$DIST/layers.txt"
+  step "game routing table agrees with the launcher"
+  python3 "$H/tools/test-game-routes.py"
   step "check the zip"
   python3 "$H/tools/check-zip.py" "$DIST/Droidipelago.zip" ${REF:+"$REF"}
   step "ROM matching (no ROM needed)"
