@@ -276,8 +276,8 @@ with tempfile.TemporaryDirectory() as logs:
         say("Lost connection to the multiworld server")
         check("status: lost", status_is("NOT connected to the room for under a minute, retrying (archipelago.gg:12345)"),
               open(status).read())
-        say("== the room's address is now archipelago.gg:23456", "Connected")
-        check("status: a new address", status_is("connected to the room (archipelago.gg:23456)"), open(status).read())
+        say("== the room's address is now archipelago.gg:1", "Connected")
+        check("status: a new address", status_is("connected to the room (archipelago.gg:1)"), open(status).read())
     finally:
         open(os.path.join(logs, ".stop"), "w").close()
         try:
