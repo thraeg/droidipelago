@@ -282,6 +282,44 @@ final class Screens {
     static final class PlayData {
         List<Game> games;
         String chosen;
+        java.util.Map<String, String> retroarch;   // play/retroarch-start.txt: the game waits for the RetroArch app
+        java.util.Map<String, String> raState;     // play/retroarch-state.txt: whether Droidipelago reaches it
+    }
+
+    /**
+     * What stands between the launcher and the game in the RetroArch app, in words for the player, or null:
+     * RetroArch missing or too old (it has no network commands before the March 2026 builds), or, from
+     * ra_wait.py's state, nothing answering or no game running for a few minutes (Network Commands off, or the
+     * core missing so that the game never loaded).
+     */
+    String retroArchProblem(java.util.Map<String, String> req, java.util.Map<String, String> st) {
+        android.content.pm.PackageManager pm = a.getPackageManager();
+        String pkg = RetroArchStart.installed(pm);
+        if (pkg == null) return "RetroArch is not installed on this handheld. Install it, or play without RETROARCH=android"
+            + " (Settings, \"Emulator for RetroArch games\").";
+        if (RetroArchStart.support(pm, pkg) == RetroArchStart.Support.NO) return "This RetroArch is too old: Droidipelago can"
+            + " reach only RetroArch builds from 25 March 2026 on (nightlies, which may still say 1.22.2, or a release after 1.22.2), which have network commands. The guide"
+            + " (README.txt, \"Play in the RetroArch app instead\") says where to get one.";
+        if (st == null) return null;
+        long since;
+        try {
+            since = Long.parseLong(nz(st.get("SINCE")));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        long minutes = (System.currentTimeMillis() / 1000 - since) / 60;
+        String core = req.containsKey("CORE_NAME") ? req.get("CORE_NAME") : req.get("CORE");
+        switch (nz(st.get("STATE"))) {
+            case "running":
+                return null;
+            case "answering":
+                return minutes < 2 ? null : "RetroArch answers, but no game has been running in it for " + minutes
+                    + (minutes == 1 ? " minute" : " minutes") + ". If RetroArch showed an error or stayed in its menu, the core " + core + " is probably"
+                    + " missing: in RetroArch, Main Menu > Online Updater > Core Downloader, get it, then start the game again.";
+            default:
+                return minutes < 3 ? null : "Droidipelago has not reached RetroArch for " + minutes + (minutes == 1 ? " minute" : " minutes") + ". If the game"
+                    + " is running in RetroArch, turn on Settings > Network > Network Commands there (once), then restart the game.";
+        }
     }
 
     void showPlay() {
@@ -290,6 +328,8 @@ final class Screens {
             PlayData d = new PlayData();
             d.games = Game.scan(f);
             d.chosen = settings(f).get("GAME");
+            d.retroarch = RetroArchStart.read(f);
+            d.raState = d.retroarch == null ? null : RetroArchStart.state(f);
             return d;
         }, this::buildPlay);
     }
@@ -299,6 +339,23 @@ final class Screens {
         heading(c, "Your games");
         note(c, "Droidipelago starts the game chosen here when you open its tile in DroidDeck.");
         runningNote(c);
+        if (a.gameRunning() && d.retroarch != null) {
+            // RETROARCH=android: the launcher waits for the game in the RetroArch app (docs/RETROARCH-ANDROID.md).
+            final java.util.Map<String, String> req = d.retroarch;
+            text(c, "Playing in the RetroArch app", 16, TEXT, true).setPadding(0, dp(10), 0, 0);
+            String warn = retroArchProblem(req, d.raState);
+            if (warn != null) text(c, warn, 15, BAD, false);
+            else if (d.raState != null && "running".equals(d.raState.get("STATE")))
+                text(c, "Droidipelago is connected to the game in RetroArch.", 15, ACCENT, false);
+            note(c, "Starts " + req.get("ROM").replaceFirst("^/storage/emulated/0/", "") + " in RetroArch with the core "
+                + (req.containsKey("CORE_NAME") ? req.get("CORE_NAME") : req.get("CORE")) + ". If RetroArch is already"
+                + " open with another game, close that game first (Quick Menu > Close Content): RetroArch quits without"
+                + " saving when it is sent a different game. If it only closes, press this again.");
+            button(c, "▶  Start in RetroArch", v -> {
+                String err = RetroArchStart.start(a, req);
+                if (err != null) toast(err);
+            });
+        }
         Game chosen = null;
         if (d.chosen != null && !d.chosen.isEmpty()) {
             for (Game g : d.games) if (g.file.name.equals(d.chosen)) chosen = g;
@@ -621,6 +678,37 @@ final class Screens {
      * The room fields for a game: slot (a game file's own), address, password and room page. A game file keeps them
      * in itself; a patch file's go in its <game>.conf. {@code saved} runs after each save.
      */
+    /**
+     * RETROARCH= for one game, in its <game>.conf (read after settings.conf): the RetroArch app, Droidipelago's own
+     * RetroArch, or whatever settings.conf says. Games that do not run in RetroArch ignore it.
+     */
+    void emulatorForm(LinearLayout c, Game g, Conf settings, Conf own) {
+        String cur = nz(own.get("RETROARCH")).toLowerCase(Locale.ROOT);
+        boolean global = "android".equals(nz(settings.get("RETROARCH")).toLowerCase(Locale.ROOT));
+        RadioGroup rg = new RadioGroup(a);
+        RadioButton same = radio(rg, "As in Settings", global ? "Now: the RetroArch app" : "Now: RetroArch in Droidipelago");
+        RadioButton inside = radio(rg, "RetroArch in Droidipelago", "The usual way");
+        RadioButton app = radio(rg, "The RetroArch app (experimental)",
+            "The RetroArch installed on this handheld, March 2026 or newer, with Network Commands on. Saves stay in that app.");
+        c.addView(rg);
+        (cur.equals("android") ? app : cur.isEmpty() ? same : inside).setChecked(true);
+        note(c, "Only for games that run in RetroArch: SNES, Nintendo 64, PlayStation, Genesis, DS, Zillion, Gauntlet Legends.");
+        rg.setOnCheckedChangeListener((group, id) -> {
+            String v = id == app.getId() ? "android" : id == inside.getId() ? "droidipelago" : null;
+            Folder f = a.folder;
+            background(() -> {  // folder access stays off the main thread
+                try {
+                    Conf conf = new Conf(f.readText(f.rootId, g.confName()), false);
+                    conf.set("RETROARCH", v);
+                    f.writeText(f.rootId, g.confName(), conf.text());
+                    toast("Saved in " + g.confName());
+                } catch (IOException | RuntimeException e) {
+                    toast("Could not save: " + e.getMessage());
+                }
+            });
+        });
+    }
+
     void roomForm(LinearLayout c, Game g, Conf settings, Conf own, Runnable saved) {
         String globalServer = settings.get("SERVER"), globalPass = settings.get("PASSWORD");
         String server, pass, room;
@@ -864,6 +952,12 @@ final class Screens {
             "Automatic uses Snes9x for Kirby's Dream Land 3 and Yoshi's Island, which need it, and for Lufia II, A Link to the"
                 + " Past, EarthBound and SMZ3, which run faster in it; RetroArch for the rest. The two keep separate saves.",
             new String[][] {{"", "Automatic"}, {"retroarch", "RetroArch"}, {"snes9x", "Snes9x"}}, false),
+        new Opt("RETROARCH", "", "Emulator for RetroArch games",
+            "SNES, Nintendo 64, PlayStation, Genesis, DS, Zillion and Gauntlet Legends. The RetroArch app (experimental) runs"
+                + " them in the RetroArch installed on this handheld, without x86 translation; it needs a RetroArch from March"
+                + " 2026 or newer with Network Commands on, and its saves stay in that app. Each game can also choose for"
+                + " itself in its Edit screen.",
+            new String[][] {{"", "RetroArch in Droidipelago"}, {"android", "The RetroArch app (experimental)"}}, false),
         new Opt("PS2_FOLDER", "", "Folder for PS2 game discs",
             "Where Droidipelago puts the PS2 game disc it makes, for ARMSX2 to open: a folder ARMSX2 already lists, such as"
                 + " ROMs/ps2 (from the top of internal storage) or /storage/XXXX-XXXX/ROMs/ps2 on an SD card. Empty: the"
@@ -989,6 +1083,7 @@ final class Screens {
                 note(c, o.help);
             }
         }
+        droidDeckSection(c);
         heading(c, "Droidipelago folder");
         note(c, a.folder.describe());
         button(c, "Choose another folder", v -> a.pickFolder());
@@ -997,6 +1092,22 @@ final class Screens {
         button(c, "Check for new versions", v -> a.updates.show());
         note(c, "Each game's room address and password are on its edit screen under Games.");
         a.setScreen(scroll(c));
+    }
+
+    /**
+     * DroidDeck's setting that decides whether a game keeps running behind another app. The Companion cannot change
+     * it (Android gives other apps no way to), so it opens the right tab and says what to press. A Droidipelago
+     * session reads the Steam tab's value, not the Desktop tab's (docs/DROIDDECK-LINKS.md).
+     */
+    private void droidDeckSection(LinearLayout c) {
+        heading(c, "Keep the game running behind other apps");
+        note(c, "DroidDeck pauses Droidipelago while another app is in front or the screen is off. That is fine for most"
+            + " games, but a game played in a separate emulator app needs Droidipelago to keep running. To change it:"
+            + " press the button below, then Options under Play Steam (or swipe up), choose Session and set Background"
+            + " behavior to Never. This also applies to Steam games, and uses more battery while a game is left open.");
+        note(c, "If you don't see Options or Session there, start Droidipelago and change the same setting from"
+            + " DroidDeck's in-game menu, under Session.");
+        button(c, "Open DroidDeck's Steam tab", v -> AppLinks.open(a, AppLinks.DROIDDECK, AppLinks.droidDeckPage("steam")));
     }
 
     // ---------------------------------------------------------------- Help
@@ -1012,6 +1123,7 @@ final class Screens {
         heading(c, "Starting a game");
         text(c, "Open the Droidipelago tile in DroidDeck. It plays the game ticked under Games, or the newest one if none"
             + " is ticked. The first start after an install or update takes a minute or two on a black screen.", 16, TEXT, false);
+        button(c, "Open DroidDeck's Desktop tab", v -> AppLinks.open(a, AppLinks.DROIDDECK, AppLinks.droidDeckPage("desktop")));
 
         heading(c, "Putting Droidipelago in DroidDeck");
         text(c, "Once only: on DroidDeck's Desktop tab press \"+\", keep \"Script\" selected, press \"Choose file\", open"

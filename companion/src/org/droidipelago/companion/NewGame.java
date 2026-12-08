@@ -188,6 +188,12 @@ final class NewGame {
             });
         });
 
+        // ---- which RetroArch (RETROARCH=, docs/RETROARCH-ANDROID.md); not for PC games
+        if (!(g.gameFile && !g.pcGame.isEmpty())) {
+            s.heading(c, "Emulator");
+            s.emulatorForm(c, g, d.settings, d.own);
+        }
+
         // ---- the .apworld (patch files only: the games with game files all come with Archipelago)
         if (!g.gameFile) worldStep(section(c, boxes, "world"), g, sum, redraw);
         // ---- the ROM, or the PC game's own data

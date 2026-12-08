@@ -616,6 +616,65 @@ OPTIONAL: YOUR OWN RETROARCH SETTINGS (GAMES THAT RUN IN RETROARCH)
   (Quick Menu > Controls); that is remembered.
 
 
+EXPERIMENTAL: PLAY IN THE RETROARCH APP INSTEAD
+-----------------------------------------------
+
+  Games that run in RetroArch (SNES, PlayStation, Nintendo 64, Genesis, DS, Zillion, Gauntlet Legends)
+  can run in the RetroArch app installed on the handheld instead of the RetroArch inside Droidipelago.
+  The app runs them without x86 translation, which can be faster for Nintendo 64, DS and PlayStation.
+  Droidipelago still connects to the room; it reaches the app on the handheld itself. This is new:
+  so far it has been tried with one game of each of these systems on one handheld. The usual way
+  stays the default.
+
+  It needs a RetroArch nightly build from 25 March 2026 or later, or a release after 1.22.2. The
+  1.22.2 release (November 2025) and older cannot be reached by other apps on Android: the game
+  starts, but Droidipelago never connects to it. The nightly builds from 25 March 2026 on can, even
+  though their About screen may still say 1.22.2. The nightly build is
+  at buildbot.libretro.com/nightly/android/ (RetroArch_aarch64.apk for most handhelds). It
+  installs over the RetroArch from retroarch.com and keeps your settings and saves. Going back to an
+  older version means uninstalling first, which deletes RetroArch's settings, so keep a copy of
+  Android/data/com.retroarch.aarch64/files/retroarch.cfg, made before installing the new one: the
+  first time the new RetroArch starts, it adds its new settings to that file and moves your saved
+  passwords (RetroAchievements and others) into a separate keychain file next to it.
+
+  Once:
+    - Install RetroArch (see above for the version), open it once, and download the game's
+      core in Load Core > Download a Core (Mupen64Plus-Next for Nintendo 64, PCSX-ReARMed for
+      PlayStation, Genesis Plus GX for Genesis and Zillion, melonDS DS for DS, bsnes-mercury
+      Performance for SNES).
+    - In RetroArch: Settings > Network > Network Commands ON, port 55355.
+    - Choose it in the companion app: Settings > "Emulator for RetroArch games" for all such games,
+      or a game's Edit screen > Emulator for that game only. By hand: the line  RETROARCH=android  in
+      Droidipelago/settings.conf, or in the game's own .conf file.
+    - DS: melonDS DS uses the BIOS files in RetroArch's system/melonDS DS folder, as usual.
+  Each time:
+    1. Start Droidipelago's tile as usual. Its screen says what to do next.
+    2. On a handheld with one screen, press Home: Droidipelago keeps running in a small window.
+    3. Open RetroArch, Load Content, and pick the game in  Droidipelago/play/  (a game from your roms
+       folder is picked there instead). The companion app's Games tab has a "Start in RetroArch"
+       button that does this for you.
+    4. Droidipelago connects by itself once the game runs; RetroArch shows "Archipelago: connected
+       to the room". To stop, close the game in RetroArch, then answer Yes on Droidipelago's screen.
+  If it does not connect, Droidipelago's screen (and the companion's Games tab) says so after a few
+  minutes: RetroArch never answering means Network Commands is off or RetroArch is too old;
+  RetroArch answering with no game running usually means the core is missing (get it in RetroArch's
+  Online Updater > Core Downloader). The companion also warns when the installed RetroArch is too old.
+  Good to know:
+    - Android pauses RetroArch whenever it is not the app in front, so keep RetroArch in front while
+      you play. (On the AYN Thor, the game kept running while the second screen had the focus.)
+    - RetroAchievements Hardcore mode: RetroArch switches it off for that game the first time
+      Archipelago writes into the game's memory (when it connects or an item arrives), since Hardcore
+      does not allow that. Achievements still unlock, as softcore.
+    - Your saves stay in RetroArch's own folders. Droidipelago/saves does not follow games played this
+      way, and a game started the usual way does not see them.
+    - Gauntlet Legends, once: in RetroArch's Quick Menu > Core Options, set Count Per Op to 1.
+    - If RetroArch is already open with another game, close that game first (Quick Menu > Close
+      Content): sent a different game, RetroArch quits without saving.
+    - When the screen turns off, everything stops, and after the screen comes back on Droidipelago
+      stays paused: open DroidDeck once (tap its small window, or open the app) and it connects to
+      the room again by itself. Then go back to RetroArch.
+
+
 IF SOMETHING GOES WRONG
 -----------------------
 
@@ -653,6 +712,8 @@ IF SOMETHING GOES WRONG
       FEX_LOG=1               keep the x86 translation's own notes in the logs, for looking into a
                               crash (the logs get much longer)
       PS2_FOLDER=ROMs/ps2     where to put the PS2 game disc Droidipelago makes (see "PlayStation 2")
+      RETROARCH=android       play the games that run in RetroArch in the RetroArch app instead
+                              (experimental; see "Play in the RetroArch app instead")
 
   Before each start, Droidipelago looks at what else is running on the handheld:
     - Its own programs left running by an earlier start (for example a game DroidDeck kept in the
@@ -670,8 +731,12 @@ IF SOMETHING GOES WRONG
   If your patch file did not come from the room page (or you renamed it), add the room page's address
   to the same file, so a paused room can be woken:   ROOM=https://archipelago.gg/room/xxxxxxxx
 
-  To keep the game running with the screen off (so it never disconnects, at the cost of battery), set
-  "Background behavior" to "Never" in DroidDeck's session settings.
+  To keep the game running with the screen off or behind another app (so it never disconnects, at the
+  cost of battery), set "Background behavior" to "Never". Droidipelago uses the value on DroidDeck's
+  Steam tab, not the Desktop tab: on the Steam tab press Options under Play Steam (or swipe up), choose
+  Session, then Background behavior. This also applies to Steam games. While Droidipelago is running you
+  can change the same setting from DroidDeck's in-game menu, under Session. The Companion app's Settings
+  tab has a button that opens the Steam tab.
 
   To update, unzip the new download over your Droidipelago folder and let it replace the files that
   are already there. Your roms, patches, settings and saves are not touched, and the tile uses the new

@@ -1,6 +1,8 @@
 # Sourced by launch.sh when the game runs in RetroArch instead of BizHawk (SNES games).
 # BizHawk's SNES cores need its "waterbox" sandbox, which cannot run on Android handhelds, so SNES goes
 # through RetroArch with the bsnes-mercury core. SNI talks to RetroArch over its network command port.
+# RETROARCH=android: the RetroArch app installed on the handheld runs the game instead (launch-retroarch-android.sh).
+if [ "${RA_ANDROID:-0}" = 1 ]; then . "$APP/launch-retroarch-android.sh"; fi
 RA=$APP/retroarch
 RDATA=$DATA/retroarch
 mkdir -p "$RDATA/saves" "$RDATA/states" "$RDATA/system" "$RDATA/screenshots"

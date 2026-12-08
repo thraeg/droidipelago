@@ -294,7 +294,7 @@ What `build.sh` does:
    layer archive it names, and no ELF file outside those archives; with `--ref <zip>` the file list, archives
    compared by layer name, and `Droidipelago.sh`/`README.txt` against an earlier build), `tools/check-private.sh` (see below), and `tools/test-norom.sh`.
 5. `tools/test-norom.sh` runs the unpacked download in a clean Debian 11 system (`clean-setup.sh`: the `clean`
-   image, or the `$APCHROOT/clean` chroot) through the cases that need no ROM or room of anyone's (32 today): nothing added,
+   image, or the `$APCHROOT/clean` chroot) through the cases that need no ROM or room of anyone's (33 today): nothing added,
    a made-up core-game patch with no ROM, a community patch with no apworld, garbage and empty patch files, a
    damaged apworld, a disc patch whose client has no PINE, a patch file in a newer format and an apworld that
    needs a newer Archipelago (`patch-too-new`, `apworld-too-new`), the game-file cases (PC and Steam games
@@ -718,7 +718,9 @@ same line.
   host name gives `https://<host>/room/<room id>` (`ROOM=` in `settings.conf` overrides it). The page is
   requested once at start and again whenever a connection is refused, then `/connect` is re-sent; if the page
   shows a different port, that one is used.
-- DroidDeck's "Background behavior" (Auto / Manual / Never, per session mode) stops every process of the
+- DroidDeck's "Background behavior" (Auto / Manual / Never, per session mode; a Desktop-tab script such as the
+  Droidipelago tile runs in DroidDeck's `run` mode, which reads the Steam mode's value, `suspendPolicy.steam`, so
+  the Desktop tab's own setting does not apply: [DROIDDECK-LINKS.md](DROIDDECK-LINKS.md)) stops every process of the
   session with SIGSTOP while its surface is hidden: screen off, or the player switched away. It is not an idle
   timer. The room server pings every 20 s and drops the silent client after about 40 s. The Archipelago client
   itself sends no pings (`ping_interval=None`), so if the close never reached the handheld it would sit on a

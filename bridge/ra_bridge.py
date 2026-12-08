@@ -9,7 +9,7 @@ READ_CORE_MEMORY, WRITE_CORE_MEMORY, SHOW_MSG). See README.md in this folder.
 Unofficial; not affiliated with or endorsed by Archipelago, BizHawk, RetroArch or DroidDeck.
 
 usage: ra_bridge.py --rom GAME [--system GBA] [--core mgba] [--ra-port 55355] [--port 43055]
-                    [--wait-log retroarch.log] [--debug]
+                    [--wait-log retroarch.log | --wait-version] [--wait-file FILE] [--debug]
 """
 from __future__ import annotations
 
@@ -535,7 +535,26 @@ class Bridge:
                 if size is not None and size < self.log_size:
                     break
                 await asyncio.sleep(1)
-        if a.wait_log:
+        if a.wait_file and not os.path.exists(a.wait_file):
+            log(f"waiting for {a.wait_file} (the player says the game is running)")
+            while not os.path.exists(a.wait_file):
+                await asyncio.sleep(1)
+        if a.wait_version:
+            # No log to read (RetroArch for Android, in another app): only VERSION, which answers a fixed string
+            # and touches neither the core nor the achievements code, until it has answered without a miss for
+            # the settle time. The memory reads below then wait out RetroArch's menu ("-1" replies). Same
+            # sequence as ra_wait.py.
+            log(f"waiting for RetroArch to answer VERSION on UDP {a.ra_port} for {a.settle:.0f}s")
+            steady = None
+            while True:
+                if await self.ra.version():
+                    steady = steady or time.monotonic()
+                    if time.monotonic() - steady >= a.settle:
+                        break
+                else:
+                    steady = None
+                await asyncio.sleep(2)
+        elif a.wait_log:
             log(f"waiting for 'NetCMD' in {a.wait_log}")
             while True:
                 try:
@@ -560,7 +579,7 @@ class Bridge:
                         log(f"RetroArch {v} is up, memory not readable yet: {e}"); said = True
                 except RetroArchGone:
                     pass
-            await asyncio.sleep(1)
+            await asyncio.sleep(2 if a.wait_version else 1)
 
     async def run(self):
         a = self.args
@@ -630,11 +649,24 @@ def main():
                          "client's own 5 s, so a slow frame is waited out instead of ending in a timeout there")
     ap.add_argument("--port", type=int, default=0, help="listen on this TCP port only (default: first free of 43055-43059)")
     ap.add_argument("--wait-log", help="RetroArch log file; send nothing until it contains 'NetCMD'")
-    ap.add_argument("--settle", type=float, default=4.0, help="seconds to wait after NetCMD appears")
+    ap.add_argument("--wait-version", action="store_true",
+                    help="no log to watch (RetroArch for Android): send only VERSION until it has answered for "
+                         "--settle seconds, then wait for a memory read to succeed")
+    ap.add_argument("--wait-file", help="send nothing until this file exists (the player says the game is running)")
+    ap.add_argument("--settle", type=float, default=None,
+                    help="seconds to wait after NetCMD appears (default 4), or of steady VERSION replies with "
+                         "--wait-version (default 6)")
     ap.add_argument("--debug", action="store_true")
     a = ap.parse_args()
+    if a.settle is None:
+        a.settle = 6.0 if a.wait_version else 4.0
+    if a.wait_version and a.wait_log:
+        ap.error("--wait-version and --wait-log are alternatives")
     if a.core:
-        a.core = os.path.basename(a.core).removesuffix(".so").removesuffix("_libretro")
+        # Linux cores are <name>_libretro.so, Android ones <name>_libretro_android.so; the N64 core for Android
+        # is mupen64plus_next_gles3, with the same memory layout as mupen64plus_next.
+        a.core = os.path.basename(a.core).removesuffix(".so").removesuffix("_android").removesuffix("_libretro")
+        a.core = {"mupen64plus_next_gles3": "mupen64plus_next", "mupen64plus_next_gles2": "mupen64plus_next"}.get(a.core, a.core)
     if not a.system and a.rom:
         a.system = systems.system_for_rom(a.rom)
     if a.system not in systems.SYSTEMS:
