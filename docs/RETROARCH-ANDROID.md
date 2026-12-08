@@ -10,7 +10,8 @@ PS2 client reaches ARMSX2 over PINE (`docs/CONSOLES-TUNING.md` on the `consoles-
 release, has no network command interface at all**, so the route cannot work with it. Upstream switched it
 on for Android in March 2026 (commit `c9f7eb0`), and **with a nightly build the route works end to end on
 the Thor**: the launcher, `ra_wait.py`, the bridge and the Castlevania 64 client reached a game running in the
-app and joined a solo room hosted on the handheld (see "On the handheld" below). It also has a limit the
+app and joined a solo room hosted on the handheld, and one game of each system connected the same way (see
+"On the handheld" below). It also has a limit the
 DroidDeck route shares: nothing keeps running with the screen off. The RetroArch inside DroidDeck stays the
 default and is unchanged.
 
@@ -53,15 +54,19 @@ the config with achievements and config saving off, test ROMs, and a seed genera
 - **N64 memory (Mupen64Plus-Next GLES3):** `READ_CORE_MEMORY 80000000` is RDRAM, word-swapped as in the Linux
   core, so the bridge's N64 table holds; `READ_CORE_RAM 0` gives the same bytes. A `WRITE_CORE_MEMORY` was
   read back and put back. The app answered about one command per frame (a 2 MB read in 8 KB pieces took 7 s).
-  PS1, Genesis, DS, SNES and Zillion were not tried.
+  The other systems are in the per-system list below.
 - **Castlevania 64 through the launcher**, from a separate test folder with its own runtime folder
   (`XDG_DATA_HOME`), `RETROARCH=android`, and the room's MultiServer running in the same DroidDeck session:
   the launcher patched the ROM into `play/`, wrote `play/retroarch-start.txt` and waited. The game was started
   with the intent the companion's button sends (from adb, with the test config). `ra_wait.py` saw VERSION at
   once and the game up 6 s later; the bridge opened its port; the client logged "Connected to BizHawk" and
   "Running handler for Castlevania 64" and joined the room; `ap_status.py` sent its "connected" notice to the
-  app. **Not tested: an item arriving or a location going out**: the game sat on its first menu, which adb key
-  events did not move (the player's controller remaps load in the app even with another config).
+  app. A location sent from the room's side (a second connection checking it by name) came back to the client,
+  and the app showed the client's "Archipelago: found Roast chicken" notice. adb key events reach the game
+  only as gamepad keys (`input gamepad -d 0 keyevent --longpress KEYCODE_BUTTON_START`; plain key events and
+  the D-pad did nothing), which got through the first menus into the game. **Not confirmed: the item arriving in
+  the game's own memory** (the received-items counter stayed 0 with the pause menu open, which the key events
+  could no longer close once the companion had the focus; see below).
 - **RetroArch quitting and starting again:** the bridge noticed in 3 s and `ra_wait.py` in 7 s; after a new
   start both were ready again 15 s later and the client was connected again, with nothing restarted in
   DroidDeck.
@@ -73,18 +78,46 @@ the config with achievements and config saving off, test ROMs, and a seed genera
   speed there. A counter that runs at the game's own frame rate (it matches the app's fps display, about 45)
   ran at 48 per second in the app and 25 in DroidDeck: the app drew about twice the frames. One screen only;
   no in-game comparison.
+- **One game per system**, each through the launcher with `RETROARCH=android`, a seed of its own and the room
+  in the session (the app started with the test config, as above):
+
+  | System (core) | Game | Result |
+  |---|---|---|
+  | N64 (Mupen64Plus-Next) | Castlevania 64 | Joined the room, see above |
+  | N64, own client | Gauntlet Legends | Its client logged "Connected to Retroarch" and joined the room |
+  | Master System (Genesis Plus GX) | Zillion | Its client logged everything connected and joined the room |
+  | PS1 (PCSX-ReARMed) | MGS: Masala Garden Salad | The disc was used where it was (no patch), the client ran its MGS handler and joined |
+  | SNES (bsnes-mercury performance) through SNI | Super Metroid | SNI found the app and the client joined. The app logs "Command c07fb0 80 failed" and "fff0a0 16 failed" for SNI's ROM-area reads (SNI then sees zeros there); the game's RAM reads worked. Worth a look before SNES games are called working |
+  | Genesis (Genesis Plus GX) | A Genesis test ROM, no room | `ra_wait.py` ready, RAM reads answered, RAM changing (running) |
+  | DS (melonDS DS) | Castlevania: Dawn of Sorrow, no room | `ra_wait.py` ready, RAM reads answered, but the RAM did not change between samples; the core logged missing BIOS files on that handheld. The launcher would not take the ROM for a room (`patch_any.py`: this game's world lists no checksums, and the as-is fallback only applies to a single file; the same on both routes) |
+
+  No new problem came from the app route itself in these runs; the SNI read errors and the Dawn of Sorrow ROM
+  check are the two to follow up. Gameplay (items arriving in each game) was not checked beyond Castlevania 64.
+- **The companion on the second screen**, open while the games above ran in the app on the main screen: its
+  panel showed the running game's room as connected, with live messages, and came back by itself after the
+  session was resumed. Tapping its !status button on the second screen got the room's answer and did not take
+  the focus from RetroArch (the game kept running). When the companion was opened (started), it did take the
+  focus, and gamepad key events sent over adb then no longer reached the game, though the game kept running;
+  whether a physical controller follows the focus the same way was not checked.
 - **Not tested:** Hardcore (it needs the player's RetroAchievements account), the companion's own button (it
-  starts the app with the player's config), loading a game from the app's menu while being probed, other
-  cores, the lid open.
+  starts the app with the player's config), loading a game from the app's menu while being probed.
 
 ### Screen off (for unattended tests)
 
-All with the Thor's lid closed (the only state tried):
+First with the Thor's lid closed:
 
 | What was running | Screen off | Screen back on |
 |---|---|---|
 | RetroArch only, no DroidDeck session | RetroArch stayed the resumed app: after 10 s without answers it answered again, and the game was still running 90 s later | - |
 | RetroArch in front, the DroidDeck session in picture-in-picture | The DroidDeck session is SUSPENDED at once (its programs stop: client, bridge, room). RetroArch goes to the background and does not answer at all (5 min) | RetroArch is back in front and runs; **the DroidDeck session stays SUSPENDED** (its window visible) until it is resumed (`droiddeckctl resume`, or opening DroidDeck). Then the bridge and the client reconnect by themselves |
+
+Then with the lid open and the screen turned off over adb (`input keyevent KEYCODE_SLEEP`; Android reports
+the Thor's lid as absent, so this is the screen turning off, not the lid closing), with MGS (PS1) running in the
+app, joined to a room, and the companion open on the second screen: the same as the second row. The session was
+SUSPENDED within 5 s and RetroArch did not answer for the 2 minutes the screen was off (a native sampler outside
+the session kept asking). On waking, RetroArch was in front and answered at once while the session stayed
+SUSPENDED; after `droiddeckctl resume` the bridge dropped and reconnected the client within a second, the client
+joined the room again, and the "connected" notice showed in the app.
 
 So with this route, as with the DroidDeck route, nothing runs with the screen off unless DroidDeck's background
 setting for the session is changed (not done here). A long unattended test needs the screen left on.
@@ -254,9 +287,11 @@ playing; test seeds and test ROMs only.
    location out; fps in the same scene in both routes.
 8. Hardcore: with Hardcore on, the first write shows RetroArch's "Hardcore mode disabled" and the item arrives.
 
-Done on the Thor with a nightly (above): 1, 2, 3 for N64 only, 4 (not RetroArch fully in the background with
-the screen on), 6 without the companion's own button, 7 up to the client's connection and the frame counts.
-Still open: 3 for the other cores, 5, the item and location of 7, 8.
+Done on the Thor with a nightly (above): 1, 2, 3 (one game per system, room joined for N64, PS1, SNES and
+Zillion, link only for Genesis and DS), 4 (not RetroArch fully in the background with the screen on), 6
+without the companion's own button, 7 up to a location coming back to the client and the frame counts.
+Still open: 5, the item arriving in the game in 7 (a real player with the controller), 8, SNI's failed ROM
+reads, and Dawn of Sorrow's ROM check.
 
 ## Recommendation
 
@@ -266,8 +301,11 @@ Still open: 3 for the other cores, 5, the item and location of 7, 8.
   from 25 March 2026 on (or the next release). With 1.22.2 it cannot work: the game starts, but nothing can
   reach it. On the Thor with a nightly the whole chain connected, reconnected after RetroArch restarts, and
   the app drew about twice the frames of the DroidDeck route on the screen measured.
-- Before recommending it: an item in and a location out by a real player in Castlevania 64, then one game
-  each for PS1, Genesis, DS and SNES (SNI), and the companion's own button.
+- Before recommending it: an item arriving and a location going out with a real player in Castlevania 64,
+  a look at SNI's failed ROM-area reads (Super Metroid joined, but SNI saw zeros there), Dawn of Sorrow's ROM
+  check in `patch_any.py` (an existing problem on both routes), and the companion's own button. Each system
+  has now connected through the app once (PS1, SNES, Master System and N64 into a room; Genesis and DS link
+  only).
 - The screen-off result is the same for both routes, so it does not decide between them. After the screen
   comes back on, the player must open DroidDeck once, or the client stays stopped; the guide says so.
 - Then, if the next tests confirm the frame-rate gain, recommend it for **N64 and DS** (N64 is where DroidDeck's thunked GL costs most; melonDS DS has not been run
