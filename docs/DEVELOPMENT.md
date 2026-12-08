@@ -263,14 +263,19 @@ What `build.sh` does:
    layer archive it names, and no ELF file outside those archives; with `--ref <zip>` the file list, archives
    compared by layer name, and `Droidipelago.sh`/`README.txt` against an earlier build), `tools/check-private.sh` (see below), and `tools/test-norom.sh`.
 5. `tools/test-norom.sh` runs the unpacked download in a clean Debian 11 system (`clean-setup.sh`: the `clean`
-   image, or the `$APCHROOT/clean` chroot) through 28 cases that need no ROM or room (a run ends with the list): nothing added,
+   image, or the `$APCHROOT/clean` chroot) through 31 cases that need no ROM or room of anyone's (a run ends with the list): nothing added,
    a made-up core-game patch with no ROM, a community patch with no apworld, garbage and empty patch files, a
    damaged apworld, a patch file in a newer format and an apworld that needs a newer Archipelago (W, X), ten
    game-file cases (a missing ROM or line, an unsupported system, an unknown game, and the PC and Steam games
    without their data or outside DroidDeck), `GAME=` in `settings.conf` choosing an older patch file and naming
    one that is gone (Y, Z), a `settings.conf` with lines bash would run (2: read as data by `readconf.sh`, nothing
    runs, the log notes the lines it could not use), `SERVER=local` with nothing to host (I), the start-up check (E-H), the folder moved
-   elsewhere (V), and a damaged layer archive (1: `Droidipelago.sh`'s own message, exit code 3). Each must stop with exit code 2, the expected text, a screen
+   elsewhere (V), a damaged layer archive (1: `Droidipelago.sh`'s own message, exit code 3), an update that changes
+   one layer (4: only that layer unpacked, the archive it replaces removed), an update zip over the wrong version
+   (5: "part of the update is missing", naming the version it was for, nothing replaced), and the happy path (6: a
+   solo APQuest multiworld generated and hosted in the test, the game file `GAME=apquest`; passes when the text
+   client and APQuest's own client have joined, the companion page answers and the game ends with no message once
+   it is closed). The failure cases must stop with exit code 2, the expected text, a screen
    picture (`dist/messages-norom/`) and logs copied to the player's folder. In Docker the message must also
    reach a virtual X display, which runs in its own `xvfb` container so its libraries stay out of the clean one;
    on the WSL path the same display is an Xvfb run in the `bullseye` chroot, so no message pops up on the

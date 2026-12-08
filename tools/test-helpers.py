@@ -1,0 +1,218 @@
+#!/usr/bin/env python3
+"""The launcher's Python helpers, on made-up inputs: no room, no game, no display.
+
+- steam_mods.py: the edits it makes to the player's own Steam files (config.vdf's CompatToolMapping, a game's
+  install record) and how it reads a room address.
+- ap_tracker.py: reading a pack's manifest as PopTracker does, which variants count, which one is chosen, and
+  which pack is chosen for a game.
+- ap_panel.py, run as the launcher runs it: only 127.0.0.1/localhost as Host, POST only with X-Droidipelago,
+  /connect, /disconnect and /exit refused, a line sent reaching the client's pipe, and the tracker started
+  only with the header.
+- ap_status.py, run as the launcher runs it: the status line it writes as client.log goes from connecting to
+  connected to lost.
+
+usage: python3 tools/test-helpers.py        exit code: number of failed checks (ap_panel's pipe needs Linux)
+"""
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+import zipfile
+
+FILES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "files")
+sys.path.insert(0, FILES)
+import ap_tracker  # noqa: E402
+import steam_mods  # noqa: E402
+
+passed = failed = 0
+
+
+def check(name, ok, detail=""):
+    global passed, failed
+    if ok:
+        passed += 1
+    else:
+        failed += 1
+        print(f"FAIL {name}" + (f": {detail}" if detail else ""))
+
+
+# ---------------------------------------------------------------- steam_mods
+T = "\t"
+CFG = ('"InstallConfigStore"\n{\n\t"Software"\n\t{\n\t\t"Valve"\n\t\t{\n\t\t\t"Steam"\n\t\t\t{\n'
+       '\t\t\t\t"CompatToolMapping"\n\t\t\t\t{\n'
+       '\t\t\t\t\t"367520"\n\t\t\t\t\t{\n\t\t\t\t\t\t"name"\t\t"proton_9"\n\t\t\t\t\t\t"config"\t\t""\n'
+       '\t\t\t\t\t\t"priority"\t\t"250"\n\t\t\t\t\t}\n'
+       '\t\t\t\t\t"413150"\n\t\t\t\t\t{\n\t\t\t\t\t\t"name"\t\t"proton_8"\n\t\t\t\t\t\t"config"\t\t""\n'
+       '\t\t\t\t\t\t"priority"\t\t"250"\n\t\t\t\t\t}\n'
+       '\t\t\t\t}\n\t\t\t\t"other"\t\t"1"\n\t\t\t}\n\t\t}\n\t}\n}\n')
+out = steam_mods.set_compat_tool(CFG, "367520")
+check("compat tool: the game's old entry replaced", out.count('"367520"') == 1 and "proton_9" not in out, out)
+check("compat tool: the game mapped to droiddeck-fex", '"367520"\n\t\t\t\t\t{\n\t\t\t\t\t\t"name"\t\t"droiddeck-fex"' in out)
+check("compat tool: another game's entry kept", '"413150"' in out and "proton_8" in out)
+check("compat tool: the rest of the file kept", out.endswith('\t\t\t\t}\n\t\t\t\t"other"\t\t"1"\n\t\t\t}\n\t\t}\n\t}\n}\n'))
+check("compat tool: applying it twice changes nothing more", steam_mods.set_compat_tool(out, "367520") == out)
+bare = '"InstallConfigStore"\n{\n\t"Software"\n\t{\n\t\t"Valve"\n\t\t{\n\t\t\t"Steam"\n\t\t\t{\n\t\t\t\t"x"\t\t"1"\n\t\t\t}\n\t\t}\n\t}\n}\n'
+out = steam_mods.set_compat_tool(bare, "413150")
+check("compat tool: section added when there is none", '"CompatToolMapping"' in out and '"droiddeck-fex"' in out and '"x"\t\t"1"' in out, out)
+try:
+    steam_mods.set_compat_tool('"InstallConfigStore"\n{\n}\n', "413150")
+    check("compat tool: a config.vdf without Steam's section is refused", False)
+except steam_mods.Fail as e:
+    check("compat tool: a config.vdf without Steam's section is refused", e.code == "steam-layout")
+
+ACF = ('"AppState"\n{\n\t"appid"\t\t"367520"\n\t"AutoUpdateBehavior"\t\t"0"\n\t"UserConfig"\n\t{\n'
+       '\t\t"language"\t\t"english"\n\t\t"BetaKey"\t\t"public"\n\t}\n}\n')
+out = steam_mods.set_manifest_keys(ACF, "1.5.78.11833")
+check("manifest: AutoUpdateBehavior 2", '\n\t"AutoUpdateBehavior"\t\t"2"' in out and '"AutoUpdateBehavior"\t\t"0"' not in out, out)
+check("manifest: BetaKey replaced, language kept", out.count('"BetaKey"') == 1 and '"BetaKey"\t\t"1.5.78.11833"' in out
+      and '"language"\t\t"english"' in out, out)
+out = steam_mods.set_manifest_keys('"AppState"\n{\n\t"appid"\t\t"413150"\n\t"UserConfig"\n\t{\n\t}\n}\n', "")
+check("manifest: AutoUpdateBehavior added, no branch given", '\t"AutoUpdateBehavior"\t\t"2"\n\t"UserConfig"' in out
+      and "BetaKey" not in out, out)
+for server, want in (("archipelago.gg:12345", ("archipelago.gg", 12345)), ("wss://archipelago.gg:12345", ("archipelago.gg", 12345)),
+                     ("localhost", ("localhost", 38281)), ("host:port", ("host:port", 38281))):
+    check(f"split_server {server}", steam_mods.split_server(server) == want, repr(steam_mods.split_server(server)))
+
+# ---------------------------------------------------------------- ap_tracker
+m = ap_tracker.parse_manifest(b'\xef\xbb\xbf{\n // a comment\n "name": "x // not a comment", /* block */\n'
+                              b' "variants": {"a": {"flags": ["ap"],},},\n}')
+check("manifest with comments and trailing commas", isinstance(m, dict) and m.get("name") == "x // not a comment"
+      and "a" in m.get("variants", {}), repr(m))
+check("a manifest that is not JSON at all", ap_tracker.parse_manifest(b"not json {") is None)
+v = ap_tracker.pack_variants({"variants": {"ok": {}, "../up": {}, "a/b": {}, "a\\b": {}, ".hidden": {}, "": {},
+                                           "text": "not a table", "fine_2": {"display_name": "Fine"}}})
+check("variants: only usable names and tables", sorted(v) == ["fine_2", "ok"], repr(sorted(v)))
+check("variants: none at all", ap_tracker.pack_variants({"variants": "x"}) == {} and ap_tracker.pack_variants(None) == {})
+man = {"variants": {"standard": {"flags": []}, "ap_wide": {"flags": ["ap"]},
+                    "ap_tall": {"flags": ["ap"], "display_name": "Vertical layout"}}}
+os.environ.pop("TRACKER_VARIANT", None)
+check("variant: Archipelago and tall preferred", ap_tracker.choose_variant(man) == "ap_tall", ap_tracker.choose_variant(man))
+os.environ["TRACKER_VARIANT"] = "standard"
+check("variant: TRACKER_VARIANT wins", ap_tracker.choose_variant(man) == "standard")
+os.environ["TRACKER_VARIANT"] = "../etc"
+check("variant: TRACKER_VARIANT that is not one of them is ignored", ap_tracker.choose_variant(man) == "ap_tall")
+os.environ.pop("TRACKER_VARIANT")
+check("variant: none without variants", ap_tracker.choose_variant({}) == "")
+
+with tempfile.TemporaryDirectory() as d:
+    def pack(name, manifest, when):
+        p = os.path.join(d, name)
+        with zipfile.ZipFile(p, "w") as z:
+            z.writestr("pack/manifest.json", json.dumps(manifest))
+        os.utime(p, (when, when))
+    pack("old-mc.zip", {"package_uid": "mc_old", "game_name": "The Minish Cap Randomizer"}, 1000)
+    pack("new-mc.zip", {"package_uid": "mc_new", "game_name": "Minish Cap"}, 2000)
+    pack("sm.zip", {"package_uid": "sm", "game_name": "Super Metroid"}, 3000)
+    pack("broken.zip", {"game_name": "no uid"}, 4000)
+    os.environ.pop("TRACKER_PACK", None)
+    got, n = ap_tracker.choose_pack([d], "The Minish Cap")
+    check("pack: the newest that names the game", got and os.path.basename(got[0]) == "new-mc.zip" and n == 3,
+          f"{got and got[0]}, {n} packs")
+    os.environ["TRACKER_PACK"] = "old-mc"
+    got, _ = ap_tracker.choose_pack([d], "The Minish Cap")
+    check("pack: TRACKER_PACK wins", got and os.path.basename(got[0]) == "old-mc.zip", got and got[0])
+    os.environ.pop("TRACKER_PACK")
+    got, _ = ap_tracker.choose_pack([d], "Pokemon Emerald")
+    check("pack: none for another game", got is None, got and got[0])
+
+
+# ---------------------------------------------------------------- ap_panel and ap_status, as the launcher runs them
+def wait_for(cond, limit=10.0):
+    end = time.time() + limit
+    while time.time() < end:
+        if cond():
+            return True
+        time.sleep(0.1)
+    return False
+
+
+def http(url, data=None, headers=None):
+    req = urllib.request.Request(url, data=data, headers=headers or {})
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+
+
+with tempfile.TemporaryDirectory() as logs:
+    open(os.path.join(logs, "client.log"), "w").close()
+    open(os.path.join(logs, "tracker.ask"), "w").close()
+    fifo = os.path.join(logs, "client.in")
+    if hasattr(os, "mkfifo"):
+        os.mkfifo(fifo)
+    env = dict(os.environ, AP_PANEL_PORT="38390")
+    p = subprocess.Popen([sys.executable, "-I", os.path.join(FILES, "ap_panel.py"), logs, str(os.getpid())], env=env,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        url_file = os.path.join(logs, "panel.url")
+        check("panel: started", wait_for(lambda: os.path.exists(url_file) and open(url_file).read().strip()))
+        url = open(url_file).read().split()[0].rstrip("/")
+        port = url.rsplit(":", 1)[1]
+        code, body = http(url + "/api/hello")
+        check("panel: answers on 127.0.0.1", code == 200 and b"droidipelago" in body, f"{code} {body[:60]!r}")
+        code, _ = http(url + "/api/hello", headers={"Host": "evil.example:" + port})
+        check("panel: another Host is refused", code == 403, str(code))
+        code, _ = http(url + "/api/hello", headers={"Host": "localhost:" + port})
+        check("panel: localhost as Host", code == 200, str(code))
+        code, body = http(url + "/api/send", json.dumps({"text": "!hint"}).encode())
+        check("panel: POST without the header is refused", code == 403, str(code))
+        H = {"X-Droidipelago": "1", "Content-Type": "application/json"}
+        for line in ("/connect elsewhere:1234", "/DISCONNECT", "/exit"):
+            code, body = http(url + "/api/send", json.dumps({"text": line}).encode(), H)
+            check(f"panel: {line.split()[0]} refused", code == 200 and b"not available" in body, f"{code} {body!r}")
+        if hasattr(os, "mkfifo"):
+            fd = os.open(fifo, os.O_RDONLY | os.O_NONBLOCK)      # stands in for the client reading its pipe
+            code, body = http(url + "/api/send", json.dumps({"text": "!hint Bombs\nsecond"}).encode(), H)
+            time.sleep(0.2)
+            got = os.read(fd, 4096); os.close(fd)
+            check("panel: a line reaches the client, as one line", code == 200 and got == b"!hint Bombs second\n", f"{body!r} {got!r}")
+        http(url + "/api/log?from=0&tracker=1")
+        time.sleep(0.3)
+        check("panel: no tracker without the header", not os.path.exists(os.path.join(logs, "tracker.go")))
+        http(url + "/api/log?from=0&tracker=1", headers={"X-Droidipelago": "1"})
+        check("panel: tracker asked for with the header", wait_for(lambda: os.path.exists(os.path.join(logs, "tracker.go")), 3))
+        code, _ = http(url + "/nonesuch", b"{}", H)
+        check("panel: unknown POST path", code == 404, str(code))
+    finally:
+        p.terminate(); p.wait(5)
+
+with tempfile.TemporaryDirectory() as logs:
+    log = os.path.join(logs, "client.log")
+    status = os.path.join(logs, "status.txt")
+    open(log, "w").close()
+    p = subprocess.Popen([sys.executable, "-I", os.path.join(FILES, "ap_status.py"), logs], env=dict(os.environ, AP_SLOT="Tester"),
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def say(*lines):
+        with open(log, "a") as f:
+            f.write("".join(x + "\n" for x in lines))
+
+    def status_is(text):
+        return wait_for(lambda: os.path.exists(status) and text in open(status).read(), 8)
+    try:
+        check("status: waiting for the client", status_is("waiting for the Archipelago client"))
+        say("Connecting to Archipelago server at wss://archipelago.gg:12345")
+        check("status: connecting, with the address", status_is("connecting to the room (archipelago.gg:12345)"),
+              open(status).read() if os.path.exists(status) else "no status.txt")
+        say("\x1b[32mConnected\x1b[0m", "Tester (Team #1) playing APQuest has joined. Client(0.6.6), ['AP'].")
+        check("status: connected (colour codes ignored)", status_is("connected to the room (archipelago.gg:12345)"))
+        say("Lost connection to the multiworld server")
+        check("status: lost", status_is("NOT connected to the room for under a minute, retrying (archipelago.gg:12345)"),
+              open(status).read())
+        say("== the room's address is now archipelago.gg:23456", "Connected")
+        check("status: a new address", status_is("connected to the room (archipelago.gg:23456)"), open(status).read())
+    finally:
+        open(os.path.join(logs, ".stop"), "w").close()
+        try:
+            p.wait(5)
+        except subprocess.TimeoutExpired:
+            p.kill()
+
+print(f"helpers: {passed} passed, {failed} failed")
+sys.exit(failed)

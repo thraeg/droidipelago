@@ -30,6 +30,7 @@ BizHawkClient.py  --TCP 43055-43059, JSON lines-->  ra_bridge.py  --UDP 55355-->
 | `systems.py` | per-system, per-core tables: BizHawk memory domain -> RetroArch address |
 | `ra_probe.py` | finds which addresses a running core answers for; also sends raw commands (`--ask`) |
 | `selftest.py` | drives a running bridge like the client does, without Archipelago |
+| `../tools/test-bridge.py` | the bridge against a fake RetroArch (a UDP responder): pairing, resends, timeouts, guards; run by `build.sh` |
 | `../tools/bridge-test-pc.sh` | PC test: RetroArch + bridge + client (or self-test, or probe) on private ports |
 
 ## Protocol mapping

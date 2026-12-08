@@ -42,9 +42,8 @@ bash build/build.sh --ref <earlier Droidipelago.zip>       # also compare the fi
 ```
 
 `build.sh` runs `01-download.sh`, `02-stage.sh`, `04b-poptracker.sh`, `04c-snes9x.sh`, `04d-soeclient.sh`, `04e-meritous.sh`, `04f-apdoom.sh`, `04g-v6ap.sh`, `04h-aquaria.sh` and `05-runtime.sh` (and `04-chroot.sh` on the WSL path), then
-`tools/check-zip.py` (layout, no ELF files outside the layer archives), `tools/test-rom-match.py` (ROM checksums), `tools/test-savesync.sh` (save copying, made-up files), `tools/test-readconf.sh` (reading `settings.conf` as data), `tools/check-private.sh` (tracked files and
-payload) and `tools/test-norom.sh` (28 cases that need no ROM: failures, the start-up check, a damaged layer archive and a `settings.conf` bash would run, in a clean Debian 11 system with a
-virtual display). Output: `dist/Droidipelago.zip`, `dist/payload.id`, `dist/layers.txt`, `dist/unzipped/`,
+`tools/check-zip.py` (layout, no ELF files outside the layer archives), `tools/test-rom-match.py` (ROM checksums), `tools/test-savesync.sh` (save copying, made-up files), `tools/test-readconf.sh` (reading `settings.conf` as data), `tools/test-bridge.py` (the bridge against a fake RetroArch), `tools/test-helpers.py` (`steam_mods`, `ap_tracker`, `ap_panel` and `ap_status` on made-up inputs), `tools/check-private.sh` (tracked files and
+payload) and `tools/test-norom.sh` (31 cases in a clean Debian 11 system with a virtual display: failures that need no ROM, the start-up check, a damaged layer archive, a `settings.conf` bash would run, layer updates, and APQuest joining a room hosted in the test: the one case where a game starts). Output: `dist/Droidipelago.zip`, `dist/payload.id`, `dist/layers.txt`, `dist/unzipped/`,
 `dist/pinned-cores/pinned-retroarch-cores.tar.gz`, `dist/poptracker-sources/` (the GPL source of the PopTracker
 build), `dist/snes9x-sources/` (the snes9x-nwa source it was built from), `dist/meritous-sources/` (Meritous's source and Droidipelago's patches), `dist/apdoom-sources/` (APDOOM's source), `dist/v6ap-sources/` and `dist/aquaria-sources/` (V6AP's and the Aquaria randomizer's), `dist/messages-norom/`. The steps still run one by one
 (`sudo bash build/05-runtime.sh` after a launcher change, then `tools/export-dist.sh`).

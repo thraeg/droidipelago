@@ -85,6 +85,11 @@ export_and_check() {
   bash "$H/tools/test-savesync.sh" "$H/build/files/savesync.sh"
   step "settings reading (no ROM needed)"
   bash "$H/tools/test-readconf.sh" "$H/build/files/readconf.sh"
+  # With the runtime's own Python (the bridge needs 3.10 or newer; Debian 11's is 3.9).
+  step "the bridge against a fake RetroArch (no emulator needed)"
+  "$APBUILD/stage/python/bin/python3" "$H/tools/test-bridge.py"
+  step "the Python helpers on made-up inputs"
+  "$APBUILD/stage/python/bin/python3" "$H/tools/test-helpers.py"
   step "check the payload for personal details"
   bash "$H/tools/check-private.sh" "$APBUILD/payload/tree" "$APBUILD/payload/zip"
 }
@@ -190,7 +195,11 @@ chroot)
     rm -rf "$C/root/norom-src" "$C/root/norom-pics"; cp -r "$DIST/unzipped/Droidipelago" "$C/root/norom-src"
     cp "$H/tools/test-norom.sh" "$C/root/test-norom.sh"
     set +e
-    chroot "$C" env DISPLAY=:99 REQUIRE_DISPLAY=$RD HOME=/root PATH=/usr/sbin:/usr/bin:/sbin:/bin bash /root/test-norom.sh /root/norom-src /root/norom-pics
+    # In a PID namespace of its own: the chroot shares WSL's process list, and the launcher's start-up check
+    # would otherwise stop the programs of another build or test running in WSL at the same time (and they
+    # these). test-norom.sh also takes a lock, for two runs in this same chroot.
+    ISO=(); command -v unshare >/dev/null 2>&1 && ISO=(unshare --pid --fork --mount-proc="$C/proc")
+    "${ISO[@]}" chroot "$C" env DISPLAY=:99 REQUIRE_DISPLAY=$RD HOME=/root PATH=/usr/sbin:/usr/bin:/sbin:/bin bash /root/test-norom.sh /root/norom-src /root/norom-pics
     RC=$?
     mountpoint -q "$XS" && umount "$XS"
     kill "$XPID" 2>/dev/null; wait "$XPID" 2>/dev/null

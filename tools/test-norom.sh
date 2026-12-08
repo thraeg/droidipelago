@@ -8,12 +8,19 @@
 # in the clean container, or in the clean chroot on the WSL path. It installs the folder where DroidDeck would
 # see it (/root/Storage/Droidipelago, linked from /opt/droiddeck-apps/test/files) and starts Droidipelago.sh
 # the way DroidDeck does. Each case must stop with exit code 2 (0 when a question is answered no), show the
-# expected message (and save its picture), and copy the logs to the player's folder. The last case first moves
-# the folder somewhere else.
+# expected message (and save its picture), and copy the logs to the player's folder. Case V first moves the
+# folder somewhere else. Cases 4 and 5 lay an update over the unpacked runtime; case 6 is the happy path, APQuest
+# joining a solo room this script generates and hosts on 127.0.0.1 (no network beyond this system).
 # With REQUIRE_DISPLAY=1 the message must also have reached the X display named by DISPLAY. Exit code: the
 # number of failed cases.
 set -u
 SRC=${1:?unpacked Droidipelago folder}; PICS=${2:-}; WANT=${3:-all}
+# One run at a time in this system: two at once share its folders, and each start-up check stops the other's
+# programs as leftovers of an earlier start.
+if command -v flock >/dev/null 2>&1; then
+  exec 9> /tmp/test-norom.lock
+  flock -n 9 || { echo "another test-norom.sh run is going in this system; waiting for it"; flock -w 3600 9 || exit 99; }
+fi
 S=/root/Storage/Droidipelago; D=/root/.local/share/archipelago-android; APPDIR=/opt/droiddeck-apps/test/files
 W=/tmp/norom; rm -rf "$W"; mkdir -p "$W"
 [ -f "$SRC/Droidipelago.sh" ] || { echo "no Droidipelago.sh in $SRC"; exit 99; }
@@ -210,5 +217,126 @@ case " $WANT " in *" all "*|*" 1 "*)
   FAIL  1. damaged layer archive:$WHY"; fi ;;
 esac
 
-echo; echo "======== no-ROM failure cases: $PASS passed, $FAIL failed$RESULTS"
+result() {  # result <label> <description> <reasons, empty when it passed>
+  if [ -z "$3" ]; then PASS=$((PASS + 1)); RESULTS="$RESULTS
+  ok    $1. $2"
+  else FAIL=$((FAIL + 1)); RESULTS="$RESULTS
+  FAIL  $1. $2:$3"; fi
+}
+start_dd() {  # start_dd <seconds>: start Droidipelago.sh the way DroidDeck does; sets RC
+  env -i DISPLAY="${DISPLAY:-}" HOME=/root PATH=/usr/bin:/bin TERM=xterm \
+    bash -c 'cd -P '"$APPDIR"' && timeout '"$1"' bash ./Droidipelago.sh' > "$W/out.txt" 2>&1
+  RC=$?; echo "launcher exit=$RC"; tail -3 "$W/out.txt"
+}
+
+# An update that changes one layer (here the launcher, with one file added): only that layer is unpacked, the
+# archive it replaces is removed, and the others are left as they are.
+case " $WANT " in *" all "*|*" 4 "*)
+  echo; echo "######## 4. an update that changes one layer"
+  rm -rf "$S"/patches/* "$S/logs"; WHY=
+  read -r _ OLDID OLDF _ < <(grep '^launcher ' "$S/runtime/layers.txt")
+  NEW=$("$PY" - "$S/runtime/$OLDF" "$S/runtime" <<'EOF'
+import hashlib, io, os, sys, tarfile
+src, outdir = sys.argv[1], sys.argv[2]
+buf = io.BytesIO()
+with tarfile.open(src) as a, tarfile.open(fileobj=buf, mode="w:gz") as b:
+    for m in a.getmembers():
+        b.addfile(m, a.extractfile(m) if m.isfile() else None)
+    data = b"added by test-norom.sh\n"
+    ti = tarfile.TarInfo("update-marker.txt"); ti.size = len(data); ti.mode = 0o644
+    b.addfile(ti, io.BytesIO(data))
+raw = buf.getvalue()
+lid = hashlib.sha256(raw).hexdigest()[:16]
+open(os.path.join(outdir, "launcher-%s.tar.gz" % lid), "wb").write(raw)
+print(lid, len(raw))
+EOF
+)
+  NEWID=${NEW% *}; NEWSIZE=${NEW#* }
+  sed -i "s|^launcher .*|launcher $NEWID launcher-$NEWID.tar.gz $NEWSIZE|" "$S/runtime/layers.txt"
+  start_dd 120
+  [ "$RC" = 2 ] || WHY="$WHY exit code $RC, expected 2 (nothing added);"
+  U=$S/logs/runtime-updates.txt
+  grep -q "unpacked launcher $NEWID" "$U" 2>/dev/null || WHY="$WHY the changed layer was not unpacked;"
+  [ "$(grep -c 'unpacked ' "$U" 2>/dev/null)" = 1 ] || WHY="$WHY other layers were unpacked too: $(grep 'unpacked ' "$U" 2>/dev/null | grep -v launcher | cut -d' ' -f1-3 | tr '\n' ' ');"
+  [ -f "$D/runtime/update-marker.txt" ] || WHY="$WHY the new layer's file is not in the runtime;"
+  [ "$(cat "$D/runtime/.layers/launcher" 2>/dev/null)" = "$NEWID" ] || WHY="$WHY .layers/launcher not updated;"
+  [ -f "$S/runtime/$OLDF" ] && WHY="$WHY the replaced archive $OLDF is still there;"
+  [ -f "$D/runtime/launch.sh" ] || WHY="$WHY launch.sh is gone;"
+  result 4 "an update that changes one layer" "$WHY" ;;
+esac
+
+# A small update zip unzipped over the wrong version: a layer it needs is not there. Nothing is replaced, and the
+# message says which version the update was for.
+case " $WANT " in *" all "*|*" 5 "*)
+  echo; echo "######## 5. an update over the wrong version"
+  rm -rf "$S"/patches/* "$S/logs"; WHY=
+  cp "$S/runtime/layers.txt" "$W/layers.good"
+  read -r _ PYID _ < <(grep '^python ' "$S/runtime/layers.txt")
+  sed -i "s|^python .*|python 0000000000000000 python-0000000000000000.tar.gz 1000|" "$S/runtime/layers.txt"
+  echo v0.0-test > "$S/runtime/update-base.txt"
+  start_dd 120
+  [ "$RC" = 3 ] || WHY="$WHY exit code $RC, expected 3;"
+  M=$S/logs/start-problem.txt
+  grep -q "part of the update is missing (python)" "$M" 2>/dev/null || WHY="$WHY the message does not name the missing layer;"
+  grep -q "only works on top of Droidipelago v0.0-test" "$M" 2>/dev/null || WHY="$WHY the message does not name the version it was for;"
+  [ "$(cat "$D/runtime/.layers/python" 2>/dev/null)" = "$PYID" ] || WHY="$WHY the unpacked python layer was touched;"
+  [ -x "$PY" ] || WHY="$WHY the runtime's Python is gone;"
+  cp "$W/layers.good" "$S/runtime/layers.txt"; rm -f "$S/runtime/update-base.txt"
+  result 5 "an update over the wrong version" "$WHY" ;;
+esac
+
+# The happy path: APQuest (a game inside Archipelago, no game data needed) joins a solo multiworld hosted here.
+# Passes when the launcher's text client and the game's own client have both joined the room, the companion page
+# answers, and the game ends without any message once it is closed.
+case " $WANT " in *" all "*|*" 6 "*)
+  echo; echo "######## 6. APQuest joins a room hosted here"
+  rm -rf "$S"/patches/* "$S/logs" "$S/settings.conf"; WHY=
+  AQ=$W/aq; mkdir -p "$AQ/players" "$AQ/out"
+  printf 'name: Tester\ngame: APQuest\nAPQuest: {}\n' > "$AQ/players/p.yaml"
+  ( cd "$D/runtime/archipelago" && SKIP_REQUIREMENTS_UPDATE=1 "$PY" Generate.py --player_files_path "$AQ/players" \
+      --outputpath "$AQ/out" > "$AQ/generate.log" 2>&1 )
+  ( cd "$AQ/out" && "$PY" -c 'import glob, zipfile; [zipfile.ZipFile(z).extractall(".") for z in glob.glob("AP_*.zip")]' )
+  MW=$(ls "$AQ"/out/*.archipelago 2>/dev/null | head -1)
+  if [ -z "$MW" ]; then
+    tail -5 "$AQ/generate.log"; result 6 "APQuest joins a room hosted here" " the multiworld was not generated;"
+  else
+    mkfifo "$AQ/srv.in"
+    # The room runs on the runtime's Python, but through a link outside the runtime and with a relative script
+    # path: Droidipelago.sh's start-up check would otherwise take it for a program an earlier start left running.
+    ln -sf "$PY" "$AQ/python3"
+    ( cd "$D/runtime/archipelago" && SKIP_REQUIREMENTS_UPDATE=1 exec "$AQ/python3" MultiServer.py --host 127.0.0.1 --port 38283 "$MW" ) < "$AQ/srv.in" > "$AQ/server.log" 2>&1 &
+    SRV=$!; exec 7> "$AQ/srv.in"
+    printf 'SLOT=Tester\nSERVER=127.0.0.1:38283\nGAME=apquest\n' > "$S/patches/APQuest.txt"
+    # Close the game once both clients have joined and it has run 35 s (a crash in its first 30 s is retried).
+    (
+      g=; for i in $(seq 240); do
+        [ -z "$g" ] && for q in /proc/[0-9]*; do tr '\0' ' ' 2>/dev/null < "$q/cmdline" | grep -q launch_ap_quest_client && { g=${q#/proc/}; G0=$SECONDS; break; }; done
+        [ -n "$g" ] && [ $((SECONDS - G0)) -ge 35 ] && [ "$(grep -c 'has joined' "$AQ/server.log")" -ge 2 ] && break
+        sleep 1
+      done
+      L=$(ls -d "$D"/APQuest/logs 2>/dev/null)
+      U=$(cut -d' ' -f1 "$L/panel.url" 2>/dev/null)
+      if [ -n "$U" ] && "$PY" -c 'import sys, urllib.request; d = urllib.request.urlopen(sys.argv[1].rstrip("/") + "/api/log?from=0", timeout=10).read(); sys.exit(0 if d else 1)' "$U"; then
+        echo panel-ok > "$AQ/panel"; fi
+      echo "closing APQuest (pid ${g:-none})"; [ -n "$g" ] && kill "$g"
+    ) &
+    CLOSER=$!
+    start_dd 300
+    wait "$CLOSER" 2>/dev/null
+    LOG=$D/APQuest/logs/launcher.log
+    grep 'has joined' "$AQ/server.log" | cut -c1-160
+    [ "$RC" = 0 ] || WHY="$WHY exit code $RC, expected 0;"
+    grep -q 'Tester.*playing APQuest has joined' "$AQ/server.log" || WHY="$WHY no client joined the room as Tester;"
+    [ "$(grep -c 'has joined' "$AQ/server.log")" -ge 2 ] || WHY="$WHY the game's own client did not join beside the text client;"
+    grep -q '^Connected' "$D/APQuest/logs/client.log" 2>/dev/null || WHY="$WHY client.log does not say Connected;"
+    [ -f "$AQ/panel" ] || WHY="$WHY the companion page did not answer;"
+    grep -q '^!! ' "$LOG" 2>/dev/null && WHY="$WHY launcher.log has a problem line: $(grep -m1 '^!! ' "$LOG" | cut -c1-120);"
+    ls "$S"/logs/APQuest/launcher.log >/dev/null 2>&1 || WHY="$WHY logs not copied to the player's folder;"
+    exec 7>&-; kill "$SRV" 2>/dev/null; wait "$SRV" 2>/dev/null
+    rm -f "$S/patches/APQuest.txt"
+    result 6 "APQuest joins a room hosted here" "$WHY"
+  fi ;;
+esac
+
+echo; echo "======== no-ROM cases: $PASS passed, $FAIL failed$RESULTS"
 exit "$FAIL"
