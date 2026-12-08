@@ -320,8 +320,7 @@ Done on the Thor with a nightly (above): 1, 2, 3 (one game per system, room join
 Zillion, link only for Genesis and DS), 4 (not RetroArch fully in the background with the screen on), 6
 (the companion's button in the run below), 7 up to a location coming back to the client and the frame counts.
 Still open: 5, the item arriving in the game in 7 (a real player with the controller), 8, SNI's failed ROM
-reads, Dawn of Sorrow's ROM check, and switching Network Commands on in the app's own menu (the guide's
-setup step) and seeing it stay on after a restart. The DS BIOS files have since been put in the Thor's
+reads, and Dawn of Sorrow's ROM check. The DS BIOS files have since been put in the Thor's
 `RetroArch/system/melonDS DS/` (a player with RetroArch set up for DS has them already), so the DS check can
 be run again.
 
@@ -355,8 +354,7 @@ and a test seed; `RA_APP_WARN_AFTER=60` to save time):
   the app drew about twice the frames of the DroidDeck route on the screen measured.
 - Before recommending it: an item arriving and a location going out with a real player in Castlevania 64,
   a look at SNI's failed ROM-area reads (Super Metroid joined, but SNI saw zeros there), Dawn of Sorrow's ROM
-  check in `patch_any.py` (an existing problem on both routes), and Network Commands switched on in the app's
-own menu staying on after a restart (every run so far used a config that already had it on). Each system
+  check in `patch_any.py` (an existing problem on both routes). Each system
   has now connected through the app once (PS1, SNES, Master System and N64 into a room; Genesis and DS link
   only).
 - The screen-off result is the same for both routes, so it does not decide between them. After the screen
