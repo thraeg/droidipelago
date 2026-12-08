@@ -421,8 +421,11 @@ what to do.
   A world that needs a special client of its own beyond the registered component is not covered.
 - **Not done:** a run of the whole route on a handheld (tile, patching on the device under translation,
   copying 4 GB to shared storage, the screen, Home, ARMSX2). A `PS2_FOLDER` setting, to write the disc into a
-  folder ARMSX2 already scans, could save the player a step. The full build and the no-ROM tests were not run
-  (they rebuild the shared build area).
+  folder ARMSX2 already scans, could save the player a step.
+- **Built (7 Dec 2026, WSL chroots):** `build/build.sh --chroot` passed with these changes: patch_ap.py's new
+  patch 11 applied, `launch-armsx2.sh`, `run_client.py` and `pine_tcp/` in the launcher layer, check-zip ok,
+  save copying 41/41, check-private ok, no-ROM failure cases 20/20. No no-ROM case covers the disc route,
+  which needs a community .apworld.
 
 ### Measurement: the PC builds in the Droidipelago environment, with their clients
 
