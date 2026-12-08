@@ -78,6 +78,21 @@ final class RomMatch {
         return out;
     }
 
+    /** A file ending as a patch's "result_file_ending" gives it (".nds"), lower case; "" if it is not one. */
+    static String ending(String s) {
+        String e = s == null ? "" : s.trim().toLowerCase(java.util.Locale.ROOT);
+        return e.matches("\\.[a-z0-9]{1,8}") ? e : "";
+    }
+
+    /** The names of the files in a zip read from {@code in}. */
+    static java.util.List<String> zipMembers(InputStream in) throws IOException {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        java.util.zip.ZipInputStream z = new java.util.zip.ZipInputStream(in);
+        java.util.zip.ZipEntry m;
+        while ((m = z.getNextEntry()) != null) if (!m.isDirectory()) out.add(m.getName());
+        return out;
+    }
+
     static boolean matches(Set<String> digests, Set<String> accepted) {
         for (String d : digests) if (accepted.contains(d)) return true;
         return false;

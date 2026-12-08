@@ -97,6 +97,37 @@ final class Roms {
         return hit == null ? null : hit.name;
     }
 
+    /**
+     * For a patch file that names no checksum: the files with the base ROM's ending that the launcher would
+     * consider (patch_any.py: straight in Droidipelago/roms or the Droidipelago folder, and inside zips there, as
+     * "file.zip:member"). With no checksum in the world either, the launcher uses the ROM only when it is the one
+     * such file, or the one under the file name the world expects.
+     */
+    java.util.List<String> withEnding(Folder f, String ending) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (ending.isEmpty()) return out;
+        java.util.List<String> dirs = new java.util.ArrayList<>();
+        String roms = f.dir("roms");
+        if (roms != null) dirs.add(roms);
+        dirs.add(f.rootId);
+        for (String dir : dirs) {
+            for (Folder.Entry e : f.list(dir)) {
+                if (!maybeRom(e)) continue;
+                String n = e.name.toLowerCase(Locale.ROOT);
+                if (n.endsWith(ending)) {
+                    out.add(e.name);
+                } else if (n.endsWith(".zip")) {
+                    try (InputStream in = f.open(e)) {
+                        for (String m : RomMatch.zipMembers(in)) if (m.toLowerCase(Locale.ROOT).endsWith(ending)) out.add(e.name + ":" + m);
+                    } catch (IOException | RuntimeException ex) {
+                        // unreadable: the launcher says so when the game starts
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
     /** Copies a picked file into Droidipelago/roms, under {@code name} or, if that is taken, "name (2)" and so on. */
     static String copyIn(MainActivity a, Folder f, Uri uri, String name, boolean replace) throws IOException {
         String dir = f.mkdir(f.rootId, "roms");
