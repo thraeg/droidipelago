@@ -126,18 +126,35 @@ jobs:
           fi
           bash tools/release-notes.sh "$TAG" "$ID" "$GITHUB_SHA" dist/layers.txt "$UPDATE" "$PREV" > notes.md
           PRE=; case "$TAG" in *-*) PRE=--prerelease ;; esac
-          # Several builds pin the same source tarball (SDL2, apclientpp, ...). A release cannot hold two
-          # assets of one name, so each name is attached once; the copies must be identical.
-          SOURCES=()
-          declare -A SEEN=()
+          # The source of every program built here (GPL and LGPL), as one asset instead of dozens: an
+          # uncompressed tar of the pinned source tarballs and patches. Several builds pin the same tarball
+          # (SDL2, apclientpp, ...); each name goes in once, and the copies must be identical.
+          BUNDLE=dist/Droidipelago-sources-$TAG.tar
+          SRC=dist/sources-bundle/Droidipelago-sources-$TAG
+          rm -rf dist/sources-bundle; mkdir -p "$SRC"
           for f in dist/poptracker-sources/* dist/snes9x-sources/* dist/meritous-sources/* dist/apdoom-sources/* dist/v6ap-sources/* dist/aquaria-sources/*; do
             [ -e "$f" ] || continue
             n=$(basename "$f")
-            if [ -n "${SEEN[$n]:-}" ]; then
-              cmp -s "$f" "${SEEN[$n]}" || { echo "::error::$f and ${SEEN[$n]} share a name but differ"; exit 1; }
+            if [ -e "$SRC/$n" ]; then
+              cmp -s "$f" "$SRC/$n" || { echo "::error::$f and an earlier $n differ"; exit 1; }
               continue
             fi
-            SEEN[$n]=$f; SOURCES+=("$f")
+            cp "$f" "$SRC/$n"
           done
+          # The Aquaria randomizer's repository carries about 150 MB of documentation pictures (docs/) that the
+          # build never uses; the bundle keeps its archive without them.
+          for f in "$SRC"/Aquaria_Randomizer-*.tar.gz; do
+            [ -e "$f" ] || continue
+            gunzip "$f"; tar --delete --wildcards -f "${f%.gz}" '*/docs/*' '*/docs'
+            gzip -9n "${f%.gz}"; mv "$f" "${f%.tar.gz}-without-docs.tar.gz"
+          done
+          cat > "$SRC/README.txt" <<EOF
+          The source of the programs Droidipelago $TAG builds and ships (PopTracker, snes9x-nwa, Meritous, APDOOM,
+          V6AP, the Aquaria randomizer and the libraries they use): the pinned upstream archives listed in the
+          build/*.lock files of this release's commit ($GITHUB_SHA), plus Droidipelago's patches. Each archive is
+          the one the build used, with one exception: the Aquaria randomizer's archive leaves out its docs folder
+          (documentation pictures the build does not use), so its checksum differs from aquaria.lock.
+          EOF
+          tar -C dist/sources-bundle -cf "$BUNDLE" "Droidipelago-sources-$TAG"
           gh release create "$TAG" --verify-tag --title "Droidipelago $TAG" --notes-file notes.md $PRE \
-            dist/Droidipelago.zip dist/layers.txt ${UPDATE:+"$UPDATE"} dist/pinned-cores/pinned-retroarch-cores.tar.gz "${SOURCES[@]}"
+            dist/Droidipelago.zip dist/layers.txt ${UPDATE:+"$UPDATE"} dist/pinned-cores/pinned-retroarch-cores.tar.gz "$BUNDLE"
