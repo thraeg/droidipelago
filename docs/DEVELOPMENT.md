@@ -119,6 +119,34 @@ without "Add > Script". Worth revisiting if DroidDeck learns to install a zip or
 or as a tiny aarch64 "installer" AppImage whose `AppRun` downloads the changed layers itself (that would also
 need the layer download and checksum checks this project does not have yet).
 
+## Signed releases
+
+The checksums inside a release (the layer ids, the zip's CRCs, `SHA256SUMS`) show that a download is whole, not
+who made it: whoever can change a release's files can change its checksums with them. The companion app's update
+is protected by Android (a new version must be signed with the installed app's key); the folder, whose scripts
+DroidDeck runs, needs a signature of its own:
+
+- The release job publishes `Droidipelago-files.txt` (`tools/release-files.py`): `# tag <tag>`, then one
+  `sha256 size path` line for every file in `Droidipelago.zip`.
+- The maintainer signs it, and `SHA256SUMS`, on their own computer with the project's release key
+  (`tools/sign-release.sh <tag> <key.pem>`: ECDSA P-256 with SHA-256 through openssl; it checks the list and the
+  sums against the zip first and uploads `Droidipelago-files.txt.sig` and `SHA256SUMS.sig`). The key is never
+  on GitHub, in a secret or in a workflow, so a release changed there, even by a workflow someone pushed, is not
+  signed by it. Make it once with `tools/sign-release.sh --new-key <file outside the repo>` and keep a backup.
+- The companion carries the key's public half (`RELEASE_KEY` in `Updates.java`, base64 of the DER key that
+  `--new-key` prints). With it set, the folder download (`Signed.java`) refuses a release with no signed list, a
+  signature from another key, a list for another tag, a zip with a file not in the list or of another size, and a
+  file whose sha256 differs (each file is written as `.part` and takes its real name only once it matches).
+  `RELEASE_KEY` is empty until the maintainer makes the key; until then the app checks each file against its own
+  zip, as before.
+- Anyone can check a manual download: `openssl dgst -sha256 -verify release-key.pem -signature SHA256SUMS.sig
+  SHA256SUMS`, then `sha256sum -c SHA256SUMS` (with the public key published once the key exists).
+- `tools/test-companion.sh` checks the whole chain on a PC: `release-files.py` writes and `--check`s a list,
+  openssl signs it, `Signed.java` accepts that signature and refuses a changed list or another key.
+
+`Droidipelago.sh` itself cannot check a signature (it runs on Android's own shell, with no openssl): a zip unzipped
+by hand is as trustworthy as where it came from.
+
 ## Licences of what the download passes on
 
 The download redistributes other projects' builds, so it carries their licences and says where the source is:

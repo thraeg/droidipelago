@@ -29,6 +29,7 @@ cat <<'EOF'
 - **pinned-retroarch-cores.tar.gz**: the exact RetroArch core builds pinned in build/cores.lock, kept here because the libretro buildbot does not keep old builds.
 - **Droidipelago-sources-(version).tar**: the source of the GPL and LGPL programs in this release, as their licences ask: the ones it builds (PopTracker, snes9x-nwa, Meritous, APDOOM, V6AP, the Aquaria randomizer and their libraries) and, in `upstream/`, RetroArch, the GPL RetroArch cores at the commits they were built from, and pyevermizer. Players don't need it.
 - **SHA256SUMS**: the sha256 checksum of every file above, to check a download against.
+- **Droidipelago-files.txt**: every file inside Droidipelago.zip with its sha256. Once the maintainer has signed the release on their own computer, **Droidipelago-files.txt.sig** and **SHA256SUMS.sig** appear too: the companion app checks them with the key it carries before it puts any file in your folder.
 EOF
 if [ -n "$LAYERS" ]; then
   echo

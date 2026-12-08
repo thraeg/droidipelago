@@ -178,8 +178,12 @@ jobs:
           source package and version LICENSES.txt gives for each.
           EOF
           tar -C dist/sources-bundle -cf "$BUNDLE" "Droidipelago-sources-$TAG"
+          # Every file in the zip with its sha256, for the maintainer to sign on their own computer afterwards
+          # (tools/sign-release.sh: the release key never comes here); the companion app installs a release's files
+          # only from a list its key signed, once the app carries the key.
+          python3 tools/release-files.py dist/Droidipelago.zip "$TAG" dist/Droidipelago-files.txt
           # Checksums of every asset, so a download can be checked against what this workflow published.
-          ASSETS=(dist/Droidipelago.zip dist/layers.txt ${UPDATE:+"$UPDATE"} dist/pinned-cores/pinned-retroarch-cores.tar.gz "$BUNDLE")
+          ASSETS=(dist/Droidipelago.zip dist/layers.txt ${UPDATE:+"$UPDATE"} dist/pinned-cores/pinned-retroarch-cores.tar.gz "$BUNDLE" dist/Droidipelago-files.txt)
           for f in "${ASSETS[@]}"; do (cd "$(dirname "$f")" && sha256sum "$(basename "$f")"); done > dist/SHA256SUMS
           gh release create "$TAG" --verify-tag --title "Droidipelago $TAG" --notes-file notes.md $PRE \
             "${ASSETS[@]}" dist/SHA256SUMS

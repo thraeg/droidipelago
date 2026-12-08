@@ -151,5 +151,11 @@ true; they are different claims.
 5. If `companion/` changed: raise `versionCode` in its manifest, build it with `tools/build-companion.sh` signed
    with the project's release key (never the debug key; CI has no key), and attach it to the release the
    workflow published: `gh release upload <tag> dist/DroidipelagoCompanion.apk`.
+6. Sign the release on your own computer: `bash tools/sign-release.sh <tag> <release key .pem>`. It checks
+   `Droidipelago-files.txt` (every file in the zip with its sha256, published by the workflow) and `SHA256SUMS`
+   against the zip, signs both and uploads the `.sig` files. Once `RELEASE_KEY` is set in the companion's
+   `Updates.java`, the app refuses a release that is not signed, so sign each release soon after it is published.
+   The key is made once with `bash tools/sign-release.sh --new-key <file outside the repo>`; it never goes in the
+   repository, a secret or a workflow (DEVELOPMENT.md, "Signed releases").
 
 Releases made before the workflow (`v0.1-test`) were uploaded by hand and stay as they are.

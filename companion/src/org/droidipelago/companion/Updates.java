@@ -46,6 +46,13 @@ final class Updates {
     static final String INSTALLED = "org.droidipelago.companion.INSTALLED";
     /** Space the runtime takes once unpacked, on internal storage, at the first start (Droidipelago.sh). */
     static final long UNPACKED = 600L << 20;
+    /**
+     * The public half of the project's release key (base64 of its DER form; tools/sign-release.sh --new-key prints
+     * it), or empty. When set, the folder download takes only releases whose file list the key signed
+     * (Signed), and only files with the checksum that list gives: a release changed by anyone without the key is
+     * refused. Empty: as before, each file is checked against the zip it came from.
+     */
+    static final String RELEASE_KEY = "";
 
     static final class Rel {
         String tag = "";
@@ -457,7 +464,16 @@ final class Updates {
         }
 
         private void work() throws IOException {
+            Signed.Manifest signed = signedFiles(rel);
             RemoteZip z = RemoteZip.read(new RemoteZip.Http(rel.assets.get(ZIP)));
+            if (signed != null) {
+                // every file of the zip must be in the signed list, with the size it gives
+                for (RemoteZip.Entry e : z.entries) {
+                    if (e.name.endsWith("/")) continue;
+                    Long sz = signed.size.get(e.name);
+                    if (sz == null || sz != e.size) throw new IOException(e.name + " is not in the release's signed file list");
+                }
+            }
             Map<String, String> dirs = new HashMap<>();
             Map<String, Map<String, Folder.Entry>> listing = new HashMap<>();
             dirs.put("", dest.rootId);
@@ -479,7 +495,8 @@ final class Updates {
                 String name = rel.substring(slash + 1);
                 now = name;
                 String id = Release.layerId(name);
-                MessageDigest sha = id != null ? sha256() : null;
+                String want = signed == null ? null : signed.sha.get(e.name);
+                MessageDigest sha = id != null || want != null ? sha256() : null;
                 long before = done;
                 // a big stored file that stopped half way carries on from its last byte: its .part is read back
                 // for the checksums, then only the rest is fetched
@@ -514,11 +531,17 @@ final class Updates {
                             return r;
                         }
                     };
-                    if (Release.big(rel, e.size)) {
-                        // a big file is written under another name and renamed when whole and checked
+                    if (Release.big(rel, e.size) || want != null) {
+                        // written under another name and renamed when whole and checked: a big file always, and
+                        // every file of a signed release (one that does not match never takes the real name)
                         dest.write(dir, name + ".part", counted, buf, null, have > 0);
-                        if (sha != null && !RomMatch.hex(sha.digest()).startsWith(id)) {
+                        String got = sha == null ? null : RomMatch.hex(sha.digest());
+                        if (id != null && !got.startsWith(id)) {
                             throw new IOException(name + ": the downloaded copy is damaged (checksum)");
+                        }
+                        if (want != null && !got.equals(want)) {
+                            throw new IOException(name + ": the downloaded copy is damaged, or is not the file the release's"
+                                + " signed list names (checksum)");
                         }
                         dest.replace(dir, name + ".part", name);
                     } else {
@@ -527,7 +550,7 @@ final class Updates {
                 } catch (IOException ex) {
                     done = before;
                     // a damaged piece is not carried on next time: start that file again
-                    if (big && ex.getMessage() != null && ex.getMessage().contains("damaged")) {
+                    if ((big || want != null) && ex.getMessage() != null && ex.getMessage().contains("damaged")) {
                         Folder.Entry bad = dest.child(dir, name + ".part");
                         if (bad != null) dest.delete(bad);
                     }
@@ -573,6 +596,27 @@ final class Updates {
             }
             return m.get(path.substring(slash + 1));
         }
+    }
+
+    /**
+     * With RELEASE_KEY set: the release's file list, after checking that the key signed it and that it is this
+     * release's; a release without one is refused. Without a key: null (nothing to check against).
+     */
+    static Signed.Manifest signedFiles(Rel rel) throws IOException {
+        if (RELEASE_KEY.isEmpty()) return null;
+        String list = rel.assets.get(Signed.FILES), sig = rel.assets.get(Signed.FILES + Signed.SIG);
+        if (list == null || sig == null) {
+            throw new IOException("release " + rel.tag + " is not signed yet. Try again later, or download it from the releases page");
+        }
+        java.io.ByteArrayOutputStream a = new java.io.ByteArrayOutputStream(), b = new java.io.ByteArrayOutputStream();
+        Net.download(list, a, 4L << 20);
+        Net.download(sig, b, 4096);
+        if (!Signed.verify(a.toByteArray(), b.toByteArray(), RELEASE_KEY)) {
+            throw new IOException("release " + rel.tag + " is not signed with Droidipelago's release key, so it was not used");
+        }
+        Signed.Manifest m = Signed.parse(a.toByteArray());
+        if (!m.tag.equals(rel.tag)) throw new IOException("release " + rel.tag + " carries the signed file list of " + m.tag);
+        return m;
     }
 
     private static MessageDigest sha256() {

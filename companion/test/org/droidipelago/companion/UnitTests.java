@@ -47,6 +47,7 @@ public class UnitTests {
         trackerPacks(dir);
         manifest();
         arrival();
+        signed();
         if (Arrays.asList(args).contains("--net")) net();
         System.out.println(passed + " passed, " + failed + " failed");
         System.exit(failed == 0 ? 0 : 1);
@@ -426,5 +427,60 @@ public class UnitTests {
         check(Arrival.order(L(), "patches/x.apsm\n").isEmpty(), "no games");
         // a file added again under a name already recorded counts as new
         check(Arrival.record(t5, r1, "patches/AP_1.apsm").endsWith("patches/AP_1.apsm\n"), "re-added: last");
+    }
+
+    // ---------------------------------------------------------------- the release's signed file list (Signed)
+
+    static byte[] utf8(String s) { return s.getBytes(StandardCharsets.UTF_8); }
+
+    static void signed() throws Exception {
+        java.security.KeyPairGenerator g = java.security.KeyPairGenerator.getInstance("EC");
+        g.initialize(new java.security.spec.ECGenParameterSpec("secp256r1"));
+        java.security.KeyPair kp = g.generateKeyPair(), other = g.generateKeyPair();
+        String key = java.util.Base64.getEncoder().encodeToString(kp.getPublic().getEncoded());
+        String sha = "ab".repeat(32);
+        byte[] list = utf8("# Droidipelago v1.0: every file\n# tag v1.0\n" + sha + " 12 Droidipelago/runtime/a b.txt\n"
+            + "cd".repeat(32) + " 0 Droidipelago/empty.txt\n");
+        java.security.Signature s = java.security.Signature.getInstance("SHA256withECDSA");
+        s.initSign(kp.getPrivate());
+        s.update(list);
+        byte[] sig = s.sign();
+        check(Signed.verify(list, sig, key), "signed list accepted");
+        byte[] changed = list.clone();
+        changed[changed.length - 2] ^= 1;
+        check(!Signed.verify(changed, sig, key), "a changed list is refused");
+        s.initSign(other.getPrivate());
+        s.update(list);
+        check(!Signed.verify(list, s.sign(), key), "another key's signature is refused");
+        check(!Signed.verify(list, new byte[0], key), "an empty signature is refused");
+        check(!Signed.verify(list, sig, "not base64!"), "a broken key is refused, not thrown");
+        Signed.Manifest m = Signed.parse(list);
+        check(m.tag.equals("v1.0"), "tag");
+        check(sha.equals(m.sha.get("Droidipelago/runtime/a b.txt")) && m.size.get("Droidipelago/runtime/a b.txt") == 12, "a path with a space");
+        check(m.size.get("Droidipelago/empty.txt") == 0, "an empty file");
+        for (String bad : new String[] {"# tag v1\nxyz 1 a\n", "# tag v1\n" + sha + " -1 a\n", "# tag v1\n" + sha + " 1\n",
+                                        sha + " 1 a\n", "# tag v1\n", "# tag v1\n" + sha.toUpperCase() + " 1 a\n"}) {
+            boolean threw = false;
+            try {
+                Signed.parse(utf8(bad));
+            } catch (IOException e) {
+                threw = true;
+            }
+            check(threw, "a malformed list is refused: " + bad.replace("\n", "|"));
+        }
+        // what tools/release-files.py writes and openssl signs (tools/test-companion.sh), as the maintainer's would be
+        String lp = System.getProperty("signed.list");
+        if (lp != null) {
+            byte[] l = java.nio.file.Files.readAllBytes(new File(lp).toPath());
+            byte[] g2 = java.nio.file.Files.readAllBytes(new File(System.getProperty("signed.sig")).toPath());
+            String k = System.getProperty("signed.key");
+            check(Signed.verify(l, g2, k), "openssl's signature of release-files.py's list is accepted");
+            byte[] l2 = l.clone();
+            l2[l2.length - 3] ^= 1;
+            check(!Signed.verify(l2, g2, k), "openssl's signature of a changed list is refused");
+            Signed.Manifest pm = Signed.parse(l);
+            check(pm.tag.equals("v9.9-test") && pm.sha.size() == 2, "release-files.py's list reads: " + pm.sha.keySet());
+            check(pm.size.get("Droidipelago/README.txt") == 6, "release-files.py's sizes");
+        }
     }
 }
