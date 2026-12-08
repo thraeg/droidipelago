@@ -209,6 +209,15 @@ names `launch.sh` accepts. Each choice says what the player adds in `roms` and w
   with one line under it saying what that game needs in `roms` and whether it is there). Two patterns instead of
   one radio button per game with its own paragraph, so a new PC game is one more line in the drop-down.
 
+## 8. Opening DroidDeck from the Companion
+
+- Settings has a section "Keep the game running behind other apps": what DroidDeck's Background behavior does,
+  where to set it (Steam tab, Options, Session; a Droidipelago session reads the Steam tab's value), a fallback
+  through the in-game menu, and a button "Open DroidDeck's Steam tab". The app cannot change the setting itself.
+- Help has "Open DroidDeck's Desktop tab" under "Starting a game", where the tile is.
+- Both go through `AppLinks.java`, a general helper for opening other apps (meant to be reused for emulator apps).
+  What DroidDeck accepts from other apps, and the test on the Thor: [DROIDDECK-LINKS.md](DROIDDECK-LINKS.md).
+
 ## What was tested, and where
 
 - Unit tests on a PC (`tools/test-companion.sh --net`): zip index and entries (stored, deflated, zip64 written by

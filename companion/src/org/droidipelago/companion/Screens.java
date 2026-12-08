@@ -1005,6 +1005,7 @@ final class Screens {
                 note(c, o.help);
             }
         }
+        droidDeckSection(c);
         heading(c, "Droidipelago folder");
         note(c, a.folder.describe());
         button(c, "Choose another folder", v -> a.pickFolder());
@@ -1013,6 +1014,22 @@ final class Screens {
         button(c, "Check for new versions", v -> a.updates.show());
         note(c, "Each game's room address and password are on its edit screen under Games.");
         a.setScreen(scroll(c));
+    }
+
+    /**
+     * DroidDeck's setting that decides whether a game keeps running behind another app. The Companion cannot change
+     * it (Android gives other apps no way to), so it opens the right tab and says what to press. A Droidipelago
+     * session reads the Steam tab's value, not the Desktop tab's (docs/DROIDDECK-LINKS.md).
+     */
+    private void droidDeckSection(LinearLayout c) {
+        heading(c, "Keep the game running behind other apps");
+        note(c, "DroidDeck pauses Droidipelago while another app is in front or the screen is off. That is fine for most"
+            + " games, but a game played in a separate emulator app needs Droidipelago to keep running. To change it:"
+            + " press the button below, then Options under Play Steam (or swipe up), choose Session and set Background"
+            + " behavior to Never. This also applies to Steam games, and uses more battery while a game is left open.");
+        note(c, "If you don't see Options or Session there, start Droidipelago and change the same setting from"
+            + " DroidDeck's in-game menu, under Session.");
+        button(c, "Open DroidDeck's Steam tab", v -> AppLinks.open(a, AppLinks.DROIDDECK, AppLinks.droidDeckPage("steam")));
     }
 
     // ---------------------------------------------------------------- Help
@@ -1028,6 +1045,7 @@ final class Screens {
         heading(c, "Starting a game");
         text(c, "Open the Droidipelago tile in DroidDeck. It plays the game ticked under Games, or the newest one if none"
             + " is ticked. The first start after an install or update takes a minute or two on a black screen.", 16, TEXT, false);
+        button(c, "Open DroidDeck's Desktop tab", v -> AppLinks.open(a, AppLinks.DROIDDECK, AppLinks.droidDeckPage("desktop")));
 
         heading(c, "Putting Droidipelago in DroidDeck");
         text(c, "Once only: on DroidDeck's Desktop tab press \"+\", keep \"Script\" selected, press \"Choose file\", open"

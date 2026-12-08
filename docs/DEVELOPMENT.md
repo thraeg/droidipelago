@@ -669,7 +669,9 @@ Games without a patch file get a "game file" instead: a `.txt` in `Droidipelago/
   host name gives `https://<host>/room/<room id>` (`ROOM=` in `settings.conf` overrides it). The page is
   requested once at start and again whenever a connection is refused, then `/connect` is re-sent; if the page
   shows a different port, that one is used.
-- DroidDeck's "Background behavior" (Auto / Manual / Never, per session mode) stops every process of the
+- DroidDeck's "Background behavior" (Auto / Manual / Never, per session mode; a Desktop-tab script such as the
+  Droidipelago tile runs in DroidDeck's `run` mode, which reads the Steam mode's value, `suspendPolicy.steam`, so
+  the Desktop tab's own setting does not apply: [DROIDDECK-LINKS.md](DROIDDECK-LINKS.md)) stops every process of the
   session with SIGSTOP while its surface is hidden: screen off, or the player switched away. It is not an idle
   timer. The room server pings every 20 s and drops the silent client after about 40 s. The Archipelago client
   itself sends no pings (`ping_interval=None`), so if the close never reached the handheld it would sit on a
