@@ -132,8 +132,9 @@ true; they are different claims.
    pre-release).
 3. The workflow builds from the tag, runs the checks and tests, and publishes the release with `Droidipelago.zip`,
    `layers.txt`, a small `Droidipelago-update-from-<previous tag>.zip` (only the layers that changed since the
-   newest earlier release with a `layers.txt`), `pinned-retroarch-cores.tar.gz` and the PopTracker, SDL,
-   snes9x-nwa, Meritous, APDOOM, V6AP and Aquaria source tarballs (PopTracker and Meritous are GPL and
+   newest earlier release with a `layers.txt`), `pinned-retroarch-cores.tar.gz` and one
+   `Droidipelago-sources-<tag>.tar` holding the PopTracker, SDL, snes9x-nwa, Meritous, APDOOM, V6AP and Aquaria
+   source tarballs, each name once, the Aquaria randomizer's without its unused `docs/` pictures (PopTracker and Meritous are GPL and
    built with changes, APDOOM and the Aquaria randomizer are GPL, V6AP is a changed VVVVVV whose source licence allows only
    non-commercial passing on, and snes9x-nwa has LGPL and GPL parts compiled in, so their source goes with them). Its notes (`tools/release-notes.sh`) carry the unofficial-project
    disclaimer, the AI disclosure, the runtime id and its layers, and the commit. It never changes an existing release: a tag
