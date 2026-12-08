@@ -28,20 +28,23 @@ Which value a Droidipelago session uses matters: a Desktop-tab script runs in Dr
 `never`; `native` is Steam-only). The Desktop tab's swipe-up sheet edits the Desktop mode (`lxqt`), which does
 **not** apply to it. So the player sets it either:
 
-- on DroidDeck's **Steam** tab: swipe up, Session, Background behavior, Never (this also applies to Steam games); or
+- on DroidDeck's **Steam** tab: Options under Play Steam (or swipe up), Session, Background behavior, Never (this
+  also applies to Steam games); or
 - while Droidipelago is running: DroidDeck's in-game menu, Session, Background behavior (the overlay edits the
   running session's mode, which maps to the same key).
 
-No link opens the sheet itself; `droiddeck.nav=steam` gets the player to the tab, one swipe away. Not yet
-checked on a handheld: that the Steam tab's sheet shows its Session tab when Steam is not signed in, and what
-a hidden Steam tab does with `nav=steam`.
+No link opens the sheet itself; `droiddeck.nav=steam` gets the player to the tab, one press away. Not yet
+checked: that the Steam tab's sheet shows its Session tab when Steam is not signed in (the test handheld was
+signed in), and what a hidden Steam tab does with `nav=steam`.
 
 ### The tile's id
 
 `user:script:<id>` needs the folder DroidDeck made for the tile under `/opt/droiddeck-apps/` (`runtime/UserApps.kt`
 `addScript`, id from `AppImageManager.idFor`: the name given when adding it, lower-case, runs of other characters
 turned into `-`, with `-2`, `-3` for repeats; "Droidipelago" gives `droidipelago`). An id DroidDeck does not have
-shows its "app is gone" note, so the Companion does not guess it: it opens the Desktop tab instead. The launcher
+shows its "app is gone" note, so the Companion does not guess it: it opens the Desktop tab instead. The id is
+fixed when the tile is added and does not follow a later rename: on the test handheld `droidipelago` opened
+the tile now called "Droidipelago sd", not the one called "Droidipelago". The launcher
 could learn the id (DroidDeck runs `droiddeck-script-run /opt/droiddeck-apps/<id>`, so it is in an ancestor
 process's command line) and write it where the Companion can read it; not done.
 
@@ -57,7 +60,21 @@ process's command line) and write it where the Companion can read it; not done.
   DroidDeck's Steam tab".
 - Help tab: "Open DroidDeck's Desktop tab" under "Starting a game".
 - Built with `tools/build-companion.sh` (debug key) and `tools/test-companion.sh` passes (48; it does not cover
-  `AppLinks`, which needs Android). **Not tested on a handheld.**
+  `AppLinks`, which needs Android).
+
+### Tested on a handheld (7 Dec 2026, AYN Thor, Android 13, DroidDeck 0.7.11, Steam signed in)
+
+The debug build, opened on the top screen with DroidDeck in the background and no session running:
+
+- "Open DroidDeck's Steam tab" brought DroidDeck to the front on the Steam tab. Its Options button (under Play
+  Steam) opened the sheet; its Session tab shows Background behavior (it read Native) and Keep downloads
+  running, with Picture in picture below. Nothing was changed.
+- "Open DroidDeck's Desktop tab" opened the Desktop tab with the script tiles in view.
+- From adb, `droiddeck.nav=user:script:droidipelago` opened that tile's page (Open, Edit, Remove), and a made-up
+  id opened "That app is gone. Pick it again from Desktop."
+
+Not tested: with a Droidipelago session running (whether DroidDeck's front end comes up over it or returns to
+the session), Steam signed out, a hidden Steam tab, the Odin 2 Portal.
 
 No `<queries>` entry was added: starting another app's activity is not limited by Android's package visibility.
 Checking whether an app is installed before showing a button would need one per package.
@@ -93,7 +110,7 @@ pull requests, so read it before offering code. Ask before filing or pushing any
 
 ## Next
 
-- Try the two buttons on a handheld (ask the orchestrator first), including with Steam not signed in.
+- Try the buttons with a session running and with Steam signed out (ask the orchestrator for a handheld first).
 - Emulator apps: add `App` entries with their package names, read from the installed app (`pm list packages`),
   not guessed; see whether each accepts a disc / game file through VIEW (`AppLinks.view`).
 - Optional: the launcher writes the tile id, so the Companion can open the tile's page directly.

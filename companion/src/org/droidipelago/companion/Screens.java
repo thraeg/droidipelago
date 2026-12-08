@@ -933,8 +933,8 @@ final class Screens {
         heading(c, "Keep the game running behind other apps");
         note(c, "DroidDeck pauses Droidipelago while another app is in front or the screen is off. That is fine for most"
             + " games, but a game played in a separate emulator app needs Droidipelago to keep running. To change it:"
-            + " press the button below, swipe up on DroidDeck's Steam tab, choose Session and set Background behavior"
-            + " to Never. This also applies to Steam games, and uses more battery while a game is left open.");
+            + " press the button below, then Options under Play Steam (or swipe up), choose Session and set Background"
+            + " behavior to Never. This also applies to Steam games, and uses more battery while a game is left open.");
         note(c, "While Droidipelago is running you can change the same setting from DroidDeck's in-game menu, under Session.");
         button(c, "Open DroidDeck's Steam tab", v -> AppLinks.open(a, AppLinks.DROIDDECK, AppLinks.droidDeckPage("steam")));
     }
