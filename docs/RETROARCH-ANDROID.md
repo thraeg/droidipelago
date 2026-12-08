@@ -224,11 +224,24 @@ RetroArch are affected. Without the line nothing changes.
 5. **The player's screen** (`msgbox.py --ask`): press Home on a one-screen handheld, open RetroArch and load the
    game from `Droidipelago/play/` with the named core (or tap the companion's button), network commands on.
    It stays up as the session's window (DroidDeck needs one for picture-in-picture) until the player answers
-   Yes to "Stop playing now?".
+   Yes to "Stop playing now?". It is drawn again every two minutes from `ra_wait.py --state`
+   (`Droidipelago/play/retroarch-state.txt`: `STATE=waiting|answering|running`, `SINCE=`, `VERSION=`). After
+   `RA_APP_WARN_AFTER` seconds (default 180) in `waiting`, it leads with "Droidipelago has not reached
+   RetroArch" (Network Commands off, or 1.22.2 or older); in `answering` (VERSION answers, no game does; the
+   nightlies open the port before any game), with "the core ... is probably missing" and where to get it. The
+   title says "connected" once `running`.
 6. **Companion** (`RetroArchStart.java`): on the Games tab, while a game runs and `retroarch-start.txt`
    exists, a "Start in RetroArch" button sends the intent above (on the main display, `setLaunchDisplayId(0)`),
    with the core path from the installed package's data folder. The manifest gains a `<queries>` entry for the
-   three RetroArch packages.
+   three RetroArch packages. Above the button it warns when RetroArch is not installed or too old (version
+   name above 1.22.2, or libretro's build-time version code at or after 25 March 2026, `FIRST_WITH_COMMANDS`;
+   1.22.2 is 1763607214, the nightly tested 1796670479), and repeats the launcher's state warnings (2 minutes
+   answering with no game, 3 minutes with no answer), or says it is connected. The app cannot see whether a
+   core is installed (cores live in RetroArch's private data folder), hence the state-based hint.
+7. **Choosing it:** the companion's Settings has "Emulator for RetroArch games" (`RETROARCH=` in
+   `settings.conf`), and each game's Edit screen an Emulator section (as in Settings / Droidipelago's /
+   the app; `RETROARCH=android` or `droidipelago` in `<game>.conf`, which the launcher reads after
+   `settings.conf`, for patch files and game files alike).
 
 `ra_bridge.py` also gained the same wait as an option of its own, for running it by hand against the app:
 `--wait-version` (VERSION only until steady for `--settle`, default 6 s, then the memory probe) and
@@ -291,7 +304,9 @@ Done on the Thor with a nightly (above): 1, 2, 3 (one game per system, room join
 Zillion, link only for Genesis and DS), 4 (not RetroArch fully in the background with the screen on), 6
 without the companion's own button, 7 up to a location coming back to the client and the frame counts.
 Still open: 5, the item arriving in the game in 7 (a real player with the controller), 8, SNI's failed ROM
-reads, and Dawn of Sorrow's ROM check.
+reads, and Dawn of Sorrow's ROM check. The DS BIOS files have since been put in the Thor's
+`RetroArch/system/melonDS DS/` (a player with RetroArch set up for DS has them already), so the DS check can
+be run again. Not tried on a handheld yet: the new warnings and the companion's Settings and Emulator choices.
 
 ## Recommendation
 

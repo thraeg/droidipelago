@@ -8,9 +8,9 @@ this waits on the command port instead, in a way that is safe in every state Ret
 
 1. Nothing is sent until --confirm FILE exists (when given: the player has said the game is running).
 2. Only VERSION is sent, every 2 seconds, until it has been answered without a miss for --settle seconds.
-   VERSION answers a fixed string and touches neither the core nor the achievements code. RetroArch opens
-   its command port only after a game given at start-up has loaded, and it handles commands on its main
-   thread between frames, so a datagram sent while a game loads from the menu simply waits in the socket.
+   VERSION answers a fixed string and touches neither the core nor the achievements code. RetroArch
+   handles commands on its main thread between frames, so a datagram sent while a game loads simply waits
+   in the socket. (The Android nightlies open the port as soon as the app starts, before any game.)
 3. Then one small memory read every 3 seconds (the bridge's "ready" read for the system, or --probe), until
    it returns data. In RetroArch's menu with no game it answers "-1" and nothing else happens.
 4. Ready: a line containing "NetCMD" is appended to --log FILE and every --ready FILE is created. With --once
@@ -23,8 +23,14 @@ So the bridge, ap_status.py, and clients that talk to RetroArch themselves can g
 --log (or for a --ready file) exactly as with the RetroArch the launcher starts itself. GET_STATUS is never
 sent (it crashes RetroArch 1.22.2).
 
+--state FILE always holds where it stands, for the launcher's message and the companion app: STATE=waiting
+(nothing answers VERSION), answering (VERSION answers but no game does: RetroArch's menu, a game still
+loading, or a game that failed to load, such as a missing core) or running; SINCE= the time it got there
+(seconds since 1970) and VERSION= RetroArch's version when known.
+
 usage: ra_wait.py [--ra-port 55355] [--settle 6] [--system N64 [--core C] | --probe mem:0x80000000:4]
-                  [--confirm FILE] [--log FILE] [--ready FILE ...] [--stop FILE] [--once] [--timeout SECONDS]
+                  [--confirm FILE] [--log FILE] [--ready FILE ...] [--state FILE] [--stop FILE] [--once]
+                  [--timeout SECONDS]
 
 Unofficial; not affiliated with or endorsed by Archipelago, RetroArch or DroidDeck.
 """
@@ -150,6 +156,19 @@ class Waiter:
         except OSError as e:
             self.say(f"cannot write {self.a.log}: {e}")
 
+    def set_state(self, state: str, version: str | None = None):
+        """--state FILE: written (whole, then renamed) only when the state changes."""
+        if not self.a.state or (state, version) == getattr(self, "_state", None):
+            return
+        self._state = (state, version)
+        tmp = self.a.state + ".tmp"
+        try:
+            with open(tmp, "w") as f:
+                f.write(f"STATE={state}\nSINCE={int(time.time())}\nVERSION={version or ''}\n")
+            os.replace(tmp, self.a.state)
+        except OSError as e:
+            self.say(f"cannot write {self.a.state}: {e}")
+
     def set_ready(self, on: bool):
         for p in self.a.ready or []:
             try:
@@ -178,6 +197,7 @@ class Waiter:
             if not v:
                 if said_up:
                     self.say("RetroArch stopped answering; waiting again")
+                    self.set_state("waiting")
                 said_up = said_menu = False
                 steady_since = None
                 if not self.nap(POLL):
@@ -186,6 +206,7 @@ class Waiter:
             if not said_up:
                 self.say(f"RetroArch {v} answers on UDP {a.ra_port}; waiting {a.settle:.0f}s before reading memory")
                 self.write_log(f"RetroArch {v} answers VERSION on UDP {a.ra_port}")
+                self.set_state("answering", v)
                 said_up = True
             steady_since = steady_since or now
             if now - steady_since < a.settle:
@@ -218,6 +239,7 @@ class Waiter:
             self.probe = systems.ready_probe(a.system, a.core)
         started = time.monotonic()
         self.set_ready(False)
+        self.set_state("waiting")
         self.write_log(f"waiting for RetroArch on UDP {a.ra_port} (no log: RetroArch runs in another app)", truncate=True)
         while True:
             v = self.wait_up(started)
@@ -230,6 +252,7 @@ class Waiter:
             self.say(f"RetroArch {v}: the game is up ({what} answers)")
             self.write_log(f"[NetCMD] RetroArch {v} is running a game ({what} answers) on UDP {a.ra_port}")
             self.set_ready(True)
+            self.set_state("running", v)
             if a.once:
                 return 0
             silent_since = None
@@ -250,6 +273,7 @@ class Waiter:
                     break
             self.say(f"RetroArch is gone: {why}")
             self.set_ready(False)
+            self.set_state("waiting")
             self.write_log(f"waiting for RetroArch again ({why})", truncate=True)
             self.port.reopen()
             started = time.monotonic()
@@ -266,6 +290,7 @@ def main():
     ap.add_argument("--confirm", help="send nothing until this file exists")
     ap.add_argument("--log", help="append status lines here; a 'NetCMD' line once the game is up")
     ap.add_argument("--ready", action="append", help="create this file once the game is up (repeatable)")
+    ap.add_argument("--state", help="keep STATE=waiting|answering|running, SINCE= and VERSION= in this file")
     ap.add_argument("--stop", help="exit when this file appears")
     ap.add_argument("--once", action="store_true", help="exit 0 as soon as the game is up")
     ap.add_argument("--timeout", type=float, default=0, help="give up (exit 3) after this many seconds; 0: never")

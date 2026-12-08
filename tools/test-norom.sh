@@ -168,7 +168,8 @@ TESTENV=(); PICNAME=; WANTRC=
 # RETROARCH=android: a game that runs in RetroArch goes to the RetroArch app on the handheld instead
 # (launch-retroarch-android.sh). A disc in Droidipelago/roms is handed over where it is, at its Android path, and
 # nothing starts the runtime's own RetroArch; ra_wait.py waits on the app's port. (Exit 0: the self-test stops
-# once it has said what the player is to do.)
+# once it has said what the player is to do. RA_APP_WARN_AFTER=0: the warning for a RetroArch that never
+# answers is shown at once.)
 printf 'SLOT=Player
 SERVER=archipelago.gg:12345
 ROM=dummy.chd
@@ -179,10 +180,13 @@ android_check() {
   grep -qx 'CORE=pcsx_rearmed_libretro_android.so' "$S/play/retroarch-start.txt" 2>/dev/null || why="$why play/retroarch-start.txt lacks the core;"
   grep -q 'waiting for RetroArch on UDP 55355' "$L/retroarch.log" 2>/dev/null || why="$why ra_wait.py did not start;"
   grep -q 'RetroArch exited' "$1" && why="$why the runtime's RetroArch was started;"
+  grep -qx 'STATE=waiting' "$S/play/retroarch-state.txt" 2>/dev/null || why="$why play/retroarch-state.txt does not say waiting;"
+  grep -q 'has not reached RetroArch' "$1" || why="$why no warning about RetroArch not answering (RA_APP_WARN_AFTER=0);"
   echo "$why"
 }
 PICNAME=retroarch-app.png; WANTRC=0; POSTCHECK=android_check
-run I "RETROARCH=android: the game goes to the RetroArch app" "waiting for the RetroArch app to run Droidipelago/roms/dummy.chd with pcsx_rearmed_libretro_android.so" - "$W/dummy.chd" - "$W/I retroarch app.txt" "RETROARCH=android"
+run I "RETROARCH=android: the game goes to the RetroArch app" "waiting for the RetroArch app to run Droidipelago/roms/dummy.chd with pcsx_rearmed_libretro_android.so" - "$W/dummy.chd" - "$W/I retroarch app.txt" $'RETROARCH=android
+RA_APP_WARN_AFTER=0'
 PICNAME=; WANTRC=; POSTCHECK=
 rm -rf "$S/play"
 

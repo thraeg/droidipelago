@@ -543,8 +543,10 @@ EXPERIMENTAL: PLAY IN THE RETROARCH APP INSTEAD
       PlayStation, Genesis Plus GX for Genesis and Zillion, melonDS DS for DS, bsnes-mercury
       Performance for SNES).
     - In RetroArch: Settings > Network > Network Commands ON, port 55355.
-    - Add the line  RETROARCH=android  to Droidipelago/settings.conf (all such games), or to the
-      game's own .conf file (that game only).
+    - Choose it in the companion app: Settings > "Emulator for RetroArch games" for all such games,
+      or a game's Edit screen > Emulator for that game only. By hand: the line  RETROARCH=android  in
+      Droidipelago/settings.conf, or in the game's own .conf file.
+    - DS: melonDS DS uses the BIOS files in RetroArch's system/melonDS DS folder, as usual.
   Each time:
     1. Start Droidipelago's tile as usual. Its screen says what to do next.
     2. On a handheld with one screen, press Home: Droidipelago keeps running in a small window.
@@ -553,6 +555,10 @@ EXPERIMENTAL: PLAY IN THE RETROARCH APP INSTEAD
        button that does this for you.
     4. Droidipelago connects by itself once the game runs; RetroArch shows "Archipelago: connected
        to the room". To stop, close the game in RetroArch, then answer Yes on Droidipelago's screen.
+  If it does not connect, Droidipelago's screen (and the companion's Games tab) says so after a few
+  minutes: RetroArch never answering means Network Commands is off or RetroArch is too old;
+  RetroArch answering with no game running usually means the core is missing (get it in RetroArch's
+  Online Updater > Core Downloader). The companion also warns when the installed RetroArch is too old.
   Good to know:
     - Android pauses RetroArch whenever it is not the app in front, so keep RetroArch in front while
       you play. (On the AYN Thor, the game kept running while the second screen had the focus.)

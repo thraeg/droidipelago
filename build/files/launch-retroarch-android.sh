@@ -68,7 +68,10 @@ printf 'GAME=%s\nROM=%s\nCORE=%s\nCORE_NAME=%s\n' "$NAME" "$APATH" "$ACORE_FILE"
   mv -f "$SHARED/play/.retroarch-start.tmp" "$SHARED/play/retroarch-start.txt" 2>/dev/null
 
 # ---- wait for the app's command port, and stand in for its log (bridge/ra_wait.py)
-WAIT_ARGS=(--log "$LOGS/retroarch.log" --ready "$LOGS/ra.ready" --stop "$LOGS/.stop")
+# play/retroarch-state.txt: STATE=waiting|answering|running, SINCE=, VERSION= (ra_wait.py --state), for the
+# message below and the companion app.
+RA_STATE=$SHARED/play/retroarch-state.txt
+WAIT_ARGS=(--log "$LOGS/retroarch.log" --ready "$LOGS/ra.ready" --stop "$LOGS/.stop" --state "$RA_STATE")
 [ -n "${AP_SNI_GO:-}" ] && WAIT_ARGS+=(--ready "$AP_SNI_GO")
 case "$(echo "$ROM" | tr 'A-Z' 'a-z')" in
   *.sfc|*.smc) WAIT_ARGS+=(--probe mem:0x7e0000:2) ;;         # WRAM on the SNES bus, as SNI reads it
@@ -81,13 +84,6 @@ PIDS+=($!)
 if [ "${BRIDGE:-0}" = 1 ]; then
   "$PY" "$APP/bridge/ra_bridge.py" --rom "$ROM" --core "$ACORE" --wait-log "$LOGS/retroarch.log" > "$LOGS/bridge.log" 2>&1 &
   PIDS+=($!)
-fi
-
-if [ -n "${AP_SELFTEST:-}" ]; then              # (tools/test-norom.sh: what would be shown, then stop)
-  echo "!! self-test: waiting for the RetroArch app to run $SHOWN with $ACORE_FILE"
-  "$PY" "$APP/msgbox.py" --seconds 2 --png "$LOGS/retroarch-app.png" --title "Play in the RetroArch app" "$SHOWN" 2>&1 | grep '^msgbox'
-  sleep 3                                         # (ra_wait.py writes its first line)
-  exit 0
 fi
 
 # ---- what the player does, on this session's screen. It stays up (it is also the window DroidDeck needs
@@ -107,8 +103,42 @@ MSG="1. On a handheld with one screen, press Home first: this screen keeps runni
 Droidipelago connects to the game by itself once it is running; RetroArch then shows \"Archipelago: connected to the room\". If the screen turns off, open DroidDeck once after turning it back on, then go back to RetroArch.
 
 Stop playing now?"
+
+# What has gone wrong, if anything, from ra_wait.py's state: nothing answering for a while (Network Commands
+# off, or a RetroArch too old to have them), or RetroArch answering with no game for a while (most often the
+# core is missing, so the game never loaded). RA_APP_WARN_AFTER: seconds before saying so (default 180).
+WARN_AFTER=${RA_APP_WARN_AFTER:-180}
+T0=$(date +%s)
+ra_state() { sed -n "s/^$1=//p" "$RA_STATE" 2>/dev/null | tr -d '\r' | head -1; }
+ra_problem() {
+  local st since now
+  st=$(ra_state STATE); since=$(ra_state SINCE); now=$(date +%s)
+  case "$since" in ''|*[!0-9]*) since=$T0 ;; esac
+  [ "$since" -lt "$T0" ] && since=$T0
+  [ $((now - since)) -ge "$WARN_AFTER" ] || return 0
+  case "$st" in
+    answering) echo "RetroArch answers, but no game has been running in it for $(( (now - since) / 60 )) minutes. If you loaded the game and RetroArch showed an error or stayed in its menu, the core $ACORE_NAME is probably missing: in RetroArch, open Main Menu > Online Updater > Core Downloader, get $ACORE_NAME, then load the game again." ;;
+    running) ;;
+    *) echo "Droidipelago has not reached RetroArch for $(( (now - since) / 60 )) minutes. If the game is already running in RetroArch, either Network Commands is off (step 3 below), or this RetroArch is version 1.22.2 or older, which Droidipelago cannot reach. The guide (README.txt, \"Play in the RetroArch app instead\") says where to get a newer one." ;;
+  esac
+}
+
+if [ -n "${AP_SELFTEST:-}" ]; then              # (tools/test-norom.sh: what would be shown, then stop)
+  echo "!! self-test: waiting for the RetroArch app to run $SHOWN with $ACORE_FILE"
+  sleep 3                                         # (ra_wait.py writes its first line and its state)
+  PROBLEM=$(ra_problem); [ -n "$PROBLEM" ] && echo "!! self-test: $PROBLEM"
+  "$PY" "$APP/msgbox.py" --seconds 2 --png "$LOGS/retroarch-app.png" --title "Play in the RetroArch app" "${PROBLEM:-$SHOWN}" 2>&1 | grep '^msgbox'
+  exit 0
+fi
+
+# Shown again every two minutes (and after "No"), so a problem appears without the player doing anything.
 while :; do
-  "$PY" "$APP/msgbox.py" --ask --seconds 86400 --title "Play in the RetroArch app" "$MSG" > "$LOGS/msgbox.log" 2>&1
+  PROBLEM=$(ra_problem); TITLE="Play in the RetroArch app"
+  [ "$(ra_state STATE)" = running ] && TITLE="Playing in the RetroArch app: connected"
+  [ -n "$PROBLEM" ] && { TITLE="Droidipelago cannot reach the game in RetroArch"; echo "!! $PROBLEM"; }
+  "$PY" "$APP/msgbox.py" --ask --seconds 120 --title "$TITLE" "${PROBLEM:+$PROBLEM
+
+}$MSG" > "$LOGS/msgbox.log" 2>&1
   rc=$?
   [ "$rc" = 0 ] && break                             # yes: stop
   [ "$rc" = 1 ] && { echo "!! the message could not be shown; waiting until the session ends"; while [ ! -f "$LOGS/.stop" ]; do sleep 5; done; break; }
