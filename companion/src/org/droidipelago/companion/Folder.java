@@ -25,7 +25,7 @@ import java.util.List;
  * permission is needed, and it works wherever the folder is: internal storage, Download or an SD card.
  */
 final class Folder {
-    static final String PREFS = "folder", KEY = "tree", DOC = "doc";
+    static final String PREFS = "folder", KEY = "tree", DOC = "doc", PENDING = "pending", PENDING_DOC = "pendingDoc";
 
     /** One file or folder in it. */
     static final class Entry {
@@ -86,6 +86,28 @@ final class Folder {
         }
     }
 
+    /** Remembers the folder a first download is going into (null: none), until it is whole. */
+    static void setPending(Context ctx, Folder f) {
+        SharedPreferences.Editor e = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
+        if (f == null) e.remove(PENDING).remove(PENDING_DOC);
+        else e.putString(PENDING, f.tree.toString()).putString(PENDING_DOC, f.rootId);
+        e.apply();
+    }
+
+    /** A first download that did not finish, if the app can still reach its folder; else null. */
+    static Folder pending(Context ctx) {
+        SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String s = prefs.getString(PENDING, null);
+        if (s == null) return null;
+        Uri uri = Uri.parse(s);
+        for (UriPermission p : ctx.getContentResolver().getPersistedUriPermissions()) {
+            if (p.getUri().equals(uri) && p.isReadPermission() && p.isWritePermission()) {
+                return new Folder(ctx, uri, prefs.getString(PENDING_DOC, null));
+            }
+        }
+        return null;
+    }
+
     /** Makes a folder the app downloaded Droidipelago into the one it works with. */
     static Folder adoptDownloaded(Context ctx, Folder f) {
         SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -112,9 +134,13 @@ final class Folder {
         return f;
     }
 
+    /**
+     * A Droidipelago folder, or one the app's own download got part of the way into: Droidipelago.sh is written
+     * last, so a download that stopped leaves runtime/ without it, and the app can still update that folder.
+     */
     boolean looksRight() {
         try {
-            return child(rootId, "Droidipelago.sh") != null
+            return child(rootId, "Droidipelago.sh") != null || child(rootId, "runtime") != null
                 || (child(rootId, "patches") != null && child(rootId, "roms") != null);
         } catch (RuntimeException e) {
             return false;

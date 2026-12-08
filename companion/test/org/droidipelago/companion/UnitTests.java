@@ -22,7 +22,8 @@ import java.util.zip.ZipOutputStream;
 
 /**
  * Tests of the companion's parts that need no Android: reading a zip in pieces, planning an update, and ROM
- * checksums. Run by tools/test-companion.sh on a PC. Arguments: [zip64 test file] [--net].
+ * checksums, plus rules about the app's manifest and sources that keep it safe. Run by tools/test-companion.sh on
+ * a PC, from the repository's top folder. Arguments: [zip64 test file] [--net].
  */
 public class UnitTests {
     static int failed, passed;
@@ -44,6 +45,7 @@ public class UnitTests {
         catalog();
         conf();
         trackerPacks(dir);
+        manifest();
         if (Arrays.asList(args).contains("--net")) net();
         System.out.println(passed + " passed, " + failed + " failed");
         System.exit(failed == 0 ? 0 : 1);
@@ -349,5 +351,43 @@ public class UnitTests {
             o.write("abc".getBytes(StandardCharsets.UTF_8));
         }
         check("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad".equals(Net.sha256(f)), "sha256 of abc");
+    }
+
+    // ---------------------------------------------------------------- the manifest and the sources
+
+    static String read(String path) throws IOException {
+        return new String(java.nio.file.Files.readAllBytes(new File(path).toPath()), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Rules that keep the app robust and closed to other apps. The installer's report goes to a receiver no other
+     * app can send to, on every Android version (a receiver registered at run time is exported below Android 13);
+     * changing the theme, language or text size does not re-create the screen; and the folder download is not
+     * owned by one screen.
+     */
+    static void manifest() throws IOException {
+        String m = read("companion/AndroidManifest.xml");
+        java.util.regex.Matcher r = java.util.regex.Pattern.compile("<receiver[^>]*>").matcher(m);
+        int receivers = 0;
+        while (r.find()) {
+            receivers++;
+            check(r.group().contains("android:exported=\"false\""), "receiver not exported: " + r.group());
+        }
+        check(receivers == 1 && m.contains("org.droidipelago.companion.InstallStatus"), "InstallStatus is the one receiver");
+        java.util.regex.Matcher cc = java.util.regex.Pattern.compile("android:configChanges=\"([^\"]*)\"").matcher(m);
+        check(cc.find(), "configChanges");
+        List<String> kept = Arrays.asList(cc.group(1).split("\\|"));
+        for (String k : new String[] {"orientation", "screenSize", "uiMode", "locale", "fontScale", "density"}) {
+            check(kept.contains(k), "configChanges has " + k);
+        }
+        File src = new File("companion/src/org/droidipelago/companion");
+        for (File f : src.listFiles()) {
+            String t = read(f.getPath());
+            check(!t.contains("registerReceiver("), f.getName() + ": no receiver registered at run time");
+        }
+        String u = read("companion/src/org/droidipelago/companion/Updates.java");
+        check(u.contains("static volatile Job job") && u.contains("static final class Job"), "the download belongs to the process");
+        check(u.contains("isSystemActivity(ctx, confirm)"), "only the system installer's screen is opened");
+        check(u.contains("id != installSession"), "reports about other install sessions are ignored");
     }
 }

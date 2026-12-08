@@ -201,8 +201,10 @@ final class NewGame {
         c.addView(summary);
         redraw.run();
         s.button(c, "Play this next", v -> {
-            if (s.saveSetting("GAME", g.file.name)) s.toast(g.title() + " plays next");
-            a.showTab(MainActivity.PLAY);
+            s.saveSetting("GAME", g.file.name, () -> {
+                s.toast(g.title() + " plays next");
+                a.showTab(MainActivity.PLAY);
+            });
         });
         s.button(c, "Done", v -> a.showTab(MainActivity.PLAY));
         ScrollView sv = s.scroll(c);
@@ -556,7 +558,7 @@ final class NewGame {
         sw.setChecked(!off);
         sw.setOnCheckedChangeListener((b, on) -> {
             anchor = "tracker";
-            if (gameConf(g, "TRACKER", on ? null : "0")) showSteps(name, on ? "The tracker is on for this game." : "The tracker is off for this game.", false);
+            gameConf(g, "TRACKER", on ? null : "0", () -> showSteps(name, on ? "The tracker is on for this game." : "The tracker is off for this game.", false));
         });
         box.addView(sw);
         if (off) {
@@ -582,7 +584,7 @@ final class NewGame {
             }
             s.button(box, "Let Droidipelago choose the pack", v -> {
                 anchor = "tracker";
-                if (gameConf(g, "TRACKER_PACK", null)) showSteps(name, "Droidipelago chooses the tracker pack by itself again.", false);
+                gameConf(g, "TRACKER_PACK", null, () -> showSteps(name, "Droidipelago chooses the tracker pack by itself again.", false));
             });
         } else if (match != null) {
             s.text(box, "Droidipelago/trackers/" + match.file + " tracks this game.", 16, Screens.TEXT, false);
@@ -622,7 +624,7 @@ final class NewGame {
             Folder f = a.folder;
             String dir = f.mkdir(f.rootId, "trackers");
             f.copyIn(uri, dir, name);
-            if (!gameConf(g, "TRACKER_PACK", name)) throw new IOException("could not save " + g.confName());
+            writeGameConf(f, g, "TRACKER_PACK", name);
             return "Copied " + name + " into Droidipelago/trackers; this game uses it.";
         });
     }
@@ -835,17 +837,24 @@ final class NewGame {
     // ---------------------------------------------------------------- helpers
 
     /** Changes one line of the game's own .conf (read after settings.conf, for this game only). */
-    private boolean gameConf(Game g, String key, String value) {
+    private static void writeGameConf(Folder f, Game g, String key, String value) throws IOException {
+        Conf c = new Conf(f.readText(f.rootId, g.confName()), false);
+        c.set(key, value);
+        f.writeText(f.rootId, g.confName(), c.text());
+    }
+
+    /** writeGameConf off the main thread; {@code saved} runs on the main thread once it is written. */
+    private void gameConf(Game g, String key, String value, Runnable saved) {
         Folder f = a.folder;
-        try {
-            Conf c = new Conf(f.readText(f.rootId, g.confName()), false);
-            c.set(key, value);
-            f.writeText(f.rootId, g.confName(), c.text());
-            return true;
-        } catch (IOException | RuntimeException e) {
-            s.toast("Could not save " + g.confName() + ": " + e.getMessage());
-            return false;
-        }
+        if (f == null) return;
+        s.background(() -> {
+            try {
+                writeGameConf(f, g, key, value);
+                a.runOnUiThread(() -> { if (!a.isFinishing()) saved.run(); });
+            } catch (IOException | RuntimeException e) {
+                s.toast("Could not save " + g.confName() + ": " + e.getMessage());
+            }
+        });
     }
 
     private interface Work {
