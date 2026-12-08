@@ -126,5 +126,18 @@ jobs:
           fi
           bash tools/release-notes.sh "$TAG" "$ID" "$GITHUB_SHA" dist/layers.txt "$UPDATE" "$PREV" > notes.md
           PRE=; case "$TAG" in *-*) PRE=--prerelease ;; esac
+          # Several builds pin the same source tarball (SDL2, apclientpp, ...). A release cannot hold two
+          # assets of one name, so each name is attached once; the copies must be identical.
+          SOURCES=()
+          declare -A SEEN=()
+          for f in dist/poptracker-sources/* dist/snes9x-sources/* dist/meritous-sources/* dist/apdoom-sources/* dist/v6ap-sources/* dist/aquaria-sources/*; do
+            [ -e "$f" ] || continue
+            n=$(basename "$f")
+            if [ -n "${SEEN[$n]:-}" ]; then
+              cmp -s "$f" "${SEEN[$n]}" || { echo "::error::$f and ${SEEN[$n]} share a name but differ"; exit 1; }
+              continue
+            fi
+            SEEN[$n]=$f; SOURCES+=("$f")
+          done
           gh release create "$TAG" --verify-tag --title "Droidipelago $TAG" --notes-file notes.md $PRE \
-            dist/Droidipelago.zip dist/layers.txt ${UPDATE:+"$UPDATE"} dist/pinned-cores/pinned-retroarch-cores.tar.gz dist/poptracker-sources/* dist/snes9x-sources/* dist/meritous-sources/* dist/apdoom-sources/* dist/v6ap-sources/* dist/aquaria-sources/*
+            dist/Droidipelago.zip dist/layers.txt ${UPDATE:+"$UPDATE"} dist/pinned-cores/pinned-retroarch-cores.tar.gz "${SOURCES[@]}"

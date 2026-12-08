@@ -1,0 +1,300 @@
+package org.droidipelago.companion;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.RandomAccessFile;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.zip.CRC32;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+/**
+ * Tests of the companion's parts that need no Android: reading a zip in pieces, planning an update, and ROM
+ * checksums. Run by tools/test-companion.sh on a PC. Arguments: [zip64 test file] [--net].
+ */
+public class UnitTests {
+    static int failed, passed;
+
+    static void check(boolean ok, String what) {
+        if (ok) passed++;
+        else { failed++; System.out.println("FAIL: " + what); }
+    }
+
+    public static void main(String[] args) throws Exception {
+        File dir = new File(System.getProperty("java.io.tmpdir"), "companion-tests-" + System.nanoTime());
+        dir.mkdirs();
+        remoteZip(dir);
+        damaged(dir);
+        resume(dir);
+        for (String a : args) if (!a.startsWith("--")) zip64(a);
+        plan();
+        romMatch();
+        catalog();
+        if (Arrays.asList(args).contains("--net")) net();
+        System.out.println(passed + " passed, " + failed + " failed");
+        System.exit(failed == 0 ? 0 : 1);
+    }
+
+    // ---------------------------------------------------------------- RemoteZip
+
+    static Map<String, byte[]> sample() {
+        Map<String, byte[]> m = new HashMap<>();
+        Random r = new Random(1);
+        byte[] big = new byte[3 << 20];
+        r.nextBytes(big);
+        m.put("Droidipelago/runtime/python-0123456789abcdef.tar.gz", big);
+        m.put("Droidipelago/Droidipelago.sh", "#!/bin/bash\necho hi\n".getBytes(StandardCharsets.UTF_8));
+        byte[] text = new byte[200000];
+        Arrays.fill(text, (byte) 'a');
+        m.put("Droidipelago/README.txt", text);
+        m.put("Droidipelago/empty.txt", new byte[0]);
+        return m;
+    }
+
+    static File writeZip(File dir, Map<String, byte[]> files) throws IOException {
+        File f = new File(dir, "t.zip");
+        try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(f))) {
+            z.putNextEntry(new ZipEntry("Droidipelago/"));
+            z.closeEntry();
+            for (Map.Entry<String, byte[]> e : files.entrySet()) {
+                ZipEntry ze = new ZipEntry(e.getKey());
+                if (e.getKey().endsWith(".tar.gz")) {           // stored, like the layer archives
+                    ze.setMethod(ZipEntry.STORED);
+                    ze.setSize(e.getValue().length);
+                    CRC32 c = new CRC32();
+                    c.update(e.getValue());
+                    ze.setCrc(c.getValue());
+                }
+                z.putNextEntry(ze);
+                z.write(e.getValue());
+                z.closeEntry();
+            }
+        }
+        return f;
+    }
+
+    static void remoteZip(File dir) throws IOException {
+        Map<String, byte[]> files = sample();
+        File f = writeZip(dir, files);
+        RemoteZip z = RemoteZip.read(new RemoteZip.LocalFile(f.getPath()));
+        check(z.entries.size() == files.size() + 1, "entry count " + z.entries.size());
+        for (RemoteZip.Entry e : z.entries) {
+            if (e.isDir()) continue;
+            byte[] got;
+            try (InputStream in = z.open(e)) {
+                got = RemoteZip.readAll(in, 64 << 20);
+            }
+            check(Arrays.equals(got, files.get(e.name)), "content of " + e.name);
+        }
+    }
+
+    static void damaged(File dir) throws IOException {
+        Map<String, byte[]> files = sample();
+        File f = writeZip(dir, files);
+        RemoteZip z = RemoteZip.read(new RemoteZip.LocalFile(f.getPath()));
+        RemoteZip.Entry big = null;
+        for (RemoteZip.Entry e : z.entries) if (e.name.endsWith(".tar.gz")) big = e;
+        try (RandomAccessFile raf = new RandomAccessFile(f, "rw")) {
+            raf.seek(big.local + 30 + big.nameLen + 1000);         // flip a byte of the stored data
+            int b = raf.read();
+            raf.seek(big.local + 30 + big.nameLen + 1000);
+            raf.write(b ^ 0xff);
+        }
+        boolean threw = false;
+        try (InputStream in = z.open(big)) {
+            RemoteZip.readAll(in, 64 << 20);
+        } catch (IOException e) {
+            threw = e.getMessage().contains("damaged");
+        }
+        check(threw, "a damaged entry is refused");
+    }
+
+    /** Carrying on with a stored file from part way, with the CRC of the part already there. */
+    static void resume(File dir) throws IOException {
+        Map<String, byte[]> files = sample();
+        File f = writeZip(dir, files);
+        RemoteZip z = RemoteZip.read(new RemoteZip.LocalFile(f.getPath()));
+        RemoteZip.Entry big = null;
+        for (RemoteZip.Entry e : z.entries) if (e.name.endsWith(".tar.gz")) big = e;
+        byte[] all = files.get(big.name);
+        int have = 1234567;
+        CRC32 crc = new CRC32();
+        crc.update(all, 0, have);
+        byte[] rest;
+        try (InputStream in = z.open(big, have, crc)) {
+            rest = RemoteZip.readAll(in, 64 << 20);
+        }
+        check(Arrays.equals(rest, Arrays.copyOfRange(all, have, all.length)), "resumed rest");
+        CRC32 wrong = new CRC32();
+        wrong.update(new byte[have]);
+        boolean threw = false;
+        try (InputStream in = z.open(big, have, wrong)) {
+            RemoteZip.readAll(in, 64 << 20);
+        } catch (IOException e) {
+            threw = true;
+        }
+        check(threw, "a damaged part is caught when carrying on");
+    }
+
+    /** A zip written by Python with zip64 records (tools/test-companion.sh makes it). */
+    static void zip64(String path) throws IOException {
+        RemoteZip z = RemoteZip.read(new RemoteZip.LocalFile(path));
+        int seen = 0;
+        for (RemoteZip.Entry e : z.entries) {
+            try (InputStream in = z.open(e)) {
+                byte[] got = RemoteZip.readAll(in, 64 << 20);
+                check(got.length == e.size, "zip64 entry size " + e.name);
+                seen++;
+            }
+        }
+        check(seen >= 2, "zip64 entries read: " + seen);
+    }
+
+    // ---------------------------------------------------------------- Release
+
+    static RemoteZip.Entry entry(String name, long size) {
+        return new RemoteZip.Entry(name, 0, 0, size, size, 0, 0644, name.length(), 0);
+    }
+
+    static void plan() {
+        String have = "# comment\npython aaaa python-aaaaaaaaaaaaaaaa.tar.gz 100\nlauncher bbbb launcher-bbbb.tar.gz 50\n";
+        String want = "python aaaa python-aaaaaaaaaaaaaaaa.tar.gz 100\nlauncher cccc launcher-cccccccccccccccc.tar.gz 60\nhelpers dddd helpers-dddddddddddddddd.tar.gz 70\n";
+        List<String> ch = Release.changed(Release.layers(have), Release.layers(want));
+        check(ch.equals(Arrays.asList("launcher", "helpers")), "changed layers " + ch);
+        check(Release.size(Release.layers(want), ch) == 130, "changed size");
+        check(Release.changed(Release.layers(null), Release.layers(want)).size() == 3, "no layers.txt: all changed");
+
+        List<RemoteZip.Entry> es = new ArrayList<>();
+        es.add(entry("Droidipelago/", 0));
+        es.add(entry("Droidipelago/Droidipelago.sh", 7000));
+        es.add(entry("Droidipelago/runtime/layers.txt", 400));
+        es.add(entry("Droidipelago/README.txt", 20000));
+        es.add(entry("Droidipelago/runtime/python-aaaaaaaaaaaaaaaa.tar.gz", 80 << 20));
+        es.add(entry("Droidipelago/runtime/helpers-dddddddddddddddd.tar.gz", 40 << 20));
+        es.add(entry("Droidipelago/runtime/launcher-cccccccccccccccc.tar.gz", 90000));      // a small layer
+        es.add(entry("Droidipelago/runtime/retroarch-eeeeeeeeeeeeeeee.tar.gz", 90000));     // a small layer already there
+        es.add(entry("Droidipelago/../evil", 10));
+        Map<String, Long> existing = new HashMap<>();
+        existing.put("runtime/python-aaaaaaaaaaaaaaaa.tar.gz", 80L << 20);   // already there: skipped
+        existing.put("runtime/helpers-dddddddddddddddd.tar.gz", 1L << 20);   // a download that stopped: fetched again
+        existing.put("README.txt", 20000L);
+        existing.put("runtime/retroarch-eeeeeeeeeeeeeeee.tar.gz", 90000L);                      // small files are always written
+        List<RemoteZip.Entry> p = Release.plan(es, path -> existing.getOrDefault(path, -1L));
+        List<String> names = new ArrayList<>();
+        for (RemoteZip.Entry e : p) names.add(Release.rel(e.name));
+        check(names.equals(Arrays.asList("runtime/helpers-dddddddddddddddd.tar.gz", "runtime/launcher-cccccccccccccccc.tar.gz", "README.txt",
+            "Droidipelago.sh", "runtime/layers.txt")), "plan order " + names);
+        check("0123456789abcdef".equals(Release.layerId("python-0123456789abcdef.tar.gz")), "layer id");
+        check(Release.layerId("payload.tar.gz") == null, "not a layer");
+    }
+
+    // ---------------------------------------------------------------- RomMatch
+
+    static String md5(byte[] b, int from) throws Exception {
+        MessageDigest d = MessageDigest.getInstance("MD5");
+        d.update(b, from, b.length - from);
+        return RomMatch.hex(d.digest());
+    }
+
+    static void romMatch() throws Exception {
+        Random r = new Random(2);
+        // NES 2.0 dump: as is, without its header, and with a plain iNES header
+        byte[] nes = new byte[16 + 40960];
+        r.nextBytes(nes);
+        nes[0] = 'N'; nes[1] = 'E'; nes[2] = 'S'; nes[3] = 0x1a; nes[7] = 0x08 | 0x10;
+        Set<String> d = RomMatch.digests(new ByteArrayInputStream(nes));
+        byte[] plain = nes.clone();
+        plain[7] = 0x10;
+        Arrays.fill(plain, 8, 16, (byte) 0);
+        check(d.contains(md5(nes, 0)), "nes as is");
+        check(d.contains(md5(nes, 16)), "nes without header");
+        check(d.contains(md5(plain, 0)), "nes with a plain header");
+        check(d.size() == 3, "nes forms " + d.size());
+        // SNES dump with a copier header; read in odd-sized pieces
+        byte[] snes = new byte[512 + (1 << 20)];
+        r.nextBytes(snes);
+        Set<String> s = RomMatch.digests(new ByteArrayInputStream(snes) {
+            @Override public synchronized int read(byte[] b, int off, int len) { return super.read(b, off, Math.min(len, 777)); }
+        });
+        check(s.contains(md5(snes, 512)) && s.contains(md5(snes, 0)) && s.size() == 2, "snes copier header");
+        // a plain file
+        byte[] gba = new byte[1 << 16];
+        r.nextBytes(gba);
+        check(RomMatch.digests(new ByteArrayInputStream(gba)).equals(java.util.Collections.singleton(md5(gba, 0))), "plain rom");
+        check(RomMatch.digests(new ByteArrayInputStream(new byte[5])).size() == 1, "tiny file");
+        // what a patch names
+        Set<String> acc = RomMatch.accepted("ABCDEF0123456789abcdef0123456789");
+        check(acc.contains("abcdef0123456789abcdef0123456789"), "base_checksum lower-cased");
+        check(RomMatch.accepted("[\"" + md5(gba, 0) + "\", \"" + md5(nes, 0) + "\"]").size() == 2, "base_checksum list");
+        check(RomMatch.accepted(null).isEmpty(), "no base_checksum");
+        check(RomMatch.matches(RomMatch.digests(new ByteArrayInputStream(nes)), RomMatch.accepted(md5(nes, 16))), "match");
+    }
+
+    // ---------------------------------------------------------------- the real release, over the network
+
+    static void net() throws Exception {
+        String base = "https://github.com/" + Updates_REPO + "/releases/download/v0.4-test/";
+        RemoteZip z = RemoteZip.read(new RemoteZip.Http(base + "Droidipelago.zip"));
+        String layersTxt = Net.get(base + "layers.txt", null, 1 << 16);
+        Map<String, String[]> want = Release.layers(layersTxt);
+        check(want.size() >= 5, "release layers " + want.size());
+        RemoteZip.Entry inZip = null, launcher = null;
+        for (RemoteZip.Entry e : z.entries) {
+            if (Release.rel(e.name).equals("runtime/layers.txt")) inZip = e;
+            if (Release.rel(e.name).equals("runtime/" + want.get("launcher")[1])) launcher = e;
+        }
+        check(inZip != null && launcher != null, "release zip has layers.txt and the launcher layer");
+        try (InputStream in = z.open(inZip)) {
+            check(new String(RemoteZip.readAll(in, 1 << 16), StandardCharsets.UTF_8).equals(layersTxt), "layers.txt in the zip = the asset");
+        }
+        MessageDigest sha = MessageDigest.getInstance("SHA-256");
+        try (InputStream in = z.open(launcher)) {
+            sha.update(RemoteZip.readAll(in, 8 << 20));
+        }
+        check(RomMatch.hex(sha.digest()).startsWith(want.get("launcher")[0]), "launcher layer checksum");
+        List<RemoteZip.Entry> p = Release.plan(z.entries, path -> -1);
+        System.out.println("net: " + z.entries.size() + " entries, full download " + Release.mb(Release.bytes(p)));
+    }
+
+    static final String Updates_REPO = "thraeg/droidipelago";
+    // ---------------------------------------------------------------- Catalog
+
+    static void catalog() {
+        check(Catalog.key("Yu-Gi-Oh! 2006").equals("yugioh2006"), "key");
+        check(Catalog.key("Pok\u00e9mon Emerald").equals("pokemonemerald"), "key drops accents");
+        check(Catalog.fit("Pokemon Emerald") == Catalog.Fit.WORKS, "fit: works");
+        check(Catalog.fit("Ocarina of Time") == Catalog.Fit.NOT_HERE && Catalog.whyNot("Ocarina of Time") != null, "fit: not here");
+        check(Catalog.fit("Hollow Knight") == Catalog.Fit.CORE_UNTRIED, "fit: core, untried");
+        check(Catalog.fit("Pokemon Crystal") == Catalog.Fit.COMMUNITY, "fit: community");
+        check(Catalog.fit("") == Catalog.Fit.UNKNOWN, "fit: unknown");
+        check(Catalog.isCore("super metroid") && !Catalog.isCore("Pokemon Crystal"), "isCore");
+        check(Catalog.gameKey("The Minish Cap Randomizer").equals("minishcap"), "gameKey");
+        check(Catalog.sameGame("Minish Cap AP Tracker", "The Minish Cap"), "sameGame");
+        check(!Catalog.sameGame("", "Super Metroid") && !Catalog.sameGame("Zelda", "Super Metroid"), "not sameGame");
+        check("Pokemon Crystal".equals(Catalog.worldGame("{\"game\": \"Pokemon Crystal\", \"version\": 7}", null)), "worldGame: manifest");
+        String init = "from worlds.AutoWorld import World\nclass CrystalWorld(World):\n    \"\"\"doc\"\"\"\n"
+            + "    game: ClassVar[str] = \"Pokemon Crystal\"\n    topology_present = True\n";
+        check("Pokemon Crystal".equals(Catalog.worldGame(null, init)), "worldGame: __init__.py");
+        check("A".equals(Catalog.worldGame(null, "class W(World):\n    game = 'A'\n")), "worldGame: plain");
+        check(Catalog.worldGame(null, "game = 'top level'\n") == null, "worldGame: not module level");
+        check(Catalog.worldTopFile("pokemon_crystal/__init__.py", "__init__.py")
+            && !Catalog.worldTopFile("pokemon_crystal/data/__init__.py", "__init__.py")
+            && Catalog.worldTopFile("archipelago.json", "archipelago.json"), "worldTopFile");
+        check("Game.SaveRAM".equals(Catalog.batterySave(Arrays.asList("Game.AutoSaveRAM.SaveRAM", "Game.SaveRAM", "Game.SaveRAM.bak"))), "batterySave: BizHawk");
+        check("Game.AutoSaveRAM.SaveRAM".equals(Catalog.batterySave(Arrays.asList("Game.AutoSaveRAM.SaveRAM"))), "batterySave: auto only");
+        check("game.srm".equals(Catalog.batterySave(Arrays.asList("game.srm", "game.srm.bak", ".hidden"))), "batterySave: srm");
+        check(Catalog.batterySave(Arrays.asList("a.bak", "b.tmp")) == null, "batterySave: none");
+    }
+}

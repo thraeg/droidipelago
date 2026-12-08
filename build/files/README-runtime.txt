@@ -43,6 +43,8 @@ WHAT THIS IS
   PC games:               Meritous, which comes with Droidipelago (no ROM needed; see "Meritous"
                           below), and APQuest, which is part of Archipelago itself; DOOM, DOOM II,
                           Heretic, VVVVVV and Aquaria, with your own game data (see below).
+  Steam games (new):      Hollow Knight and Stardew Valley, from your own Steam library in
+                          DroidDeck; Droidipelago adds the Archipelago mods (see below).
   Not yet:        other systems.
   Each game played so far, and what it needs (a particular ROM version, say), is listed at
       https://github.com/thraeg/droidipelago/blob/main/docs/COMPATIBILITY.md
@@ -64,7 +66,7 @@ WHERE YOUR FILES GO
     game it is, which player you are and which room to join, and therefore which ROM (and, for a
     community game, which .apworld) has to be present. To play a different game or a new multiworld,
     put its patch file in the folder; older ones can stay.
-    To play an older one again, choose it under "Play next" in the Droidipelago Companion app (see
+    To play an older one again, choose it under "Games" in the Droidipelago Companion app (see
     below), or put its file name in settings.conf, as in  GAME=P3_YourName_xxxxxxxx.aptmc . That file
     then starts every time, even after you add newer ones, until you choose another or remove the line.
 
@@ -180,6 +182,39 @@ WHERE YOUR FILES GO
     what is in it; fight). Touching a square of the map walks there. Touching a tab at the top takes
     the buttons away from the game (it turns dim): touch the map to give them back. The game has no
     quit button and no button quits it: end it from DroidDeck's own menu.
+
+  Hollow Knight and Stardew Valley: Steam games from your own library
+    Droidipelago starts these from your own copy, installed by Steam inside DroidDeck, and adds the
+    Archipelago mods itself: it downloads them from their projects' pages the first time (so the
+    device needs the internet once), and puts them in a copy of the game of its own. Steam's install
+    stays as it was, so starting the game from Steam is still the normal game.
+    You need DroidDeck's Steam signed in once, and the game in your Steam library. Create a text file
+    in Droidipelago/patches, for example "Hollow Knight.txt", containing:
+        GAME=hollowknight
+        SLOT=YourName
+        SERVER=archipelago.gg:12345
+    or  GAME=stardew  for Stardew Valley (plus  PASSWORD=  and  ROOM=  as above). Steam need not be
+    running. The first start takes a little longer while the mods are fetched.
+    If the game is not installed yet (or Hollow Knight is not on the version the mods need),
+    Droidipelago asks whether to set Steam up for it (drag a finger to move the pointer onto Yes,
+    then tap: DroidDeck's screen works like a touchpad). Say Yes, then open Steam once and leave it open
+    until the game has downloaded (it starts by itself), close Steam and start the game file again.
+    Droidipelago keeps a copy of the Steam settings it changed in
+    ~/.local/share/archipelago-android/steam/steam-backup. To do it by hand instead (or with
+    STEAM_SETUP=0 in settings.conf, which turns the question off), in DroidDeck's Steam:
+      - install the game on internal storage;
+      - in its Properties, Compatibility, choose "Linux x86 (FEX)";
+      - Hollow Knight only: in Properties, Betas, choose "1.5.78.11833 - Previous version" and let
+        Steam download it (the mods do not work with the newest version yet).
+    Hollow Knight: start a new save, choose Archipelago, and the connection page is already filled in
+    from your game file: press Start. Stardew Valley: choose New and fill in the Server (for example
+    archipelago.gg:12345), Slot and Password fields at the bottom of the new-farm page; the farm
+    remembers them, so after that just load it.
+    Your saves are the same ones Steam's copy uses, so pick a free save slot (Hollow Knight) and your
+    normal saves stay as they are; Steam Cloud may upload the new save the next time you play from
+    Steam.
+    The messages and the companion page work as usual. There is no PopTracker pack for these two
+    games yet; the Tracker tab's "Room" view shows the room's own tracker page.
 
 
 ONE-TIME SETUP (about 20 minutes, mostly waiting)
@@ -377,9 +412,13 @@ TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
        manager. Android then warns about unknown apps: press "Continue", then "Install".
 
   Using it:
-    - Open "Droidipelago Companion" on the bottom screen, the same way you open any app there. You can
-      open it before or after starting a game: once a game is running it switches to its "Game" tab
-      and shows the game by itself (until then that tab says "No game is running"). You can leave it
+    - Open "Droidipelago Companion" on the bottom screen, the same way you open any app there. The
+      first time, it asks for your Droidipelago folder: press "Choose Existing Droidipelago Folder", open
+      the Droidipelago folder (the one with Droidipelago.sh in it) in Android's folder picker, press "Use
+      this folder", then "Allow". The app can then read and change that folder only. If you do not have
+      the folder yet, press "Automatically Download Latest Droidipelago Release" instead.
+    - You can open it before or after starting a game: once a game is running it switches to its
+      "Running" tab and shows the game by itself (until then that tab says "No game is running"). You can leave it
       open between games.
     - During a game DroidDeck puts its own menu on the bottom screen, on top of the app. Close it with
       its X button (top left of the bottom screen) to see the app. If it shows another mode (Terminal,
@@ -396,23 +435,25 @@ TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
       handheld and always work.
 
   Without a game: the app's other tabs (they work on one-screen handhelds too)
-    The first time you open "Play next", "Room" or "Settings", the app asks for your Droidipelago
-    folder: press "Choose the Droidipelago folder", open the folder you unzipped (the one with
-    Droidipelago.sh in it) in Android's folder picker, press "Use this folder", then "Allow". The app
-    can then read and change that folder only.
     While a game runs, the game's page fills the screen and the tabs are hidden: press the button with
-    three lines, next to Messages and Tracker, to show them, and "Game" (or the button again) to hide
+    three lines, next to Messages and Tracker, to show them, and "Running" (or the button again) to hide
     them.
-    - Play next: which of your patch files (and game files) starts the next time you open the
+    - Games: your patch files (and game files), and which one starts the next time you open the
       Droidipelago tile. "The newest file" is the usual way; picking another one keeps it until you
-      pick again. "Add a game that has no patch file" makes the small text file described under
-      "Games that have no patch file" for you.
-    - Room: the room address and password for the game that plays next, and your room's page. Leave
-      the address empty to use the one in the patch file. "Show the room tracker" shows the items you
-      have received and the hints for your slot, from your room's page on archipelago.gg (needs
-      internet; works without starting the game).
+      pick again. The pencil button next to a game shows everything it needs (room, ROM, tracker...)
+      and lets you change it, the room included: its address and password, your room's page, and
+      "Show items and hints", which shows the items you have received and the hints for your slot from
+      the room's page on archipelago.gg (needs internet; works without starting the game). Leave the
+      address empty to use the one in the patch file. The bin button deletes the game's patch file,
+      after asking. Its ROM and saves stay.
+    - The add button (a + in a circle) adds a game step by step: the patch file from your room's
+      page, or for a game without one your slot name and the room address (it writes the small text
+      file described under "Games that have no patch file"); then the .apworld file if it needs one,
+      the ROM and the tracker.
     - Settings: every setting from settings.conf described in this guide, with a switch or a choice
       each.
+    - Help: the basics in short: adding a game, starting it, the DroidDeck tile, and where to look when
+      a game does not start. This guide has the rest.
     Everything is saved in plain files in the Droidipelago folder (settings.conf, and a <game>.conf
     file for a game's own room settings), so you can still change them by hand. Changes are used the
     next time a game starts.
@@ -439,8 +480,8 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
     - Usually nothing to do: Droidipelago knows where the packs for about 230 games are published (from
       the setup guides, the Archipelago wiki and the community spreadsheet). When you start a game that has no pack yet, it
       downloads that game's pack from its author's GitHub page into  Droidipelago/trackers  (the
-      handheld needs internet; some packs are large, so the first start of a game takes a little
-      longer before the tracker appears). Packs are made by their own authors and are not part of
+      handheld needs internet; some packs are large, so the first time takes a little longer before
+      the tracker appears). Packs are made by their own authors and are not part of
       Droidipelago. To never download, put  TRACKER_DOWNLOAD=0  in settings.conf.
     - Or get it yourself: your game's setup guide links it (look for "PopTracker" or "tracker"). On the
       pack's download page take the .zip of the newest release; if the release offers no .zip of its
@@ -456,7 +497,9 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
     - Two views, chosen with the pair of buttons right under "Tracker": "Pop" (PopTracker: the pack's
       map and items) and "Room" (your room's own tracker page on archipelago.gg: items and checks for
       any game, no pack needed, needs internet). Without a pack you get the room tracker, "Pop" is
-      shown in black with a dashed outline, and the note saying so can be closed with its X.
+      shown in black with a dashed outline, and the note saying so can be closed with its X. "Room"
+      looks the same when Droidipelago does not know your room's page (a room that is not on a
+      website such as archipelago.gg; ROOM= in settings.conf tells it).
     - With PopTracker, the left of the tracker's line has a button for each part of the pack ("All",
       "Map", "Items" and so on): a part shown on its own fills the screen. A part with tabs of its own
       (a map per region, say) has a "..." after it with a list of them, and if the one you pick has
@@ -479,6 +522,9 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
 
   Settings (each on its own line in  Droidipelago/settings.conf ):
       TRACKER=0               no tracker at all
+      TRACKER_LAZY=0          start the tracker with the game; normally it starts the first time you
+                              open the Tracker tab (it takes some seconds then), to leave the game
+                              its memory until you want the tracker
       TRACKER_DOWNLOAD=0      never download packs; use only the ones you put in Droidipelago/trackers
       TRACKER_PACK=file.zip   use this pack (a file name in Droidipelago/trackers)
       TRACKER_VARIANT=name    pick one of the pack's variants (the names are in the pack's
@@ -532,8 +578,8 @@ IF SOMETHING GOES WRONG
   Droidipelago/settings.conf  containing:   SERVER=archipelago.gg:12345
   (and PASSWORD=... if the room has one). That applies to every game. For one game only, put the same
   lines in a file named after its patch file, with .conf in place of the patch file's ending: for
-  P3_YourName_xxxxxxxx.aptmc that is  Droidipelago/P3_YourName_xxxxxxxx.conf . The companion app's
-  Room tab writes that file for you.
+  P3_YourName_xxxxxxxx.aptmc that is  Droidipelago/P3_YourName_xxxxxxxx.conf . The companion app writes
+  that file for you when you change a game's room under Games.
 
   More settings for settings.conf, each on its own line (the companion app's Settings tab has them all):
       WAKE_ROOM=0             never open the room's page to wake a paused room
@@ -543,9 +589,25 @@ IF SOMETHING GOES WRONG
                               emulators keep separate saves: if you played Lufia II, A Link to the
                               Past, EarthBound or SMZ3 in RetroArch with an older Droidipelago, put
                               this in that game's .conf file to carry on from your save there
+      NATIVE_HELPERS=0        run the status line and the companion page under x86 translation like
+                              the rest, instead of on the handheld's own Python; only if the Game tab
+                              or the room status stops working
       FEX_LOG=1               keep the x86 translation's own notes in the logs, for looking into a
                               crash (the logs get much longer)
       PS2_FOLDER=ROMs/ps2     where to put the PS2 game disc Droidipelago makes (see "PlayStation 2")
+
+  Before each start, Droidipelago looks at what else is running on the handheld:
+    - Its own programs left running by an earlier start (for example a game DroidDeck kept in the
+      background) are closed, so they do not hold memory or get in the new game's way. Only
+      Droidipelago's own programs are ever closed, never yours.
+    - If memory or storage space is short, it says so on screen, with what else is running (Steam, for
+      example) and what to close, and asks whether to start anyway. Tap Yes or No (or press Enter / Y
+      for yes, Esc / N for no). With No, close what it names and start the tile again.
+  Two settings for this (not in the companion app yet), each on its own line in settings.conf:
+      MIN_FREE_MEMORY_MB=700  ask only when less memory than this is free (in MB; normally 1000, and
+                              2800 for Hollow Knight and Stardew Valley)
+      START_CHECK=0           turn the whole check off (nothing is closed and nothing is asked)
+  What it found is written at the top of launcher.log, which helps whoever looks into a slow game.
 
   If your patch file did not come from the room page (or you renamed it), add the room page's address
   to the same file, so a paused room can be woken:   ROOM=https://archipelago.gg/room/xxxxxxxx

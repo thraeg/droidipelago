@@ -162,6 +162,7 @@ cp "$HERE/files/launch-armsx2.sh" "$OUT/launch-armsx2.sh"
 # PS2 games: makes the worlds' PINE client use loopback TCP to reach ARMSX2 (launch.sh, CLIENT=component)
 mkdir -p "$OUT/pine_tcp"; cp "$HERE/files/pine_tcp/sitecustomize.py" "$OUT/pine_tcp/"
 cp "$HERE/files/savesync.sh" "$OUT/savesync.sh"
+cp "$HERE/files/steam_mods.py" "$HERE/files/steam_mods.lock" "$OUT/"
 cp "$HERE/files/s9x_config.py" "$OUT/s9x_config.py"
 cp "$HERE/files/ra_import.py" "$OUT/ra_import.py"
 cp "$HERE/files/wake_room.py" "$OUT/wake_room.py"

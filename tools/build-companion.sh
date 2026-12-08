@@ -46,9 +46,13 @@ if [ -z "${COMPANION_KEYSTORE:-}" ]; then
       -e 's/android:label="Droidipelago Companion"/android:label="Droidipelago Companion (test)"/' \
       companion/AndroidManifest.xml > "$MANIFEST"
 fi
+# The list of known tracker packs (the launcher's own copy is inside a runtime layer) goes in as an asset, for
+# the new-game screens' tracker step.
+mkdir -p "$W/assets"
+cp build/files/tracker_packs.json "$W/assets/"
 "$(x aapt2)" compile --dir companion/res -o "$W/res.zip"
 "$(x aapt2)" link -I "$JAR" --manifest "$MANIFEST" --java "$W/gen" --custom-package org.droidipelago.companion \
-  --min-sdk-version 26 --target-sdk-version 34 -o "$W/unsigned.apk" "$W/res.zip"
+  --min-sdk-version 26 --target-sdk-version 34 -A "$W/assets" -o "$W/unsigned.apk" "$W/res.zip"
 javac -Xlint:-options -source 11 -target 11 -encoding UTF-8 -cp "$JAR" -d "$W/classes" \
   $(find companion/src "$W/gen" -name '*.java')
 "$(x d8)" --min-api 26 --lib "$JAR" --output "$W/dex" $(find "$W/classes" -name '*.class')

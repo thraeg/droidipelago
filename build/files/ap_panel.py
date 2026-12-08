@@ -27,6 +27,7 @@ second argument) is gone, so a launcher that was killed does not leave it holdin
 import json
 import os
 import re
+import subprocess
 import sys
 import threading
 import time
@@ -178,12 +179,61 @@ def short(line: str) -> str:
     return line[:1].upper() + line[1:]
 
 
+# The tracker starts when the Tracker tab is first opened (launch.sh writes its command to tracker.start).
+TRACKER_START = os.path.join(LOGS, "tracker.start")
+# When this page runs on the device's own ARM Python it cannot run the tracker's x86 command: launch.sh
+# writes tracker.ask instead, and starts the tracker itself once this page leaves tracker.go.
+TRACKER_ASK = os.path.join(LOGS, "tracker.ask")
+TRACKER_GO = os.path.join(LOGS, "tracker.go")
+tracker_proc = None
+tracker_asked = 0.0
+tracker_lock = threading.Lock()
+
+
+def start_tracker() -> None:
+    """Runs the tracker's command from tracker.start, once; the file goes as soon as it is read."""
+    global tracker_proc, tracker_asked
+    with tracker_lock:
+        if tracker_proc is not None or tracker_asked:
+            return
+        if os.path.exists(TRACKER_ASK):
+            try:
+                os.remove(TRACKER_ASK)
+                open(TRACKER_GO, "w").close()
+            except OSError:
+                return
+            tracker_asked = time.time()
+            print("tracker: the Tracker tab was opened; asked the launcher to start it", flush=True)
+            return
+        try:
+            with open(TRACKER_START, encoding="utf-8") as f:
+                cmd = f.read()
+            os.remove(TRACKER_START)
+        except OSError:
+            return
+        print("tracker: the Tracker tab was opened; starting it", flush=True)
+        tracker_proc = subprocess.Popen(["/bin/bash", "-c", cmd], stdin=subprocess.DEVNULL)
+
+
 def tracker_state() -> dict:
-    """What the page's Tracker tab shows: nothing (no tracker started), PopTracker's screen size once it
-    runs, or a note for the player (no pack, downloading one); with the slot, for the room's own tracker."""
+    """What the page's Tracker tab shows: nothing (no tracker), "startable" (the tab's first opening starts
+    it), PopTracker's screen size once it runs, or a note for the player (no pack, downloading one); with the
+    slot, for the room's own tracker."""
     if not ap_tracker:
         return {}
+    if tracker_proc is None and not tracker_asked:
+        startable = os.path.exists(TRACKER_START) or os.path.exists(TRACKER_ASK)
+        return {"startable": True} if startable else ap_tracker_state()
     t = ap_tracker.info(LOGS)
+    # Started, nothing to show yet: keep the tab and its note. (Started by the launcher: allow it two minutes.)
+    starting = tracker_proc.poll() is None if tracker_proc else time.time() - tracker_asked < 120
+    if not t and starting:
+        return {"startable": True}
+    return ap_tracker_state(t)
+
+
+def ap_tracker_state(t=None) -> dict:
+    t = ap_tracker.info(LOGS) if t is None else t
     out = {k: t[k] for k in ("slot", "game", "problem", "busy") if t.get(k)}
     if t.get("display") and not t.get("problem"):
         out.update(width=t.get("width"), height=int(t.get("height", 0)) - int(t.get("top", 0)),
@@ -248,6 +298,8 @@ class Handler(BaseHTTPRequestHandler):
                 start = int(params.get("from", "-1"))
             except ValueError:
                 start = -1
+            if params.get("tracker") == "1":
+                start_tracker()
             lines, nxt = read_log(start)
             st, bad = status()
             return self.json({"lines": lines, "next": nxt, "status": st, "bad": bad, "room": room_page, "page": PAGE_ID,
@@ -381,9 +433,9 @@ header a { color: var(--accent); flex: none; }
 #tsel button { flex: 1 1 0; min-width: 0; padding: 4px 0; border-radius: 0; overflow: hidden; font-size: 13px; }
 #tsel button:first-child { border-radius: 6px 0 0 6px; } #tsel button:last-child { border-radius: 0 6px 6px 0; }
 #tsel button + button { border-left: 0; }
-/* No PopTracker pack: Pop stays in its place, but black with a dashed outline, and cannot be chosen. The
-   outline is drawn with gradients rather than a dashed border, whose dashes and gaps are too short to see at
-   this size: 5 px dashes, 3 px gaps, 2 px thick. */
+/* No PopTracker pack (Pop) or no room page (Room): the button stays in its place, but black with a dashed
+   outline, and cannot be chosen. The outline is drawn with gradients rather than a dashed border, whose
+   dashes and gaps are too short to see at this size: 5 px dashes, 3 px gaps, 2 px thick. */
 #tsel button:disabled { color: var(--dim); cursor: default; border-color: transparent; border-right: 0;
   background-color: #000;
   background-image: repeating-linear-gradient(90deg, #8b949e 0 5px, transparent 5px 8px),
@@ -482,7 +534,7 @@ function kind(l) {
 function show(d) { d.hidden = filter !== 'all' && d.className !== filter; }
 async function poll() {
   try {
-    const r = await fetch('/api/log?from=' + from);
+    const r = await fetch('/api/log?from=' + from + (document.body.classList.contains('tracker') ? '&tracker=1' : ''));
     const j = await r.json();
     if (j.page && j.page !== PAGE_ID) { location.reload(); return; }
     const end = stick;
@@ -621,10 +673,14 @@ function tracker(t) {
   tinfo = t; roomPage = document.getElementById('room').href || '';
   if (t.view === shownView) shownView = '';           // the server has it now (and knows when PopTracker restarts)
   const web = /^https:\/\/[^/]+\/room\/[^/?#]+/.test(roomPage);
-  views.hidden = !(t.width || t.problem || (t.slot && web));
-  vpt.disabled = !t.width && !t.busy; vweb.hidden = !web;
+  views.hidden = !(t.width || t.problem || t.startable || (t.slot && web));
+  // Room without a room page (a room not on a WebHost such as archipelago.gg, and no ROOM= in settings.conf):
+  // shown, but disabled like Pop without a pack, so the player can see the view exists and why it is off.
+  vpt.disabled = !t.width && !t.busy && !t.startable; vweb.disabled = !web;
   vpt.title = vpt.disabled ? 'PopTracker: no tracker pack for this game' : 'PopTracker: the map and item tracker';
-  if (!mode || (mode === 'pt' && vpt.disabled) || (mode === 'web' && vweb.hidden)) mode = t.width || t.busy ? 'pt' : 'web';
+  vweb.title = vweb.disabled ? 'Room: no room page is known for this room (set ROOM= in settings.conf)'
+                             : "The room's own tracker on its web page";
+  if (!mode || (mode === 'pt' && vpt.disabled) || (mode === 'web' && vweb.disabled)) mode = t.width || t.busy || t.startable ? 'pt' : 'web';
   show();
   if (views.hidden && document.body.classList.contains('tracker')) view(false);
 }

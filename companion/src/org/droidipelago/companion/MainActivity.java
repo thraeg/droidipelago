@@ -38,7 +38,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Droidipelago Companion, meant for the bottom screen of a two-screen handheld. Its Game tab shows the page
+ * Droidipelago Companion, meant for the bottom screen of a two-screen handheld. Its Running tab shows the page
  * that the running Droidipelago game serves on this device (ap_panel.py, http://127.0.0.1:38290/). Its other
  * tabs (Screens) work with no game running: which game to play next, the room for it, and the settings, all
  * kept in the player's Droidipelago folder (Folder), which the player picks once.
@@ -65,8 +65,8 @@ public class MainActivity extends Activity {
         + "font:18px/1.4 system-ui,sans-serif;display:flex;align-items:center;justify-content:center;"
         + "text-align:center}div{max-width:30em;padding:16px}b{font-size:22px}</style></head><body><div>"
         + "<b>No game is running</b><p>Start Droidipelago from its tile in DroidDeck. This screen shows the"
-        + " game's items, hints and chat as soon as it is running.</p><p>Play next chooses the game, Room its room,"
-        + " and Settings the rest.</p></div></body></html>";
+        + " game's items, hints and chat as soon as it is running.</p><p>Games chooses the game, Settings has the rest,"
+        + " and Help explains how it all fits together.</p></div></body></html>";
 
     /**
      * Added to the game's page (next to Messages / Tracker) when it has loaded: a button that shows the tabs. Done
@@ -74,23 +74,30 @@ public class MainActivity extends Activity {
      */
     static final String MENU_BUTTON = "(function(){if(document.getElementById('ddmenu'))return;"
         + "var h=document.querySelector('header');if(!h||!window.DroidipelagoCompanion)return;"
-        + "var b=document.createElement('button');b.id='ddmenu';b.title='Play next, Room and Settings';"
+        + "var b=document.createElement('button');b.id='ddmenu';b.title='Games, Settings and Help';"
         + "b.textContent='\u2630';b.style.cssText='background:#2d333b;color:inherit;border:1px solid #444c56;"
         + "border-radius:6px;padding:6px 12px;font:inherit;flex:none;cursor:pointer';"
         + "b.onclick=function(){DroidipelagoCompanion.menu()};"
         + "h.insertBefore(b,document.getElementById('views'));})();";
 
-    static final int GAME = 0, PLAY = 1, ROOM = 2, SETTINGS = 3, PICK_FOLDER = 1;
-    static final String[] TABS = {"Game", "Play next", "Room", "Settings"};
+    static final int GAME = 0, PLAY = 1, SETTINGS = 2, HELP = 3, ADD = 4;
+    static final int PICK_FOLDER = 1, PICK_PLACE = 2, PICK_FILE = 3;
+    static final String[] TABS = {"Running", "Games", "Settings", "Help", "⊕"};
 
     Folder folder;
+    Updates updates;
+    Roms roms;
+    NewGame newGame;
+    /** What to do with the file the player picks (static: kept if Android re-creates the app while the picker is open). */
+    private static java.util.function.BiConsumer<NewGame, Uri> picked;
     private Screens screens;
     private FrameLayout content;
     private final TextView[] tabs = new TextView[TABS.length];
     private int tab = -1;
     private boolean running;                  // a game's page answers
-    private LinearLayout bar;                 // the tabs; hidden on the Game tab while a game runs
+    private LinearLayout bar;                 // the tabs; hidden on the Running tab while a game runs
     private boolean menuOpen;                 // ... unless the player opened them with the page's menu button
+    private AddIcon addIcon;
 
     private WebView web;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -132,6 +139,10 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         folder = Folder.load(this);
         screens = new Screens(this);
+        updates = new Updates(this, screens);
+        roms = new Roms(this);
+        newGame = new NewGame(this, screens, roms);
+        updates.register();
         web = new WebView(this);
         web.setBackgroundColor(Color.rgb(0x10, 0x14, 0x18));
         WebSettings s = web.getSettings();
@@ -184,7 +195,12 @@ public class MainActivity extends Activity {
             t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
             final int which = i;
             t.setOnClickListener(v -> showTab(which));
-            bar.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
+            if (i == ADD) {
+                t.setContentDescription("Add a game");
+                addIcon = new AddIcon(screens.dp(28));
+                t.setForeground(addIcon);
+            }
+            bar.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, i == ADD ? 0.45f : 1));
             tabs[i] = t;
         }
         root.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, screens.dp(44)));
@@ -202,10 +218,11 @@ public class MainActivity extends Activity {
 
     /**
      * While a game runs, its page gets the whole screen: the tabs show only when the player opens them with the
-     * menu button, or is on one of the other tabs.
+     * menu button, or is on one of the other tabs. With no folder chosen there are no tabs, only the screen that
+     * asks for one.
      */
-    private void updateBar() {
-        bar.setVisibility(!running || tab != GAME || menuOpen ? View.VISIBLE : View.GONE);
+    void updateBar() {
+        bar.setVisibility(folder != null && (!running || tab != GAME || menuOpen) ? View.VISIBLE : View.GONE);
     }
 
     /** Puts a screen of the app's own in place of whatever the content area showed. */
@@ -219,9 +236,15 @@ public class MainActivity extends Activity {
         menuOpen = false;
         updateBar();
         for (int i = 0; i < tabs.length; i++) {
-            tabs[i].setText(i == GAME && running ? "Game \u25CF" : TABS[i]);
+            tabs[i].setText(i == ADD ? "" : i == GAME && running ? "Running \u25CF" : TABS[i]);
             tabs[i].setTextColor(i == which ? 0xff000000 : Screens.TEXT);
             tabs[i].setBackgroundColor(i == which ? Screens.ACCENT : Screens.PANEL);
+        }
+        addIcon.setColor(which == ADD ? 0xff000000 : Screens.TEXT);
+        if (folder == null) {
+            canFocus();
+            screens.showSetup(null);
+            return;
         }
         if (which == GAME) {
             screens.cancel();
@@ -233,9 +256,9 @@ public class MainActivity extends Activity {
         // The app's own screens have text fields: the window must be able to take the keyboard. Android gives it
         // focus at the next touch here; the player taps the game screen to give the controller back.
         canFocus();
-        if (folder == null) screens.showSetup(null);
-        else if (which == PLAY) screens.showPlay();
-        else if (which == ROOM) screens.showRoom();
+        if (which == PLAY) screens.showPlay();
+        else if (which == HELP) screens.showHelp();
+        else if (which == ADD) newGame.showStart();
         else screens.showSettings();
     }
 
@@ -253,10 +276,52 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** The folder picker, to choose where to download Droidipelago. */
+    void pickPlace() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try {
+            startActivityForResult(i, PICK_PLACE);
+        } catch (ActivityNotFoundException e) {
+            screens.showSetup("This handheld has no folder picker.");
+        }
+    }
+
+    /**
+     * Android's file picker, opened at Download, for any type of file (patch files, .apworld files and ROMs have no
+     * type Android knows). The app reads only the file picked, once.
+     */
+    void pickFile(java.util.function.BiConsumer<NewGame, Uri> then) {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        i.putExtra(DocumentsContract.EXTRA_INITIAL_URI,
+            DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download"));
+        picked = then;
+        try {
+            startActivityForResult(i, PICK_FILE);
+        } catch (ActivityNotFoundException e) {
+            picked = null;
+            screens.toast("This handheld has no file picker.");
+        }
+    }
+
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request != PICK_FOLDER || result != RESULT_OK || data == null || data.getData() == null) return;
+        if (result != RESULT_OK || data == null || data.getData() == null) return;
+        if (request == PICK_PLACE) {
+            updates.placePicked(data.getData());
+            return;
+        }
+        if (request == PICK_FILE) {
+            java.util.function.BiConsumer<NewGame, Uri> then = picked;
+            picked = null;
+            if (then != null && folder != null) then.accept(newGame, data.getData());
+            return;
+        }
+        if (request != PICK_FOLDER) return;
         Folder f;
         try {
             f = Folder.adopt(this, data.getData());
@@ -264,8 +329,8 @@ public class MainActivity extends Activity {
             f = null;
         }
         if (f == null) {
-            screens.showSetup("That folder has no Droidipelago.sh in it. Choose the folder you unzipped, the one that"
-                + " holds Droidipelago.sh and the patches and roms folders.");
+            screens.showSetup("That folder has no Droidipelago.sh in it. Choose the Droidipelago folder, the one that"
+                + " holds Droidipelago.sh and the patches and roms folders, or let the app download Droidipelago.");
             return;
         }
         folder = f;
@@ -300,8 +365,8 @@ public class MainActivity extends Activity {
                     // A game has just started: show its page, unless the player is typing in one of the app's
                     // own fields.
                     View f = getCurrentFocus();
-                    if (started && tab != GAME && !(f instanceof android.widget.EditText)) showTab(GAME);
-                    else if (started) tabs[GAME].setText("Game \u25CF");
+                    if (started && folder != null && tab != GAME && !(f instanceof android.widget.EditText)) showTab(GAME);
+                    else if (started) tabs[GAME].setText("Running \u25CF");
                 } else {
                     showWaiting();
                 }
@@ -422,6 +487,7 @@ public class MainActivity extends Activity {
         probe.shutdownNow();
         screens.shutdown();
         web.destroy();
+        updates.unregister();
         super.onDestroy();
     }
 

@@ -801,8 +801,15 @@ def _open(display) -> str:
     import ctypes.util
     if not _x:
         x11 = ctypes.CDLL(ctypes.util.find_library("X11") or "libX11.so.6")
-        lib = os.path.join(XVFB, "lib", "libXtst.so.6")
-        xt = ctypes.CDLL(lib if os.path.exists(lib) else (ctypes.util.find_library("Xtst") or "libXtst.so.6"))
+        # The runtime's own XTest, else the system's. On a handheld the runtime's is x86, which the companion
+        # page cannot load when it runs on the device's own ARM Python (docs/NATIVE-ARM-HELPERS.md).
+        lib, xt = os.path.join(XVFB, "lib", "libXtst.so.6"), None
+        if os.path.exists(lib):
+            try:
+                xt = ctypes.CDLL(lib)
+            except OSError:
+                pass
+        xt = xt or ctypes.CDLL(ctypes.util.find_library("Xtst") or "libXtst.so.6")
         x11.XOpenDisplay.restype = ctypes.c_void_p
         x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
         x11.XFlush.argtypes = [ctypes.c_void_p]
@@ -886,15 +893,18 @@ def _resize(display: str, width: int, height: int) -> str:
 
 # ---- running Xvfb and PopTracker ------------------------------------------------------------------------------
 
-EMULATOR_UP = ("== BizHawk up after", "Attached to ra://", "Connected to BizHawk")
+# (" started (attempt ": launch-pcgame.sh's line once a PC game is running.)
+EMULATOR_UP = ("== BizHawk up after", "Attached to ra://", "Connected to BizHawk", " started (attempt ")
 
 
 def wait_for_emulator(logs: str, alive, limit: float = 90, settle: float = 20):
     """Until the launcher's or the client's log says the emulator is up (at most `limit` seconds), then
-    `settle` seconds more. TRACKER_DELAY=0 in the environment skips it (tools/test-tracker.sh has no game)."""
+    `settle` seconds more. When it was up already (the page starts the tracker when its tab is first opened,
+    usually long after the game), no settling. TRACKER_DELAY=0 in the environment skips it all
+    (tools/test-tracker.sh has no game)."""
     if os.environ.get("TRACKER_DELAY") == "0":
         return
-    end = time.time() + limit
+    end, first = time.time() + limit, True
     while alive() and time.time() < end:
         text = ""
         for name in ("launcher.log", "client.log"):
@@ -904,7 +914,10 @@ def wait_for_emulator(logs: str, alive, limit: float = 90, settle: float = 20):
             except OSError:
                 pass
         if any(m in text for m in EMULATOR_UP):
+            if first:
+                return
             break
+        first = False
         time.sleep(2)
     end = time.time() + settle
     while alive() and time.time() < end:

@@ -98,21 +98,31 @@ AP=$APP/archipelago
 notify() {
   echo "!! $*"
   # The runtime's own full-screen message needs nothing installed; a tap, a key or 90 seconds closes it.
-  if [ -n "${AP_SELFTEST:-}" ]; then "$PY" "$APP/msgbox.py" --seconds 2 --png "$LOGS/message.png" "$*" 2>&1 | grep '^msgbox' ; return 0; fi
-  "$PY" "$APP/msgbox.py" "$*" > "$LOGS/msgbox.log" 2>&1; grep -q '^msgbox: shown' "$LOGS/msgbox.log" && return 0
+  # MSG_TITLE replaces the heading ("Droidipelago could not start the game") for a message that is not a failure
+  local t=(); [ -n "${MSG_TITLE:-}" ] && t=(--title "$MSG_TITLE")
+  if [ -n "${AP_SELFTEST:-}" ]; then "$PY" "$APP/msgbox.py" --seconds 2 --png "$LOGS/message.png" "${t[@]}" "$*" 2>&1 | grep '^msgbox' ; return 0; fi
+  "$PY" "$APP/msgbox.py" "${t[@]}" "$*" > "$LOGS/msgbox.log" 2>&1; grep -q '^msgbox: shown' "$LOGS/msgbox.log" && return 0
   if command -v zenity >/dev/null 2>&1; then zenity --error --width=700 --title="Droidipelago" --text="$*" 2>/dev/null
   elif command -v xmessage >/dev/null 2>&1; then xmessage -center "$*" 2>/dev/null; fi
   return 0
 }
 # The native SNI helper that Droidipelago.sh keeps waiting is only wanted for SNES games.
 drop_sni() { [ -n "${AP_SNI_PID:-}" ] && { pkill -P "$AP_SNI_PID" 2>/dev/null; kill "$AP_SNI_PID" 2>/dev/null; }; AP_SNI_PID=; }
+# The same for the loop that would run the Python helpers natively (Droidipelago.sh), when they run here instead.
+drop_native() { [ -n "${AP_NATIVE_PID:-}" ] && { pkill -P "$AP_NATIVE_PID" 2>/dev/null; kill "$AP_NATIVE_PID" 2>/dev/null; }; AP_NATIVE_PID=; }
 # Copy the logs where a file manager on the device can read them (plain mkdir: see sync_logs below).
 early_logs() {
   [ -n "$SHARED" ] || return 0
   mkdir "$SHARED" 2>/dev/null; mkdir "$SHARED/logs" 2>/dev/null; mkdir "$SHARED/logs/$NAME" 2>/dev/null
   cp "$LOGS"/*.log "$SHARED/logs/$NAME/" 2>/dev/null; return 0
 }
-stop_early() { drop_sni; early_logs; notify "$@"; early_logs; exit 2; }
+stop_early() { drop_sni; drop_native; early_logs; notify "$@"; early_logs; exit 2; }
+# A yes/no question on screen (msgbox.py --ask): true for yes. No display, or no answer in time, is no.
+ask_player() {
+  if [ -n "${AP_SELFTEST:-}" ]; then "$PY" "$APP/msgbox.py" --ask --seconds 2 --png "$LOGS/question.png" "$*" 2>&1 | grep '^msgbox'; return 1; fi
+  "$PY" "$APP/msgbox.py" --ask --seconds 180 "$*" > "$LOGS/msgbox.log" 2>&1
+  local rc=$?; grep '^msgbox: answer' "$LOGS/msgbox.log"; return $rc
+}
 # The folder a PS2_FOLDER setting names, as this session sees it, if it exists and can be written to. Players
 # copy the place a file manager shows: a path from the top of internal storage ("ROMs/ps2", with or without
 # "Internal storage/" in front) or a full path ("/storage/XXXX-XXXX/ROMs/ps2" on an SD card).
@@ -128,6 +138,88 @@ ps2_folder() {
   for d in "$@"; do [ -d "$d" ] && [ -w "$d" ] && { echo "$d"; return 0; }; done
   return 1
 }
+
+# ---- what Droidipelago.sh's start-up check found (programs left over from an earlier start, already stopped;
+# other large programs; free memory and storage; DroidDeck's FEX build). It goes into this log, and when memory
+# or storage is short the player is asked whether to start anyway: a game that runs out of memory is slow, or
+# Android closes DroidDeck with it. Nothing the player runs is stopped.
+SC_FEX=
+for v in ${!FEX_@}; do                       # (not the folders droiddeck-fex points FEX at)
+  case "$v=${!v}" in FEX_SILENTLOG=*|*=/*) ;; *) SC_FEX="$SC_FEX $v=${!v}" ;; esac
+done
+# The FEX preset DroidDeck applies (its settings, Game environment): known by the values it sets.
+SC_PRESET=
+case "${FEX_TSOENABLED-}/${FEX_VECTORTSOENABLED-}/${FEX_MEMCPYSETTSOENABLED-}/${FEX_HALFBARRIERTSOENABLED-}/${FEX_X87REDUCEDPRECISION-}/${FEX_MULTIBLOCK-}/${FEX_SMCCHECKS-}/${FEX_SMALLTSCSCALE-}" in
+  ///////) SC_PRESET="FEX defaults" ;;
+  1/1/1/1/0/0//) SC_PRESET=STABILITY ;;
+  1/1/1/1/0/1//) SC_PRESET=COMPATIBILITY ;;
+  1/0/0/1/1/1//) SC_PRESET=INTERMEDIATE ;;
+  0/0/0/0/1/1//) SC_PRESET=PERFORMANCE ;;
+  1/0/0/0/1/1//) SC_PRESET=PERFORMANCE_TSO ;;
+  0/0/0/0/1/1/none/) SC_PRESET=EXTREME ;;
+  1/0/0/0/1/1/none/) SC_PRESET=EXTREME_TSO ;;
+  0/0/0/0/1/1//1) SC_PRESET=EXTREME_GN ;;
+  0/0/0/0/1/1/full/) SC_PRESET=DENUVO ;;
+  *) SC_PRESET="none of DroidDeck's presets" ;;
+esac
+[ -n "$SC_FEX" ] && echo "== FEX settings (preset: $SC_PRESET):$SC_FEX"
+if [ -n "${AP_STARTCHECK:-}" ] && [ -f "$AP_STARTCHECK" ]; then
+  grep -v '^@' "$AP_STARTCHECK"
+  SC_MEM=; SC_RT=; SC_HERE=; SC_OTHERS=
+  while IFS='=' read -r k v; do
+    case "$k" in @MEM_FREE_MB) SC_MEM=$v ;; @RT_FREE_MB) SC_RT=$v ;; @HERE_FREE_MB) SC_HERE=$v ;; @OTHERS) SC_OTHERS=$v ;; esac
+  done < "$AP_STARTCHECK"
+  rm -f "$AP_STARTCHECK"
+  # Free memory a game needs at the start, in MB (MIN_FREE_MEMORY_MB in settings.conf replaces it). Droidipelago's
+  # own programs take about 0.3 GB, 0.45 GB with the tracker open (docs/PC-GAMES.md); an emulator or a small PC
+  # game about 0.5 GB more. Hollow Knight takes about 2.4 GB with its graphics memory; Stardew Valley is assumed
+  # to be close to that (not measured).
+  case "$PCGAME" in
+    hollowknight|hk|stardew|stardewvalley|sdv) SC_NEED=2800 ;;
+    *) SC_NEED=1000 ;;
+  esac
+  SC_NEED=${MIN_FREE_MEMORY_MB:-$SC_NEED}
+  gb() { local t=$(( ($1 * 10 + 512) / 1024 )); echo "$((t / 10)).$((t % 10))"; }   # MB to GB, one decimal
+  SC_ASK=
+  if [ -n "$SC_MEM" ] && [ "$SC_MEM" -lt "$SC_NEED" ]; then
+    SC_ASK="This handheld is short of free memory: $(gb "$SC_MEM") GB is free, and this game needs about $(gb "$SC_NEED") GB. It may run slowly, or Android may close DroidDeck while you play."
+    if [ -n "$SC_OTHERS" ]; then
+      SC_ASK="$SC_ASK
+
+Still running: $SC_OTHERS."
+      case "$SC_OTHERS" in *Steam*) SC_ASK="$SC_ASK
+- Steam: close it in DroidDeck (end the Steam session) before starting Droidipelago." ;; esac
+      case "$SC_OTHERS" in *"DroidDeck session"*) SC_ASK="$SC_ASK
+- Another DroidDeck session: end it in DroidDeck." ;; esac
+      case "$SC_OTHERS" in *Windows*) SC_ASK="$SC_ASK
+- A Windows game: quit it, or end its DroidDeck session." ;; esac
+    fi
+    SC_ASK="$SC_ASK
+
+Closing other apps on the handheld (swipe them away in Android's recent apps) also frees memory."
+  fi
+  SC_LOW=
+  [ -n "$SC_RT" ] && [ "$SC_RT" -lt 200 ] && SC_LOW="$SC_RT MB on internal storage, where Droidipelago keeps the games' saves"
+  [ -n "$SC_HERE" ] && [ "$SC_HERE" -lt 50 ] && SC_LOW="${SC_LOW:+$SC_LOW, and }$SC_HERE MB where the Droidipelago folder is"
+  [ -n "$SC_LOW" ] && SC_ASK="${SC_ASK:+$SC_ASK
+
+}This handheld is almost out of storage space: $SC_LOW. Saves and logs may not be written. Delete files or apps you no longer need."
+  if [ -n "$SC_ASK" ]; then
+    SC_ASK="$SC_ASK
+
+Start the game anyway?"
+    echo "!! $SC_ASK"
+    if ask_player "$SC_ASK"; then
+      echo "== start-up check: the player chose to start anyway"
+    else
+      echo "== start-up check: not started (the player said no, or did not answer)"
+      # Exit code 0: the player chose this, so DroidDeck goes back quietly instead of "stopped unexpectedly".
+      drop_sni; drop_native; early_logs; exit 0
+    fi
+  fi
+else
+  echo "== start-up check: not run (Droidipelago.sh is from an older version, or did not start this)"
+fi
 
 # ---- community (non-core) games need their world file: from the game folder or Droidipelago/apworlds
 for w in "$PKG"/apworlds/*.apworld ${SHARED:+"$SHARED"/apworlds/*.apworld}; do
@@ -194,6 +286,82 @@ Aquaria is not in this copy of Droidipelago's runtime. Download Droidipelago aga
       [ -n "${IWAD:-}" ] || stop_early "$(basename "$GAMEFILE")
 
 Aquaria needs the game's own files from your copy of the game (Steam, GOG or Humble). Copy the whole game folder, the one with the data, gfx, mus and sfx folders in it, into the Droidipelago/roms folder and name it $WANT." ;;
+    hollowknight|hk|stardew|stardewvalley|sdv)
+      # Steam games: the player's own copy, installed by Steam in DroidDeck on this device, run under
+      # DroidDeck's FEX (droiddeck-fex being there is the sign this runs inside DroidDeck). steam_mods.py downloads the pinned mods (steam_mods.lock) and builds a modded copy
+      # of the game beside Steam's install, which stays untouched; its last line is the program to start.
+      case "$PCGAME" in hollowknight|hk) PCGAME=hollowknight; GTITLE="Hollow Knight" ;; *) PCGAME=stardew; GTITLE="Stardew Valley" ;; esac
+      FEXRUN=$(command -v droiddeck-fex 2>/dev/null || ls /usr/local/bin/droiddeck-fex 2>/dev/null)
+      [ -n "$FEXRUN" ] || stop_early "$(basename "$GAMEFILE")
+
+$GTITLE is a Steam game: Droidipelago starts it inside DroidDeck, from your own copy installed by Steam there. Start Droidipelago from DroidDeck to play it."
+      STEAMWORK=${XDG_DATA_HOME:-$HOME/.local/share}/archipelago-android/steam
+      echo "== preparing the modded copy of $GTITLE in $STEAMWORK"
+      OUT=$("$PY" "$APP/steam_mods.py" prepare "$PCGAME" "$STEAMWORK" 2> "$LOGS/steam_mods.log")
+      cat "$LOGS/steam_mods.log"
+      # Not installed, or Hollow Knight on the wrong version: offer to set Steam up so that it downloads the
+      # right build by itself next time it opens (steam_mods.py steam-setup; these are the player's own Steam
+      # settings, so only when they say yes). STEAM_SETUP=0 in settings.conf turns the offer off.
+      case "$OUT" in
+        "ERROR not-installed"*|"ERROR wrong-branch"*)
+          if [ "${STEAM_SETUP:-1}" != 0 ]; then
+            case "$OUT" in
+              "ERROR not-installed"*) Q="$GTITLE is not installed in DroidDeck's Steam on this device.
+
+Droidipelago can set Steam up to install it for you: on internal storage, as the Linux version (\"Linux x86 (FEX)\")$([ "$PCGAME" = hollowknight ] && echo ", on the 1.5.78.11833 version the mods need"). Steam then downloads it the next time you open Steam. You need to own $GTITLE on Steam.
+
+This changes $GTITLE's settings in your Steam (a copy of the old ones is kept). Set it up?" ;;
+              *) Q="Hollow Knight's Archipelago mods need the game's 1.5.78.11833 version, which Steam offers as a beta.
+
+Droidipelago can switch Hollow Knight to that version for you (and to \"Linux x86 (FEX)\"). Steam then downloads it the next time you open Steam.
+
+This changes Hollow Knight's settings in your Steam (a copy of the old ones is kept). Switch it?" ;;
+            esac
+            if ask_player "$Q"; then
+              SOUT=$("$PY" "$APP/steam_mods.py" steam-setup "$PCGAME" "$STEAMWORK" 2>> "$LOGS/steam_mods.log")
+              echo "$SOUT"
+              case "$SOUT" in
+                OK*) MSG_TITLE="Steam is set up" stop_early "$(basename "$GAMEFILE")
+
+Done: Steam is set up for $GTITLE. Now open Steam in DroidDeck and leave it open until $GTITLE has finished downloading (it starts by itself; you can watch it under Downloads). Then close Steam and start this game file again." ;;
+                "ERROR steam-running"*) stop_early "$(basename "$GAMEFILE")
+
+Steam is open, so its settings could not be changed (Steam writes them back when it closes). Close Steam in DroidDeck, then start this game file again." ;;
+                "ERROR no-steam"*) stop_early "$(basename "$GAMEFILE")
+
+DroidDeck's Steam has not been set up on this device yet. Open Steam in DroidDeck and sign in once, close it, then start this game file again." ;;
+                *) echo "== Steam set-up did not work ($SOUT); falling back to the manual steps" ;;
+              esac
+            fi
+          fi ;;
+      esac
+      case "$OUT" in
+        "ERROR not-installed"*) stop_early "$(basename "$GAMEFILE")
+
+$GTITLE is not installed in DroidDeck's Steam on this device. In DroidDeck, open Steam, install $GTITLE from your library (on internal storage) and set it to run with \"Linux x86 (FEX)\" (Properties, Compatibility). Then start this game file again." ;;
+        "ERROR wrong-branch"*) stop_early "$(basename "$GAMEFILE")
+
+Hollow Knight's Archipelago mods need the game's 1.5.78.11833 version, which Steam offers as a beta. In DroidDeck's Steam: Hollow Knight, Properties, Betas, choose \"1.5.78.11833 - Previous version\" and let Steam download it. Then start this game file again." ;;
+        "ERROR download"*) stop_early "$(basename "$GAMEFILE")
+
+The $GTITLE mods could not be downloaded. They come from their projects' own pages on GitHub the first time, so the device needs the internet once. Check the connection and start the game file again.
+
+${OUT#ERROR download }" ;;
+        "ERROR checksum"*) stop_early "$(basename "$GAMEFILE")
+
+A downloaded $GTITLE mod was not the file Droidipelago expects, so it was not used. Start the game file again; if this keeps happening, download a newer Droidipelago.
+
+${OUT#ERROR checksum }" ;;
+        ERROR*|"") stop_early "$(basename "$GAMEFILE")
+
+The modded copy of $GTITLE could not be made. See Droidipelago/logs/$NAME/steam_mods.log.
+
+$OUT" ;;
+      esac
+      IWAD=$(printf '%s\n' "$OUT" | tail -1)
+      [ -x "$IWAD" ] || stop_early "$(basename "$GAMEFILE")
+
+The modded copy of $GTITLE has no program at $IWAD. See Droidipelago/logs/$NAME/steam_mods.log." ;;
     apquest)
       # APQuest is a game inside Archipelago itself (worlds/apquest); nothing to add.
       [ -d "$AP/worlds/apquest/client" ] || stop_early "$(basename "$GAMEFILE")
@@ -201,7 +369,7 @@ Aquaria needs the game's own files from your copy of the game (Steam, GOG or Hum
 APQuest is not in this copy of Droidipelago's runtime. Download Droidipelago again (a newer version) and replace the whole Droidipelago folder, keeping your own patches and roms folders." ;;
     *) stop_early "$(basename "$GAMEFILE")
 
-GAME=$(gf GAME) is not a game Droidipelago can start this way. The games that use a GAME= line are: Meritous (GAME=meritous), DOOM (GAME=doom), DOOM II (GAME=doom2), Heretic (GAME=heretic), VVVVVV (GAME=vvvvvv), Aquaria (GAME=aquaria) and APQuest (GAME=apquest)." ;;
+GAME=$(gf GAME) is not a game Droidipelago can start this way. The games that use a GAME= line are: Meritous (GAME=meritous), DOOM (GAME=doom), DOOM II (GAME=doom2), Heretic (GAME=heretic), VVVVVV (GAME=vvvvvv), Aquaria (GAME=aquaria), APQuest (GAME=apquest), and from your own Steam copy in DroidDeck Hollow Knight (GAME=hollowknight) and Stardew Valley (GAME=stardew)." ;;
   esac
   [ -n "$SLOT" ] || stop_early "$(basename "$GAMEFILE")
 
@@ -390,7 +558,7 @@ cleanup() {
   # The client runs under a restart loop; stop the loop first, then the client itself, so nothing is left
   # behind to hold the session open or to grab the next game's connector.
   kill "$(cat "$LOGS/client.pid" 2>/dev/null)" 2>/dev/null; rm -f "$LOGS/client.pid"
-  rm -f "$LOGS/client.in" "$LOGS/server.in"
+  rm -f "$LOGS/client.in" "$LOGS/server.in" "$LOGS/tracker.start" "$LOGS/tracker.ask" "$LOGS/tracker.go"
   [ -n "${SAVES_READY:-}" ] && saves_out "$DATA" "$NAME"
   sync_logs
 }
@@ -640,9 +808,33 @@ PIDS+=($!)
 # ---- room connection status for the player, who has no client window on a handheld: kept in status.txt
 # for BizHawk's in-game menu, and shown on the game screen as notifications in RetroArch (ap_status.py)
 STATUS_ARGS=(); [ "$EMU" = retroarch ] && STATUS_ARGS=(--retroarch)
-# (NOTIFY_ITEMS=0 in settings.conf turns off the RetroArch notifications for items sent and received.)
-AP_SERVER=$SERVER NOTIFY_ITEMS=${NOTIFY_ITEMS:-1} "$PY" "$APP/ap_status.py" "$LOGS" "${STATUS_ARGS[@]}" > "$LOGS/status.log" 2>&1 &
-PIDS+=($!)
+# On a handheld, Droidipelago.sh keeps a loop waiting to run this and the companion page on the device's own
+# ARM Python (docs/NATIVE-ARM-HELPERS.md). The tracker stays x86: with the page there, the launcher starts
+# it when the page asks (below). If the loop does not answer within
+# 10 seconds, both run on the runtime's Python here, as before. (NATIVE_HELPERS=0 in settings.conf: never.)
+TRACKER_ON=0
+[ "${AP_PANEL:-1}" != 0 ] && [ "${TRACKER:-1}" != 0 ] && [ -x "$APP/poptracker/poptracker" ] && TRACKER_ON=1
+PANEL_NATIVE=0
+if [ -n "${AP_NATIVE_PID:-}" ] && [ "${NATIVE_HELPERS:-1}" != 0 ] && [ -d "${AP_NATIVE_REQ:-}" ]; then
+  pn=0; [ "${AP_PANEL:-1}" != 0 ] && pn=1
+  printf 'LOGS=%s\nSERVER=%s\nSLOT=%s\nNOTIFY=%s\nRA=%s\nPANEL=%s\n' "$LOGS" "$SERVER" "${AP_SLOT:-}" \
+    "${NOTIFY_ITEMS:-1}" "$([ "$EMU" = retroarch ] && echo 1 || echo 0)" "$pn" > "$AP_NATIVE_REQ/go.tmp" &&
+    mv "$AP_NATIVE_REQ/go.tmp" "$AP_NATIVE_REQ/go"
+  for _ in $(seq 40); do [ -s "$AP_NATIVE_REQ/ack" ] && break; sleep 0.25; done
+  if [ -s "$AP_NATIVE_REQ/ack" ]; then
+    echo "== helpers on the device's own Python: $(cat "$AP_NATIVE_REQ/ack")$([ "$pn" = 1 ] && echo ', status and page' || echo ', status only')"
+    PIDS+=("$AP_NATIVE_PID"); PANEL_NATIVE=$pn
+  else
+    echo "== the device's own Python did not answer; helpers run on the runtime's Python"; drop_native
+  fi
+else
+  drop_native
+fi
+if [ -z "${AP_NATIVE_PID:-}" ]; then
+  # (NOTIFY_ITEMS=0 in settings.conf turns off the RetroArch notifications for items sent and received.)
+  AP_SERVER=$SERVER NOTIFY_ITEMS=${NOTIFY_ITEMS:-1} "$PY" "$APP/ap_status.py" "$LOGS" "${STATUS_ARGS[@]}" > "$LOGS/status.log" 2>&1 &
+  PIDS+=($!)
+fi
 
 # ---- optional, off unless UPDATE_CHECK=1 in settings.conf: is there a newer Droidipelago release? One line in
 # the client's messages (on the companion page) and, for games in RetroArch, one notification (ap_status.py).
@@ -657,8 +849,7 @@ fi
 # ---- a web page with the client's messages and a box for hints and chat, on 127.0.0.1 only, for a second
 # screen or a browser beside the game (ap_panel.py, docs/SECOND-SCREEN.md; AP_PANEL=0 in settings.conf: off)
 if [ "${AP_PANEL:-1}" != 0 ]; then
-  "$PY" "$APP/ap_panel.py" "$LOGS" $$ > "$LOGS/panel.log" 2>&1 &
-  PIDS+=($!)
+  [ "$PANEL_NATIVE" = 1 ] || { "$PY" "$APP/ap_panel.py" "$LOGS" $$ > "$LOGS/panel.log" 2>&1 & PIDS+=($!); }
   ( for _ in $(seq 30); do                    # (Python starts slowly under x86 translation)
       [ -s "$LOGS/panel.url" ] && { echo "== companion page: $(head -1 "$LOGS/panel.url")" >> "$LOGS/client.log"; break; }
       nap 1
@@ -668,16 +859,41 @@ fi
 
 # ---- PopTracker for the page's Tracker tab, when the player has put the game's pack in Droidipelago/trackers
 # (ap_tracker.py, docs/TRACKERS.md; TRACKER=0 in settings.conf: off). It joins the same room and slot.
-# Without a pack the tab says where to put one.
-if [ "${AP_PANEL:-1}" != 0 ] && [ "${TRACKER:-1}" != 0 ] && [ -x "$APP/poptracker/poptracker" ]; then
+# Without a pack the tab says where to put one. It starts only when someone first opens the Tracker tab:
+# the page (ap_panel.py) runs the command written here, so a player who never looks at the tracker never
+# pays its memory (ap_tracker.py, Xvfb and PopTracker, all under x86 translation). Starting late loses
+# nothing: PopTracker reads the slot's checks and items from the room when it joins.
+# TRACKER_LAZY=0 in settings.conf: start it with the game, as before.
+rm -f "$LOGS/tracker.start" "$LOGS/tracker.json" "$LOGS/tracker.ask" "$LOGS/tracker.go"
+if [ "$TRACKER_ON" = 1 ]; then
   TRACKER_ARGS=(--server "$SERVER" --packs "$PKG/trackers" ${SHARED:+"$SHARED/trackers"})
   [ -n "$SLOT" ] && TRACKER_ARGS+=(--slot "$SLOT")
   [ -n "$PASSWORD" ] && TRACKER_ARGS+=(--password "$PASSWORD")
   [ -n "$PATCH" ] && TRACKER_ARGS+=(--patch "$PATCH")
-  TRACKER_SIZE=${TRACKER_SIZE:-} TRACKER_VARIANT=${TRACKER_VARIANT:-} TRACKER_IDLE=${TRACKER_IDLE:-} \
-  TRACKER_PACK=${TRACKER_PACK:-} TRACKER_DOWNLOAD=${TRACKER_DOWNLOAD:-1} \
-    "$PY" "$APP/ap_tracker.py" "$LOGS" $$ "${TRACKER_ARGS[@]}" > "$LOGS/tracker.log" 2>&1 &
-  PIDS+=($!)
+  TRACKER_CMD=(env TRACKER_SIZE="${TRACKER_SIZE:-}" TRACKER_VARIANT="${TRACKER_VARIANT:-}" TRACKER_IDLE="${TRACKER_IDLE:-}"
+    TRACKER_PACK="${TRACKER_PACK:-}" TRACKER_DOWNLOAD="${TRACKER_DOWNLOAD:-1}"
+    "$PY" "$APP/ap_tracker.py" "$LOGS" $$ "${TRACKER_ARGS[@]}")
+  if [ "${TRACKER_LAZY:-1}" = 0 ]; then
+    "${TRACKER_CMD[@]}" > "$LOGS/tracker.log" 2>&1 &
+    PIDS+=($!)
+  else
+    # One line of shell for the page to run. It may carry the room's password, so only its owner can read it,
+    # the page deletes it once read, cleanup deletes it at the end, and sync_logs copies only *.log and *.png.
+    # ap_tracker.py is then the page's child: cleanup's pkill -P stops it, and it stops its own Xvfb and
+    # PopTracker on SIGTERM or when the launcher ($$) has gone, as before.
+    if [ "$PANEL_NATIVE" = 1 ]; then
+      # A page on the device's own Python cannot start this x86 command itself: it leaves tracker.go (named
+      # by tracker.ask), and this loop, under translation, starts the tracker. ap_tracker.py takes its place,
+      # so cleanup stops it as before.
+      : > "$LOGS/tracker.ask"
+      ( until [ -f "$LOGS/tracker.go" ] || [ -f "$LOGS/.stop" ]; do sleep 1; done
+        [ -f "$LOGS/.stop" ] || exec "${TRACKER_CMD[@]}" > "$LOGS/tracker.log" 2>&1 ) &
+      PIDS+=($!)
+    else
+      ( umask 077; { printf 'exec'; printf ' %q' "${TRACKER_CMD[@]}"; printf ' > %q 2>&1\n' "$LOGS/tracker.log"; } > "$LOGS/tracker.start" )
+    fi
+    echo "== tracker: starts when the companion page's Tracker tab is first opened"
+  fi
 fi
 
 # Whether the X display takes connections yet (right after a restart it may not).
