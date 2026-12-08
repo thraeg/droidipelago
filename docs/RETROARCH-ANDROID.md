@@ -6,12 +6,13 @@ DroidDeck session and reach the app over loopback, on RetroArch's network comman
 PS2 client reaches ARMSX2 over PINE (`docs/CONSOLES-TUNING.md` on the `consoles-tuning` branch, §2).
 
 **Status (7 Dec 2026).** Source read (RetroArch 1.22.2, SNI v0.0.103), the route implemented as an option
-(`RETROARCH=android`), and tested on PC against desktop RetroArch 1.22.2 and a stand-in RetroArch. **On a
-handheld it is blocked: RetroArch for Android 1.22.2, the newest release, has no network command
-interface at all** (see "On the handheld" below). Upstream switched it on for Android in March 2026
-(commit `c9f7eb0`, "android: enable HAVE_COMMAND for network commands support"), so it is in the nightly
-builds and will be in the next release. Until then the route only works with a nightly build of the app. The
-RetroArch inside DroidDeck stays the default and is unchanged.
+(`RETROARCH=android`), tested on PC, and tried on an AYN Thor. **RetroArch for Android 1.22.2, the newest
+release, has no network command interface at all**, so the route cannot work with it. Upstream switched it
+on for Android in March 2026 (commit `c9f7eb0`), and **with a nightly build the route works end to end on
+the Thor**: the launcher, `ra_wait.py`, the bridge and the Castlevania 64 client reached a game running in the
+app and joined a solo room hosted on the handheld (see "On the handheld" below). It also has a limit the
+DroidDeck route shares: nothing keeps running with the screen off. The RetroArch inside DroidDeck stays the
+default and is unchanged.
 
 ## On the handheld (AYN Thor, 7 Dec 2026)
 
@@ -36,10 +37,63 @@ checksummed before the test and were identical afterwards.
   tested with `READ_CORE_MEMORY` from another app. No release has been made since 1.22.2 (Nov 2025), so only
   the nightly builds from the libretro buildbot have it.
 
-Not tried, because they need a build with the fix: every step of the device test plan from 2 onwards. The
-nightly APK has the same package name as the retroarch.com build, so trying it means replacing the player's
-RetroArch (their settings and saves stay; the app itself changes). That was not done without the owner's
-say-so.
+### With the nightly build (same day)
+
+With the owner's go-ahead, the buildbot's nightly `RetroArch_aarch64.apk` (downloaded 7 Dec 2026, version code
+1796670479; it still calls itself 1.22.2) was installed over the retroarch.com build. Both are signed with the
+same Libretro certificate, so it installs as an update (`adb install -r`, or opening the APK): the app's config,
+cores and saves stay. The player's config was checksummed before and after (unchanged). All tests used a copy of
+the config with achievements and config saving off, test ROMs, and a seed generated for the test.
+
+- **The command port opens.** The log says `[NetCMD] bringing_up_command_interface_at_port 55355`, and VERSION
+  answers from Android's shell, from a native program in DroidDeck's Linux, and from inside a running DroidDeck
+  session. **In this build the port opens before the game has loaded** (the NetCMD line comes before
+  "Loading content file"), unlike the source reading of 1.22.2 below; `ra_wait.py`'s VERSION-only wait is what
+  keeps memory reads away from a loading game.
+- **N64 memory (Mupen64Plus-Next GLES3):** `READ_CORE_MEMORY 80000000` is RDRAM, word-swapped as in the Linux
+  core, so the bridge's N64 table holds; `READ_CORE_RAM 0` gives the same bytes. A `WRITE_CORE_MEMORY` was
+  read back and put back. The app answered about one command per frame (a 2 MB read in 8 KB pieces took 7 s).
+  PS1, Genesis, DS, SNES and Zillion were not tried.
+- **Castlevania 64 through the launcher**, from a separate test folder with its own runtime folder
+  (`XDG_DATA_HOME`), `RETROARCH=android`, and the room's MultiServer running in the same DroidDeck session:
+  the launcher patched the ROM into `play/`, wrote `play/retroarch-start.txt` and waited. The game was started
+  with the intent the companion's button sends (from adb, with the test config). `ra_wait.py` saw VERSION at
+  once and the game up 6 s later; the bridge opened its port; the client logged "Connected to BizHawk" and
+  "Running handler for Castlevania 64" and joined the room; `ap_status.py` sent its "connected" notice to the
+  app. **Not tested: an item arriving or a location going out**: the game sat on its first menu, which adb key
+  events did not move (the player's controller remaps load in the app even with another config).
+- **RetroArch quitting and starting again:** the bridge noticed in 3 s and `ra_wait.py` in 7 s; after a new
+  start both were ready again 15 s later and the client was connected again, with nothing restarted in
+  DroidDeck.
+- **Two screens:** with the game on the main screen and the system's focus on the second screen's launcher,
+  the game kept running (RetroArch was not paused). Starting RetroArch put the DroidDeck session into
+  picture-in-picture on its own, and it stayed READY (running) behind the game.
+- **Speed** (the same Castlevania 64 screen in both routes, both `Droidipelago.sh` with
+  `FEX_SMCHOTPAGEFAULTS=0`): the game's 60 Hz counters ran at 60 per second in both, so both emulate at full
+  speed there. A counter that runs at the game's own frame rate (it matches the app's fps display, about 45)
+  ran at 48 per second in the app and 25 in DroidDeck: the app drew about twice the frames. One screen only;
+  no in-game comparison.
+- **Not tested:** Hardcore (it needs the player's RetroAchievements account), the companion's own button (it
+  starts the app with the player's config), loading a game from the app's menu while being probed, other
+  cores, the lid open.
+
+### Screen off (for unattended tests)
+
+All with the Thor's lid closed (the only state tried):
+
+| What was running | Screen off | Screen back on |
+|---|---|---|
+| RetroArch only, no DroidDeck session | RetroArch stayed the resumed app: after 10 s without answers it answered again, and the game was still running 90 s later | - |
+| RetroArch in front, the DroidDeck session in picture-in-picture | The DroidDeck session is SUSPENDED at once (its programs stop: client, bridge, room). RetroArch goes to the background and does not answer at all (5 min) | RetroArch is back in front and runs; **the DroidDeck session stays SUSPENDED** (its window visible) until it is resumed (`droiddeckctl resume`, or opening DroidDeck). Then the bridge and the client reconnect by themselves |
+
+So with this route, as with the DroidDeck route, nothing runs with the screen off unless DroidDeck's background
+setting for the session is changed (not done here). A long unattended test needs the screen left on.
+
+### Back to the release build
+
+Going back from the nightly to 1.22.2 is a downgrade, which Android allows only after uninstalling, and
+uninstalling deletes the app's `Android/data` folder (its `retroarch.cfg`). Back it up first. Cores, BIOS
+files, saves and core options under `RetroArch/` stay.
 
 ## What the source says
 
@@ -59,7 +113,8 @@ a softcore session. The player guide says so.
   handled once the load is over. It cannot interleave with the core's `retro_load_game`.
 - At a start with content (the launcher's `-L core rom`, or an intent with `ROM`), `retroarch_main_init` loads
   the core and the game **before** `input_driver_init_command` opens the command port. "NetCMD" in the log, and
-  a first VERSION reply, both mean the game has loaded.
+  a first VERSION reply, both mean the game has loaded. **Not so in the Android nightly tried on the Thor:**
+  its NetCMD line came before the game began loading, so a first VERSION reply does not mean the game is up.
 - `VERSION` replies with a constant string and touches no core or achievements state: safe in every state.
 - `READ_CORE_MEMORY` with no game (RetroArch's menu, the dummy core) answers `-1 no memory map defined`.
   `READ_CORE_RAM` calls `rcheevos_patch_address`, which (re)builds the achievements memory map from the
@@ -199,16 +254,23 @@ playing; test seeds and test ROMs only.
    location out; fps in the same scene in both routes.
 8. Hardcore: with Hardcore on, the first write shows RetroArch's "Hardcore mode disabled" and the item arrives.
 
+Done on the Thor with a nightly (above): 1, 2, 3 for N64 only, 4 (not RetroArch fully in the background with
+the screen on), 6 without the companion's own button, 7 up to the client's connection and the frame counts.
+Still open: 3 for the other cores, 5, the item and location of 7, 8.
+
 ## Recommendation
 
 - Keep the RetroArch in DroidDeck as the default: it needs no app, no settings in another app, and keeps
   `Droidipelago/saves`.
-- **Do not offer `RETROARCH=android` to players yet.** With the released app (1.22.2) it cannot work: the
-  game starts, but nothing can reach it. The code can stay on this branch (or go in marked experimental, with
-  the guide saying it needs a RetroArch build from 25 March 2026 or later), at no cost to the default route.
-- Next step: run device test plan steps 2-8 with a nightly build, on a handheld whose owner agrees to the
-  RetroArch app being replaced by the nightly; or wait for the next RetroArch release and run them then.
-- If those tests pass, recommend it for **N64 and DS** if they show the expected speed gain (N64 is where DroidDeck's thunked GL costs most; melonDS DS has not been run
+- **Merge the route as experimental, off by default**, with the guide saying it needs a RetroArch nightly
+  from 25 March 2026 on (or the next release). With 1.22.2 it cannot work: the game starts, but nothing can
+  reach it. On the Thor with a nightly the whole chain connected, reconnected after RetroArch restarts, and
+  the app drew about twice the frames of the DroidDeck route on the screen measured.
+- Before recommending it: an item in and a location out by a real player in Castlevania 64, then one game
+  each for PS1, Genesis, DS and SNES (SNI), and the companion's own button.
+- The screen-off result is the same for both routes, so it does not decide between them. After the screen
+  comes back on, the player must open DroidDeck once, or the client stays stopped; the guide says so.
+- Then, if the next tests confirm the frame-rate gain, recommend it for **N64 and DS** (N64 is where DroidDeck's thunked GL costs most; melonDS DS has not been run
   in DroidDeck at all). PS1 and Genesis already reach full speed in DroidDeck; the app helps them only for
   saves kept with the player's other RetroArch games.
 - Next, if the route proves itself: the companion writing the app's network-command setting and Gauntlet

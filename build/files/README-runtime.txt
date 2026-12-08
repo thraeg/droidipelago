@@ -525,12 +525,16 @@ EXPERIMENTAL: PLAY IN THE RETROARCH APP INSTEAD
   Games that run in RetroArch (SNES, PlayStation, Nintendo 64, Genesis, DS, Zillion, Gauntlet Legends)
   can run in the RetroArch app installed on the handheld instead of the RetroArch inside Droidipelago.
   The app runs them without x86 translation, which can be faster for Nintendo 64, DS and PlayStation.
-  Droidipelago still connects to the room; it reaches the app on the handheld itself. This is new and
-  not yet tested on a handheld; the usual way stays the default.
+  Droidipelago still connects to the room; it reaches the app on the handheld itself. This is new:
+  so far it has been tried with Nintendo 64 on one handheld. The usual way stays the default.
 
   It needs a RetroArch app newer than version 1.22.2. Version 1.22.2 (November 2025) and older cannot
   be reached by other apps on Android: the game starts, but Droidipelago never connects to it.
-  RetroArch's nightly builds from 25 March 2026 on, and its next release, can.
+  RetroArch's nightly builds from 25 March 2026 on, and its next release, can. The nightly build is
+  at buildbot.libretro.com/nightly/android/ (RetroArch_aarch64.apk for most handhelds). It
+  installs over the RetroArch from retroarch.com and keeps your settings and saves. Going back to an
+  older version means uninstalling first, which deletes RetroArch's settings, so keep a copy of
+  Android/data/com.retroarch.aarch64/files/retroarch.cfg.
 
   Once:
     - Install RetroArch (see above for the version), open it once, and download the game's
@@ -550,8 +554,7 @@ EXPERIMENTAL: PLAY IN THE RETROARCH APP INSTEAD
        to the room". To stop, close the game in RetroArch, then answer Yes on Droidipelago's screen.
   Good to know:
     - Android pauses RetroArch whenever it is not the app in front, so keep RetroArch in front while
-      you play. On a two-screen handheld, touching the other screen can pause the game; tap the game
-      to carry on.
+      you play. (On the AYN Thor, the game kept running while the second screen had the focus.)
     - RetroAchievements Hardcore mode: RetroArch switches it off for that game the first time
       Archipelago writes into the game's memory (when it connects or an item arrives), since Hardcore
       does not allow that. Achievements still unlock, as softcore.
@@ -560,6 +563,9 @@ EXPERIMENTAL: PLAY IN THE RETROARCH APP INSTEAD
     - Gauntlet Legends, once: in RetroArch's Quick Menu > Core Options, set Count Per Op to 1.
     - If RetroArch is already open with another game, close that game first (Quick Menu > Close
       Content): sent a different game, RetroArch quits without saving.
+    - When the screen turns off, everything stops, and after the screen comes back on Droidipelago
+      stays paused: open DroidDeck once (tap its small window, or open the app) and it connects to
+      the room again by itself. Then go back to RetroArch.
 
 
 IF SOMETHING GOES WRONG

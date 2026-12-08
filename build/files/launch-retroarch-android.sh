@@ -104,7 +104,7 @@ MSG="1. On a handheld with one screen, press Home first: this screen keeps runni
 
 3. Once only, in RetroArch: Settings > Network > Network Commands ON (port 55355). This needs a RetroArch newer than 1.22.2: with 1.22.2 or older Droidipelago cannot connect to the game.$EXTRA
 
-Droidipelago connects to the game by itself once it is running; RetroArch then shows \"Archipelago: connected to the room\".
+Droidipelago connects to the game by itself once it is running; RetroArch then shows \"Archipelago: connected to the room\". If the screen turns off, open DroidDeck once after turning it back on, then go back to RetroArch.
 
 Stop playing now?"
 while :; do
