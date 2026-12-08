@@ -48,18 +48,24 @@ ROM_ENDINGS = {
 }
 
 # ---- Archipelago patch file endings (lower case). Keys of an entry:
-#   snes          True: an SNES game, so Droidipelago.sh starts the native SNI for it.
+#   snes          True: an SNES game, so the native SNI is wanted. (Droidipelago.sh lists such endings only for
+#                 the old per-game folders; for the usual folder it starts SNI for every game.)
 #   client        a client of its own instead of BizHawk Client or SNI: "zillion" and "gl" read and write
 #                 RetroArch's memory themselves (they start once RetroArch has loaded the game).
 #   bridge_core   the RetroArch core, overriding the ROM ending's (Zillion: a Master System game in Genesis
 #                 Plus GX).
-#   snes_emulator "snes9x": the game's guide rules out RetroArch.
+#   snes_emulator "snes9x": the game's guide rules out RetroArch. "prefer-snes9x": snes9x-nwa when the runtime
+#                 has it, else RetroArch.
 #   client_exe    a client program (not a Python script) in the runtime, talking to SNI.
 #   client_cmd    the client's command line after python3, for games in BizHawk with a client of their own.
 #   connector     their BizHawk connector script (in archipelago/data/lua).
 #   core_options  {core folder name: {option: value}} set per game in RetroArch (a game-specific .opt file).
 PATCH_ENDINGS = {
-    ".apsm": {"snes": True}, ".aplttp": {"snes": True}, ".apsmz3": {"snes": True},
+    ".apsm": {"snes": True},
+    ".aplttp": {"snes": True, "snes_emulator": "prefer-snes9x"},
+    ".apsmz3": {"snes": True, "snes_emulator": "prefer-snes9x"},
+    ".apl2ac": {"snes": True, "snes_emulator": "prefer-snes9x"},
+    ".apeb": {"snes": True, "snes_emulator": "prefer-snes9x"},
     ".apkdl3": {"snes": True, "snes_emulator": "snes9x"},
     ".apyi": {"snes": True, "snes_emulator": "snes9x"},
     ".apsoe": {"snes": True, "client_exe": "soeclient/soeclient"},
@@ -73,6 +79,13 @@ PATCH_ENDINGS = {
                 "connector": "connector_ladx_bizhawk.lua"},
 }
 
+# ---- what a patch file makes (its manifest's result_file_ending), when that decides the emulator. Keys:
+#   emulator      the emulator ("armsx2": the Android PS2 app; patch_any.py makes the disc and records the route).
+#   client        the Archipelago client ("component": the world's own client component).
+PATCH_RESULTS = {
+    ".iso": {"emulator": "armsx2", "client": "component"},
+}
+
 # ---- PC games started by a game file's GAME= line (lower case, spaces removed). Keys of an entry:
 #   aliases       other GAME= values that mean this game.
 #   title         the name in messages.
@@ -80,7 +93,10 @@ PATCH_ENDINGS = {
 #   in_archipelago  a folder inside the runtime's Archipelago that must exist instead (APQuest).
 #   data_file     the file from the player's own copy, looked for in roms (any case); ROM= names another.
 #   data_folder   a folder from the player's own copy, looked for in roms; ROM= names another.
-#   steam         True: the player's own Steam copy in DroidDeck, modded by steam_mods.py.
+#   steam         True: the player's own Steam copy in DroidDeck, prepared by steam_mods.py.
+#   windows       True: the Windows build, run by Proton in Steam's prefix (docs/STEAM-WINDOWS.md).
+#   steam_appid   the game's Steam app id, where the launcher needs it.
+#   client        the Archipelago client beside the game, when not the text client ("text").
 #   memory_mb     free memory needed at the start (the start-up check), when not DEFAULT_MEMORY_MB.
 DEFAULT_MEMORY_MB = 1000
 PC_GAMES = {
@@ -92,6 +108,10 @@ PC_GAMES = {
     "aquaria": {"title": "Aquaria", "program": "aquaria/aquaria_randomizer", "data_folder": "Aquaria"},
     "hollowknight": {"title": "Hollow Knight", "aliases": ["hk"], "steam": True, "memory_mb": 2800},
     "stardew": {"title": "Stardew Valley", "aliases": ["stardewvalley", "sdv"], "steam": True, "memory_mb": 2800},
+    "undertale": {"title": "Undertale", "steam": True, "windows": True, "steam_appid": 391540, "client": "undertale"},
+    # Steam starts Wargroove; the runtime's steam_wrap.sh starts its client beside it.
+    "wargroove": {"title": "Wargroove", "steam": True, "windows": True, "steam_appid": 607050,
+                  "program": "steam_wrap.sh"},
     "apquest": {"title": "APQuest", "in_archipelago": "worlds/apquest/client"},
 }
 
@@ -115,7 +135,7 @@ def route(rom=None, patch=None, pcgame=None):
     out = {}
     if pcgame:
         game, entry = pc_game(pcgame)
-        out.update(PCGAME=game or "", CLIENT="text", EMU="pcgame")
+        out.update(PCGAME=game or "", CLIENT=(entry or {}).get("client", "text"), EMU="pcgame")
         if entry:
             out["MEMORY_MB"] = str(entry.get("memory_mb", DEFAULT_MEMORY_MB))
         return out
@@ -127,7 +147,7 @@ def route(rom=None, patch=None, pcgame=None):
     if core:
         out["BRIDGE_CORE"] = core
     out["CLIENT"] = p.get("client") or r.get("client") or "bizhawk"
-    out["NEEDS_SNES9X"] = "1" if p.get("snes_emulator") == "snes9x" else "0"
+    out["NEEDS_SNES9X"] = {"snes9x": "1", "prefer-snes9x": "2"}.get(p.get("snes_emulator"), "0")
     if p.get("connector"):
         out["CONNECTOR_LUA"] = p["connector"]
     if r.get("bizhawk_system"):

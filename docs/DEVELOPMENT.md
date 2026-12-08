@@ -256,7 +256,9 @@ What `build.sh` does:
 3. `05-runtime.sh`: the runtime tree, packed into its layers by `build/layers.py`, and `Droidipelago.zip`. Mono and the bundled libraries come from a Debian 11
    system with `donor-setup.sh` applied: the `build` image (where the build runs, `DONOR=` empty) or the
    `$APCHROOT/bullseye` chroot (`04-chroot.sh`).
-4. Checks: `tools/check-zip.py` (one `Droidipelago` folder with the expected files, `layers.txt` and every
+4. Checks: `tools/test-game-routes.py --strict` (`build/files/game_routes.py`, the routing table the launcher
+   does not read yet, agrees with the launcher's `case` branches; a game added to one and not the other fails
+   the build), `tools/check-zip.py` (one `Droidipelago` folder with the expected files, `layers.txt` and every
    layer archive it names, and no ELF file outside those archives; with `--ref <zip>` the file list, archives
    compared by layer name, and `Droidipelago.sh`/`README.txt` against an earlier build), `tools/check-private.sh` (see below), and `tools/test-norom.sh`.
 5. `tools/test-norom.sh` runs the unpacked download in a clean Debian 11 system (`clean-setup.sh`: the `clean`

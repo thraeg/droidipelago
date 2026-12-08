@@ -17,9 +17,10 @@
 # pinned-cores/pinned-retroarch-cores.tar.gz, poptracker-sources/, snes9x-sources/, meritous-sources/,
 # apdoom-sources/, v6ap-sources/ and aquaria-sources/ (the source of the parts built here, which go with each
 # release), messages-norom/ (the test cases' screen pictures).
-# Checks: tools/check-zip.py (layout, no programs outside the layer archives), tools/test-savesync.sh (save
-# copying), tools/check-private.sh on the tracked files and on the built payload, tools/test-norom.sh in a clean
-# Debian 11 system. Exit code non-zero on any failure. The pinned inputs are in build/01-download.sh,
+# Checks: tools/test-game-routes.py --strict (the routing table agrees with the launcher's case branches),
+# tools/check-zip.py (layout, no programs outside the layer archives), tools/test-savesync.sh (save copying),
+# tools/check-private.sh on the tracked files and on the built payload, tools/test-norom.sh in a clean Debian 11
+# system. Exit code non-zero on any failure. The pinned inputs are in build/01-download.sh,
 # build/cores.lock and build/python-constraints.txt.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -77,7 +78,7 @@ export_and_check() {
   done
   ls -la "$DIST/Droidipelago.zip" "$DIST/pinned-cores/pinned-retroarch-cores.tar.gz"; echo "runtime id $(cat "$DIST/payload.id")"; grep -v '^#' "$DIST/layers.txt"
   step "game routing table agrees with the launcher"
-  python3 "$H/tools/test-game-routes.py"
+  python3 "$H/tools/test-game-routes.py" --strict
   step "check the zip"
   python3 "$H/tools/check-zip.py" "$DIST/Droidipelago.zip" ${REF:+"$REF"}
   step "ROM matching (no ROM needed)"

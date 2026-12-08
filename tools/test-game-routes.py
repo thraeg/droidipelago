@@ -7,9 +7,8 @@ the table, the branch parsing here goes and the routing checks stay.
 
 usage: python3 tools/test-game-routes.py [--strict]
 Prints every disagreement. Exit code 0 unless --strict (or GAME_ROUTES_STRICT=1), then the number of
-disagreements. build/build.sh runs it without --strict while branches that add games are still in
-flight (a merge then reports the rows the table lacks instead of failing the build); the plan turns
-it strict once they have landed.
+disagreements. build/build.sh runs it with --strict, so a game, ending or core added to the launcher and
+not to build/files/game_routes.py fails the build; without --strict (by hand) it only reports.
 """
 import os
 import re
@@ -86,8 +85,9 @@ expect("clients by patch ending (launch.sh CLIENT=)", clients,
 patch_cores = {e: v for e, v in by_ending(launch, "BRIDGE_CORE").items() if e.startswith(".ap")}
 expect("bridge cores by patch ending (launch.sh BRIDGE_CORE)", patch_cores,
        {e: v["bridge_core"] for e, v in PATCH.items() if "bridge_core" in v})
-expect("patch endings that need snes9x-nwa (launch.sh NEEDS_SNES9X)", set(by_ending(launch, "NEEDS_SNES9X")),
-       {e for e, v in PATCH.items() if v.get("snes_emulator") == "snes9x"})
+SNES9X = {"snes9x": "1", "prefer-snes9x": "2"}
+expect("patch endings that need or prefer snes9x-nwa (launch.sh NEEDS_SNES9X)", by_ending(launch, "NEEDS_SNES9X"),
+       {e: SNES9X[v["snes_emulator"]] for e, v in PATCH.items() if "snes_emulator" in v})
 expect("BizHawk connector scripts by patch ending (launch.sh CONNECTOR_LUA)", by_ending(launch, "CONNECTOR_LUA"),
        {e: v["connector"] for e, v in PATCH.items() if "connector" in v})
 exe = {e: v.replace("$APP/", "") for e, v in by_ending(launch, "CLIENT_EXE").items()}
@@ -99,9 +99,15 @@ for e, v in PATCH.items():
         script = v["client_cmd"][0] if v["client_cmd"][0] != "-c" else v["client_cmd"][1].split("import ")[-1].split()[0]
         if not any(script in b for b in body.values()):
             problems.append(f"{e}: launch.sh's client command does not mention {script}")
+# Droidipelago.sh lists SNES endings only for the old per-game folders (the usual folder starts SNI for every
+# game), and that list has fallen behind; every ending in it must still be an SNES one.
 snes = {e for ends, body in arms(start) if "SNES=1" in body for e in ends}
-expect("SNES file endings that start the native SNI (Droidipelago.sh)", snes,
-       {e for e, v in PATCH.items() if v.get("snes")} | {e for e, v in ROM.items() if v.get("client") == "sni"})
+not_snes = snes - ({e for e, v in PATCH.items() if v.get("snes")} | {e for e, v in ROM.items() if v.get("client") == "sni"})
+if not snes or not_snes:
+    problems.append(f"Droidipelago.sh starts the native SNI for endings the table does not call SNES: {sorted(not_snes)}")
+for e, v in gr.PATCH_RESULTS.items():
+    if f"= {e} ]" not in launch or f"EMU={v['emulator']}" not in launch or f"CLIENT={v['client']}" not in launch:
+        problems.append(f"launch.sh does not send a patch that makes {e} to {v['emulator']} with client {v['client']}")
 for e, v in PATCH.items():
     for core, opts in v.get("core_options", {}).items():
         for k, val in opts.items():
@@ -128,6 +134,11 @@ for g, v in gr.PC_GAMES.items():
         problems.append(f"{g}: launch.sh does not look for data.zip")
     if "in_archipelago" in v and f'$AP/{v["in_archipelago"]}' not in section:
         problems.append(f"{g}: launch.sh does not check $AP/{v['in_archipelago']}")
+    if "steam_appid" in v and str(v["steam_appid"]) not in launch:
+        problems.append(f"{g}: launch.sh does not use Steam app id {v['steam_appid']}")
+pc_clients = dict(re.findall(r'\[ "\$PCGAME" = (\w+) \] && CLIENT=(\w+)', launch))
+expect("PC games with a client other than the text client (launch.sh)", pc_clients,
+       {g: v["client"] for g, v in gr.PC_GAMES.items() if "client" in v})
 need = {}
 for m in re.finditer(r"^\s*([a-z0-9|*]+)\) SC_NEED=(\d+)", launch, re.M):
     for n in m.group(1).split("|"):
@@ -140,6 +151,7 @@ expect("free memory needed by game (launch.sh SC_NEED)", need,
 for args, want in [
     (dict(rom="x.sfc", patch="x.apsm"), dict(CLIENT="sni", NEEDS_SNES9X="0")),
     (dict(rom="x.sfc", patch="x.apkdl3"), dict(CLIENT="sni", NEEDS_SNES9X="1")),
+    (dict(rom="x.sfc", patch="x.apl2ac"), dict(CLIENT="sni", NEEDS_SNES9X="2")),
     (dict(rom="x.sms", patch="x.apzl"), dict(CLIENT="zillion", BRIDGE_CORE="genesis_plus_gx", BIZSYS="SMS")),
     (dict(rom="x.z64", patch="x.apgl"), dict(CLIENT="gl", BRIDGE_CORE="mupen64plus_next")),
     (dict(rom="x.chd"), dict(CLIENT="bizhawk", BRIDGE_CORE="pcsx_rearmed")),
@@ -148,6 +160,7 @@ for args, want in [
     (dict(rom="x.PCE"), dict(UNSUPPORTED="1")),
     (dict(pcgame="Hollow Knight"), dict(PCGAME="hollowknight", CLIENT="text", MEMORY_MB="2800")),
     (dict(pcgame="v6"), dict(PCGAME="vvvvvv", MEMORY_MB="1000")),
+    (dict(pcgame="Undertale"), dict(PCGAME="undertale", CLIENT="undertale")),
 ]:
     got = gr.route(**args)
     for k, v in want.items():

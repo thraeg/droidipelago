@@ -42,7 +42,7 @@ bash build/build.sh --ref <earlier Droidipelago.zip>       # also compare the fi
 ```
 
 `build.sh` runs `01-download.sh`, `02-stage.sh`, `04b-poptracker.sh`, `04c-snes9x.sh`, `04d-soeclient.sh`, `04e-meritous.sh`, `04f-apdoom.sh`, `04g-v6ap.sh`, `04h-aquaria.sh` and `05-runtime.sh` (and `04-chroot.sh` on the WSL path), then
-`tools/check-zip.py` (layout, no ELF files outside the layer archives), `tools/test-savesync.sh` (save copying, made-up files), `tools/check-private.sh` (tracked files and
+`tools/test-game-routes.py --strict` (the routing table agrees with the launcher), `tools/check-zip.py` (layout, no ELF files outside the layer archives), `tools/test-savesync.sh` (save copying, made-up files), `tools/check-private.sh` (tracked files and
 payload) and `tools/test-norom.sh` (26 cases that need no ROM: failures and the start-up check, in a clean Debian 11 system with a
 virtual display). Output: `dist/Droidipelago.zip`, `dist/payload.id`, `dist/layers.txt`, `dist/unzipped/`,
 `dist/pinned-cores/pinned-retroarch-cores.tar.gz`, `dist/poptracker-sources/` (the GPL source of the PopTracker
@@ -101,6 +101,10 @@ true; they are different claims.
 - **Player-facing text is for non-technical readers.** On a handheld there is no terminal: a failure must end
   in a full-screen message (`stop_early` in `launch.sh`) that says what is wrong and what to do, and anything
   the player must know belongs in `README-runtime.txt`.
+- **A new game, file ending or core needs a row in `build/files/game_routes.py`.** The launcher does not read
+  the table yet, but `build.sh` checks it against the launcher's `case` branches
+  (`tools/test-game-routes.py --strict`) and fails when they disagree; its output names the missing or
+  different row.
 - **Commits:** author name `thraeg` (set in this repo's git config; keep the configured no-reply email), plain
   descriptive messages that say what was tested and on what, and no `Co-Authored-By` or tool-attribution
   trailers.
