@@ -27,6 +27,9 @@ decided what to build and tested it on real handhelds.
   `saves`. `Roms.java`: a patch's ROM by the checksum the patch names (`RomMatch.java`). `Catalog.java`: which games
   come with Archipelago and run here, and how names are matched. Design and test notes:
   [docs/COMPANION-UX.md](../docs/COMPANION-UX.md).
+- `AppLinks.java`: opening other apps (DroidDeck at a tab, settings section or tile; an app's start screen; a file
+  handed to one app). Settings has "Open DroidDeck's Steam tab" for Background behavior, Help "Open DroidDeck's
+  Desktop tab". What DroidDeck accepts from other apps: [docs/DROIDDECK-LINKS.md](../docs/DROIDDECK-LINKS.md).
 - Games writes `GAME=<file name>` to `settings.conf`; a game's room form (on its edit screen) writes `SERVER=`,
   `PASSWORD=` and `ROOM=` to `<game>.conf` (or to the game file); Settings writes the other options. The launcher reads only these plain
   files.
