@@ -113,6 +113,21 @@ early_logs() {
   cp "$LOGS"/*.log "$SHARED/logs/$NAME/" 2>/dev/null; return 0
 }
 stop_early() { drop_sni; early_logs; notify "$@"; early_logs; exit 2; }
+# The folder a PS2_FOLDER setting names, as this session sees it, if it exists and can be written to. Players
+# copy the place a file manager shows: a path from the top of internal storage ("ROMs/ps2", with or without
+# "Internal storage/" in front) or a full path ("/storage/XXXX-XXXX/ROMs/ps2" on an SD card).
+ps2_folder() {
+  local want=${1#Internal storage/} rest d
+  want=${want%/}
+  case "$want" in
+    /storage/emulated/0/*|/sdcard/*) rest=${want#/storage/emulated/0/}; rest=${rest#/sdcard/}
+      set -- "$want" "/root/Storage/$rest" "/sdcard/$rest" "/storage/emulated/0/$rest" ;;
+    /*) set -- "$want" ;;
+    *) set -- "/storage/emulated/0/$want" "/root/Storage/$want" "/sdcard/$want" "$HOME/Storage/$want" ;;
+  esac
+  for d in "$@"; do [ -d "$d" ] && [ -w "$d" ] && { echo "$d"; return 0; }; done
+  return 1
+}
 
 # ---- community (non-core) games need their world file: from the game folder or Droidipelago/apworlds
 for w in "$PKG"/apworlds/*.apworld ${SHARED:+"$SHARED"/apworlds/*.apworld}; do
@@ -208,22 +223,32 @@ elif [ -n "$PATCH" ]; then
   if [ ! -f "$ROM" ] || [ "$(cat "$DATA/rom/.patch" 2>/dev/null)" != "$STAMP" ]; then
     echo "== patching $(basename "$PATCH") with the player's own ROM"
     # A disc made for an earlier patch file of this game is removed first: each is several GB.
-    case "$ROM" in "$SHARED"/ps2/*) rm -f "$ROM" ;; esac
+    [ "$(cat "$DATA/rom/.emulator" 2>/dev/null)" = armsx2 ] && [ -f "$ROM" ] && rm -f "$ROM" && echo "== removed the disc made for the earlier patch file: $ROM"
     rm -f "$DATA"/rom/* 2>/dev/null
     ROMDIRS="$PKG/game:$PKG/roms${SHARED:+:$SHARED/roms:$SHARED}"
     # A patch file that makes a disc image (.iso: PS2 games) is played in ARMSX2, an Android app, which can
-    # only open the disc in shared storage: it goes to Droidipelago/ps2. Copying a disc takes minutes, so the
-    # player is told what is happening. (The patch file's manifest says what it makes; patch_any.py decides
-    # whether the game's client can reach ARMSX2.)
+    # only open the disc in shared storage: it goes to the folder PS2_FOLDER names (one ARMSX2 already lists,
+    # say), or else Droidipelago/ps2. Copying a disc takes minutes, so the player is told what is happening.
+    # (The patch file's manifest says what it makes; patch_any.py decides whether the game's client can reach
+    # ARMSX2.)
     OUTDIR=$DATA/rom; DISC_NOTE=
     MAKES=$("$PY" -c 'import json, sys, zipfile; print(json.loads(zipfile.ZipFile(sys.argv[1]).read("archipelago.json")).get("result_file_ending") or "")' "$PATCH" 2>/dev/null | grep '^\.' | tail -1)
     if [ "$(echo "$MAKES" | tr 'A-Z' 'a-z')" = .iso ]; then
       [ -n "$SHARED" ] || stop_early "$(basename "$PATCH")
 
 Games played from a disc need the Droidipelago folder from the download, with its patches and roms folders."
-      mkdir "$SHARED/ps2" 2>/dev/null; OUTDIR=$SHARED/ps2
+      if [ -n "${PS2_FOLDER:-}" ]; then
+        OUTDIR=$(ps2_folder "$PS2_FOLDER")
+        [ -n "$OUTDIR" ] || stop_early "PS2_FOLDER=$PS2_FOLDER
+
+This folder (from settings.conf, or this game's .conf file) was not found, or Droidipelago cannot write to it. Write it as the folder's place from the top of the handheld's internal storage, such as  PS2_FOLDER=ROMs/ps2 , or as a full path, such as  PS2_FOLDER=/storage/XXXX-XXXX/ROMs/ps2  for a folder on an SD card. Or remove the line, and the disc goes to the Droidipelago/ps2 folder."
+        DISC_WHERE=$PS2_FOLDER
+      else
+        mkdir "$SHARED/ps2" 2>/dev/null; OUTDIR=$SHARED/ps2; DISC_WHERE=Droidipelago/ps2
+      fi
+      echo "$DISC_WHERE" > "$DATA/rom/.where"
       if [ -z "${AP_SELFTEST:-}" ]; then
-        "$PY" "$APP/msgbox.py" --seconds 600 --title "Preparing your game disc" "Droidipelago is making your own copy of the game disc with this room's changes, in the Droidipelago/ps2 folder. This takes a few minutes and happens once for each patch file. Please wait." > /dev/null 2>&1 &
+        "$PY" "$APP/msgbox.py" --seconds 600 --title "Preparing your game disc" "Droidipelago is making your own copy of the game disc with this room's changes, in the $DISC_WHERE folder. This takes a few minutes and happens once for each patch file. Please wait." > /dev/null 2>&1 &
         DISC_NOTE=$!
       fi
     fi

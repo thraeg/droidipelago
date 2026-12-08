@@ -605,6 +605,10 @@ final class Screens {
             "Automatic uses Snes9x for Kirby's Dream Land 3 and Yoshi's Island, which need it, and for Lufia II, A Link to the"
                 + " Past, EarthBound and SMZ3, which run faster in it; RetroArch for the rest. The two keep separate saves.",
             new String[][] {{"", "Automatic"}, {"retroarch", "RetroArch"}, {"snes9x", "Snes9x"}}, false),
+        new Opt("PS2_FOLDER", "", "Folder for PS2 game discs",
+            "Where Droidipelago puts the PS2 game disc it makes, for ARMSX2 to open: a folder ARMSX2 already lists, such as"
+                + " ROMs/ps2 (from the top of internal storage) or /storage/XXXX-XXXX/ROMs/ps2 on an SD card. Empty: the"
+                + " Droidipelago/ps2 folder.", TEXT_OPT, false),
         sw("AP_PANEL", "1", "Game page for this app",
             "While a game runs, its messages, hints, chat and tracker appear in the Game tab. Off: nothing appears there."),
         sw("TRACKER", "1", "Map and item tracker (PopTracker)",

@@ -285,15 +285,22 @@ PLAYSTATION 2: RATCHET & CLANK 2 IN ARMSX2 (EXPERIMENTAL)
     - In ARMSX2's settings, turn PINE on (port 28011). This is how the client talks to the game.
     - In ARMSX2's achievements settings, turn RetroAchievements Hardcore mode off (or sign out of
       RetroAchievements). Hardcore mode turns PINE off as soon as a game starts.
-    - Add the Droidipelago/ps2 folder to ARMSX2's game folders.
+    - Choose where the game disc goes. Normally that is the Droidipelago/ps2 folder, which you then
+      add to ARMSX2's game folders. If ARMSX2 already lists a folder of yours (for your other PS2
+      games), you can have the disc put there instead: put a line in Droidipelago/settings.conf
+      with that folder's place from the top of internal storage, for example
+          PS2_FOLDER=ROMs/ps2
+      or its full path for a folder on an SD card, for example  PS2_FOLDER=/storage/XXXX-XXXX/ROMs/ps2 .
+      The companion app's Settings tab has this setting too.
     - Optional: in DroidDeck's settings, set Background behavior to Never. Then DroidDeck keeps
       running behind ARMSX2 without the small window described below. This setting also applies to
       Steam games started from DroidDeck.
 
   Each time:
     1. Open the Droidipelago tile as usual. The first start with a new patch file copies the disc
-       with your room's changes into Droidipelago/ps2, which takes a few minutes. A copy made for an
-       earlier patch file is deleted then, since each one takes about 4 GB.
+       with your room's changes into that folder, which takes a few minutes. The copy Droidipelago
+       made for an earlier patch file is deleted then, since each one takes about 4 GB (your own
+       discs are never touched).
     2. A screen then tells you the disc's name. Press Home: DroidDeck shrinks to a small window and
        keeps running. (With Background behavior set to Never, you can skip this step.)
     3. Open ARMSX2 and start that disc from its game list. Items and checks go through while you play.
@@ -536,6 +543,7 @@ IF SOMETHING GOES WRONG
                               this in that game's .conf file to carry on from your save there
       FEX_LOG=1               keep the x86 translation's own notes in the logs, for looking into a
                               crash (the logs get much longer)
+      PS2_FOLDER=ROMs/ps2     where to put the PS2 game disc Droidipelago makes (see "PlayStation 2")
 
   If your patch file did not come from the room page (or you renamed it), add the room page's address
   to the same file, so a paused room can be woken:   ROOM=https://archipelago.gg/room/xxxxxxxx

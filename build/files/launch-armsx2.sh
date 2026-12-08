@@ -12,11 +12,13 @@
 #   otherwise DroidDeck stops the client as soon as ARMSX2 is in front.
 
 DISC=$(basename "$ROM")
-echo "== ARMSX2: disc $DISC in ${SHARED:+Droidipelago/}ps2; waiting for the game on PINE (127.0.0.1:28011)"
-GUIDE="Your game disc is ready: $DISC, in the Droidipelago/ps2 folder. Droidipelago stays connected to the room while you play.
+# Where the disc went, as the player wrote it (PS2_FOLDER) or Droidipelago/ps2.
+WHERE=$(cat "$DATA/rom/.where" 2>/dev/null); WHERE=${WHERE:-Droidipelago/ps2}
+echo "== ARMSX2: disc $ROM; waiting for the game on PINE (127.0.0.1:28011)"
+GUIDE="Your game disc is ready: $DISC, in the $WHERE folder. Droidipelago stays connected to the room while you play.
 
 1. Press Home. DroidDeck shrinks to a small window and keeps running.
-2. Open ARMSX2 and start $DISC from its game list. (The first time, add the Droidipelago/ps2 folder to ARMSX2's game folders.)
+2. Open ARMSX2 and start $DISC from its game list. (If it is not there, add the $WHERE folder to ARMSX2's game folders.)
 
 Before your first game, in ARMSX2's settings: turn PINE on (port 28011) and turn RetroAchievements Hardcore mode off. If DroidDeck's Background behavior setting is Never, step 1 is not needed."
 if [ -n "${AP_SELFTEST:-}" ]; then
