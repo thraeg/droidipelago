@@ -224,7 +224,8 @@ sort -u "$DEBLIBS" | while read -r f; do
   inroot dpkg -S "$f" 2>/dev/null || inroot dpkg -S "*/$(basename "$f")" 2>/dev/null | head -1 || echo "licences: no Debian package found for $f" >&2
 done | cut -d: -f1 | tr ',' '\n' | tr -d ' ' | sort -u | while read -r p; do
   [ -n "$p" ] || continue
-  inroot dpkg-query -W -f='${Package} ${Version}\n' "$p" >> "$B/payload/debian-packages.txt"
+  # the package and version, and the source package it was built from (LICENSES.txt links to that source)
+  inroot dpkg-query -W -f='${Package} ${Version} ${source:Package} ${source:Version}\n' "$p" >> "$B/payload/debian-packages.txt"
   cp "$C/usr/share/doc/$p/copyright" "$L/debian/$p.txt"
 done
 "$S/python/bin/python3" -c '

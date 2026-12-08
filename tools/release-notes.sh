@@ -27,7 +27,7 @@ if [ -n "$LAYERS" ]; then
 fi
 cat <<'EOF'
 - **pinned-retroarch-cores.tar.gz**: the exact RetroArch core builds pinned in build/cores.lock, kept here because the libretro buildbot does not keep old builds.
-- **Droidipelago-sources-(version).tar**: the source of every program this release builds and ships (PopTracker, snes9x-nwa, Meritous, APDOOM, V6AP, the Aquaria randomizer and their libraries), as their licences ask. Players don't need it.
+- **Droidipelago-sources-(version).tar**: the source of the GPL and LGPL programs in this release, as their licences ask: the ones it builds (PopTracker, snes9x-nwa, Meritous, APDOOM, V6AP, the Aquaria randomizer and their libraries) and, in `upstream/`, RetroArch, the GPL RetroArch cores at the commits they were built from, and pyevermizer. Players don't need it.
 - **SHA256SUMS**: the sha256 checksum of every file above, to check a download against.
 EOF
 if [ -n "$LAYERS" ]; then

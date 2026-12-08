@@ -2,7 +2,8 @@
 
 usage: mknotices.py <out file> <cores.lock> <debian packages file> KEY=VALUE...
   KEY=VALUE: BIZHAWK, AP, RA, SNI, PYTHON versions; SNES9X, SOECLIENT and MERITOUS are "<tag> <commit>"; APDOOM, V6AP, AQUARIA are commits.
-  debian packages file: lines "package version" for everything copied out of the Debian build root.
+  debian packages file: lines "package version source-package source-version" (or the older "package version")
+  for everything copied out of the Debian build root.
 """
 import sys
 
@@ -69,12 +70,13 @@ part("RetroArch", v["RA"], "GPL-3.0 (licenses/RetroArch-COPYING.txt)",
      "https://github.com/libretro/RetroArch/tree/v%s" % v["RA"],
      "Unchanged official Linux build. The libraries packed with it have their notices in\n"
      "retroarch/usr/share/doc inside the payload.")
-add("  RetroArch cores (unchanged builds from https://buildbot.libretro.com/nightly/linux/x86_64/latest/)")
+add("  RetroArch cores (unchanged builds from https://buildbot.libretro.com/nightly/linux/x86_64/latest/;")
+add("  the source of each, at the commit it was built from, is in the release's source tar: see below)")
 add("")
 for name, ver, lic, src, sha in cores:
     add("    %s  %s" % (name, ver))
     add("        licence: %s (licenses/core-*.txt)" % lic)
-    add("        source:  %s%s" % (src, "" if "no commit" in ver else "  (the commit is the last part of the version)"))
+    add("        source:  %s%s" % (src, "" if "no commit" in ver and "built from" not in ver else "  (the commit is the last part of the version)"))
     add("        sha256 of the downloaded zip: %s" % sha)
     add("")
 part("SNI", v["SNI"], "MIT (sni/LICENSE inside the payload)", "https://github.com/alttpo/sni/tree/%s" % v["SNI"],
@@ -165,15 +167,21 @@ if v.get("POPTRACKER"):
 part("Python", v["PYTHON"], "PSF licence (runtime/python/lib/python3.12/LICENSE.txt inside the payload)",
      "https://github.com/astral-sh/python-build-standalone  and  https://www.python.org/downloads/source/",
      "Unchanged python-build-standalone build, with unused parts removed.")
-add("  From Debian 11 \"bullseye\" (unchanged files copied out of these packages):")
+add("  From Debian 11 \"bullseye\" (files copied out of these packages, unchanged except as noted below):")
 add("")
-for p, ver in deb:
-    add("    %-34s %s" % (p, ver))
+for d in deb:
+    p, ver = d[:2]
+    src, sver = (d[2], d[3]) if len(d) >= 4 else (p, ver)
+    add("    %-34s %-24s source package: %s %s" % (p, ver, src, sver))
 add("")
 add("      This includes Mono (MIT and others) and the helper libraries it and BizHawk need, several of them")
 add("      under the LGPL or GPL. Each package's copyright and licence notice is in licenses/debian/.")
-add("      source:  https://sources.debian.org/src/<package>/<version>/  or  \"apt-get source <package>\"")
-add("               on Debian 11; old versions stay available at https://snapshot.debian.org")
+add("      source:  https://snapshot.debian.org/package/<source package>/<its version>/ (a colon in a")
+add("               version is written %3A there), or \"apt-get source <source package>=<its version>\".")
+add("      Changed: Xvfb (from xvfb) has its one built-in /usr/bin path replaced by \"bin\", so that it")
+add("      finds the xkbcomp beside it, and xkbcomp (from x11-xkb-utils) is renamed xkbcomp.bin and started")
+add("      by a three-line shell script that adds the keyboard-data folder; both are done by")
+add("      build/04b-poptracker.sh in Droidipelago's repository. Nothing else is changed.")
 add("")
 add("")
 add("GETTING THE SOURCE CODE")
@@ -182,11 +190,17 @@ add("")
 add("  Every program above is an unchanged build made by its own project (Archipelago, PopTracker,")
 add("  snes9x-nwa, ap-soeclient, Meritous, APDOOM, V6AP and the Aquaria randomizer are the exceptions,")
 add("  see above), so the matching source code is the upstream source at the version or commit listed.")
-add("  The PopTracker, SDL, snes9x-nwa, Meritous, APDOOM, V6AP and Aquaria randomizer source tarballs")
-add("  that were built, and Droidipelago's Meritous and APDOOM patches, are also attached to each")
-add("  Droidipelago release, next to the download.")
-add("  If one of those addresses stops working and you need the source for a GPL or LGPL part of this")
-add("  download, ask whoever gave you this download; they are required to help you get it.")
+add("  Each Droidipelago release on https://github.com/thraeg/droidipelago/releases has, next to the")
+add("  download, Droidipelago-sources-<version>.tar. It holds the source that was built for the PopTracker,")
+add("  SDL, snes9x-nwa, Meritous, APDOOM, V6AP and Aquaria randomizer parts, with Droidipelago's patches,")
+add("  and in upstream/ the source of RetroArch, of each GPL RetroArch core at the commit it was built")
+add("  from (with the code its build fetches) and of pyevermizer. The Debian packages' source is in")
+add("  Debian's archive at the versions listed above.")
+add("")
+add("  Written offer: for at least three years after the release this download came from, Droidipelago's")
+add("  maintainer will give anyone who asks a complete copy of the corresponding source code of any GPL or")
+add("  LGPL part of this download, the Debian packages included, as a download and at no charge. Ask by")
+add("  opening an issue at https://github.com/thraeg/droidipelago/issues and naming the release.")
 add("")
 add("  Droidipelago's own launcher scripts and RetroArch bridge are in runtime/launcher-*.tar.gz as plain")
 add("  text. They are under the MIT licence (licenses/Droidipelago-LICENSE.txt), copyright thraeg. That")

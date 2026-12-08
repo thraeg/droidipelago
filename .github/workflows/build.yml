@@ -158,12 +158,24 @@ jobs:
             gunzip "$f"; tar --delete --wildcards -f "${f%.gz}" '*/docs/*' '*/docs'
             gzip -9n "${f%.gz}"; mv "$f" "${f%.tar.gz}-without-docs.tar.gz"
           done
+          # The GPL and LGPL programs shipped as their own projects built them (RetroArch, the GPL cores with
+          # everything their builds fetch, pyevermizer), at the commits build/sources.lock names. A missing or
+          # changed archive stops the release: it is not published without its source.
+          bash tools/fetch-sources.sh "$SRC/upstream"
           cat > "$SRC/README.txt" <<EOF
           The source of the programs Droidipelago $TAG builds and ships (PopTracker, snes9x-nwa, Meritous, APDOOM,
           V6AP, the Aquaria randomizer and the libraries they use): the pinned upstream archives listed in the
           build/*.lock files of this release's commit ($GITHUB_SHA), plus Droidipelago's patches. Each archive is
           the one the build used, with one exception: the Aquaria randomizer's archive leaves out its docs folder
           (documentation pictures the build does not use), so its checksum differs from aquaria.lock.
+
+          upstream/ holds the source of the GPL and LGPL programs Droidipelago ships unchanged, as their projects
+          built them: RetroArch, the RetroArch cores bsnes-mercury, PCSX-ReARMed, Mupen64Plus-Next and melonDS DS
+          (each at the commit it was built from, with the code its build fetches), and pyevermizer.
+          build/sources.lock in the same commit lists every archive, where it came from and its sha256.
+          The Debian 11 packages LICENSES.txt lists are Debian's own builds (with the two small changes to Xvfb
+          and xkbcomp it describes); their source is in Debian's archive, https://snapshot.debian.org, at the
+          source package and version LICENSES.txt gives for each.
           EOF
           tar -C dist/sources-bundle -cf "$BUNDLE" "Droidipelago-sources-$TAG"
           # Checksums of every asset, so a download can be checked against what this workflow published.

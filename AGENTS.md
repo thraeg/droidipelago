@@ -89,7 +89,8 @@ true; they are different claims.
   "free, must stay free" statement: some bundled parts are non-commercial. Droidipelago's own files are MIT
   (`LICENSE`).
 - **RetroArch cores are pinned by checksum** (`build/cores.lock`); the upstream buildbot keeps no old builds,
-  so the pinned zips are attached to each release (`tools/pack-cores.sh`). Do not swap a core without testing
+  so the pinned zips are attached to each release (`tools/pack-cores.sh`). A GPL core, RetroArch or pyevermizer
+  that changes needs its source lines in `build/sources.lock` changed in the same commit. Do not swap a core without testing
   the games that use it.
 - **The `Droidipelago` folder in the zip must contain no program (ELF) files** outside
   the layer archives in `runtime/` (`runtime/<layer>-<id>.tar.gz`). With one in it, DroidDeck copies the whole folder, ROMs included, instead of
@@ -135,7 +136,9 @@ true; they are different claims.
    `layers.txt`, `SHA256SUMS` (every asset's checksum), a small `Droidipelago-update-from-<previous tag>.zip` (only the layers that changed since the
    newest earlier release with a `layers.txt`), `pinned-retroarch-cores.tar.gz` and one
    `Droidipelago-sources-<tag>.tar` holding the PopTracker, SDL, snes9x-nwa, Meritous, APDOOM, V6AP and Aquaria
-   source tarballs, each name once, the Aquaria randomizer's without its unused `docs/` pictures (PopTracker and Meritous are GPL and
+   source tarballs, each name once, the Aquaria randomizer's without its unused `docs/` pictures, and in `upstream/` the
+   source of RetroArch, the GPL cores and pyevermizer that `tools/fetch-sources.sh` fetches and checks against
+   `build/sources.lock`, stopping the release if one is missing or changed (PopTracker and Meritous are GPL and
    built with changes, APDOOM and the Aquaria randomizer are GPL, V6AP is a changed VVVVVV whose source licence allows only
    non-commercial passing on, and snes9x-nwa has LGPL and GPL parts compiled in, so their source goes with them). Its notes (`tools/release-notes.sh`) carry the unofficial-project
    disclaimer, the AI disclosure, the runtime id and its layers, and the commit. It never changes an existing release: a tag
