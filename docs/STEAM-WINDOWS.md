@@ -281,17 +281,19 @@ Steam runs the option through `/bin/sh -c`, natively (`uname -m` is `aarch64`), 
     first over Steam's launch picker, then over the running game. Leaving the session and resuming it, or
     re-attaching with `droiddeckctl start steam --reuse`, brought the cover back; only Steam's exit removed it.
     The session's events (`frame.first`, `session.ready`) were the same as for a normal start.
+  - **Fixed in DroidDeck 0.8.0** (same day, on the Portal): the same hand-over showed Steam's launch picker on the
+    screen, then the game, with no cover; the wrapper started the client, it joined, and it was stopped when the
+    game ended.
 - **Problems found:**
   1. **Launch picker.** Wargroove has three launch entries (Play, OpenGL, No Intro), so Steam asks which to use,
-     with "Don't ask again" or "Ask me each time" under each. After the hand-over from a script session the picker
-     is hidden behind DroidDeck's cover (next point), so the player sees nothing to pick. The tile could open the
-     first entry directly, or tell the player to pick "Play Wargroove" and "Don't ask again" once in Steam.
+     with "Don't ask again" or "Ask me each time" under each. On DroidDeck 0.8.0 the picker shows after the
+     hand-over; on 0.7.11 it was hidden behind the cover (next point). The tile's message should tell the player
+     to pick "Play Wargroove" (and "Don't ask again" if they like).
      Not tried: a `steam://` address that names the launch entry.
-  2. **DroidDeck's "Starting Steam" cover stays up** (DroidDeck 0.7.11, seen on the Thor and on the Portal's
-     screen). After `droiddeck-steam-launch` from a script session, DroidDeck's loading screen ("Starting Steam /
+  2. **DroidDeck's "Starting Steam" cover stayed up** (DroidDeck 0.7.11, seen on the Thor and on the Portal's
+     screen; fixed in 0.8.0). After `droiddeck-steam-launch` from a script session, DroidDeck's loading screen ("Starting Steam /
      Getting the Linux runtime ready") stays over Steam and over the running game, with the session `READY` and
-     the game focused, until Steam exits. Steam started directly (`droiddeckctl start steam`) shows normally. To
-     report to DroidDeck. Until it is fixed the tile must not hand over this way (below).
+     the game focused, until Steam exits. Steam started directly (`droiddeckctl start steam`) shows normally.
   3. **One low-memory kill.** On the first start (Steam started while the app was in picture-in-picture, with
      Chrome and other apps in the background), Android's low-memory killer stopped DroidDeck itself three seconds
      after Wargroove's window appeared, at critical pressure, with about 3 GB reported available a second earlier.
@@ -304,12 +306,11 @@ Steam runs the option through `/bin/sh -c`, natively (`uname -m` is `aarch64`), 
      game reads them only at start);
   3. set the launch option if it is missing (asking first, Steam closed);
   4. write the request;
-  5. while the cover bug stands: end with a full-screen message telling the player to start Wargroove from
-     DroidDeck's Steam within ten minutes, and to pick "Play Wargroove" if Steam asks. The picker is then on
-     screen, and a game started from Steam's library this way is what was tested on both handhelds. Once DroidDeck
-     fixes the cover: run `droiddeck-steam-launch bigpicture 607050` instead (a bash script that only writes
-     `steam-launch` into the session's `DD_LAUNCH_DIR`, so the launcher can call it from under FEX).
-- **Still open:** the launch picker and the cover above; Droidipelago's status helpers and companion page do not
+  5. run `droiddeck-steam-launch bigpicture 607050` (a bash script that only writes `steam-launch` into the
+     session's `DD_LAUNCH_DIR`, so the launcher can call it from under FEX), first saying in a message that Steam
+     will open and to pick "Play Wargroove" if it asks. On DroidDeck older than 0.8.0 (cover bug), tell the player
+     to start Wargroove from DroidDeck's Steam within ten minutes instead.
+- **Still open:** the launch picker above; Droidipelago's status helpers and companion page do not
   run in Steam's session in this design (the wrapper could start them the same way if wanted).
 
 ## Thor test plan
