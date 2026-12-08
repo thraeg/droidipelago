@@ -1,10 +1,11 @@
 """Show a message full screen, for a handheld that has no terminal and no dialog program.
 
-usage: msgbox.py [--seconds N] [--png FILE] [--title TEXT] [--ask] <message text>
+usage: msgbox.py [--seconds N] [--title TEXT] [--foot TEXT] [--png FILE] [--ask] <message text>
 
 The text is drawn with Pillow (both are part of the runtime) and put on screen with plain Xlib, so nothing
 has to be installed on the device. It closes on a key press, a click or tap, or after N seconds (default
-90). --png also saves the picture, which the tests use to check what was shown.
+90; 0: only a key press or a tap closes it). --title replaces the heading, which by default says the game
+could not start, and --foot the line at the bottom. --png also saves the picture, which the tests use to check what was shown.
 Exit code 0 when the message was shown, 1 when it could not be.
 
 --ask puts a Yes and a No button under the text and waits for one: a click or tap on a button, or Enter / Y for
@@ -21,7 +22,7 @@ import sys
 import time
 
 args = sys.argv[1:]
-seconds, png, title, ask = 90.0, None, None, False
+seconds, png, title, foot, ask = 90.0, None, None, None, False
 while args and args[0].startswith("--"):
     if args[0] == "--ask":
         ask = True
@@ -29,10 +30,12 @@ while args and args[0].startswith("--"):
         continue
     if args[0] == "--seconds":
         seconds = float(args[1])
-    elif args[0] == "--png":
-        png = args[1]
     elif args[0] == "--title":
         title = args[1]
+    elif args[0] == "--foot":
+        foot = args[1]
+    elif args[0] == "--png":
+        png = args[1]
     args = args[2:]
 if title is None:
     title = "Droidipelago needs your answer" if ask else "Droidipelago could not start the game"
@@ -135,7 +138,8 @@ if ask:
     foot = ("Drag a finger to move the pointer onto Yes or No, then tap. Enter is yes, Escape is no. "
             "No answer in %d seconds counts as no." % seconds)
 else:
-    foot = "Tap the screen or press a key to close. This closes by itself after %d seconds." % seconds
+    foot = foot or ("Tap the screen or press a key to close."
+                    + (" This closes by itself after %d seconds." % seconds if seconds else ""))
 foot_lines = wrap(d, foot, foot_f, W - 2 * margin)
 fy = H - int(H * 0.09) - (len(foot_lines) - 1) * int(foot_f.size * 1.3)
 for ln in foot_lines:
@@ -207,7 +211,7 @@ print("msgbox: shown %dx%d depth %d" % (W, H, depth), flush=True)
 ev = ctypes.create_string_buffer(256)
 start = time.time()
 moved = False
-while time.time() - start < seconds:
+while not seconds or time.time() - start < seconds:
     while x.XPending(dpy):
         x.XNextEvent(dpy, ev)
         kind = ctypes.cast(ev, ctypes.POINTER(ctypes.c_int))[0]

@@ -20,7 +20,7 @@ the AYN Thor).
 |---|---|---|
 | **A. Open-source port or standalone game that Droidipelago can build** | Meritous; DOOM 1993, DOOM II, Heretic (APDOOM); VVVVVV (V6AP); Faxanadu (Daxanadu); Aquaria (randomizer engine); Super Mario 64 (sm64ex); Jak and Daxter (OpenGOAL); Celeste 64; APQuest | **Most promising for Droidipelago.** The program is open source, so the build can compile it for Debian 11 (or native ARM) and ship it in the payload. The player supplies only their own game data, or nothing at all. Started by `Play.sh` like the emulators. **Meritous, APDOOM (DOOM, Heretic), V6AP and the Aquaria randomizer were built this way and joined a room on PC and on the AYN Thor; Daxanadu runs there but draws a black screen. APQuest, already in the payload, starts from the launcher (tested on PC). Celeste 64 does not build from its published source; sm64ex and OpenGOAL are assessed on paper (below).** |
 | **B. Native Linux game with a mod** | Hollow Knight, Celeste (Open World), Timespinner, Stardew Valley, Terraria, shapez, Factorio, Old School RuneScape | **Feasible through DroidDeck itself, not through Droidipelago.** DroidDeck runs native Linux Steam games under FEX. Most of these mods connect straight to the Archipelago server. The player installs the game through DroidDeck's Steam (or GOG/Epic). Droidipelago could install the pinned mod, write its connection settings and run the text client beside it, through a Steam launch-options wrapper or a Decky plugin (design below, not built). |
-| **C. Windows game with a mod, under Proton** | Proton route in the guide: Sonic Adventure 2 Battle, Subnautica, TUNIC, Dark Souls III, Undertale, Wargroove, Saving Princess, Starcraft 2 (also Celeste 64). Guide silent: A Hat in Time, Blasphemous, Bomb Rush Cyberfunk, DLC Quest, Hylics 2, Inscryption, Lingo, The Messenger, Muse Dash, Noita, Overcooked! 2, Raft, Risk of Rain 2, Satisfactory, A Short Hike, Kingdom Hearts 1 and 2 | **Possible through DroidDeck, game by game.** DroidDeck runs Windows games and any added `.exe` under an ARM64 Proton with FEX. Mod loaders installed by hand (BepInEx with its `winhttp` override, MelonLoader with .NET) fit its per-game settings. Windows-only mod managers and installers are the obstacle. Heavy 3D games are probably too slow (judgement). The same wrapper could serve these, or DroidDeck's "Start without Steam" (`droiddeck-proton-run --app`) from Droidipelago's tile (design below, not built). |
+| **C. Windows game with a mod, under Proton** | Proton route in the guide: Sonic Adventure 2 Battle, Subnautica, TUNIC, Dark Souls III, Undertale, Wargroove, Saving Princess, Starcraft 2 (also Celeste 64). Guide silent: A Hat in Time, Blasphemous, Bomb Rush Cyberfunk, DLC Quest, Hylics 2, Inscryption, Lingo, The Messenger, Muse Dash, Noita, Overcooked! 2, Raft, Risk of Rain 2, Satisfactory, A Short Hike, Kingdom Hearts 1 and 2 | **Possible through DroidDeck, game by game.** DroidDeck runs Windows games and any added `.exe` under an ARM64 Proton with FEX. Mod loaders installed by hand (BepInEx with its `winhttp` override, MelonLoader with .NET) fit its per-game settings. Windows-only mod managers and installers are the obstacle. Heavy 3D games are probably too slow (judgement). The same wrapper could serve these, or DroidDeck's "Start without Steam" (`droiddeck-proton-run --app`) from Droidipelago's tile (design below, not built). First picks, Undertale and Wargroove, tested under Wine on PC, with a Thor plan: [STEAM-WINDOWS.md](STEAM-WINDOWS.md). |
 | **D. A separate Windows tool that attaches to the game's process** | The Witness, Dark Souls III (randomizer exe), Kingdom Hearts 2 (memory-reading client), Landstalker, Shivers | **Out of reach for now.** The tool must run in the same Wine prefix as the game, or read another process's memory across the translation layer. Neither has been tried on DroidDeck. |
 | **E. Windows only by its guide** | Civilization VI, Choo-Choo Charles | **Out of reach**, as the guides say. |
 | **F. Browser game** | Yacht Dice, Paint, Bumper Stickers, ChecksFinder (web builds) | **Should work in the handheld's own browser**, with no Droidipelago at all (CATALOG.md). |
@@ -298,7 +298,7 @@ Meritous is now part of the download, started by `Droidipelago.sh` like the emul
   from the runtime), so its save and settings stay per game file. Archipelago's text client joins the same
   slot beside it (`TextOnly`), which feeds the companion page and the launcher's room-connection loop. A game
   file naming a game the runtime lacks, or one without `SERVER=`, ends in the usual full-screen message (no-ROM
-  test cases N and O).
+  test cases `gamefile-unknown-game` and `meritous-no-server`).
 
 Tested on PC, 3 Dec 2026: `build/build.sh --chroot` built the download, and every check and all 13 no-ROM
 cases passed. In a copy of the clean Debian 11 system with a virtual display, `Droidipelago.sh` was started
@@ -340,7 +340,7 @@ APDOOM is now part of the download, started the same way as Meritous:
 - **Player:** their own IWAD in `Droidipelago/roms` (`DOOM.WAD`, which must be The Ultimate DOOM;
   `DOOM2.WAD`; `HERETIC.WAD`; any case, or named in `ROM=`), and a game file with `GAME=doom`, `doom2` or
   `heretic`, `SLOT=` and `SERVER=`. Without the IWAD the launcher stops with a message naming the file
-  (no-ROM case P).
+  (no-ROM case `doom-no-wad`).
 - **Launcher:** the game runs from `<data>/game` with the two APDOOM WADs linked in, so its saves
   (`AP_<seed>_<slot>`) stay per game file. The server address goes in without `ws://` or `wss://` (APCpp tries
   `wss://` first, then `ws://`). On the first start both of Crispy's settings files are written with the
@@ -965,4 +965,5 @@ needed for the file route.
 6. **Kinds B and C:** Hollow Knight and Stardew Valley run by route 3 (above), from a Droidipelago build, with
    Steam set up by Droidipelago itself. Next: Hollow Knight's branch switch through that setup on the device,
    then the next kind B game (A Short Hike or Timespinner) as one more recipe in `steam_mods.py`. Kind C
-   (Proton) is still untested.
+   (Proton): Undertale and Wargroove were picked from the nine candidates and tested under Wine on PC
+   ([STEAM-WINDOWS.md](STEAM-WINDOWS.md)); Wargroove needs the Steam client running. The Thor test is planned there.

@@ -285,7 +285,7 @@ accepts Android core names (`_libretro_android.so`, `mupen64plus_next_gles3`).
   80000000`, Genesis `READ_CORE_RAM 0`) for 22 s: both answered `-1`, RetroArch stayed up. Then Mupen64Plus-Next
   with an N64 game: both watchers went ready 4 s after VERSION first answered; RetroArch quit: both noticed at
   once (port unreachable) and the ready file was removed.
-- `tools/test-norom.sh` case I: a PS1 game file with `RETROARCH=android` takes the app route, hands over the
+- `tools/test-norom.sh` case `retroarch-app`: a PS1 game file with `RETROARCH=android` takes the app route, hands over the
   disc in `Droidipelago/roms` at its Android path with `pcsx_rearmed_libretro_android.so`, starts `ra_wait.py`,
   and never starts the runtime's RetroArch.
 - The companion builds (`tools/build-companion.sh`, debug key). Its button is not tried on a device yet.

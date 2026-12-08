@@ -27,7 +27,7 @@ if [ -n "$LAYERS" ]; then
 fi
 cat <<'EOF'
 - **pinned-retroarch-cores.tar.gz**: the exact RetroArch core builds pinned in build/cores.lock, kept here because the libretro buildbot does not keep old builds.
-- **PopTracker, SDL and snes9x-nwa sources**: the source the bundled PopTracker and snes9x-nwa were built from.
+- **Droidipelago-sources-(version).tar**: the source of every program this release builds and ships (PopTracker, snes9x-nwa, Meritous, APDOOM, V6AP, the Aquaria randomizer and their libraries), as their licences ask. Players don't need it.
 EOF
 if [ -n "$LAYERS" ]; then
   echo
