@@ -341,9 +341,13 @@ big-endian typed reads and writes. It talks to the stub at `DROIDIPELAGO_DOLPHIN
 - **Plain clients.** Put `bridge/dme_shim` first on `PYTHONPATH` and the clients import it instead of the real
   module. The apworlds stay unchanged. This also removes the native module from the session: it was a compiled
   wheel, and under FEX it cannot find the emulator anyway (`CONSOLES-TUNING.md`).
-- **Clients that bring their own build** (TTYD's `dolphin_memory_engine_ttyd`, Pikmin 2's unpacked 1.3.2)
-  import another name, or put their copy ahead on `sys.path`. They need the same treatment as the PS2 PINE
-  patch: a `sitecustomize.py` that maps any `dolphin_memory_engine*` import to the shim. Not written yet.
+- **Clients that bring their own build** import another name (TTYD: `dolphin_memory_engine_ttyd`), or put their
+  copy first on `sys.path`, drop the module from `sys.modules` and import it again (Pikmin 2, 1.3.2 unpacked to
+  the temp folder). `bridge/dme_shim/sitecustomize.py` handles both: Python runs it at startup because the
+  folder is on `PYTHONPATH`, and it puts a finder first on `sys.meta_path` that answers every top-level
+  `dolphin_memory_engine*` import with one and the same shim module. A second copy would open a second
+  connection, which Dolphin refuses. Tested offline (`test_native_probes.py`, both clients' import steps
+  copied from their source); not yet run with either game.
 - **TTYD** also edits Dolphin's per-game settings file, to turn the MMU on. Dolphin for Android keeps that file
   in its own storage, so the player would make the change by hand, or through the companion.
 - **Tests:**
@@ -457,5 +461,5 @@ Nothing here is shipped yet. `05-runtime.sh` does not copy these files.
    found and fixed in the shim (see Status). The fix changes only what the shim sends, so it should help the
    store build too (not measured there). Possible second upstream change: have `M` drop only the compiled code
    for the bytes written, not all of it.
-4. After that: the `sitecustomize` aliasing for TTYD and Pikmin 2, launcher modes for "external emulator"
-   games, and the player guide's setup steps per emulator.
+4. After that: launcher modes for "external emulator" games, and the player guide's setup steps per emulator.
+   The import aliasing for TTYD and Pikmin 2 is written and tested offline.

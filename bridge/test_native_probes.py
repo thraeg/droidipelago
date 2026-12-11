@@ -11,10 +11,11 @@ usage: python3 -I test_native_probes.py      (exits non-zero on failure)
 from __future__ import annotations
 
 import os
-import tempfile
 import socket
 import struct
+import subprocess
 import sys
+import tempfile
 import threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -190,6 +191,39 @@ def test_dolphin():
     print("dolphin shim: ok")
 
 
+ALIAS_CHILD = r"""
+import os, sys, tempfile
+import dolphin_memory_engine_ttyd as ttyd           # Paper Mario TTYD's name for its own build
+ttyd.hook()
+assert ttyd.is_hooked() and ttyd.read_bytes(0x80000000, 6) == b"GM8E01"
+own = tempfile.mkdtemp()                            # Pikmin 2: its own copy first on sys.path, then re-import
+os.mkdir(os.path.join(own, "dolphin_memory_engine"))
+with open(os.path.join(own, "dolphin_memory_engine", "__init__.py"), "w") as f:
+    f.write("raise ImportError('the client's own build was imported')")
+sys.path.insert(0, own)
+for name in list(sys.modules):
+    if name == "dolphin_memory_engine" or name.startswith("dolphin_memory_engine."):
+        del sys.modules[name]
+import dolphin_memory_engine
+assert dolphin_memory_engine is ttyd, "a second copy of the shim would open a second connection"
+assert dolphin_memory_engine.is_hooked() and dolphin_memory_engine.read_byte(0x80000000) == ord("G")
+print("ok")
+"""
+
+
+def test_alias():
+    """sitecustomize.py sends dolphin_memory_engine_ttyd and a re-imported dolphin_memory_engine to one shim."""
+    fake = FakeDolphin()                         # takes one connection only, like Dolphin
+    fake.start()
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+    env.update(PYTHONPATH=os.path.join(HERE, "dme_shim"), DROIDIPELAGO_DOLPHIN_GDB=f"127.0.0.1:{fake.port}")
+    env.pop("DROIDIPELAGO_DOLPHIN_GDB_LOG", None)
+    run = subprocess.run([sys.executable, "-s", "-c", ALIAS_CHILD], env=env, cwd=tempfile.mkdtemp(),
+                         capture_output=True, text=True, timeout=60)
+    assert run.returncode == 0 and run.stdout.strip() == "ok", run.stdout + run.stderr
+    print("dolphin import aliases: ok")
+
+
 def test_azahar():
     import azahar_probe
     azahar_probe.PORT = None
@@ -213,4 +247,5 @@ def test_azahar():
 
 if __name__ == "__main__":
     test_dolphin()
+    test_alias()
     test_azahar()
