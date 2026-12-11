@@ -1323,9 +1323,9 @@ while :; do
   # DroidDeck's game mode normally shows only the game's graphics surface, which hides BizHawk's menu bar.
   # With its direct-present layer off, the whole window is shown, so the menu is visible when toggled.
   ENABLE_GAMESCOPE_WSI=${BIZ_GAMESCOPE_WSI:-0} "$MONO" EmuHawk.exe --config="$CFG" --lua="$LUA" "$ROM" > "$LOGS/emuhawk.log" 2>&1 &
-  EMU=$!
+  EMU_PID=$!
   WAITED=0; STALLED=
-  while kill -0 "$EMU" 2>/dev/null; do
+  while kill -0 "$EMU_PID" 2>/dev/null; do
     sleep 5; WAITED=$((WAITED + 5))
     grep -q "loaded script" "$LOGS/emuhawk.log" 2>/dev/null && break
     if [ "$ATTEMPT" -ge "$MAX_ATTEMPTS" ]; then
@@ -1338,8 +1338,8 @@ while :; do
   done
   if [ "$STALLED" = last ]; then
     echo "== BizHawk did not finish starting in ${WAITED}s (attempt $ATTEMPT, the last)"
-    kill -QUIT "$EMU" 2>/dev/null; sleep 2
-    kill "$EMU" 2>/dev/null; sleep 2; kill -9 "$EMU" 2>/dev/null; wait "$EMU" 2>/dev/null
+    kill -QUIT "$EMU_PID" 2>/dev/null; sleep 2
+    kill "$EMU_PID" 2>/dev/null; sleep 2; kill -9 "$EMU_PID" 2>/dev/null; wait "$EMU_PID" 2>/dev/null
     stop_early "$(basename "$ROM")
 
 BizHawk, the emulator for this game, did not start after $ATTEMPT tries. Restart the handheld (hold the power button, then Restart) and start this again. If it happens again, see Droidipelago/logs/$NAME/emuhawk.log and include it when you ask for help."
@@ -1347,14 +1347,14 @@ BizHawk, the emulator for this game, did not start after $ATTEMPT tries. Restart
   if [ -n "$STALLED" ]; then
     echo "== BizHawk $STALLED (attempt $ATTEMPT); restarting it"
     # Ask Mono for a dump of what every thread is doing, for whoever looks into the cause later.
-    kill -QUIT "$EMU" 2>/dev/null; sleep 2
+    kill -QUIT "$EMU_PID" 2>/dev/null; sleep 2
     cp "$LOGS/emuhawk.log" "$LOGS/emuhawk-stalled-$ATTEMPT.log" 2>/dev/null
-    kill "$EMU" 2>/dev/null; sleep 2; kill -9 "$EMU" 2>/dev/null; wait "$EMU" 2>/dev/null
+    kill "$EMU_PID" 2>/dev/null; sleep 2; kill -9 "$EMU_PID" 2>/dev/null; wait "$EMU_PID" 2>/dev/null
     sleep 2
     continue
   fi
   echo "== BizHawk up after ${WAITED}s (attempt $ATTEMPT)"
-  wait "$EMU"; RC=$?
+  wait "$EMU_PID"; RC=$?
   echo "== BizHawk exited ($RC)"
   emu_ended BizHawk "$RC" emuhawk.log
   break

@@ -12,22 +12,15 @@ import os
 import sys
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))     # (helpers run with -I)
+import aputil  # noqa: E402
+
 REPO = os.environ.get("UPDATE_REPO", "thraeg/droidipelago")
 RT = sys.argv[1]
 UA = {"User-Agent": "Droidipelago-update-check", "Accept": "application/vnd.github+json"}
 
 
-def context():
-    """The bundled Python has no certificates of its own (as in wake_room.py): use certifi's."""
-    try:
-        import certifi
-        import ssl
-        return ssl.create_default_context(cafile=certifi.where())
-    except Exception:
-        return None
-
-
-CONTEXT = context()
+CONTEXT = aputil.ssl_context()
 
 
 def get(url):

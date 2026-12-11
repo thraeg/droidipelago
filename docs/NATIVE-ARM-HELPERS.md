@@ -84,7 +84,8 @@ tracker shown, tapped and switched through its three views. One run each:
 - `ap_status.py`, `ap_panel.py` and `ap_tracker.py` import and run on it unchanged.
 - **The extra packages differ between devices.** The Thor has `python3-certifi` and `python3-websockets`
   (15.0.1); the Portal has neither. So only the standard library can be counted on. `ap_status.py` and
-  `ap_panel.py` need nothing else. `ap_tracker.py` would need its optional imports to stay optional.
+  `ap_panel.py` need nothing else; `aputil.py`, which they import, keeps to it too (certifi only when present,
+  else the system's certificates; tested under Debian 11's Python 3.9 without certifi). `ap_tracker.py` would need its optional imports to stay optional.
 - **X libraries:** both have an ARM `libX11.so.6`. The Portal also has an ARM `libXtst.so.6` (not checked on
   the Thor). Neither has `Xvfb`.
 - **The page with a tracker needed two changes.** Both are made and tested on the Portal:

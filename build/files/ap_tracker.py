@@ -33,6 +33,9 @@ import unicodedata
 import zipfile
 import zlib
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))     # (helpers run with -I)
+import aputil  # noqa: E402
+
 APP = os.path.dirname(os.path.abspath(__file__))
 PT = os.path.join(APP, "poptracker")
 XVFB = os.path.join(PT, "xvfb")
@@ -183,12 +186,7 @@ def download_pack(entry: dict, dest: str, say, latest: bool = False) -> str:
             say(f"{repo}: the listed download address is not this repository's")
             return ""
     head = {"User-Agent": "Droidipelago", "Accept": "application/vnd.github+json"}
-    try:                                        # the bundled Python has no certificates of its own (as wake_room.py)
-        import certifi
-        import ssl
-        context = ssl.create_default_context(cafile=certifi.where())
-    except Exception:
-        context = None
+    context = aputil.ssl_context()
     try:
         if latest:
             with urllib.request.urlopen(urllib.request.Request(f"https://api.github.com/repos/{repo}/releases/latest",
@@ -734,14 +732,7 @@ def room_game(server: str, slot: str, password: str = "", timeout: float = 15) -
     tries = [server] if re.match(r"^wss?://", server) else [f"wss://{addr}", f"ws://{addr}"]
     for url in tries:
         try:
-            ssl_ctx = None
-            if url.startswith("wss://"):
-                import ssl
-                try:
-                    import certifi
-                    ssl_ctx = ssl.create_default_context(cafile=certifi.where())
-                except Exception:
-                    ssl_ctx = ssl.create_default_context()
+            ssl_ctx = aputil.ssl_context() if url.startswith("wss://") else None
             with connect(url, ssl=ssl_ctx, open_timeout=timeout, close_timeout=2, max_size=None) as ws:
                 deadline = time.time() + timeout
                 sent = False
@@ -995,16 +986,7 @@ def main() -> int:
         os.replace(tmp, out)
 
     def alive() -> bool:
-        if os.path.exists(stop):
-            return False
-        if parent:
-            try:
-                os.kill(parent, 0)
-            except ProcessLookupError:
-                return False
-            except OSError:
-                pass
-        return True
+        return aputil.keep_running(stop, parent)
 
     meta = patch_meta(opt["--patch"]) if opt.get("--patch") else {}
     game = meta.get("game", "")
@@ -1127,17 +1109,12 @@ def main() -> int:
     client_log = os.path.join(logs, "client.log")
     # The launcher may already have found the room on a new port before we got here (it starts us with the
     # address it had, then wakes the room): take the newest note now, or PopTracker joins the old port.
-    try:
-        with open(client_log, "rb") as f:
-            chunk = f.read()
-        cpos = chunk.rfind(b"\n") + 1
-        for line in chunk[:cpos].decode("utf-8", "replace").splitlines():
-            m = MOVED.match(line.strip())
-            if m and m.group(1) != server:
-                server = m.group(1)
-                log(f"tracker: the room moved to {server} before PopTracker started")
-    except OSError:
-        cpos = 0
+    client = aputil.LogTail(client_log)
+    for line in client.lines():
+        m = MOVED.match(line.strip())
+        if m and m.group(1) != server:
+            server = m.group(1)
+            log(f"tracker: the room moved to {server} before PopTracker started")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))      # the launcher stops us: still tidy up below
     state = {}
     try:
@@ -1270,29 +1247,18 @@ def main() -> int:
                     pt.kill()
                 restarts -= 1
             # The room can come back on another port after archipelago.gg paused it: follow the launcher's note.
-            try:
-                csize = os.path.getsize(client_log)
-            except OSError:
-                csize = cpos
-            if csize < cpos:
-                cpos = 0
-            if csize > cpos:
-                with open(client_log, "rb") as f:
-                    f.seek(cpos)
-                    chunk = f.read(csize - cpos)
-                cpos += chunk.rfind(b"\n") + 1
-                for line in chunk.decode("utf-8", "replace").splitlines():
-                    m = MOVED.match(line.strip())
-                    if m and m.group(1) != server:
-                        server = m.group(1)
-                        log(f"tracker: the room moved to {server}; restarting PopTracker")
-                        pt.send_signal(signal.SIGCONT)
-                        pt.terminate()
-                        try:
-                            pt.wait(5)
-                        except subprocess.TimeoutExpired:
-                            pt.kill()
-                        restarts -= 1               # not PopTracker's fault
+            for line in client.lines():
+                m = MOVED.match(line.strip())
+                if m and m.group(1) != server:
+                    server = m.group(1)
+                    log(f"tracker: the room moved to {server}; restarting PopTracker")
+                    pt.send_signal(signal.SIGCONT)
+                    pt.terminate()
+                    try:
+                        pt.wait(5)
+                    except subprocess.TimeoutExpired:
+                        pt.kill()
+                    restarts -= 1               # not PopTracker's fault
             # TRACKER_IDLE=<seconds> in settings.conf: freeze PopTracker while nobody has looked at it for that
             # long (it rejoins the room when looked at again). Off by default.
             if idle > 0:

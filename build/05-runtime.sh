@@ -175,7 +175,7 @@ cp "$HERE/files/steam_mods.py" "$HERE/files/steam_mods.lock" "$HERE/files/proton
 cp "$HERE/files/steam_wrap.sh" "$OUT/steam_wrap.sh"     # Wargroove's Steam launch option (docs/STEAM-WINDOWS.md)
 cp "$HERE/files/s9x_config.py" "$OUT/s9x_config.py"
 cp "$HERE/files/ra_import.py" "$OUT/ra_import.py"
-cp "$HERE/files/wake_room.py" "$OUT/wake_room.py"
+cp "$HERE/files/wake_room.py" "$HERE/files/aputil.py" "$OUT/"     # aputil.py: what the Python helpers share
 cp "$HERE/files/ap_status.py" "$OUT/ap_status.py"
 cp "$HERE/files/ap_panel.py" "$OUT/ap_panel.py"
 cp "$HERE/files/ap_tracker.py" "$HERE/files/tracker_packs.json" "$OUT/"

@@ -36,6 +36,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import aputil  # noqa: E402
 try:
     import ap_tracker               # PopTracker's screen, when the launcher started it (docs/TRACKERS.md)
 except ImportError:
@@ -53,7 +54,7 @@ HEADER = "X-Droidipelago"
 MAX_LINE = 400
 FIRST_READ = 64 * 1024          # how much of an existing log the page gets when it first opens
 
-ANSI = re.compile(r"\x1b\[[\d;]*m")
+ANSI = aputil.ANSI
 ROOM_PAGE = re.compile(r"^== room page: .*?(https?://\S+)")
 # Noise in the client's log: Python's (same list as ap-console.sh), the x86 translator's own notes, and
 # warnings about community .apworld manifests that the player can do nothing about. (Seen on an AYN Thor.)
@@ -104,13 +105,14 @@ def read_log(start: int):
 
 # What the client's log says about its two connections; the last matching line wins.
 ROOM_UP = ("has joined",)
-ROOM_DOWN = ("Lost connection to the multiworld server", "Connection refused by the server",
-             "no active multiworld server connection", "Failed to connect to the multiworld server")
+ROOM_DOWN = aputil.ROOM_DOWN
 GAME_UP = ("Connected to BizHawk",)
 GAME_DOWN = ("Waiting to connect to BizHawk", "Awaiting connection to BizHawk", "Connection closed",
              "Lost connection to BizHawk")
-STATUS_TAIL = 128 * 1024
-_seen = (-1, None, None)       # (log size, room, game): the log is only read again when it grows
+# The state is carried forward: each call reads only what the log gained since the last one, so a line such as
+# "Connected to BizHawk" counts however much the room has said since.
+_tail = aputil.LogTail(LOG)
+_room = _game = None
 
 
 def status() -> tuple:
@@ -118,20 +120,12 @@ def status() -> tuple:
     helper runs, else read from the client's log; "waiting for the game" is added while the client is not
     connected to the emulator, because the room only answers ! commands once the client is logged in, and
     it logs in only with the game connected."""
-    global _seen
-    room = game = None
-    try:
-        size = os.path.getsize(LOG)
-        if size == _seen[0]:
-            room, game = _seen[1], _seen[2]
-            tail = ""
-        else:
-            with open(LOG, "rb") as f:
-                f.seek(max(0, size - STATUS_TAIL))
-                tail = f.read().decode("utf-8", "replace")
-    except OSError:
-        size, tail = -1, ""
-    for line in tail.splitlines():
+    global _room, _game
+    new = _tail.lines()
+    if _tail.restarted:              # the client was started again: nothing is known about it yet
+        _room = _game = None
+    room, game = _room, _game
+    for line in new:
         line = ANSI.sub("", line).strip()
         if line == "Connected" or any(s in line for s in ROOM_UP):
             room = True
@@ -141,7 +135,7 @@ def status() -> tuple:
             game = True
         elif any(s in line for s in GAME_DOWN):
             game = False
-    _seen = (size, room, game)
+    _room, _game = room, game
     try:
         with open(STATUS, encoding="utf-8", errors="replace") as f:
             text = f.read().strip()
@@ -950,18 +944,6 @@ PAGE_ID = "%08x" % zlib.adler32(PAGE.encode("utf-8"))      # changes with any ch
 
 
 
-def parent_alive() -> bool:
-    if not PARENT:
-        return True
-    try:
-        os.kill(PARENT, 0)
-    except ProcessLookupError:
-        return False
-    except OSError:
-        pass                     # exists, owned by someone else
-    return True
-
-
 def bind(port: int):
     try:
         return ThreadingHTTPServer(("127.0.0.1", port), Handler)
@@ -989,7 +971,7 @@ def main() -> int:
         f.write(url + "\n")
     print(f"panel: {url}", flush=True)
     threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.5}, daemon=True).start()
-    while not os.path.exists(STOP) and parent_alive():
+    while aputil.keep_running(STOP, PARENT):
         time.sleep(1)
     try:
         os.remove(URL_FILE)

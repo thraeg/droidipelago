@@ -192,6 +192,37 @@ bad = [e["game"] for e in packs if e.get("sha256") and not (
 check("tracker_packs.json: pinned entries are well formed", not bad, bad[:5])
 
 
+# ---------------------------------------------------------------- aputil (what the helpers share)
+import ssl  # noqa: E402
+
+import aputil  # noqa: E402
+
+for server, want in (("archipelago.gg:12345", ("archipelago.gg", 12345)), ("wss://archipelago.gg:12345/", ("archipelago.gg", 12345)),
+                     ("[::1]:38281", ("::1", 38281)), ("::1", ("::1", 38281)), ("localhost", ("localhost", 38281))):
+    check(f"aputil: split_server {server}", aputil.split_server(server) == want, repr(aputil.split_server(server)))
+check("aputil: strip_ansi", aputil.strip_ansi("\x1b[32mConnected\x1b[0m") == "Connected")
+check("aputil: ssl_context is a context", isinstance(aputil.ssl_context(), ssl.SSLContext))
+with tempfile.TemporaryDirectory() as d:
+    path = os.path.join(d, "x.log")
+    t = aputil.LogTail(path)
+    check("aputil: LogTail, no file yet", t.lines() == [])
+    with open(path, "wb") as f:
+        f.write(b"one\ntw")
+    check("aputil: LogTail, whole lines only", t.lines() == ["one"])
+    with open(path, "ab") as f:
+        f.write(b"o\n\xff three\n")
+    check("aputil: LogTail, the rest, bad bytes replaced", t.lines() == ["two", "\ufffd three"], repr(t.lines()))
+    with open(path, "wb") as f:
+        f.write(b"again\n")
+    got = t.lines()
+    check("aputil: LogTail, a log started again", got == ["again"] and t.restarted, repr(got))
+    stop = os.path.join(d, ".stop")
+    check("aputil: keep_running", aputil.keep_running(stop, os.getpid()))
+    open(stop, "w").close()
+    check("aputil: keep_running, .stop", not aputil.keep_running(stop, os.getpid()))
+check("aputil: keep_running, launcher gone", not aputil.keep_running("/nonexistent/.stop", 2 ** 22 + 12345)
+      if os.name == "posix" else True)
+
 # ---------------------------------------------------------------- ap_panel and ap_status, as the launcher runs them
 def wait_for(cond, limit=10.0):
     end = time.time() + limit
@@ -262,6 +293,17 @@ with tempfile.TemporaryDirectory() as logs:
         check("panel: tracker asked for with the header", wait_for(lambda: os.path.exists(os.path.join(logs, "tracker.go")), 3))
         code, _ = http(url + "/nonesuch", b"{}", H)
         check("panel: unknown POST path", code == 404, str(code))
+        with open(os.path.join(logs, "client.log"), "a") as f:
+            f.write("Connected\nConnected to BizHawk\n" + "Someone sent Something to Someone Else (Somewhere)\n" * 4000)
+
+        def panel_status():
+            return json.loads(http(url + "/api/log?from=0")[1])["status"]
+        st = panel_status()
+        check("panel: the game stays connected after 200 KB of room chatter", st == "Connected", st)
+        with open(os.path.join(logs, "client.log"), "a") as f:
+            f.write("Lost connection to BizHawk\n")
+        st = panel_status()
+        check("panel: ... and a lost game is seen", st == "Waiting for the game", st)
     finally:
         p.terminate(); p.wait(5)
 
