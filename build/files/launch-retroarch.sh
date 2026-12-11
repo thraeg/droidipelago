@@ -102,17 +102,23 @@ if [ "${BRIDGE:-0}" = 1 ]; then
   PIDS+=($!)
 fi
 
+# The command port stays on this device (LOOPBACK, from launch.sh: build/loopback.c), added to any LD_PRELOAD the
+# session already has.
+RA_ENV=(env DROIDIPELAGO_LOOPBACK_PORTS=55355)
+[ -n "$LOOPBACK" ] && RA_ENV+=("LD_PRELOAD=${LD_PRELOAD:+$LD_PRELOAD:}$LOOPBACK")
+
 cd "$RDATA" || exit 1
 ATTEMPT=0
 while :; do
   ATTEMPT=$((ATTEMPT + 1)); STARTED=$(date +%s); rm -f "$LOGS/ra.ready"
-  "$RA/usr/bin/retroarch" -v --config "$RCFG" "${RA_APPEND[@]}" -L "$RA/cores/$CORE" "$ROM" > "$LOGS/retroarch.log" 2>&1 &
+  "${RA_ENV[@]}" "$RA/usr/bin/retroarch" -v --config "$RCFG" "${RA_APPEND[@]}" -L "$RA/cores/$CORE" "$ROM" > "$LOGS/retroarch.log" 2>&1 &
   EMUPID=$!
   # Let SNI start only once RetroArch has loaded the game and opened its command port.
   (
     n=0
     until grep -q "NetCMD" "$LOGS/retroarch.log" 2>/dev/null || [ "$n" -ge 90 ] || ! kill -0 "$EMUPID" 2>/dev/null; do sleep 1; n=$((n + 1)); done
     sleep 4
+    [ "$ATTEMPT" = 1 ] && kill -0 "$EMUPID" 2>/dev/null && port_where udp 55355 RetroArch
     [ -n "${AP_SNI_GO:-}" ] && kill -0 "$EMUPID" 2>/dev/null && touch "$AP_SNI_GO"
     kill -0 "$EMUPID" 2>/dev/null && touch "$LOGS/ra.ready"
   ) &

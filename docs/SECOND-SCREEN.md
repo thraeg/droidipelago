@@ -391,7 +391,9 @@ the room's `!players`, `!remaining`, `!checked`, `!hint_location`, `!alias`, `!c
 `!collect`, and the client's `/items`, `/locations`, `/item_groups`, `/location_groups` and `/help` (the commands
 of Archipelago 0.6.8, minus `!admin`, `!getitem` and the client's `/connect`, `/disconnect`, `/exit` and `/ready`,
 which the launcher looks after or the page refuses). A command that needs a name, and `!countdown`, `!release` and
-`!collect`, go into the text box rather than being sent, so a stray tap cannot release a world. It is in
+`!collect`, go into the text box rather than being sent, so a stray tap cannot release a world. `!release` and
+`!collect` then need Send twice (the first only asks), and `ap_panel.py` refuses them from any request that does
+not say they were confirmed. It is in
 `ap_panel.py`, so it reaches players with the runtime, not with the app. Tested on PC in a browser (choices sent
 or put in the box as listed, closed by a tap outside it).
 

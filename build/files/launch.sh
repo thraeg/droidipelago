@@ -1195,6 +1195,29 @@ sys.exit(0 if x.XOpenDisplay(None) else 1)
 PYEOF
 }
 
+# RetroArch and snes9x-nwa open a control port on every network, and DroidDeck's session shares Android's: the
+# launchers preload build/loopback.c into them, which keeps that port on this device. ld.so splits LD_PRELOAD at
+# spaces and colons, so a runtime path with one goes without, and the log says so.
+LOOPBACK=
+if [ "$EMU" = retroarch ] || [ "$EMU" = snes9x ]; then
+  LOOPBACK=$APP/preload/droidipelago-loopback.so
+  case "$LOOPBACK" in *[[:space:]:]*) echo "== the emulator's control port stays open on every network: the runtime's path has a space or colon"; LOOPBACK= ;; esac
+  [ -n "$LOOPBACK" ] && [ ! -f "$LOOPBACK" ] && LOOPBACK=
+fi
+# port_where <udp|tcp> <port> <name>: says in the log which address an emulator's control port is on, from
+# /proc/net (an address of all zeros is every network). Android may not let the session read /proc/net, and
+# then the log says that instead.
+port_where() {
+  local hex t found
+  hex=$(printf '%04X' "$2")
+  t=$(cat "/proc/net/$1" "/proc/net/${1}6" 2>/dev/null)
+  [ -n "$t" ] || { echo "== $3's port $2: /proc/net cannot be read here"; return; }
+  found=$(echo "$t" | awk -v p=":$hex" -v tcp="$1" '$2 ~ p"$" && (tcp != "tcp" || $4 == "0A") {print $2}')
+  if [ -z "$found" ]; then echo "== $3's port $2: not found in /proc/net"
+  elif echo "$found" | grep -qE '^0+:'; then echo "== WARNING: $3's port $2 is open on every network (the loopback preload did not take)"
+  else echo "== $3's port $2: this device only ($(echo $found))"; fi
+}
+
 if [ "$EMU" = retroarch ]; then . "$APP/launch-retroarch.sh"; fi
 if [ "$EMU" = snes9x ]; then . "$APP/launch-snes9x.sh"; fi
 if [ "$EMU" = pcgame ]; then . "$APP/launch-pcgame.sh"; fi

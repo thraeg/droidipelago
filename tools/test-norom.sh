@@ -16,6 +16,7 @@
 # the way DroidDeck does. Each case must stop with exit code 2 (0 when a question is answered no), show the
 # expected message (and save its picture), and copy the logs to the player's folder. folder-elsewhere first
 # moves the folder somewhere else. layer-damaged, update-one-layer and update-wrong-base change the layer archives;
+# emulator-ports-loopback starts the runtime's RetroArch with no game to see where its command port listens;
 # apquest-happy-path is the happy path, APQuest joining a solo room this script generates and hosts on 127.0.0.1
 # (no network beyond this system).
 # With REQUIRE_DISPLAY=1 the message must also have reached the X display named by DISPLAY. Exit code: the
@@ -280,6 +281,76 @@ start_dd() {  # start_dd <seconds>: start Droidipelago.sh the way DroidDeck does
     bash -c 'cd -P '"$APPDIR"' && timeout '"$1"' bash ./Droidipelago.sh' > "$W/out.txt" 2>&1
   RC=$?; echo "launcher exit=$RC"; tail -3 "$W/out.txt"
 }
+
+# The emulators' control ports stay on this device (build/loopback.c, preloaded by the launchers): the runtime's
+# RetroArch (no game, null drivers, command port UDP 55355), started the way its launcher starts it, and snes9x-nwa's
+# bind (below), must answer on 127.0.0.1 and not on this system's other address, and the launcher's own port_where
+# must say "this device only".
+if want_own emulator-ports-loopback; then
+  echo; echo "######## emulator-ports-loopback. RetroArch's and snes9x-nwa's control ports on this device only"
+  WHY=; RT=$D/runtime; LOOP=$RT/preload/droidipelago-loopback.so
+  eval "$(sed -n '/^port_where() {/,/^}/p' "$RT/launch.sh")"
+  type port_where >/dev/null 2>&1 || WHY="$WHY no port_where in launch.sh;"
+  grep -q '"${RA_ENV\[@\]}" "$RA/usr/bin/retroarch"' "$RT/launch-retroarch.sh" || WHY="$WHY launch-retroarch.sh does not start RetroArch with RA_ENV;"
+  grep -q 'LD_PRELOAD="$S9X_PRELOAD" DROIDIPELAGO_LOOPBACK_PORTS=' "$RT/launch-snes9x.sh" || WHY="$WHY launch-snes9x.sh does not preload it;"
+  # probe <udp|tcp> <port>: "127.0.0.1 yes|no" and "<other address> yes|no|none-here"
+  probe() {
+    "$PY" - "$1" "$2" <<'EOF'
+import socket, sys
+kind, port = sys.argv[1], int(sys.argv[2])
+try:
+    o = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); o.connect(("10.255.255.255", 1)); other = o.getsockname()[0]
+except OSError:
+    other = ""
+for host in ("127.0.0.1", other):
+    if host != "127.0.0.1" and (not host or host.startswith("127.")):
+        print("other none-here"); continue
+    try:
+        if kind == "udp":
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(2)
+            s.sendto(b"VERSION", (host, port)); s.recvfrom(100)
+        else:
+            socket.create_connection((host, port), timeout=2).close()
+        print(host, "yes")
+    except OSError:
+        print(host, "no")
+EOF
+  }
+  # judge <name> <probe output> <port_where output>
+  judge() {
+    echo "$2" | sed 's/^/  /'; echo "  launcher: $3"
+    echo "$2" | head -1 | grep -q ' yes$' || WHY="$WHY $1 does not answer on 127.0.0.1;"
+    echo "$2" | sed -n 2p | grep -q ' yes$' && WHY="$WHY $1 answers on $(echo "$2" | sed -n 2p | cut -d' ' -f1);"
+    case "$3" in *"this device only"*) ;; *) WHY="$WHY the launcher's check for $1 says: $3;" ;; esac
+  }
+  if [ ! -f "$LOOP" ]; then
+    WHY="$WHY no preload/droidipelago-loopback.so in the runtime;"
+  else
+    RAD=$RT/retroarch
+    printf 'network_cmd_enable = "true"\nnetwork_cmd_port = "55355"\nvideo_driver = "null"\naudio_driver = "null"\ninput_driver = "null"\nmenu_driver = "null"\n' > "$W/ra.cfg"
+    env -i HOME=/root PATH=/usr/bin:/bin LD_LIBRARY_PATH="$RAD/usr/lib" DROIDIPELAGO_LOOPBACK_PORTS=55355 LD_PRELOAD="$LOOP" \
+      timeout 20 "$RAD/usr/bin/retroarch" --menu -c "$W/ra.cfg" > "$W/ra.log" 2>&1 &
+    P1=$!
+    for _ in $(seq 30); do grep -q ':D83B ' /proc/net/udp && break; sleep 0.5; done
+    judge RetroArch "$(probe udp 55355)" "$(port_where udp 55355 RetroArch)"
+    kill "$P1" 2>/dev/null; wait "$P1" 2>/dev/null
+
+    # snes9x-nwa itself does not reach its server in this test system, so its bind is made the way its
+    # emu-nwaccess/generic_poll_server.c makes it (an IPv6 socket that takes IPv4 too, bound to [::] on 48879),
+    # by the runtime's Python with the same preload and ports as launch-snes9x.sh gives Snes9x.
+    env -i HOME=/root PATH=/usr/bin:/bin LD_PRELOAD="$LOOP" DROIDIPELAGO_LOOPBACK_PORTS=48879-48888 "$PY" -c '
+import socket, time
+s = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+s.bind(("::", 48879)); s.listen(5)
+time.sleep(15)' > "$W/nwa.log" 2>&1 &
+    P2=$!
+    for _ in $(seq 20); do grep -qE ':BEEF [0-9A-F]+:[0-9A-F]+ 0A ' /proc/net/tcp6 && break; sleep 0.5; done
+    judge snes9x-nwa "$(probe tcp 48879)" "$(port_where tcp 48879 snes9x-nwa)"
+    kill "$P2" 2>/dev/null; wait "$P2" 2>/dev/null
+  fi
+  record emulator-ports-loopback "RetroArch's and snes9x-nwa's control ports on this device only" "$WHY"
+fi
 
 # An update that changes one layer (here the launcher, with one file added): only that layer is unpacked, the
 # archive it replaces is removed, and the others are left as they are.

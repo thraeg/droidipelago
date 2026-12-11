@@ -208,7 +208,7 @@ used as it is.
 
 | Today (RetroArch in DroidDeck) | With the app |
 |---|---|
-| `network_cmd_enable` / port, written into the runtime's config | The player switches on Settings > Network > Network Commands once (in a build newer than 1.22.2; in 1.22.2 the switch does nothing, see above). The launcher cannot write the app's config (Android keeps `Android/data/<package>` from other apps). |
+| `network_cmd_enable` / port, written into the runtime's config (kept on 127.0.0.1 by `build/loopback.c`) | The app's command port listens on every network, as RetroArch's does, and nothing can be preloaded into an Android app: the guide tells players to play this way on a Wi-Fi they trust and to switch Network Commands off when not using it. The player switches on Settings > Network > Network Commands once (in a build newer than 1.22.2; in 1.22.2 the switch does nothing, see above). The launcher cannot write the app's config (Android keeps `Android/data/<package>` from other apps). |
 | Gauntlet Legends: `mupen64plus-CountPerOp = "1"` per game | The player sets Count Per Op to 1 in Quick Menu > Core Options once (the launcher's screen and the guide say so). The app's `RetroDocumentsProvider` might later let the companion write the `.opt` file. |
 | R3 menu, L3 pause, imported look-and-feel | The player's own app settings. |
 | `apmenu.lua` | BizHawk only; not involved. |

@@ -18,8 +18,9 @@ app on the bottom screen) and from Firefox in DroidDeck's bottom-screen KDE desk
 Safety: it listens on 127.0.0.1 only. Requests must name 127.0.0.1 or localhost as their Host (so a web page
 cannot reach it through DNS rebinding), and sending needs a POST with the X-Droidipelago header, which web
 pages from elsewhere cannot add without a CORS preflight this server never approves. Lines that would move
-the client to another room or stop it (/connect, /disconnect, /exit) are refused. Nothing is ever sent to
-the emulator.
+the client to another room or stop it (/connect, /disconnect, /exit) are refused, and the two that cannot be
+undone (!release, !collect) are sent only when the request says the player confirmed them (the page asks
+first: a second Send of the same line). Nothing is ever sent to the emulator.
 
 Uses only the standard library. Stops when <logs dir>/.stop appears, or when the launcher (its pid as the
 second argument) is gone, so a launcher that was killed does not leave it holding the port.
@@ -61,6 +62,7 @@ NOISE = re.compile(r"^(Traceback|  File |    |During handling|The above exceptio
                    r"^[EDIW] (Failed to remap|Hiding directory entry)|^  import pkg_resources|"
                    r"^ERROR:root:(Invalid or missing manifest|compatible_version)")
 REFUSED = re.compile(r"^/(connect|disconnect|exit)\b", re.I)
+UNDOABLE = re.compile(r"^!(release|collect)\b", re.I)     # sent only with "confirm": true from the page
 
 room_page = ""
 
@@ -244,12 +246,14 @@ def ap_tracker_state(t=None) -> dict:
     return out
 
 
-def send(text: str) -> str:
+def send(text: str, confirmed: bool = False) -> str:
     text = text.replace("\r", " ").replace("\n", " ").strip()[:MAX_LINE]
     if not text:
         return "nothing to send"
     if REFUSED.match(text):
         return "that command is not available here"
+    if UNDOABLE.match(text) and not confirmed:
+        return "that command cannot be undone: confirm it in the page first"
     try:
         # Non-blocking: if nothing reads the pipe (the game has ended), fail instead of hanging.
         fd = os.open(FIFO, os.O_WRONLY | os.O_NONBLOCK)
@@ -373,7 +377,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({"error": "bad request"}, 400)
             problem = ap_tracker.click(t["display"], x, y, button, bool(body.get("move")))
             return self.json({"error": problem} if problem else {"ok": True})
-        problem = send(str(text))
+        problem = send(str(text), body.get("confirm") is True)
         self.json({"error": problem} if problem else {"ok": True})
 
 
@@ -635,10 +639,20 @@ function openCmds(on) {
 more.onclick = e => { e.stopPropagation(); openCmds(cmds.hidden); };
 document.addEventListener('pointerdown', e => { if (!cmds.hidden && !cmds.contains(e.target) && e.target !== more) openCmds(false); });
 document.querySelectorAll('.quick > button[data-q]').forEach(b => b.onclick = () => quick(b.dataset.q));
+// !release and !collect cannot be undone: the first Send only asks, and the same line sent again within 15 seconds
+// goes, marked as confirmed (ap_panel.py refuses them otherwise).
+let armed = '', armedAt = 0;
 async function send(text) {
+  const line = text.trim(), undoable = /^!(release|collect)\b/i.test(line);
+  if (undoable && !(armed === line && Date.now() - armedAt < 15000)) {
+    armed = line; armedAt = Date.now();
+    say(line.split(/\s/)[0] + ' cannot be undone. Tap Send again within 15 seconds to send it.', 15000);
+    return false;
+  }
+  armed = '';
   try {
     const r = await fetch('/api/send', {method: 'POST', headers: {'X-Droidipelago': '1', 'Content-Type':
-      'application/json'}, body: JSON.stringify({text})});
+      'application/json'}, body: JSON.stringify({text, confirm: undoable})});
     const j = await r.json();
     if (j.error) { say(j.error); return false; }
     noticeUntil = 0; err.textContent = '';

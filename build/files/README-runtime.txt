@@ -443,7 +443,8 @@ TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
   hints, chat, whether you are connected, and buttons for !hint, !status, /missing, /received and !help,
   plus a box for typing a hint request or a chat message. "More" opens a list of the other commands,
   each with a line saying what it does; one that needs a name (like !hint_location) or cannot be
-  undone (!release, !collect) is put in the box instead, so you finish it or confirm it with Send. "Room page" opens your room's page in
+  undone (!release, !collect) is put in the box instead, so you finish it or confirm it with Send.
+  !release and !collect need Send twice: the first only asks. "Room page" opens your room's page in
   your browser. With a PopTracker pack for your game, it also shows that tracker (see below).
 
   Install it once:
@@ -668,6 +669,11 @@ EXPERIMENTAL: PLAY IN THE RETROARCH APP INSTEAD
     - Your saves stay in RetroArch's own folders. Droidipelago/saves does not follow games played this
       way, and a game started the usual way does not see them.
     - Gauntlet Legends, once: in RetroArch's Quick Menu > Core Options, set Count Per Op to 1.
+    - While Network Commands is on, RetroArch takes commands (quit, load a game, change the game's
+      memory) from any device on the same Wi-Fi, not only from Droidipelago. Droidipelago cannot
+      change that inside the RetroArch app. Play this way on a Wi-Fi you trust, and switch Network
+      Commands off again (Settings > Network) when you are not using it. Games that run in
+      Droidipelago's own RetroArch and snes9x-nwa are kept to the handheld by Droidipelago.
     - If RetroArch is already open with another game, close that game first (Quick Menu > Close
       Content): sent a different game, RetroArch quits without saving.
     - When the screen turns off, everything stops, and after the screen comes back on Droidipelago

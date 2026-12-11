@@ -42,6 +42,15 @@ while read -r lib; do
   [ -e "$OUT/retroarch/usr/lib/$base" ] || { cp -L "$C$lib" "$OUT/retroarch/usr/lib/$base"; echo "$lib" >> "$DEBLIBS"; }
 done
 
+echo "== loopback preload"
+# RetroArch and snes9x-nwa open their control ports on every network; build/loopback.c keeps them on this device.
+# In the launcher layer (preload/), which both launchers reach. Built at the same fixed path every time, so the
+# same source gives the same bytes and the layer id holds.
+inroot sh -c 'command -v gcc >/dev/null' || inroot bash -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gcc libc6-dev >/dev/null 2>&1'
+mkdir -p "$C/tmp/loopback" "$OUT/preload" && cp "$HERE/loopback.c" "$C/tmp/loopback/loopback.c"
+inroot gcc -O2 -s -shared -fPIC -Wall -Werror -o /tmp/loopback/droidipelago-loopback.so /tmp/loopback/loopback.c -ldl
+cp "$C/tmp/loopback/droidipelago-loopback.so" "$OUT/preload/" && rm -rf "$C/tmp/loopback"
+
 echo "== Python"
 cp -a "$S/python" "$OUT/runtime/python"
 P=$OUT/runtime/python

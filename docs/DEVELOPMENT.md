@@ -294,7 +294,7 @@ What `build.sh` does:
    layer archive it names, and no ELF file outside those archives; with `--ref <zip>` the file list, archives
    compared by layer name, and `Droidipelago.sh`/`README.txt` against an earlier build), `tools/check-private.sh` (see below), and `tools/test-norom.sh`.
 5. `tools/test-norom.sh` runs the unpacked download in a clean Debian 11 system (`clean-setup.sh`: the `clean`
-   image, or the `$APCHROOT/clean` chroot) through the cases that need no ROM or room of anyone's (33 today): nothing added,
+   image, or the `$APCHROOT/clean` chroot) through the cases that need no ROM or room of anyone's (34 today): nothing added,
    a made-up core-game patch with no ROM, a community patch with no apworld, garbage and empty patch files, a
    damaged apworld, a disc patch whose client has no PINE, a patch file in a newer format and an apworld that
    needs a newer Archipelago (`patch-too-new`, `apworld-too-new`), the game-file cases (PC and Steam games
@@ -707,6 +707,20 @@ same line.
   during long transfers.
 - RetroArch 1.22.2 crashes if sent the `GET_STATUS` network command (on PC too). Nothing in the pipeline sends
   it; do not use it when probing.
+- RetroArch (its network command port, UDP 55355) and snes9x-nwa (its network-access server, TCP 48879 and up,
+  IPv6 with IPv4) listen on every network and have no setting for the address, and DroidDeck's session shares
+  Android's network, so on a handheld anyone on the same Wi-Fi could send the game memory writes or `QUIT` (seen
+  on PC: RetroArch answered `VERSION` on the machine's network address). `build/loopback.c`, built by
+  `05-runtime.sh` into the launcher layer (`preload/droidipelago-loopback.so`), is preloaded into those two only
+  (`LOOPBACK` in `launch.sh`, ports in `DROIDIPELAGO_LOOPBACK_PORTS`): a bind to the any-address on one of their
+  ports becomes a bind to 127.0.0.1 (`::ffff:127.0.0.1` for IPv6, so SNI's IPv4 connections still arrive). The
+  launcher logs where each port ended up (`port_where`, from `/proc/net`, which Android may not let it read).
+  No-ROM case `emulator-ports-loopback` checks both (snes9x-nwa's bind made the way its source makes it: Snes9x
+  does not reach its server in the test system). Everything else Droidipelago opens binds 127.0.0.1 itself:
+  SNI, MultiServer, the companion page and the bridge. The RetroArch app (`RETROARCH=android`) cannot be
+  covered; the player guide says so. Room passwords stay on the client's and PopTracker's command lines: in a
+  DroidDeck session every process runs as the same user, which can read the others' environment and files as
+  well, so moving them would hide nothing.
 - RetroArch can crash if SNI probes it while it is still loading the game (seen on cold starts on the Thor), so
   SNI is held back until RetroArch's command port is up, and RetroArch is restarted if it dies in its first minute.
 - Archipelago opens a "locate this file" chooser whenever a path setting's default is missing (SNI, any game's

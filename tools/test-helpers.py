@@ -237,7 +237,19 @@ with tempfile.TemporaryDirectory() as logs:
         for line in ("/connect elsewhere:1234", "/DISCONNECT", "/exit"):
             code, body = http(url + "/api/send", json.dumps({"text": line}).encode(), H)
             check(f"panel: {line.split()[0]} refused", code == 200 and b"not available" in body, f"{code} {body!r}")
+        for line in ("!release", "!COLLECT now"):
+            code, body = http(url + "/api/send", json.dumps({"text": line}).encode(), H)
+            check(f"panel: {line.split()[0]} without confirm refused", code == 200 and b"confirm" in body, f"{code} {body!r}")
+        code, body = http(url + "/api/send", json.dumps({"text": "!release", "confirm": "yes"}).encode(), H)
+        check("panel: confirm must be true itself", b"confirm" in body, f"{code} {body!r}")
+        page = http(url + "/")[1]
+        check("panel: the page asks before !release", b"undoable = /^!(release|collect)\\b/i" in page and b"confirm: undoable" in page)
         if hasattr(os, "mkfifo"):
+            fd = os.open(fifo, os.O_RDONLY | os.O_NONBLOCK)
+            code, body = http(url + "/api/send", json.dumps({"text": "!collect", "confirm": True}).encode(), H)
+            time.sleep(0.2)
+            got = os.read(fd, 4096); os.close(fd)
+            check("panel: a confirmed !collect reaches the client", code == 200 and got == b"!collect\n", f"{body!r} {got!r}")
             fd = os.open(fifo, os.O_RDONLY | os.O_NONBLOCK)      # stands in for the client reading its pipe
             code, body = http(url + "/api/send", json.dumps({"text": "!hint Bombs\nsecond"}).encode(), H)
             time.sleep(0.2)

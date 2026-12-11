@@ -29,6 +29,9 @@ grep '^s9x_config:' "$LOGS/s9x_config.log"
 # Nothing connects to the emulator to find out, so it is not disturbed while it loads.
 nwa_port() { grep -a -m1 -o 'NetworkAccess started on port [0-9]*' "$LOGS/snes9x.log" 2>/dev/null | grep -o '[0-9]*$'; }
 S9X_PRELOAD=; [ -f "$SX/lib/libstdbuf.so" ] && S9X_PRELOAD=$SX/lib/libstdbuf.so
+# The network-access server stays on this device (LOOPBACK, from launch.sh: build/loopback.c), on whichever of
+# the ports it ends up taking.
+[ -n "$LOOPBACK" ] && S9X_PRELOAD=${S9X_PRELOAD:+$S9X_PRELOAD:}$LOOPBACK
 
 if [ -n "${AP_SELFTEST:-}" ]; then
   # Self-test: after N frames' worth of time, ask the emulator over its network-access port what it is running
@@ -58,13 +61,14 @@ cd "$SDATA" || exit 1
 ATTEMPT=0
 while :; do
   ATTEMPT=$((ATTEMPT + 1)); STARTED=$(date +%s)
-  LD_LIBRARY_PATH="$S9X_LIBS" LD_PRELOAD="$S9X_PRELOAD" _STDBUF_O=L "$SX/snes9x-gtk" "$ROM" > "$LOGS/snes9x.log" 2>&1 &
+  LD_LIBRARY_PATH="$S9X_LIBS" LD_PRELOAD="$S9X_PRELOAD" DROIDIPELAGO_LOOPBACK_PORTS=48879-48888 _STDBUF_O=L \
+    "$SX/snes9x-gtk" "$ROM" > "$LOGS/snes9x.log" 2>&1 &
   EMUPID=$!; echo "$EMUPID" > "$SDATA/snes9x.pid"
   # Let SNI start only once Snes9x has loaded the game and its network-access server is listening.
   (
     n=0; PORT=
     until [ -n "$PORT" ] || [ "$n" -ge 90 ] || ! kill -0 "$EMUPID" 2>/dev/null; do sleep 1; n=$((n + 1)); PORT=$(nwa_port); done
-    if [ -n "$PORT" ]; then echo "== snes9x-nwa network access on port $PORT after ${n}s"
+    if [ -n "$PORT" ]; then echo "== snes9x-nwa network access on port $PORT after ${n}s"; [ "$ATTEMPT" = 1 ] && port_where tcp "$PORT" snes9x-nwa
     else echo "== snes9x-nwa network access not seen after ${n}s"; fi
     sleep 2
     [ -n "${AP_SNI_GO:-}" ] && kill -0 "$EMUPID" 2>/dev/null && touch "$AP_SNI_GO"
