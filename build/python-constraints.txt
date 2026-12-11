@@ -1,7 +1,9 @@
 # Exact versions of Archipelago's Python dependencies, as installed for the first test build (v0.1-test).
 # 02-stage.sh installs Archipelago's requirements.txt with these as constraints, so a rebuild gets the same
-# packages. KivyMD is pinned to a commit by Archipelago's requirements.txt itself. To move on: install without
-# this file, test, then replace the lines below with "pip freeze" (minus pip and the kivymd line).
+# packages. KivyMD is pinned to a commit by Archipelago's requirements.txt itself (fetched as a tarball by
+# 01-download.sh). To move on: install without this file, test, then replace the lines below with "pip freeze"
+# (minus pip and the kivymd line), and run tools/lock-python.py to write python-lock.txt, the sha256 of every
+# file of these versions, which is what 02-stage.sh installs (--require-hashes).
 asyncgui==0.6.3
 asynckivy==0.6.4
 bsdiff4==1.2.6

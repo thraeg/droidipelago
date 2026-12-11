@@ -68,6 +68,10 @@ def pack_layer(tree, roots, dest):
                     ti.mtime = MTIME
                     ti.uid = ti.gid = 0
                     ti.uname = ti.gname = "root"
+                    # Modes from the builder's umask would change the id: 755 for folders and programs, 644 for
+                    # the rest (links keep theirs).
+                    if not ti.issym():
+                        ti.mode = 0o755 if ti.isdir() or ti.mode & 0o111 else 0o644
                     if ti.isreg():
                         with open(os.path.join(tree, rel), "rb") as f:
                             tar.addfile(ti, f)

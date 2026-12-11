@@ -45,8 +45,13 @@ only what changed. `build/layers.py` packs them from the runtime tree `05-runtim
 | `launcher` | everything else at the top of the tree: `launch.sh`, the Python helpers, `apmenu.lua`, `bridge/` | 0.1 MB |
 
 Each layer is `runtime/<name>-<id>.tar.gz`, listed in `runtime/layers.txt` (`name id file bytes`). The archives
-are reproducible: entries sorted, one fixed file time (2026-01-01), owner root, no time in the gzip header. The id
-is the start of the archive's sha256, so it changes exactly when a file in the layer changes. A new top-level
+are reproducible: entries sorted, one fixed file time (2026-01-01), owner root, modes 755 for folders and
+programs and 644 for the rest (so the builder's umask does not matter), no time in the gzip header. The id is the
+start of the archive's sha256, so it changes exactly when a file in the layer changes. The compressed bytes do not
+depend on the zlib either: the same tree packed with zlib 1.2.11 (Debian 11, the build container), 1.3 (a WSL
+Ubuntu) and 1.4 (the staged Python) gave the same ids, the ones `v0.6-test` published. The id stays the archive's
+sha256 rather than the uncompressed tar's, because `Droidipelago.sh` and every released companion check the
+archive against it. A new top-level
 folder under `runtime/` that no layer names stops the build (`LAYERS` in `layers.py`); any other new top-level
 file or folder goes into `launcher`. `dist/payload.id` is now the start of the sha256 of `layers.txt`: one id
 for the whole runtime, used in the release notes. On a tag, CI writes the tag to `runtime/release.txt`, which is

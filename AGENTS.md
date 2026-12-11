@@ -49,7 +49,11 @@ build), `dist/snes9x-sources/` (the snes9x-nwa source it was built from), `dist/
 (`sudo bash build/05-runtime.sh` after a launcher change, then `tools/export-dist.sh`).
 
 Every input is pinned: versions and sha256 in `01-download.sh`, cores in `cores.lock` (missing ones come from
-the release it names), Python packages in `python-constraints.txt`, the Debian image by digest in
+the release it names), Python packages in `python-constraints.txt` and, with the sha256 of each file, in
+`python-lock.txt` (written by `tools/lock-python.py`; installed with `--require-hashes`, and
+`build/check_requirements.py` stops the build if Archipelago's `requirements.txt` asks for something the lock does
+not give), the companion's build-tools, platform and JDK in `tools/build-companion.sh`, the GitHub Actions by
+commit, the Debian image by digest in
 `Dockerfile`. The PopTracker packs players download are pinned too: release file and sha256 per pack in
 `build/files/tracker_packs.json`, refreshed with `python3 tools/pin-tracker-packs.py` (it checks each pack's
 uid; commit the result and say which packs changed). Put strings that must never be published (your user name, room ids, device address) one per line

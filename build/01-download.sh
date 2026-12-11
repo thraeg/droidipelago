@@ -44,6 +44,10 @@ PYEVERMIZER_WHL=pyevermizer-0.50.1-cp312-cp312-manylinux_2_5_x86_64.manylinux1_x
 ZILLIANDOMIZER_COMMIT=96d9a20f8278cee64bb4db859fbd874e0f332d36
 fetch "$PYEVERMIZER_WHL" 569b98352fc6e1fae85a8c2ee3f2e61276762bc158ac5b7e07a476ee0f9e2617   "https://files.pythonhosted.org/packages/38/97/09ead143c1da930a6aa2d7d718d22dd66a17fbed9fc7ed85a3f7c645f0ae/$PYEVERMIZER_WHL"
 fetch zilliandomizer.zip 622fd834fede48198b38eb5d01585f68fdf96967e5152e986db4dc42864b5e93   "https://github.com/beauxq/zilliandomizer/archive/$ZILLIANDOMIZER_COMMIT.zip"
+# KivyMD, which Archipelago's requirements.txt takes from git at this commit: as a checked tarball instead, since
+# pip installs nothing from git with --require-hashes (02-stage.sh).
+KIVYMD_COMMIT=5ff9d0de78260383fae0737716879781257155a8
+fetch kivymd.tar.gz c4149f0bcfe07c4871b684d30d3cd0051e1495f65de734ea83f56e6878e18cc1   "https://codeload.github.com/kivymd/KivyMD/tar.gz/$KIVYMD_COMMIT"
 
 # SNI (for SNES games): the manylinux build needs only the C library.
 fetch sni.tar.xz 9554bb60ab2d0c370d770d1db2ffa4fa517c4ec72ece15b563172f9dabd76514 \

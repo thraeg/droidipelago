@@ -229,8 +229,9 @@ came as a 0.6 MB update and unpacked one 82 KB layer in under a second, after an
 published (DEVELOPMENT.md, "Layered runtime and updates"). The update notice is in, off by default
 (`UPDATE_CHECK=1`). DroidDeck's GitHub tab: not a replacement today (AppImages only, a full download and unpack
 on every update); the verdict is in DEVELOPMENT.md. Left: the first layered release gets no small update (nothing
-to compare with), so the small update first appears on the release after it, and whether CI rebuilds unchanged
-layers to the same bytes is seen only then.
+to compare with), so the small update first appears on the release after it. CI does rebuild unchanged layers to
+the same bytes: `bizhawk`, `retroarch`, `helpers` and `pcgames` kept their ids from `v0.4-test` (or their first
+release) through `v0.6-test`.
 
 ## 10. In-game quality of life
 
