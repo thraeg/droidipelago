@@ -283,6 +283,12 @@ open: everything listed above.
 - Issue templates that ask for `launcher.log` and the handheld model; a list of tested games that players
   can add to.
 
+Status (11 Dec 2026): the per-game packaging is retired (`06`-`08`, its `README.txt`, the busybox it carried,
+and the launcher's `game/` and `ap.conf` branches). Issue templates are in `.github/ISSUE_TEMPLATE/`
+(handheld, Android version, `release.txt`, `launcher.log`), and `CONTRIBUTING.md` points newcomers to
+AGENTS.md. Left: BizHawk's licence caveat, and a tested-games list players can add to (COMPATIBILITY.md is
+the start of one).
+
 ## 13. Standalone Snes9x (NWA) for SNES games RetroArch can't run
 
 Kirby's Dream Land 3 and Yoshi's Island are core games whose guides rule out RetroArch. Their supported

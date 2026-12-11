@@ -21,7 +21,6 @@ fi
 
 rm -rf sni && mkdir -p sni && tar xf "$B/dl/sni.tar.xz" --strip-components=1 -C sni
 tar xf "$B/dl/sni-arm64.tar.xz" --strip-components=1 -C sni --wildcards '*/sni' --transform 's|/sni$|/sni-arm64|'
-rm -rf bb-arm && mkdir bb-arm && ( cd bb-arm && ar x "$B/dl/busybox-arm64.deb" && tar xf data.tar.* ./bin/busybox 2>/dev/null || tar xf data.tar.* ./usr/bin/busybox ) && cp bb-arm/bin/busybox busybox-arm64 2>/dev/null || cp bb-arm/usr/bin/busybox busybox-arm64; rm -rf bb-arm
 
 # RetroArch: unpack the AppImage (needs 7z: sudo apt install p7zip-full) and keep the program, its
 # libraries, controller profiles and the SNES core.

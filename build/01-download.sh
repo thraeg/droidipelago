@@ -12,7 +12,6 @@ AP_VER=0.6.8
 SNI_VER=v0.0.103
 RA_VER=1.22.2
 PBS_REL=20261124; PBS_PY=3.12.16          # python-build-standalone release and the CPython it carries
-BUSYBOX_DEB=busybox-static_1.38.0-3+b2_arm64.deb
 
 # fetch <file> <sha256> <url> [fallback url]
 fetch() {
@@ -53,13 +52,9 @@ fetch kivymd.tar.gz c4149f0bcfe07c4871b684d30d3cd0051e1495f65de734ea83f56e6878e1
 fetch sni.tar.xz 9554bb60ab2d0c370d770d1db2ffa4fa517c4ec72ece15b563172f9dabd76514 \
   "https://github.com/alttpo/sni/releases/download/$SNI_VER/sni-$SNI_VER-manylinux_2_28-amd64.tar.xz"
 
-# ARM builds of the two helpers that run natively on a handheld: SNI and a static busybox. Debian drops old
-# package versions from its pool, so snapshot.debian.org (by the file's sha1) is the fallback.
+# The ARM build of SNI, which runs natively on a handheld.
 fetch sni-arm64.tar.xz 6f3f7bc09f1db8dbdbb0b6febc26f5d3f3ab2a1201e9457650b754f54e748caf \
   "https://github.com/alttpo/sni/releases/download/$SNI_VER/sni-$SNI_VER-linux-arm64-notray.tar.xz"
-fetch busybox-arm64.deb 1b094307f3d13b2b15841cf42ba2c8610e8f9b7fa1fbe141f762442e609bc89e \
-  "https://deb.debian.org/debian/pool/main/b/busybox/${BUSYBOX_DEB/+/%2B}" \
-  "https://snapshot.debian.org/file/c99d4c901afdd11d2e87927bf48250dcb7bf54fc"
 
 # RetroArch (for SNES games and the bridge).
 fetch retroarch-x64.7z 7d62da9a21397d6e1b9490785cedbeafd262781b50115076736fbe8a77ef30e9 \

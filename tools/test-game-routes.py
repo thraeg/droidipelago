@@ -99,12 +99,10 @@ for e, v in PATCH.items():
         script = v["client_cmd"][0] if v["client_cmd"][0] != "-c" else v["client_cmd"][1].split("import ")[-1].split()[0]
         if not any(script in b for b in body.values()):
             problems.append(f"{e}: launch.sh's client command does not mention {script}")
-# Droidipelago.sh lists SNES endings only for the old per-game folders (the usual folder starts SNI for every
-# game), and that list has fallen behind; every ending in it must still be an SNES one.
-snes = {e for ends, body in arms(start) if "SNES=1" in body for e in ends}
-not_snes = snes - ({e for e, v in PATCH.items() if v.get("snes")} | {e for e, v in ROM.items() if v.get("client") == "sni"})
-if not snes or not_snes:
-    problems.append(f"Droidipelago.sh starts the native SNI for endings the table does not call SNES: {sorted(not_snes)}")
+# Droidipelago.sh cannot know the game (the launcher picks it later), so it readies the native SNI for every
+# start and the launcher stops it when the game is not an SNES one.
+if "\nSNES=1\n" not in start:
+    problems.append("Droidipelago.sh no longer readies the native SNI for every start (SNES=1)")
 for e, v in gr.PATCH_RESULTS.items():
     if f"= {e} ]" not in launch or f"EMU={v['emulator']}" not in launch or f"CLIENT={v['client']}" not in launch:
         problems.append(f"launch.sh does not send a patch that makes {e} to {v['emulator']} with client {v['client']}")

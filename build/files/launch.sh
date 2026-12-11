@@ -1,22 +1,15 @@
 #!/bin/bash
 # Starts the Archipelago client, then BizHawk with the ROM and the connector script already loaded.
-# Closing BizHawk stops everything. Called by Droidipelago.sh with the package folder as $1.
-PKG=${1:?package folder}
+# Closing BizHawk stops everything. Called by Droidipelago.sh with the player's Droidipelago folder as $1.
+PKG=${1:?Droidipelago folder}
 APP=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 # Settings files are read as KEY=value data (read_conf), never run: a password with a space or a $ in it stays as
 # written, and a mistake in one line is noted in the log instead of stopping the start where no one can see it.
 . "$APP/readconf.sh"
 # The player's folder (patches, roms, settings, logs) is the one Droidipelago.sh is in, wherever the player
-# put it: the top of internal storage, Download, an SD card. Only an older per-game folder (with game/ inside,
-# from 06-package.sh) keeps its settings and logs in Droidipelago at the top of internal storage.
-SHARED=
-if [ ! -d "$PKG/game" ]; then
-  SHARED=$PKG
-else
-  for d in /root/Storage /storage/emulated/0 /sdcard "$HOME/Storage"; do
-    if [ -d "$d" ] && [ -w "$d" ]; then SHARED=$d/Droidipelago; break; fi
-  done
-fi
+# put it: the top of internal storage, Download, an SD card. (SHARED and PKG are the same folder: SHARED dates
+# from the retired per-game folders, which kept settings elsewhere.)
+SHARED=$PKG
 
 # ---- which game: a patch file (or ROM) inside the game folder, or else the newest Archipelago patch file
 # the player put in Droidipelago/patches. The second form needs nothing built per player.
@@ -65,9 +58,8 @@ arrival_order() {
   fi
   return 0
 }
-PATCH=$(ls "$PKG"/game/* 2>/dev/null | is_patch | head -1)
-FROM_SHARED=0; GAMEFILE=; CHOSEN=; CHOSEN_GONE=; PICKED=
-if [ -z "$PATCH" ] && [ ! -d "$PKG/game" ] && [ -n "$SHARED" ]; then
+PATCH=; FROM_SHARED=0; GAMEFILE=; CHOSEN=; CHOSEN_GONE=; PICKED=
+if [ -n "$SHARED" ]; then
   # GAME=<file name> in settings.conf (written by the companion app, or by hand) picks a patch file or game file
   # in Droidipelago/patches instead of the newest. If that file is gone, the newest one starts after all.
   CHOSEN=$( GAME=; [ -f "$SHARED/settings.conf" ] && read_conf "$SHARED/settings.conf" GAME; printf '%s' "$GAME" )
@@ -91,16 +83,13 @@ if [ -z "$PATCH" ] && [ ! -d "$PKG/game" ] && [ -n "$SHARED" ]; then
   fi
   [ -n "$PATCH$GAMEFILE" ] && FROM_SHARED=1
 fi
-if [ -f "$PKG/name" ]; then NAME=$(cat "$PKG/name")
-elif [ "$FROM_SHARED" = 1 ]; then NAME=$(basename "${PATCH:-$GAMEFILE}" | sed 's/\.[^.]*$//' | tr -c 'A-Za-z0-9._\n-' '_')
-elif [ -d "$PKG/game" ]; then NAME=$(basename "$PKG")
+if [ "$FROM_SHARED" = 1 ]; then NAME=$(basename "${PATCH:-$GAMEFILE}" | sed 's/\.[^.]*$//' | tr -c 'A-Za-z0-9._\n-' '_')
 else NAME=setup
 fi
 
-# ---- settings: ap.conf in the game folder, optionally overridden from shared storage without rebuilding
+# ---- settings: settings.conf, then the game's own <name>.conf, then a game file's lines
 SERVER=local; PASSWORD=; SLOT=; CLIENT=; EMU=; GUI=0; FULLSCREEN=1; ROOM=
 [ "$FROM_SHARED" = 1 ] && SERVER=auto
-[ -f "$PKG/ap.conf" ] && read_conf "$PKG/ap.conf"
 [ -n "$SHARED" ] && [ -f "$SHARED/settings.conf" ] && read_conf "$SHARED/settings.conf"
 [ -n "$SHARED" ] && [ -f "$SHARED/$NAME.conf" ] && read_conf "$SHARED/$NAME.conf"
 if [ -n "$GAMEFILE" ]; then
@@ -332,8 +321,8 @@ fi
 
 show_start
 
-# ---- community (non-core) games need their world file: from the game folder or Droidipelago/apworlds
-for w in "$PKG"/apworlds/*.apworld ${SHARED:+"$SHARED"/apworlds/*.apworld}; do
+# ---- community (non-core) games need their world file, from Droidipelago/apworlds
+for w in "$SHARED"/apworlds/*.apworld; do
   [ -f "$w" ] || continue
   mkdir -p "$AP/custom_worlds"
   cmp -s "$w" "$AP/custom_worlds/$(basename "$w")" && continue
@@ -631,7 +620,7 @@ elif [ -n "$PATCH" ]; then
     # The disc made before (for an earlier patch file, or in the folder PS2_FOLDER named then) is removed once
     # the folder for the new one is known to be good (below): each is several GB.
     OLDDISC=; [ "$(cat "$DATA/rom/.emulator" 2>/dev/null)" = armsx2 ] && [ -f "$ROM" ] && OLDDISC=$ROM
-    ROMDIRS="$PKG/game:$PKG/roms${SHARED:+:$SHARED/roms:$SHARED}"
+    ROMDIRS="$SHARED/roms:$SHARED"
     # A patch file that makes a disc image (.iso: PS2 games) is played in ARMSX2, an Android app, which can
     # only open the disc in shared storage: it goes to the folder PS2_FOLDER names (one ARMSX2 already lists,
     # say), or else Droidipelago/ps2. Copying a disc takes minutes, so the player is told what is happening.
@@ -689,14 +678,12 @@ $WHY"
   # Patch files downloaded from a room page know the room's address.
   if [ -z "$SERVER" ] || [ "$SERVER" = auto ]; then SERVER=$(cat "$DATA/rom/.server" 2>/dev/null); fi
 else
-  ROM=$(ls "$PKG"/game/* 2>/dev/null | grep -Ev '\.(archipelago|apsave|txt|zip|conf)$' | head -1)
+  ROM=
 fi
 if [ -z "$PCGAME" ] && { [ -z "$ROM" ] || [ ! -f "$ROM" ]; }; then
-  if [ -d "$PKG/game" ]; then stop_early "No game was found in this folder ($PKG/game)."
-  else stop_early "No Archipelago patch file was found.
+  stop_early "No Archipelago patch file was found.
 
 Download your patch file from the room page (the Download Patch File link next to your name) and put it in the Droidipelago/patches folder, then start this again."
-  fi
 fi
 [ -n "$SERVER" ] && [ "$SERVER" != auto ] || stop_early "No room address is set for this game. ${GAMEFILE:+Add a line  SERVER=host:port  to $(basename "$GAMEFILE"). Or: }Create the text file Droidipelago/settings.conf containing SERVER=host:port (the address shown on the room page)."
 case "$(echo "$ROM" | tr 'A-Z' 'a-z')" in
@@ -887,7 +874,7 @@ fi
 ROOM_WAKE=${WAKE_ROOM:-1}
 if [ "$SERVER" = local ]; then
   ROOM_WAKE=0
-  MW=$(ls "$PKG"/game/*.archipelago 2>/dev/null | head -1)
+  MW=$(ls "$SHARED"/patches/*.archipelago 2>/dev/null | head -1)      # (a multiworld generated for testing)
   [ -n "$MW" ] || stop_early "SERVER=local is set, which plays a multiworld hosted on this handheld, but there is no .archipelago file for it. To play in a room on a website such as archipelago.gg, change the line SERVER=local in ${GAMEFILE:+$(basename "$GAMEFILE"), }settings.conf or $NAME.conf to the room's address (SERVER=host:port, as on the room page)."
   # The server keeps its save next to the multiworld file, so run it from a copy in the data folder.
   cp -n "$MW" "$DATA/save/" 2>/dev/null; MW=$DATA/save/$(basename "$MW")
@@ -1154,7 +1141,7 @@ fi
 # TRACKER_LAZY=0 in settings.conf: start it with the game, as before.
 rm -f "$LOGS/tracker.start" "$LOGS/tracker.json" "$LOGS/tracker.ask" "$LOGS/tracker.go"
 if [ "$TRACKER_ON" = 1 ]; then
-  TRACKER_ARGS=(--server "$SERVER" --packs "$PKG/trackers" ${SHARED:+"$SHARED/trackers"})
+  TRACKER_ARGS=(--server "$SERVER" --packs "$SHARED/trackers")
   [ -n "$SLOT" ] && TRACKER_ARGS+=(--slot "$SLOT")
   [ -n "$PASSWORD" ] && TRACKER_ARGS+=(--password "$PASSWORD")
   [ -n "$PATCH" ] && TRACKER_ARGS+=(--patch "$PATCH")

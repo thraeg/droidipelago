@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run as root. Builds the game-independent runtime payload once:
 #   BizHawk + Archipelago + relocatable Python + Mono + the x86-64 libraries they need.
-# Output: ~/apbuild/payload/{layers/,payload.id,Droidipelago.zip,busybox,tree/}: the runtime tree, packed into
+# Output: ~/apbuild/payload/{layers/,payload.id,Droidipelago.zip,tree/}: the runtime tree, packed into
 # one archive per layer by build/layers.py (layers/layers.txt names them; payload.id is the start of that
 # file's sha256, one id for the whole runtime).
 set -euo pipefail
@@ -185,12 +185,6 @@ mkdir -p "$OUT/bridge" && cp "$HERE/../bridge/ra_bridge.py" "$HERE/../bridge/ra_
 chmod 644 "$OUT"/*.py "$OUT"/*.lua "$OUT"/bridge/*.py; chmod 755 "$OUT"/*.sh
 "$S/python/bin/python3" "$HERE/files/patch_ap.py" "$OUT/archipelago"
 ln -sfn ../sni "$OUT/archipelago/SNI"       # where the SNES client looks for SNI by default
-
-echo "== static unpacker"
-[ -x "$C/bin/busybox" ] && inroot busybox 2>/dev/null | grep -q . || inroot bash -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y -qq busybox-static >/dev/null 2>&1'
-cp -L "$C/bin/busybox" "$B/payload/busybox"
-cp "$S/busybox-arm64" "$B/payload/busybox-arm64"
-file "$B/payload/busybox" | cut -c1-120
 
 echo "== payload"
 # Nothing about the build machine goes into the download: no user name in the archive, no build paths.

@@ -27,8 +27,9 @@ A launcher folder with no `game/` inside takes the newest patch in `Droidipelago
 folder after it, reads the room address from it, and stops with an on-screen message when the patch, the ROM or
 the world file is missing. `Droidipelago/settings.conf` (SERVER=, PASSWORD=) overrides the address.
 `build/09-test-generic.sh <patch> <rom> [frames] [apworld ...]` tests this in the clean chroot. The player guide
-is `build/files/README-runtime.txt` (shipped as `Droidipelago/README.txt`). Per-game folders from
-`06-package.sh` still work. Tested on the Thor with The Minish Cap (community world `tmc.apworld`).
+is `build/files/README-runtime.txt` (shipped as `Droidipelago/README.txt`). The older per-game folders
+(`06-package.sh`, a folder per game with its patch or ROM in `game/`) were retired in December 2026; the
+launcher no longer looks for one. Tested on the Thor with The Minish Cap (community world `tmc.apworld`).
 
 ## Layered runtime and updates
 
@@ -170,7 +171,6 @@ The download redistributes other projects' builds, so it carries their licences 
   nightly". `01-download.sh` and `05-runtime.sh` stop if a core zip differs. The buildbot does not keep old
   builds, so the pinned zips are attached to each release (`tools/pack-cores.sh`).
 
-Not covered: the per-game folders made by `06-package.sh` contain busybox (GPL-2.0) and have no licence files.
 BizHawk's own licence file says its mix of core licences is unresolved; we pass on its official release
 unchanged. Droidipelago's own work (the launcher, the bridge, the build and test scripts) is under the MIT licence, see
 `LICENSE`; that licence does not extend to the software the download passes on. This is a good-faith reading,
@@ -362,28 +362,19 @@ sudo bash build/04c-snes9x.sh             # snes9x-nwa, compiled from a pinned c
 sudo bash build/05-runtime.sh             # the download: runtime layers + Droidipelago.zip
 sudo bash tools/export-dist.sh            # copy it to dist/
 
-# Older per-game packaging, still working. Solo test seed from a yaml:
-bash build/03-seed.sh Test.yaml "Castlevania - Circle of the Moon (USA).gba"
-bash build/03b-patch.sh ~/apbuild/seed/out/*.apcvcotm ~/apbuild/seed/base.gba
-sudo bash build/06-package.sh AP-CotM-Test ~/apbuild/seed/out/*.gba local ~/apbuild/seed/out/*.archipelago
-
-# Group game: take the player's patch file from the host, then
-# (optional) bash build/03b-patch.sh Player.apcvcotm base.gba   -> ready-patched ROM to ship instead
-sudo bash build/06-package.sh AP-CotM-Player Player.apcvcotm auto      # ROM-free: the handheld patches the player's own ROM
-
-sudo bash build/07-test.sh AP-CotM-Test   # one package, end to end, in a clean Debian 11 chroot
-sudo bash build/08-test-split.sh          # first game unpacks the runtime, second game reuses it
+# Test seeds and patching, for the manual tests:
+bash build/03-seed.sh Test.yaml "Castlevania - Circle of the Moon (USA).gba"    # a solo seed from one yaml
+bash build/03b-patch.sh ~/apbuild/seed/out/*.apcvcotm ~/apbuild/seed/base.gba   # a patched ROM, on the PC
+bash build/03c-generate-room.sh <folder of yamls>                                # a multiworld to upload
 ```
 
-Output: `~/apbuild/payload/Droidipelago.zip` (copy it to `dist/` with `tools/export-dist.sh`), and for the
-older per-game packaging `~/apbuild/package/<name>.zip`.
-`FULL=1` on `06-package.sh` embeds the runtime in the game folder (one 214 MB all-in-one folder).
+Output: `~/apbuild/payload/Droidipelago.zip` (copy it to `dist/` with `tools/export-dist.sh`).
 
 `03b-patch.sh` works for any game's patch file, core or community, and checks the base ROM's checksum first.
 `03c-generate-room.sh <folder of yamls>` generates a multiworld for upload when the website cannot (community
 games). Community games: put the `.apworld` in `~/apbuild/stage/archipelago/custom_worlds/` for generation and
-patching, and pass `APWORLDS="path/to/x.apworld"` to `06-package.sh` so the game folder carries it to the device.
-Games with no patch file (unpatched ROM) need `SLOT=<player name>` on `06-package.sh`.
+patching. `SERVER=local` in a game's settings hosts the room on the handheld itself, from a `.archipelago`
+multiworld put in `Droidipelago/patches` (for testing; a real room is on archipelago.gg or another computer).
 
 ## Moving to new upstream versions
 

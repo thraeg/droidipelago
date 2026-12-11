@@ -2,13 +2,13 @@
 # Run as root. End-to-end test of the generic download (Droidipelago.zip) the way a player uses it:
 # the unzipped "Droidipelago" folder on internal storage, the player's patch file in Droidipelago/patches,
 # their ROM in Droidipelago/roms, optional .apworld files in Droidipelago/apworlds, and only the launcher
-# folder added to DroidDeck. Same clean Debian 11 chroot as 07-test.sh.
+# folder added to DroidDeck. In the clean Debian 11 chroot that build.sh --chroot makes for the no-ROM tests.
 # usage: 09-test-generic.sh <patch file | none> <rom file | none> [frames, default 2400] [apworld ...]
 set -uo pipefail
 PATCH=${1:?patch file or none}; ROM=${2:?rom file or none}; FRAMES=${3:-2400}; shift 3 2>/dev/null || shift $#
 . "$(dirname "$0")/../tools/env.sh"
 C=$APCHROOT/clean; T=$APCHROOT/bullseye; B=$APBUILD
-[ -x "$C/bin/bash" ] || { echo "run 07-test.sh once first (it creates the clean chroot)"; exit 1; }
+[ -x "$C/bin/bash" ] || { echo "run sudo bash build/build.sh --chroot once first (it creates the clean chroot)"; exit 1; }
 for X in $C $T; do
   mountpoint -q $X/proc || mount -t proc proc $X/proc
   mountpoint -q $X/dev || mount --rbind /dev $X/dev
