@@ -1,4 +1,5 @@
-"""No-ROM test of build/files/rom_match.py: a ROM is recognised with or without the header a dump carries.
+"""No-ROM test of build/files/rom_match.py: a ROM is recognised with or without the header a dump carries, and
+a ROM picked with no checksum (DS, GBA) is checked by its header.
 
 usage: python3 tools/test-rom-match.py      (build.sh runs it; exit code 1 on a failure)
 """
@@ -42,4 +43,44 @@ if got is None or got[0] != "as is" or got[1] != ines:
     print("FAIL headered file kept whole"); fails += 1
 else:
     print("ok   headered file kept whole")
+# A ROM picked with no checksum (patch_any.py) is checked by its header instead.
+
+
+def ds_rom(code, size=0x400):
+    """A made-up DS ROM: title, game code, maker code and the header's CRC, the rest zero."""
+    head = bytearray(size)
+    head[0:10] = b"NOCHECKSUM"
+    head[0x0C:0x10] = code.encode()
+    head[0x10:0x12] = b"01"
+    head[0x15E:0x160] = rom_match.crc16(bytes(head[:0x15E])).to_bytes(2, "little")
+    return bytes(head)
+
+
+def gba_rom(size=0x400):
+    """A made-up GBA ROM with the fixed byte and complement check of a real header."""
+    head = bytearray(size)
+    head[0xA0:0xAC] = b"NOCHECKSUM  "
+    head[0xB2] = 0x96
+    head[0xBD] = (-(sum(head[0xA0:0xBD]) + 0x19)) & 0xFF
+    return bytes(head)
+
+
+def header(name, data, ending, usual, want_problem):
+    global fails
+    got = rom_match.header_problem(data, ending, usual)
+    ok = (got is None) if want_problem is None else (got is not None and want_problem in got)
+    print(("ok  " if ok else "FAIL"), name, "->", got)
+    fails += not ok
+
+
+usual = "NOCHECKSUM_NCSE01_00.nds"
+header("DS ROM, right game code", ds_rom("NCSE"), ".nds", usual, None)
+header("DS ROM, game code in any case", ds_rom("NCSE"), ".nds", usual.lower(), None)
+header("DS ROM, another game", ds_rom("ABCE"), ".nds", usual, "another DS game (game code ABCE")
+header("DS ROM, no code in the usual name", ds_rom("ABCE"), ".nds", "pokeplatinum.nds", None)
+header("DS file with a bad header", bytes(0x400), ".nds", usual, "not a DS ROM")
+header("DS file too short", b"x" * 10, ".nds", "", "not a DS ROM")
+header("GBA ROM", gba_rom(), ".gba", "", None)
+header("GBA file with a bad header", bytes(0x400), ".gba", "", "not a GBA ROM")
+header("a kind of file whose header is not known", b"x" * 10, ".sfc", "", None)
 sys.exit(1 if fails else 0)

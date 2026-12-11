@@ -91,7 +91,8 @@ with zipfile.ZipFile(sys.argv[1], "w") as z:
 }
 
 # A made-up community world whose ROM setting lists no checksum, two patch files for it (one with the base ROM's
-# checksum in archipelago.json, as a procedure patch has it, one without) and a zip of two made-up .nds files.
+# checksum in archipelago.json, as a procedure patch has it, one without), a zip of two made-up DS ROMs with
+# the game code the world's usual file name gives, and a zip of one made-up DS ROM of another game.
 mknochecksum() {  # mknochecksum <folder>
   "$PY" - "$1" <<'PYEOF'
 import json, os, sys, zipfile
@@ -104,7 +105,7 @@ class NoChecksumSettings(settings.Group):
     class RomFile(settings.UserFilePath):
         \"\"\"A made-up game whose ROM setting lists no checksum.\"\"\"
         description = "No Checksum Test ROM"
-        copy_to = "nochecksum.nds"
+        copy_to = "NOCHECKSUM_NCSE01_00.nds"
     rom_file: RomFile = RomFile(RomFile.copy_to)
 
 
@@ -123,9 +124,24 @@ for name, extra in (("P1_Player_xxxxxxxx.apncs", {}), ("P2_Player_xxxxxxxx.apncs
     with zipfile.ZipFile(os.path.join(d, name), "w") as z:
         z.writestr("archipelago.json", json.dumps(dict({"game": "No Checksum Test", "player_name": "Player", "player": 1,
             "server": "archipelago.gg:12345", "compatible_version": 5, "version": 6, "result_file_ending": ".nds"}, **extra)))
+def ds_rom(code, filler):
+    """A made-up DS ROM: title, game code, maker code and the header's CRC (as rom_match.crc16), then filler."""
+    head = bytearray(0x200)
+    head[0:10] = b"NOCHECKSUM"
+    head[0x0C:0x10] = code.encode()
+    head[0x10:0x12] = b"01"
+    crc = 0xFFFF
+    for b in head[:0x15E]:
+        crc ^= b
+        for _ in range(8):
+            crc = (crc >> 1) ^ 0xA001 if crc & 1 else crc >> 1
+    head[0x15E:0x160] = crc.to_bytes(2, "little")
+    return bytes(head) + filler
 with zipfile.ZipFile(os.path.join(d, "roms.zip"), "w") as z:
-    z.writestr("one.nds", "made-up")
-    z.writestr("two.nds", "made-up too")
+    z.writestr("one.nds", ds_rom("NCSE", b"made-up"))
+    z.writestr("two.nds", ds_rom("NCSE", b"made-up too"))
+with zipfile.ZipFile(os.path.join(d, "wrong.zip"), "w") as z:
+    z.writestr("other.nds", ds_rom("ABCE", b"another game"))
 PYEOF
 }
 
@@ -187,9 +203,10 @@ run disc-no-pine "disc patch for a game whose client has no PINE" "its Archipela
 run patch-too-new "patch file from a newer Archipelago" "made by a newer Archipelago than this Droidipelago can read" "$W/newer/P1_Player_xxxxxxxx.apsm"
 run apworld-too-new "apworld that needs a newer Archipelago" "tmc.apworld (for 'The Minish Cap') needs Archipelago 9.9.9 or newer" "$W/community/P1_Player_xxxxxxxx.aptmc" - "$W/newworld/tmc.apworld"
 # A world that lists no checksum: the patch file's base_checksum is used, and without one the ROM is the only
-# file with the right ending; two of them cannot be told apart.
+# file with the right ending and a right header; two of them cannot be told apart, and another game is turned down.
 mkdir "$W/nochecksum"; mknochecksum "$W/nochecksum"
 run no-checksum-two-roms "no checksum anywhere, two .nds files" "gives no checksum to tell which one is its ROM" "$W/nochecksum/P1_Player_xxxxxxxx.apncs" "$W/nochecksum/roms.zip" "$W/nochecksum/nochecksum.apworld"
+run no-checksum-wrong-game "no checksum anywhere, a DS ROM of another game" "it is another DS game (game code ABCE" "$W/nochecksum/P1_Player_xxxxxxxx.apncs" "$W/nochecksum/wrong.zip" "$W/nochecksum/nochecksum.apworld"
 run checksum-only-in-patch "checksum only in the patch file, wrong ROM" "Its md5 checksum is 00000000000000000000000000000000" "$W/nochecksum/P2_Player_xxxxxxxx.apncs" "$W/nochecksum/roms.zip" "$W/nochecksum/nochecksum.apworld"
 run gamefile-rom-missing "game file names a ROM that is not there" "'mgs1.chd' was not found there" - - - "$W/J missing rom.txt"
 run gamefile-no-rom-line "game file without a ROM line" "This game file needs a line  ROM=" - - - "$W/K no rom line.txt"

@@ -347,29 +347,50 @@ def find_rom(rom_type, tag):
             rom = keep(found, label, name, rom_type, tag)
             break
     if alike:
-        # Neither the world nor the patch file names a checksum, so the ROM is the one file of the right kind.
-        # With several, the one under the file name the setting expects wins; otherwise it cannot be told.
-        pick = alike if len(alike) == 1 else [c for c in alike if usual and os.path.basename(c[2]).lower() == usual.lower()]
-        if len(pick) != 1:
+        # Neither the world nor the patch file names a checksum, so the ROM is the one file of the right kind
+        # whose header looks right (rom_match.header_problem: a DS ROM's own CRC and the game code in the usual
+        # file name). With several, the one under the file name the setting expects wins; otherwise it cannot
+        # be told.
+        fit, unfit = [], []
+        for label, load, name in alike:
+            try:
+                data = load()
+            except Exception as exc:
+                print(f"skipped {label}: {exc}")
+                if isinstance(exc, NotImplementedError):
+                    unpackable.append(label.split(":", 1)[0])
+                continue
+            why = rom_match.header_problem(data, ending, usual)
+            if why:
+                print(f"not the base rom: {label}: {why}")
+                unfit.append((label, why))
+            else:
+                fit.append((label, load, name))
+            del data
+        pick = fit if len(fit) == 1 else [c for c in fit if usual and os.path.basename(c[2]).lower() == usual.lower()]
+        if len(fit) > 1 and len(pick) != 1:
             shutil.rmtree(work, ignore_errors=True)
-            names = ", ".join(c[0] for c in alike)
-            print(f"no checksum known for {game}; {len(alike)} {ending} files: {names}")
-            die(f"!! There are {len(alike)} {ending} files in Droidipelago/roms ({names}), and {game} gives no "
+            names = ", ".join(c[0] for c in fit)
+            print(f"no checksum known for {game}; {len(fit)} {ending} files: {names}")
+            die(f"!! There are {len(fit)} {ending} files in Droidipelago/roms ({names}), and {game} gives no "
                 f"checksum to tell which one is its ROM ({wanted}). "
                 + (f"Rename the {game} ROM to {usual}, or move the others out of Droidipelago/roms for now, "
                    if usual else "Move the others out of Droidipelago/roms for now, ")
                 + f"leaving only the {game} ROM. Then start this again.")
-        label, load, name = pick[0]
-        try:
+        if not fit and unfit:
+            shutil.rmtree(work, ignore_errors=True)
+            die(f"!! ROM not found for {game}. Needed in Droidipelago/roms: {wanted}. {game} gives no checksum, so "
+                f"its ROM is found by its kind ({ending} file) and its header, and none of the {ending} files there "
+                "will do: " + "; ".join(f"{label}: {why}" for label, why in unfit) + ". It has to be the exact "
+                "version named in the game's setup guide on archipelago.gg. Put it in Droidipelago/roms, then "
+                "start this again.")
+        if pick:
+            label, load, name = pick[0]
+            why = (f"it is the only {ending} file that looks like this game's ROM" if len(fit) == 1
+                   else f"it has the name {usual}")
+            guessed.append((label, why))
             data = load()
-        except Exception as exc:
-            print(f"skipped {label}: {exc}")
-            if isinstance(exc, NotImplementedError):
-                unpackable.append(label.split(":", 1)[0])
-        else:
-            guessed.append(label)
-            rom = keep((f"the only {ending} file; no checksum known" if len(alike) == 1 else
-                        f"named {usual}; no checksum known", data, md5_of(data)), label, name, rom_type, tag)
+            rom = keep((f"{why}; no checksum known", data, md5_of(data)), label, name, rom_type, tag)
     if rom is None:
         shutil.rmtree(work, ignore_errors=True)
         where = ", ".join(sources)
@@ -422,10 +443,10 @@ except Exception as exc:
     if guessed:
         import traceback
         traceback.print_exc()
-        die(f"!! The patch could not be applied to {', '.join(guessed)} in Droidipelago/roms. {game} gives no "
-            "checksum to check its ROM by, so that file was used because it is the only one of its kind: it is "
-            "probably not the right game or version. Use the exact version named in the game's setup guide on "
-            "archipelago.gg, then start this again.")
+        label, why = guessed[0]
+        die(f"!! The patch could not be applied to {label}. {game} gives no checksum to check its ROM by, and that "
+            f"file was used because {why}: it is probably not the right game or version. Use the exact version "
+            "named in the game's setup guide on archipelago.gg, then start this again.")
     raise
 final = os.path.join(outdir, os.path.basename(result))
 shutil.move(result, final)
