@@ -1,5 +1,5 @@
 """Prepares a Steam game for Archipelago: finds the player's own Steam install, downloads the pinned mods
-(steam_mods.lock) and builds a modded copy of the game that only Droidipelago starts.
+(community/steam_mods.lock) and builds a modded copy of the game that only Droidipelago starts.
 
 usage: steam_mods.py prepare <game> <work folder>        prints the program to start (exit 0), or an error line
        steam_mods.py prepare undertale <work folder> <Archipelago folder>
@@ -67,7 +67,7 @@ import urllib.request
 import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-LOCK = os.path.join(HERE, "steam_mods.lock")
+LOCK = os.path.join(HERE, "community", "steam_mods.lock")     # the community snapshot (its own layer)
 GAMES = {
     # game: Steam app id, the program to start in the modded copy
     "hollowknight": ("367520", "hollow_knight.x86_64"),

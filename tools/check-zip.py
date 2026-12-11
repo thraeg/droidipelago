@@ -24,7 +24,7 @@ args = [a for a in args if a != "--update"]
 RT = "Droidipelago/runtime/"
 MANIFEST = RT + "layers.txt"
 REQUIRED = ["Droidipelago/Droidipelago.sh", "Droidipelago/README.txt", "Droidipelago/LICENSES.txt", MANIFEST]
-LAYERS = ["python", "bizhawk", "retroarch", "helpers", "pcgames", "launcher"]
+LAYERS = ["python", "bizhawk", "retroarch", "helpers", "pcgames", "community", "launcher"]
 # Compared byte for byte with the reference: files copied from the repository, not generated from upstream.
 SAME = ["Droidipelago/Droidipelago.sh", "Droidipelago/README.txt"]
 

@@ -95,7 +95,7 @@ def read_pack(path: str):
     return None
 
 
-KNOWN = os.path.join(APP, "tracker_packs.json")
+KNOWN = os.path.join(APP, "community", "tracker_packs.json")     # the community snapshot (its own layer)
 # Words pack authors add to a game's name ("Minish Cap Randomizer" for Archipelago's "The Minish Cap").
 EXTRA_WORDS = re.compile(r"\b(the|randomi[sz]er|rando|archipelago|ap|auto|map|items?|tracker|pack|poptracker)\b")
 
@@ -159,9 +159,12 @@ def choose_pack(dirs, game: str):
 
 
 def download_pack(entry: dict, dest: str, say) -> str:
-    """Best effort: fetch the latest release of a known pack from GitHub into the player's trackers folder,
-    the way a player would by hand (the zip the release offers, else its source zip). Returns the path or
-    "" (and why, through say)."""
+    """Best effort: fetch a known pack from GitHub into the player's trackers folder, the way a player would
+    by hand. A pack the community snapshot pins (tag, asset, sha256: docs/COMMUNITY-SNAPSHOTS.md) is that
+    exact file, refused when its sha256 differs; one it does not pin is the latest release's zip (the one the
+    entry names, else the first), else that release's source zip. Returns the path or "" (and why, through say)."""
+    import hashlib
+    import urllib.parse
     import urllib.request
     repo = entry.get("repo", "")
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
@@ -173,20 +176,31 @@ def download_pack(entry: dict, dest: str, say) -> str:
         context = ssl.create_default_context(cafile=certifi.where())
     except Exception:
         context = None
+    want = entry.get("sha256") if re.fullmatch(r"[0-9a-f]{64}", entry.get("sha256") or "") else ""
     try:
-        with urllib.request.urlopen(urllib.request.Request(f"https://api.github.com/repos/{repo}/releases/latest",
-                                                           headers=head), timeout=20, context=context) as r:
-            rel = json.load(r)
-        zips = [a for a in rel.get("assets", []) if a.get("name", "").lower().endswith(".zip")]
-        pick = [a for a in zips if a.get("name") == entry.get("asset")] or zips
-        url = pick[0]["browser_download_url"] if pick else rel.get("zipball_url")
-        tag = re.sub(r"[^\w.-]", "_", rel.get("tag_name") or "latest")
+        if want and entry.get("asset") == "source" and re.fullmatch(r"[0-9a-f]{40}", entry.get("commit", "")):
+            url, tag = f"https://github.com/{repo}/archive/{entry['commit']}.zip", entry.get("tag") or entry["commit"][:12]
+        elif want and entry.get("tag") and entry.get("asset"):
+            url = (f"https://github.com/{repo}/releases/download/{urllib.parse.quote(entry['tag'], safe='')}/"
+                   f"{urllib.parse.quote(entry['asset'])}")
+            tag = entry["tag"]
+        else:
+            want = ""
+            with urllib.request.urlopen(urllib.request.Request(f"https://api.github.com/repos/{repo}/releases/latest",
+                                                               headers=head), timeout=20, context=context) as r:
+                rel = json.load(r)
+            zips = [a for a in rel.get("assets", []) if a.get("name", "").lower().endswith(".zip")]
+            pick = [a for a in zips if a.get("name") == entry.get("asset")] or zips
+            url = pick[0]["browser_download_url"] if pick else rel.get("zipball_url")
+            tag = rel.get("tag_name") or "latest"
+        tag = re.sub(r"[^\w.-]", "_", tag)
         if not url:
             say(f"{repo}: its latest release has nothing to download")
             return ""
         name = f"{repo.replace('/', '_')}-{tag}.zip"
         part = os.path.join(dest, "." + name + ".part")
         size = 0
+        h = hashlib.sha256()
         with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Droidipelago"}),
                                     timeout=60, context=context) as r, open(part, "wb") as f:
             while True:
@@ -196,7 +210,12 @@ def download_pack(entry: dict, dest: str, say) -> str:
                 size += len(chunk)
                 if size > 300 << 20:
                     raise OSError("bigger than 300 MB")
+                h.update(chunk)
                 f.write(chunk)
+        if want and h.hexdigest() != want:
+            os.remove(part)
+            say(f"{repo}: the download is not the pinned {tag} (sha256 {h.hexdigest()[:12]}, expected {want[:12]})")
+            return ""
         m = read_pack(part)
         if not (isinstance(m, dict) and m.get("package_uid")):
             os.remove(part)

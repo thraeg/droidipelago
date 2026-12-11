@@ -199,7 +199,7 @@ ap_panel.py ◄── companion page: GET /api/tracker/frame  (BMP of PopTracker
   picks one regardless. Only when the game is still unknown (a game file whose room could not be asked) is "the only pack in the folder" used;
   otherwise a pack for another game is never used (on the Thor, before this rule, Minish Cap got the
   Super Metroid pack).
-- **Known packs, downloaded when missing:** `build/files/tracker_packs.json` lists 242 packs for 232 games
+- **Known packs, downloaded when missing:** `community/tracker_packs.json` (the community snapshot, docs/COMMUNITY-SNAPSHOTS.md) lists 242 packs for 232 games
   (55 core games), with the GitHub repository and release asset of each. It was collected on 2026-12-01
   from the official setup guides (Archipelago 0.6.8, see CATALOG.md), the Archipelago wiki's category
   "Implementations with PopTracker" (238 pages), PopTracker's own pack list, and the community

@@ -12,6 +12,8 @@ The runtime is split so that a handheld unpacks again only the parts that change
   helpers    the other programs: snes9x-nwa, PopTracker, SNI and ap-soeclient
   pcgames    the PC games built from source (Meritous, APDOOM, V6AP, the Aquaria randomizer) and their shared
              libraries
+  community  the community snapshot (community/ in the repository): the PopTracker pack list and the Steam
+             games' mod pins, with its own version (docs/COMMUNITY-SNAPSHOTS.md)
   launcher   Droidipelago's own scripts (launch.sh, the Python helpers, apmenu.lua, the bridge)
 
 pack writes <name>-<id>.tar.gz for each layer and layers.txt ("<name> <id> <file> <bytes>" per line). Each
@@ -40,6 +42,7 @@ LAYERS = [
     ("retroarch", ["retroarch"]),
     ("helpers", ["snes9x", "poptracker", "sni", "soeclient"]),
     ("pcgames", ["meritous", "apdoom", "v6ap", "aquaria", "pcgames"]),
+    ("community", ["community"]),
     ("launcher", None),
 ]
 MTIME = 1767225600          # 2026-01-01 00:00 UTC, the file time of every entry
