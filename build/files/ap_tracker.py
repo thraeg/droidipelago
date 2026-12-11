@@ -93,7 +93,7 @@ def read_pack(path: str):
     return None
 
 
-KNOWN = os.path.join(APP, "tracker_packs.json")
+KNOWN = os.path.join(APP, "community", "tracker_packs.json")     # the community snapshot (its own layer)
 # Words pack authors add to a game's name ("Minish Cap Randomizer" for Archipelago's "The Minish Cap").
 EXTRA_WORDS = re.compile(r"\b(the|randomi[sz]er|rando|archipelago|ap|auto|map|items?|tracker|pack|poptracker)\b")
 
@@ -163,9 +163,25 @@ def download_mode() -> str:
     return "never" if v in ("0", "no", "off") else "latest" if v == "latest" else "pinned"
 
 
+def pack_url(entry: dict) -> str:
+    """Where the file an entry of the community snapshot pins is published (docs/COMMUNITY-SNAPSHOTS.md): the
+    release file it names, or GitHub's archive of the commit for a pack published only as source. Always in the
+    entry's own repository. "" when it pins nothing."""
+    from urllib.parse import quote
+    repo, tag, asset = entry.get("repo") or "", entry.get("tag") or "", entry.get("asset") or ""
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo) or not re.fullmatch(r"[0-9a-f]{64}", entry.get("sha256") or ""):
+        return ""
+    if asset == "source":
+        commit = entry.get("commit") or ""
+        return f"https://github.com/{repo}/archive/{commit}.zip" if re.fullmatch(r"[0-9a-f]{40}", commit) else ""
+    if not (tag and asset):
+        return ""
+    return f"https://github.com/{repo}/releases/download/{quote(tag, safe='')}/{quote(asset, safe='')}"
+
+
 def download_pack(entry: dict, dest: str, say, latest: bool = False) -> str:
     """Best effort: fetch a known pack from GitHub into the player's trackers folder. Normally the exact file
-    tracker_packs.json pins (tools/pin-tracker-packs.py), which must match its sha256: a pack is code that
+    the community snapshot pins (pack_url), which must match its sha256: a pack is code that
     PopTracker runs, so only a file someone has looked at is fetched. With latest, the repository's newest
     release instead (its zip, else its source zip). Either way it must be a pack with the listed package_uid.
     Returns the path or "" (and why, through say)."""
@@ -176,14 +192,10 @@ def download_pack(entry: dict, dest: str, say, latest: bool = False) -> str:
         return ""
     want_sha = None
     if not latest:
-        url, tag, want_sha = entry.get("url", ""), entry.get("tag", ""), entry.get("sha256", "")
-        if not (url and want_sha):
+        url, tag, want_sha = pack_url(entry), entry.get("tag", ""), entry.get("sha256", "")
+        if not url:
             say(f"{repo}: no checked version of this pack is known (TRACKER_DOWNLOAD=latest in settings.conf "
                 "fetches its newest release)")
-            return ""
-        if not (url.startswith(f"https://github.com/{repo}/releases/download/") or
-                url.startswith(f"https://codeload.github.com/{repo}/zip/")):
-            say(f"{repo}: the listed download address is not this repository's")
             return ""
     head = {"User-Agent": "Droidipelago", "Accept": "application/vnd.github+json"}
     context = aputil.ssl_context()
@@ -215,7 +227,7 @@ def download_pack(entry: dict, dest: str, say, latest: bool = False) -> str:
                     raise OSError("bigger than 600 MB")
                 digest.update(chunk)
                 f.write(chunk)
-        if want_sha and digest.hexdigest() != want_sha.lower():
+        if want_sha and digest.hexdigest() != want_sha:
             os.remove(part)
             say(f"{repo}: the file at {url} is not the one that was checked (its sha256 differs); not used. "
                 "TRACKER_DOWNLOAD=latest in settings.conf takes it anyway, if it is still this pack")

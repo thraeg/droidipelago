@@ -171,14 +171,20 @@ cp "$HERE/files/launch-armsx2.sh" "$OUT/launch-armsx2.sh"
 # PS2 games: makes the worlds' PINE client use loopback TCP to reach ARMSX2 (launch.sh, CLIENT=component)
 mkdir -p "$OUT/pine_tcp"; cp "$HERE/files/pine_tcp/sitecustomize.py" "$OUT/pine_tcp/"
 cp "$HERE/files/savesync.sh" "$OUT/savesync.sh"
-cp "$HERE/files/steam_mods.py" "$HERE/files/steam_mods.lock" "$HERE/files/proton_client.py" "$OUT/"
+cp "$HERE/files/steam_mods.py" "$HERE/files/proton_client.py" "$OUT/"
 cp "$HERE/files/steam_wrap.sh" "$OUT/steam_wrap.sh"     # Wargroove's Steam launch option (docs/STEAM-WINDOWS.md)
+# The community snapshot (community/: tracker pack list, Steam mod pins) is its own layer, versioned apart from
+# the launcher (docs/COMMUNITY-SNAPSHOTS.md). Checked first: well formed, every pin with its sha256.
+"$S/python/bin/python3" "$HERE/../tools/check-community-updates.py" --check
+rm -rf "$OUT/community" && mkdir "$OUT/community"
+cp "$HERE/../community/snapshot.json" "$HERE/../community/steam_mods.lock" "$HERE/../community/tracker_packs.json" "$OUT/community/"
+chmod 644 "$OUT"/community/*
 cp "$HERE/files/s9x_config.py" "$OUT/s9x_config.py"
 cp "$HERE/files/ra_import.py" "$OUT/ra_import.py"
 cp "$HERE/files/wake_room.py" "$HERE/files/aputil.py" "$OUT/"     # aputil.py: what the Python helpers share
 cp "$HERE/files/ap_status.py" "$OUT/ap_status.py"
 cp "$HERE/files/ap_panel.py" "$OUT/ap_panel.py"
-cp "$HERE/files/ap_tracker.py" "$HERE/files/tracker_packs.json" "$OUT/"
+cp "$HERE/files/ap_tracker.py" "$OUT/"
 cp "$HERE/files/msgbox.py" "$HERE/files/check_update.py" "$OUT/"
 mkdir -p "$OUT/bridge" && cp "$HERE/../bridge/ra_bridge.py" "$HERE/../bridge/ra_wait.py" "$HERE/../bridge/systems.py" "$OUT/bridge/"
 # The same file modes whatever the checkout gave (git stores these as 644; a Windows drive shows 755).

@@ -10,6 +10,11 @@ H=$(cd "$(dirname "$0")/.." && pwd)
 size() { if [ "$1" -ge 1000000 ]; then echo "$(( ($1 + 500000) / 1000000 )) MB"; else echo "$(( ($1 + 500) / 1000 )) KB"; fi; }
 echo "Droidipelago $TAG (runtime $ID), built from commit ${COMMIT:0:7} by the repository's build workflow (\`build/build.sh\`)."
 echo
+SNAP=$(sed -n 's/^ *"snapshot": *"\([^"]*\)".*/\1/p' "$H/community/snapshot.json" 2>/dev/null)
+if [ -n "$SNAP" ]; then
+  echo "Community snapshot $SNAP: the PopTracker packs it knows and the Steam games' mods, pinned by checksum (community/CHANGES.md says what each snapshot changed)."
+  echo
+fi
 if [ -f "$H/docs/release-notes/$TAG.md" ]; then cat "$H/docs/release-notes/$TAG.md"; echo
 else echo "What has been tested, on PC and on handhelds, is recorded in docs/DEVELOPMENT.md."; echo; fi
 cat <<'EOF'

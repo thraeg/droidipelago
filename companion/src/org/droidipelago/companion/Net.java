@@ -64,14 +64,27 @@ final class Net {
     }
 
     /**
-     * Where a tracker pack may be downloaded from (as ap_tracker.download_pack): a release file or a source zip
-     * of its own repository on GitHub, over https. Null for anything else.
+     * Where a tracker pack may be downloaded from (as ap_tracker.pack_url): the release file the list pins, or GitHub's
+     * archive of the pinned commit (asset "source"), always in the pack's own repository. Null when nothing is pinned.
      */
-    static String packUrl(String repo, String url) {
-        if (repo == null || url == null || !repo.matches("[\\w.-]+/[\\w.-]+")) return null;
-        if (url.startsWith("https://github.com/" + repo + "/releases/download/")) return url;
-        if (url.startsWith("https://codeload.github.com/" + repo + "/zip/")) return url;
-        return null;
+    static String packUrl(String repo, String tag, String asset, String commit) {
+        if (repo == null || !repo.matches("[\\w.-]+/[\\w.-]+") || asset == null || asset.isEmpty()) return null;
+        if (asset.equals("source")) {
+            return commit != null && commit.matches("[0-9a-f]{40}") ? "https://github.com/" + repo + "/archive/" + commit + ".zip" : null;
+        }
+        if (tag == null || tag.isEmpty()) return null;
+        return "https://github.com/" + repo + "/releases/download/" + quote(tag) + "/" + quote(asset);
+    }
+
+    /** A name as one part of an address: everything but letters, digits and _.-~ percent-encoded. */
+    private static String quote(String s) {
+        StringBuilder b = new StringBuilder();
+        for (byte x : s.getBytes(java.nio.charset.StandardCharsets.UTF_8)) {
+            char c = (char) (x & 0xff);
+            if (c < 128 && (Character.isLetterOrDigit(c) || "_.-~".indexOf(c) >= 0)) b.append(c);
+            else b.append(String.format("%%%02X", x & 0xff));
+        }
+        return b.toString();
     }
 
     /** A file's sha256, in lowercase hex. */

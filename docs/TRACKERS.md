@@ -199,7 +199,7 @@ ap_panel.py ◄── companion page: GET /api/tracker/frame  (BMP of PopTracker
   picks one regardless. Only when the game is still unknown (a game file whose room could not be asked) is "the only pack in the folder" used;
   otherwise a pack for another game is never used (on the Thor, before this rule, Minish Cap got the
   Super Metroid pack).
-- **Known packs, downloaded when missing:** `build/files/tracker_packs.json` lists 242 packs for 232 games
+- **Known packs, downloaded when missing:** `community/tracker_packs.json` (the community snapshot, docs/COMMUNITY-SNAPSHOTS.md) lists 242 packs for 232 games
   (55 core games), with the GitHub repository and release asset of each. It was collected on 2026-12-01
   from the official setup guides (Archipelago 0.6.8, see CATALOG.md), the Archipelago wiki's category
   "Implementations with PopTracker" (238 pages), PopTracker's own pack list, and the community
@@ -212,8 +212,8 @@ ap_panel.py ◄── companion page: GET /api/tracker/frame  (BMP of PopTracker
   archived and replaced by its successor `palex00/rby-ap-tracker`. When the started game has no pack in the
   folder, `ap_tracker.py` downloads the first known pack (the guide's first) into `Droidipelago/trackers` as
   `<owner>_<repo>-<tag>.zip` and uses it. It downloads the exact file `tracker_packs.json` pins for that
-  pack (`tag`, `url`, `sha256`, `size`; `tools/pin-tracker-packs.py` sets them, from each repository's newest
-  release, and checks that every one is a pack with the listed `uid`), and refuses a file whose sha256
+  pack (`tag`, `asset`, `sha256`, and `commit` for a source-only pack; `tools/check-community-updates.py --write` sets
+  them from each repository's newest release, and holds back a pack whose `uid` is not the listed one), and refuses a file whose sha256
   differs: packs carry Lua that PopTracker runs. `TRACKER_DOWNLOAD=latest` asks GitHub for the newest release
   instead (its zip, or the source zip; at most 600 MB); either way the pack's `package_uid` must be the listed
   one. The page says it is downloading meanwhile. `TRACKER_DOWNLOAD=0` turns this off. The companion app's

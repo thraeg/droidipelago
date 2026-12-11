@@ -14,6 +14,7 @@ on:
     branches: ["**"]
     tags: ["v*"]
   pull_request:
+  workflow_dispatch:          # community-check.yml starts it on the branch of the pull request it opens
 
 permissions:
   contents: read

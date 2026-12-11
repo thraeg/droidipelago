@@ -353,15 +353,16 @@ public class UnitTests {
         check("pinned".equals(Net.downloadMode(null)) && "pinned".equals(Net.downloadMode("1")), "TRACKER_DOWNLOAD unset or 1: pinned");
         check("never".equals(Net.downloadMode("0")) && "never".equals(Net.downloadMode(" Off ")), "TRACKER_DOWNLOAD=0 or off: never");
         check("latest".equals(Net.downloadMode("Latest")), "TRACKER_DOWNLOAD=latest");
-        String rel = "https://github.com/someone/pack/releases/download/v1.0/pack.zip";
-        String src = "https://codeload.github.com/someone/pack/zip/refs/tags/v1.0";
-        check(rel.equals(Net.packUrl("someone/pack", rel)), "a release file of the pack's repository");
-        check(src.equals(Net.packUrl("someone/pack", src)), "a source zip of the pack's repository");
-        check(Net.packUrl("someone/pack2", rel) == null, "another repository's file is refused");
-        check(Net.packUrl("someone/pack", rel.replace("https:", "http:")) == null, "plain http is refused");
-        check(Net.packUrl("someone/pack", "https://example.com/someone/pack/releases/download/x.zip") == null, "another site is refused");
-        check(Net.packUrl("someone/pack", "https://github.com/someone/pack.evil/releases/download/x.zip") == null, "a look-alike repository is refused");
-        check(Net.packUrl("../x", rel) == null && Net.packUrl("someone/pack", null) == null, "no repository or no address");
+        String commit = "0123456789abcdef0123456789abcdef01234567";
+        check("https://github.com/someone/pack/releases/download/v1.0/pack.zip".equals(Net.packUrl("someone/pack", "v1.0", "pack.zip", "")),
+            "a release file of the pack's repository");
+        check(("https://github.com/someone/pack/archive/" + commit + ".zip").equals(Net.packUrl("someone/pack", "v1.0", "source", commit)),
+            "a source pack: the archive of its commit");
+        check("https://github.com/someone/pack/releases/download/a%2Fb/My%20pack%2B1.zip".equals(Net.packUrl("someone/pack", "a/b", "My pack+1.zip", "")),
+            "a tag and a file name are percent-encoded");
+        check(Net.packUrl("someone/pack", "v1.0", "source", "main") == null, "a source pack without a full commit is refused");
+        check(Net.packUrl("../x/y", "v1", "p.zip", "") == null && Net.packUrl(null, "v1", "p.zip", "") == null, "not a repository name");
+        check(Net.packUrl("someone/pack", "", "p.zip", "") == null && Net.packUrl("someone/pack", "v1", "", "") == null, "nothing pinned");
         File f = new File(dir, "abc.bin");
         try (FileOutputStream o = new FileOutputStream(f)) {
             o.write("abc".getBytes(StandardCharsets.UTF_8));

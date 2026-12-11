@@ -1,0 +1,15 @@
+{
+ "about": "Droidipelago's community snapshot: what it uses from community projects that it does not build or bundle itself (the PopTracker packs it may download, the Steam games' mods it downloads), pinned, with a version of its own. docs/COMMUNITY-SNAPSHOTS.md says how it is updated; CHANGES.md in this folder says what each snapshot changed.",
+ "snapshot": "2026.12.11",
+ "format": 1,
+ "needs": {
+  "droidipelago": "0.5.1",
+  "archipelago": [
+   "0.6.8"
+  ]
+ },
+ "files": [
+  "tracker_packs.json",
+  "steam_mods.lock"
+ ]
+}

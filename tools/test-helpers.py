@@ -150,10 +150,10 @@ with tempfile.TemporaryDirectory() as d:
     urllib.request.urlopen = fake_urlopen
     try:
         said = []
-        entry = {"repo": "a/tp", "uid": "tp", "tag": "v1", "url": "https://github.com/a/tp/releases/download/v1/tp.zip",
+        entry = {"repo": "a/tp", "uid": "tp", "tag": "v1", "asset": "tp.zip",
                  "sha256": hashlib.sha256(good).hexdigest()}
         got = ap_tracker.download_pack(entry, d, said.append)
-        check("download: the pinned file", os.path.basename(got) == "a_tp-v1.zip" and served["asked"] == [entry["url"]],
+        check("download: the pinned file", os.path.basename(got) == "a_tp-v1.zip" and served["asked"] == ["https://github.com/a/tp/releases/download/v1/tp.zip"],
               f"{got} {served['asked']} {said}")
         served["body"] = zipped("tp") + b"x"
         said.clear()
@@ -161,9 +161,13 @@ with tempfile.TemporaryDirectory() as d:
               ap_tracker.download_pack(dict(entry, tag="v2"), d, said.append) == ""
               and "sha256" in " ".join(said) and not os.path.exists(os.path.join(d, "a_tp-v2.zip")), said)
         said.clear(); served["asked"].clear()
-        check("download: another repository's address is refused",
-              ap_tracker.download_pack(dict(entry, url="https://github.com/b/tp/releases/download/v1/tp.zip"), d, said.append) == ""
+        check("download: a source pack without a full commit is refused",
+              ap_tracker.download_pack(dict(entry, asset="source", commit="main"), d, said.append) == ""
               and not served["asked"], said)
+        check("pack_url: a source pack is its commit's archive; a tag and a file name are percent-encoded",
+              ap_tracker.pack_url(dict(entry, asset="source", commit="a" * 40)) == f"https://github.com/a/tp/archive/{'a' * 40}.zip"
+              and ap_tracker.pack_url(dict(entry, tag="a/b", asset="My pack+1.zip"))
+              == "https://github.com/a/tp/releases/download/a%2Fb/My%20pack%2B1.zip")
         said.clear()
         check("download: no pinned version, nothing fetched",
               ap_tracker.download_pack({"repo": "a/tp", "uid": "tp"}, d, said.append) == "" and not served["asked"]
@@ -183,12 +187,9 @@ with tempfile.TemporaryDirectory() as d:
     finally:
         urllib.request.urlopen = real_urlopen
 
-# the shipped list: every pinned pack has its address checked the same way and a full checksum
-packs = json.load(open(os.path.join(FILES, "tracker_packs.json"), encoding="utf-8"))["packs"]
-bad = [e["game"] for e in packs if e.get("sha256") and not (
-    len(e["sha256"]) == 64 and e.get("uid") and e.get("tag")
-    and (e["url"].startswith(f"https://github.com/{e['repo']}/releases/download/")
-         or e["url"].startswith(f"https://codeload.github.com/{e['repo']}/zip/")))]
+# the shipped list: every pinned pack gives an address and has the uid the download is checked against
+packs = json.load(open(os.path.join(FILES, "..", "..", "community", "tracker_packs.json"), encoding="utf-8"))["packs"]
+bad = [e["game"] for e in packs if e.get("sha256") and not (e.get("uid") and e.get("tag") and ap_tracker.pack_url(e))]
 check("tracker_packs.json: pinned entries are well formed", not bad, bad[:5])
 
 

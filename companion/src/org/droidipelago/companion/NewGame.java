@@ -646,7 +646,7 @@ final class NewGame {
             if (!repo.matches("[\\w.-]+/[\\w.-]+")) throw new IOException("the pack's address is not valid");
             String url = null, tag, sha = null;
             if (!latest) {
-                url = Net.packUrl(repo, k.optString("url", null));
+                url = Net.packUrl(repo, k.optString("tag"), k.optString("asset"), k.optString("commit"));
                 sha = k.optString("sha256", "").toLowerCase(Locale.ROOT);
                 tag = k.optString("tag", "latest");
                 if (url == null || sha.isEmpty()) {

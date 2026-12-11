@@ -33,7 +33,7 @@ launcher no longer looks for one. Tested on the Thor with The Minish Cap (commun
 
 ## Layered runtime and updates
 
-The runtime is shipped in six layers, so that an update unpacks (and, with the small update download, carries)
+The runtime is shipped in seven layers, so that an update unpacks (and, with the small update download, carries)
 only what changed. `build/layers.py` packs them from the runtime tree `05-runtime.sh` builds:
 
 | Layer | What is in it | Size (gzip) |
@@ -43,6 +43,7 @@ only what changed. `build/layers.py` packs them from the runtime tree `05-runtim
 | `retroarch` | `retroarch` with its cores and libraries | 18 MB |
 | `helpers` | `snes9x`, `poptracker`, `sni`, `soeclient` | 39 MB |
 | `pcgames` | `meritous`, `apdoom`, `v6ap`, `aquaria` and their shared `pcgames/lib` (docs/PC-GAMES.md) | 23 MB |
+| `community` | `community/`: the community snapshot, the PopTracker pack list and the Steam mod pins, with its own version (docs/COMMUNITY-SNAPSHOTS.md) | 0.03 MB |
 | `launcher` | everything else at the top of the tree: `launch.sh`, the Python helpers, `apmenu.lua`, `bridge/` | 0.1 MB |
 
 Each layer is `runtime/<name>-<id>.tar.gz`, listed in `runtime/layers.txt` (`name id file bytes`). The archives

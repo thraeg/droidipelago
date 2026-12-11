@@ -1,5 +1,5 @@
 {
- "about": "PopTracker packs known to auto-track a game from an Archipelago room, by the game's Archipelago name. ap_tracker.py downloads the first one for a game the player has no pack for (TRACKER_DOWNLOAD=0: never): the release file in url, which must match sha256 (tools/pin-tracker-packs.py records them, with tag and size, and checks the uid; 'pinned' is when it last ran), or with TRACKER_DOWNLOAD=latest the repository's newest release. A pack with no url has no checked version. Sources: the official setup guides (Archipelago 0.6.8, docs/CATALOG.md), the Archipelago wiki's category 'Implementations with PopTracker', PopTracker's own pack list and the community spreadsheet of Archipelago games (docs.google.com/spreadsheets/d/1iuzDTOAvdoNe8Ne8i461qGNucg5OuEoF-Ikqs8aUQZw). Collected 2026-12-01. No pack is included in Droidipelago; this only says where each one is published.",
+ "about": "PopTracker packs known to auto-track a game from an Archipelago room, by the game's Archipelago name. ap_tracker.py downloads the first one for a game the player has no pack for (TRACKER_DOWNLOAD=0: never): the pinned file (tag, asset, sha256; asset 'source' is GitHub's archive of commit), or with TRACKER_DOWNLOAD=latest the repository's newest release; either must have the listed uid. A pack with no sha256 has no checked version. Sources: the official setup guides (Archipelago 0.6.8, docs/CATALOG.md), the Archipelago wiki's category 'Implementations with PopTracker', PopTracker's own pack list and the community spreadsheet of Archipelago games (docs.google.com/spreadsheets/d/1iuzDTOAvdoNe8Ne8i461qGNucg5OuEoF-Ikqs8aUQZw). Collected 2026-12-01. No pack is included in Droidipelago; this only says where each one is published.",
  "packs": [
   {
    "game": "A Hat in Time",
@@ -9,9 +9,10 @@
    "license": "MIT",
    "core": true,
    "tag": "v1.8.0",
-   "url": "https://codeload.github.com/Mysteryem/ahit-poptracker/zip/refs/tags/v1.8.0",
-   "sha256": "78cb72cf152a3613b6289e0f1c743f4e7fe162839555c3ede66530c0ac3a25db",
-   "size": 29105118
+   "asset": "source",
+   "commit": "6f2bcc36444105581de74c9bd681a4220e6931ba",
+   "sha256": "a8cc8ea9cc9bd67aa6038d5d4cf6e1910950307c1669090cc19ed0be87670f88",
+   "published": "2026-03-18"
   },
   {
    "game": "A Link Between Worlds",
@@ -22,9 +23,8 @@
    "license": "GPL-3.0",
    "core": false,
    "tag": "1.7.7",
-   "url": "https://github.com/guigui0246/albw-ap-poptracker/releases/download/1.7.7/albw-ap-poptracker-v1.7.7.zip",
    "sha256": "6685b399e3bae1e2c64a704b0a9caa9a9901e2276d9f213902a783142bc8b374",
-   "size": 23610321
+   "published": "2026-10-21"
   },
   {
    "game": "A Link to the Past",
@@ -35,9 +35,8 @@
    "license": "MIT",
    "core": true,
    "tag": "v0.5.1",
-   "url": "https://github.com/StripesOO7/alttp-ap-poptracker-pack/releases/download/v0.5.1/alttp-ap-tracker-v0.5.1.zip",
    "sha256": "0fec704050d51db22703576e821b82f26bc162d3b3f942db38048f037c3eca66",
-   "size": 30932425
+   "published": "2026-06-16"
   },
   {
    "game": "A Short Hike",
@@ -47,9 +46,8 @@
    "source": "guide+wiki",
    "core": true,
    "tag": "1.1.1",
-   "url": "https://github.com/chandler05/shorthike-archipelago-poptracker/releases/download/1.1.1/shorthike-archipelago-poptracker-1.1.1.zip",
    "sha256": "c863d09a00718fd5ffb83f553608f39967386745c2520a2535244f8d36247d7b",
-   "size": 12008695
+   "published": "2024-07-12"
   },
   {
    "game": "A Short Hike",
@@ -59,9 +57,8 @@
    "source": "sheet",
    "core": true,
    "tag": "1.1.2",
-   "url": "https://github.com/Oshroth/shorthike-archipelago-poptracker/releases/download/1.1.2/shorthike-archipelago-poptracker-1.1.2.zip",
    "sha256": "82923f8427bbcac9c5ef541e70eac48026c31fb8dcb16eefcaad225c8a200830",
-   "size": 12010496
+   "published": "2025-10-04"
   },
   {
    "game": "Actraiser",
@@ -71,9 +68,8 @@
    "source": "wiki",
    "core": false,
    "tag": "1.3.1",
-   "url": "https://github.com/ShinyNT/actraiser-poptracker/releases/download/1.3.1/actraiser-poptracker-1.3.1.zip",
    "sha256": "706e79dbfe90ba8083274330e3c9a1b38bcebfb44a308cf398d4622d2eb4b5d1",
-   "size": 4372066
+   "published": "2025-11-07"
   },
   {
    "game": "Adventure",
@@ -90,9 +86,8 @@
    "source": "sheet",
    "core": false,
    "tag": "v0.6.0",
-   "url": "https://github.com/Sinnz-ZLC/ATS-poptracker/releases/download/v0.6.0/ATS-poptracker-v0.6.0.zip",
    "sha256": "ab9370463a9232f82fafd0fc867835497f2019bb3a77f2c83e5130e7da92120f",
-   "size": 13035965
+   "published": "2026-10-25"
   },
   {
    "game": "Animal Crossing: Wild World",
@@ -111,9 +106,10 @@
    "license": "MIT",
    "core": false,
    "tag": "1.1.2",
-   "url": "https://codeload.github.com/palex00/anodyne-ap-tracker/zip/refs/tags/1.1.2",
-   "sha256": "8c0ca5ffef726ab4099c796f7a8c6c1ae1c77849364c8abdcf09635d9973213e",
-   "size": 6499553
+   "asset": "source",
+   "commit": "c004a1b0e313e626b57a9c6e5ad81e22040de33e",
+   "sha256": "0ae50aa13af879375b5605b62a4a6b758913d887c3f41c9eac8d1276ba13e76b",
+   "published": "2025-07-11"
   },
   {
    "game": "Ape Escape",
@@ -124,9 +120,8 @@
    "license": "MIT",
    "core": false,
    "tag": "0.7.0",
-   "url": "https://github.com/lurch9229/Ape-Escape-Tracker/releases/download/0.7.0/Ape-Escape-Tracker-0.7.0.zip",
    "sha256": "5e40f6c95f900659e6f020440c18d21e471dd6e2837d64bf5fabf8b1d5067b88",
-   "size": 15840582
+   "published": "2026-06-12"
   },
   {
    "game": "Ape Escape 2",
@@ -137,9 +132,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v1.0.1",
-   "url": "https://github.com/terratoya/ae2-poptracker-pack/releases/download/v1.0.1/ae2-poptracker-pack-1.0.1.zip",
    "sha256": "7f29842624cb3cc62c5f8c12bf51424c1becd21c54cf784e3506a089a36043f5",
-   "size": 130756575
+   "published": "2026-09-27"
   },
   {
    "game": "Ape Escape 3",
@@ -157,9 +151,10 @@
    "license": "MIT",
    "core": true,
    "tag": "1.0.3",
-   "url": "https://codeload.github.com/palex00/ap-quest-tracker/zip/refs/tags/1.0.3",
-   "sha256": "3924f2af151231e0fb88f2a98982c9ab3244a87e4248892c615f8d27d26ce94f",
-   "size": 646801
+   "asset": "source",
+   "commit": "eae0ab727dde987f0822c1b676e1269b039fd34c",
+   "sha256": "5be33ffe74a8497373ca2f817b9be0b4fe380848dbb7965a9416291e2f8b1e39",
+   "published": "2026-10-23"
   },
   {
    "game": "Aquaria",
@@ -169,9 +164,10 @@
    "license": "MIT",
    "core": true,
    "tag": "1.0.4",
-   "url": "https://codeload.github.com/palex00/aquaria-ap-tracker/zip/refs/tags/1.0.4",
-   "sha256": "0ceafec4f7b1430d8b82c63a06a0b8465ceb61d4be1069e1f9df5758fe98d078",
-   "size": 12208454
+   "asset": "source",
+   "commit": "314c87ae3ef02b4e22b860338ca738732817e4a8",
+   "sha256": "0a2a9c39cf280149f1d0ffe8c46b11ce8c42d495454d5e16ac9ca1262ae8692e",
+   "published": "2026-10-09"
   },
   {
    "game": "ARK Survival Evolved",
@@ -190,9 +186,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v0.9.1",
-   "url": "https://github.com/jeditobe1/bg3-ap-tracker/releases/download/v0.9.1/bg3-poptracker-0.9.1%2Brelease.zip",
    "sha256": "21733a9bc3cf918e8a60e92e1d1861353248911f1f042f4b812616dac0a59a56",
-   "size": 34220492
+   "published": "2026-10-24"
   },
   {
    "game": "Banjo-Tooie",
@@ -202,9 +197,10 @@
    "license": "MIT",
    "core": false,
    "tag": "v0.10.9",
-   "url": "https://codeload.github.com/Ozone31/banjo-tooie-ap-tracker/zip/refs/tags/v0.10.9",
-   "sha256": "229833ae3e33712651d1782e5d48acb762ee9498e13ee19419c4b4721d35929a",
-   "size": 28705499
+   "asset": "source",
+   "commit": "41b649992e64ee704da94ec95c974a96b74254d9",
+   "sha256": "a6f07ab2b8b91f1d1f3c77236552bbf7e08f748cdc4cea2c1c3a5efdefaf09c5",
+   "published": "2026-06-21"
   },
   {
    "game": "Battle for Bikini Bottom",
@@ -215,9 +211,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v1.2.0",
-   "url": "https://github.com/Cyb3RGER/bfbb_ap_pack/releases/download/v1.2.0/bfbb_ap_pack-v1_2_0.zip",
    "sha256": "fd7523f02b545452b2ee2e03f362f181aeeb828104b1193b2ec5ec7b9a3d3c78",
-   "size": 63355574
+   "published": "2025-06-12"
   },
   {
    "game": "Black Market of Bulletphilia ~ 100th Black Market",
@@ -227,9 +222,10 @@
    "license": "MIT",
    "core": false,
    "tag": "0.2.1",
-   "url": "https://codeload.github.com/furret78/hbm-pack/zip/refs/tags/0.2.1",
-   "sha256": "bb359aa7f104e74f8a572f2af8810fc8f4ee66c2f57f6124469ac6f38632e9d0",
-   "size": 2277570
+   "asset": "source",
+   "commit": "94d1ff95c32638dc493645f6d6405ea2f58d5752",
+   "sha256": "43fb67e148061836f3ea39471db9710b80d1d29e3af34b5f5bdf60f0f8a2d4f2",
+   "published": "2026-02-16"
   },
   {
    "game": "Bomberman 64",
@@ -237,11 +233,10 @@
    "asset": "Bomberman64_0.5.0.1.zip",
    "source": "wiki",
    "core": false,
-   "uid": "Bomberman 64",
    "tag": "v0.5.0.1",
-   "url": "https://github.com/RunInAWeek/Bomberman-64-AP-Tracker/releases/download/v0.5.0.1/Bomberman64_0.5.0.1.zip",
    "sha256": "87e93d75542c396f011c410c5a6e77465b3f6dd67af5ef56027094ce8cb2a50b",
-   "size": 28319661
+   "published": "2025-03-30",
+   "uid": "Bomberman 64"
   },
   {
    "game": "Bomberman Quest",
@@ -249,11 +244,10 @@
    "asset": "Bomberman-Quest-AP-Tracker.zip",
    "source": "wiki",
    "core": false,
-   "uid": "Bomberman Quest",
    "tag": "V0.2",
-   "url": "https://github.com/RunInAWeek/Bomberman-Quest-AP-Tracker/releases/download/V0.2/Bomberman-Quest-AP-Tracker.zip",
    "sha256": "f90060bd5510695874155f7d5f123210ca1930b7b1ce91d5597b5a3975769be8",
-   "size": 789161
+   "published": "2025-10-08",
+   "uid": "Bomberman Quest"
   },
   {
    "game": "Bomberman The Second Attack",
@@ -264,9 +258,8 @@
    "license": "MIT",
    "core": false,
    "tag": "V0.0.2",
-   "url": "https://github.com/Pikachu979/Bomberman-64-The-Second-Attack-Poptracker/releases/download/V0.0.2/bomberman_tsav0_0_2.zip",
    "sha256": "aec3984d3405e2f56616448460581cc263f619c8ff0dcdde8fa3dcaa8176382c",
-   "size": 714210
+   "published": "2026-07-24"
   },
   {
    "game": "Borderlands 2",
@@ -277,9 +270,8 @@
    "license": "MIT",
    "core": false,
    "tag": "0.4.0",
-   "url": "https://github.com/DDogeOneeSama/Borderlands-2-PopTracker/releases/download/0.4.0/bl2_poptracker_0_4_0.zip",
    "sha256": "01ac156c0b9634fdb29e5832566eba3fae477817beb619a0b5f9205f625a56cc",
-   "size": 15769482
+   "published": "2026-11-10"
   },
   {
    "game": "Castlevania - Aria of Sorrow",
@@ -289,9 +281,8 @@
    "source": "wiki+sheet",
    "core": false,
    "tag": "0.1",
-   "url": "https://github.com/SchwartzGandhi/CVAoSPT/releases/download/0.1/CVAoSPT.zip",
    "sha256": "8a34485b796bbc949f040f5bc1b47c8bc78dc6ef71bdde7ce31f51dd336c968b",
-   "size": 1138390
+   "published": "2026-07-07"
   },
   {
    "game": "Castlevania - Circle of the Moon",
@@ -301,9 +292,8 @@
    "source": "guide",
    "core": true,
    "tag": "2.4.3",
-   "url": "https://github.com/BowserCrusher/Circle-of-the-Moon-AP-Tracker/releases/download/2.4.3/Circle-of-the-Moon-AP-Tracker.zip",
    "sha256": "3c974b034e1cfbf3a5b6cc6bdf71e1e932c2068d994e60624eca4d64e9e98f67",
-   "size": 647062
+   "published": "2026-10-03"
   },
   {
    "game": "Castlevania - Circle of the Moon",
@@ -313,9 +303,8 @@
    "source": "wiki",
    "core": true,
    "tag": "1.0",
-   "url": "https://github.com/sassyvania/Circle-of-the-Moon-Rando-AP-Map-Tracker-/releases/download/1.0/castlevaniaCotM_maptracker_sassyvania.zip",
    "sha256": "866756d6d84ed3fdda762c33f399a473267020430c667228f614acaae32d3890",
-   "size": 237989
+   "published": "2024-08-23"
   },
   {
    "game": "Castlevania: Dawn of Sorrow",
@@ -325,9 +314,8 @@
    "source": "wiki",
    "core": false,
    "tag": "7.0",
-   "url": "https://github.com/SchwartzGandhi/CVDoSPT/releases/download/7.0/CVDoSPT.zip",
    "sha256": "21414851a96290e3c5fa3a1e72e42214f0d322246079538e5b99bcbf8a4dcbf3",
-   "size": 1028210
+   "published": "2026-10-02"
   },
   {
    "game": "Castlevania: Harmony of Dissonance",
@@ -337,9 +325,8 @@
    "source": "wiki+sheet",
    "core": false,
    "tag": "v1.1.8",
-   "url": "https://github.com/Armipotent/HarmonyOfDissonancePoptracker/releases/download/v1.1.8/HarmonyOfDissonancePoptracker.zip",
    "sha256": "622ec9ef2a24dd043c9bf2356bdf3cb55c82b286567961d6d879b58b928d3012",
-   "size": 821118
+   "published": "2026-01-20"
   },
   {
    "game": "Castlevania: Order of Ecclesia",
@@ -349,9 +336,8 @@
    "source": "wiki",
    "core": false,
    "tag": "1.0",
-   "url": "https://github.com/SchwartzGandhi/CVOoEPT/releases/download/1.0/CVOoEPT.zip",
    "sha256": "bbe20dc577608449dc9fd80e836f516af740c97c0a2e7538c284376d26cca5f9",
-   "size": 1520889
+   "published": "2026-10-24"
   },
   {
    "game": "Castlevania: Portrait of Ruin",
@@ -361,9 +347,8 @@
    "source": "wiki",
    "core": false,
    "tag": "3.0",
-   "url": "https://github.com/SchwartzGandhi/CVPoRPT/releases/download/3.0/CVPoRPT.zip",
    "sha256": "deea80fb94d2bbd062751fee6c0d89a0b8e0b58f294debbaf01b368f1317505d",
-   "size": 1281983
+   "published": "2026-10-23"
   },
   {
    "game": "Cat Quest",
@@ -373,9 +358,8 @@
    "source": "sheet",
    "core": false,
    "tag": "v2.0.0_Release",
-   "url": "https://github.com/Apheayenne/Cat_Quest_Poptracker/releases/download/v2.0.0_Release/Cat_Quest_Poptracker_v2.0.0.zip",
    "sha256": "3447796b6a596f3067c43970dc1b5170f76036baff544b786d16c8268cd537f1",
-   "size": 9036090
+   "published": "2026-04-05"
   },
   {
    "game": "Cave Story",
@@ -385,9 +369,8 @@
    "source": "wiki",
    "core": false,
    "tag": "2.0.0.2",
-   "url": "https://github.com/randomcodegen/caver-tracker-ap/releases/download/2.0.0.2/caver-tracker-ap.zip",
    "sha256": "35aded21413a13c15bef8439cd38575018d2c09b1f509fb1caee2d87434cacf8",
-   "size": 1968320
+   "published": "2024-06-30"
   },
   {
    "game": "Celeste",
@@ -397,9 +380,10 @@
    "license": "MIT",
    "core": false,
    "tag": "v.3.0.0",
-   "url": "https://codeload.github.com/seto10987/Celeste-AP-Tracker/zip/refs/tags/v.3.0.0",
-   "sha256": "e64e85eb707ea99d53a15d353ac5e505770dd0413728bab7d116b70392e1ecc3",
-   "size": 16503430
+   "asset": "source",
+   "commit": "ed24f802a246bc3b948a934ec0e814ea5c1bfdb0",
+   "sha256": "2ecea336aeeb7f9124b27401bd1da72d33e552e6080b0289061722a8bf565e65",
+   "published": "2025-04-01"
   },
   {
    "game": "Celeste (Open World)",
@@ -408,9 +392,10 @@
    "source": "wiki",
    "core": true,
    "tag": "v2.1.3",
-   "url": "https://codeload.github.com/Zeeveez/CelesteOpenWorldPoptracker/zip/refs/tags/v2.1.3",
-   "sha256": "da534333c1af6ad840c6116dbca6bad10ce4cd6d109374ea26703be9a6f91984",
-   "size": 29858066
+   "asset": "source",
+   "commit": "0e9b474be076fa92d3d94331e444a241252e9728",
+   "sha256": "d018a2032806ac4babb49fd69a9e71ca557434877d939e20250d535a5eaf851e",
+   "published": "2026-11-28"
   },
   {
    "game": "Celeste 64",
@@ -421,9 +406,8 @@
    "license": "MIT",
    "core": true,
    "tag": "v1.3.1",
-   "url": "https://github.com/PoryGone/Celeste-64-AP-Tracker/releases/download/v1.3.1/celeste_64_randomizer_porygone.zip",
    "sha256": "0b3e4013edfc93e4e15d65234e7a8a7ce5ff1f42d7352bb4c4e7995de256fe14",
-   "size": 1298014
+   "published": "2025-09-04"
   },
   {
    "game": "ChecksMate",
@@ -433,9 +417,8 @@
    "source": "wiki",
    "core": false,
    "tag": "v0.3.0",
-   "url": "https://github.com/checkerslogic/checksmate-poptracker/releases/download/v0.3.0/checksmate-poptracker.zip",
    "sha256": "4ab00248bb4b3f8cae539d04dfb6d50542db79959ddc368fa2c2fedc5fb1d825",
-   "size": 531865
+   "published": "2025-05-25"
   },
   {
    "game": "Chibi Robo",
@@ -445,9 +428,8 @@
    "source": "sheet",
    "core": false,
    "tag": "1.0.8",
-   "url": "https://github.com/EverydaySimpleDev/EmoTrackerPacks/releases/download/1.0.8/crpia_randomizer_everydaysimpledev.zip",
    "sha256": "63bc5636a87c97c8369bce3c5a079408d3cbec5b82adcc3634fe45e8d149665d",
-   "size": 15887801
+   "published": "2026-11-02"
   },
   {
    "game": "Choo-Choo Charles",
@@ -457,9 +439,8 @@
    "source": "wiki",
    "core": true,
    "tag": "3.0.9",
-   "url": "https://github.com/Ayden123kitten/Choo-Choo-Charles-PopTracker-Remake/releases/download/3.0.9/Choo-Choo-Charles-Tracker.zip",
    "sha256": "0d433a14fe3c3dcb752e359db2df4734ade41e3342bc154a1c5f4170a52ecf0f",
-   "size": 203647170
+   "published": "2026-11-11"
   },
   {
    "game": "Civilization V",
@@ -468,9 +449,10 @@
    "source": "wiki+sheet",
    "core": false,
    "tag": "v1.3.2",
-   "url": "https://codeload.github.com/Sparky5000/Civ5APpoptracker/zip/refs/tags/v1.3.2",
-   "sha256": "9cd00acd581a5fb83d1110f65e11bc78e8798c76e7600f288a3db68d41ec55b5",
-   "size": 3634712
+   "asset": "source",
+   "commit": "0ca0f356ef537bf59239b8388a6a93832d5fe702",
+   "sha256": "0ec04c1269d0bef156dc22f2ac1069ab04d2562d618271bb5e7a2fac19d107e4",
+   "published": "2026-08-23"
   },
   {
    "game": "Civilization VI",
@@ -481,9 +463,8 @@
    "license": "MIT",
    "core": true,
    "tag": "1.1.2",
-   "url": "https://github.com/Gearwcu/CivVI-poptracker-pack/releases/download/1.1.2/CivVI-poptracker-pack.zip",
    "sha256": "cb4ea469b2d5c6b656745be9ea975bebeeec34090822a31ca57b7837d5adc71d",
-   "size": 20446286
+   "published": "2026-10-18"
   },
   {
    "game": "Clair Obscur Expedition 33",
@@ -493,9 +474,8 @@
    "source": "wiki",
    "core": false,
    "tag": "v0.5.0",
-   "url": "https://github.com/Demorck/ClairObscur-Archipelago-Poptracker/releases/download/v0.5.0/ClairObscurAP_Poptracker.zip",
    "sha256": "3d226f90293298485e2aa72f96649b6864df214f52dcf58ed344642d310ce667",
-   "size": 111114859
+   "published": "2026-11-15"
   },
   {
    "game": "Commander Keen",
@@ -505,9 +485,8 @@
    "source": "sheet",
    "core": false,
    "tag": "v0.0.11",
-   "url": "https://github.com/Joxtacy/commander-keen-goodbye-galaxy-ap-tracker/releases/download/v0.0.11/keen_goodbye_galaxy_ap_tracker_0.0.11.zip",
    "sha256": "2d8a4fd05e1ae62e70d3502cf198867a2aefcdd7373c82db3c53d6d8f19fb958",
-   "size": 5091228
+   "published": "2026-06-11"
   },
   {
    "game": "Content Warning",
@@ -517,9 +496,8 @@
    "source": "sheet",
    "core": false,
    "tag": "v1.0.2",
-   "url": "https://github.com/Jakeodude/cw-poptracker/releases/download/v1.0.2/content_warning_poptracker.zip",
    "sha256": "e3a697f9cdc1a13651f30149bf1950ed894962efc62816571882e9d0c271e1b4",
-   "size": 275316
+   "published": "2026-05-11"
   },
   {
    "game": "Control",
@@ -538,9 +516,8 @@
    "source": "sheet",
    "core": false,
    "tag": "0.4.0",
-   "url": "https://github.com/EvilGod50/crash2-ap-tracker/releases/download/0.4.0/crash2-ap-tracker.zip",
    "sha256": "8d30b280df7f34177aca912750b15233cc9fca281a2bc58ad5cd0b28e0aedbf6",
-   "size": 251676
+   "published": "2026-08-19"
   },
   {
    "game": "Custom Robo",
@@ -550,9 +527,10 @@
    "license": "MIT",
    "core": false,
    "tag": "v0.2.2",
-   "url": "https://codeload.github.com/Swiftmane/Custom_Robo_Tracker/zip/refs/tags/v0.2.2",
-   "sha256": "dd7380d7158efbede32e7c30fb08b20772321c5430da78d983bbed926fa3cea8",
-   "size": 387251
+   "asset": "source",
+   "commit": "aa8a17dc20a151cafdd557e51c483e79a7368a25",
+   "sha256": "5e4e3bdf1a212bc8d430cff7fc058c17fb958ee2bdbc5055b84e863dc90d177d",
+   "published": "2026-04-28"
   },
   {
    "game": "Dark Cloud 1",
@@ -562,9 +540,8 @@
    "source": "wiki",
    "core": false,
    "tag": "0.2.0",
-   "url": "https://github.com/cloudofdarkhole6/DC1-poptracker/releases/download/0.2.0/DC1-poptracker_0.2.0.zip",
    "sha256": "c46c4646cae850515fa3fe2d66f6c78131370178f0f97d5259565ea4b68baa9e",
-   "size": 228392
+   "published": "2026-09-12"
   },
   {
    "game": "Dark Souls III",
@@ -574,9 +551,8 @@
    "source": "guide+wiki",
    "core": true,
    "tag": "v2.0.1",
-   "url": "https://github.com/TVV1GK/DS3_AP_Maptracker/releases/download/v2.0.1/ds3_tvv1gk.zip",
    "sha256": "6d1d4c597f2ef3c0aa23f2b6884ecb50c0d4c12e2efee7dca0b8375183efbff3",
-   "size": 6985029
+   "published": "2026-06-14"
   },
   {
    "game": "Dark Souls Remastered",
@@ -587,9 +563,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v1.4.3",
-   "url": "https://github.com/routhken/Dark_Souls_Remastered_tracker/releases/download/v1.4.3/Dark_Souls_Remastered_aptracker.zip",
    "sha256": "b6e3855d9a8c798e15e239e97f575b4233f022ced089f08c10c08e0020afa27c",
-   "size": 27314428
+   "published": "2026-11-27"
   },
   {
    "game": "Deadlock",
@@ -599,9 +574,8 @@
    "source": "sheet",
    "core": false,
    "tag": "Deadlockipelago-1.1.5",
-   "url": "https://github.com/GreenestJ/deadlockipelago-poptracker/releases/download/Deadlockipelago-1.1.5/deadlockipelago-1.1.5-tracker.zip",
    "sha256": "a130fd7e8bdc2e1b3797923c84fdfec08b118dda6dc01d895ca22afa8098c982",
-   "size": 16437754
+   "published": "2026-06-05"
   },
   {
    "game": "Devil May Cry 3",
@@ -612,9 +586,8 @@
    "license": "MIT",
    "core": false,
    "tag": "0.4.0",
-   "url": "https://github.com/DanielSchaack/DMC3-PopTracker/releases/download/0.4.0/DMC3-PopTracker.zip",
    "sha256": "4ffa56faacd23f441e704236b6cab2eb9b65bf3cf76d4bf1586447e5a0689339",
-   "size": 21489212
+   "published": "2026-12-06"
   },
   {
    "game": "Dicey Dungeons",
@@ -625,9 +598,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v0.0.10",
-   "url": "https://github.com/Fylcoast/Dicey-Dungeons-AP-Tracker/releases/download/v0.0.10/Dicey-Dungeons-AP-Tracker.zip",
    "sha256": "458d5ec9c843d0bd09ad0b62b66568b071c110180433d6822cf8cd4a2b243d3f",
-   "size": 3593528
+   "published": "2026-11-28"
   },
   {
    "game": "Diddy Kong Racing",
@@ -636,9 +608,10 @@
    "source": "wiki",
    "core": false,
    "tag": "1.1.0",
-   "url": "https://codeload.github.com/theUofCWildcat/DKR-Poptracker/zip/refs/tags/1.1.0",
-   "sha256": "d1974237cde20cfa7d7ae28c5ba13885e511af7667429656134096449d944a84",
-   "size": 483940
+   "asset": "source",
+   "commit": "48416c0cea34d69e1955b4d876e3567319dc5a6f",
+   "sha256": "2567d012f4c821c461b2197e83525fe7026d7a42fadee3a7f600a0fa4eb3294b",
+   "published": "2024-07-31"
   },
   {
    "game": "Digimon World",
@@ -658,9 +631,8 @@
    "license": "MIT",
    "core": true,
    "tag": "v0.7.2",
-   "url": "https://github.com/RaceProUK/DLCQuest-APTracker/releases/download/v0.7.2/dlcquest_rando_raceprouk.zip",
    "sha256": "be7b880bc27aefe9709afc28d91b57aed20d0ddbcc2033fa357079d4f12d05f1",
-   "size": 228692
+   "published": "2025-08-28"
   },
   {
    "game": "Donkey Kong Country",
@@ -671,9 +643,8 @@
    "license": "MIT",
    "core": false,
    "tag": "1.1.1a",
-   "url": "https://github.com/pwkfisher/ap-dkc-tracker/releases/download/1.1.1a/ap-dkc-tracker-1.1.1a.zip",
    "sha256": "a2e2326c6d70f72cb3810ab1c1765521410ad33f41d4e83c9fcb47ee64b67d43",
-   "size": 36891650
+   "published": "2026-09-15"
   },
   {
    "game": "Donkey Kong Country 2",
@@ -684,9 +655,8 @@
    "license": "MIT",
    "core": false,
    "tag": "1.1.0",
-   "url": "https://github.com/pwkfisher/ap-dkc2-tracker/releases/download/1.1.0/ap-dkc2-tracker-1.1.0.zip",
    "sha256": "19d976a7a9a3e68c93bbdffe53b1f483bc80afc5c48311582c01c806a232d5ad",
-   "size": 47207348
+   "published": "2026-11-08"
   },
   {
    "game": "Donkey Kong Country 3",
@@ -697,9 +667,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v1.1.0",
-   "url": "https://github.com/PoryGone/DKC3_AP_Tracker/releases/download/v1.1.0/donkey_kong_country_3_randomizer_porygone.zip",
    "sha256": "2e0a76662fcd6d54e3c3b2d684c4e491132824942c1b0c500c3706d4c5ebf9a9",
-   "size": 782352
+   "published": "2022-08-17"
   },
   {
    "game": "Donkey Kong Country Returns",
@@ -709,9 +678,8 @@
    "source": "wiki+sheet",
    "core": false,
    "tag": "v0.4.1",
-   "url": "https://github.com/MagicMason1000/DKCR-AP-PopTracker-Package/releases/download/v0.4.1/dkcr_ap_tracker_v0.4.1.zip",
    "sha256": "203088b861f468999f0453a6b430c424698d3c6ca27c28c98706d0b0f1cb4c22",
-   "size": 44378871
+   "published": "2026-11-08"
   },
   {
    "game": "Donkey Kong Toluca",
@@ -722,9 +690,8 @@
    "license": "MIT",
    "core": false,
    "tag": "0.9.7",
-   "url": "https://github.com/pwkfisher/ap-dktoluca-tracker/releases/download/0.9.7/ap-dktoluca-tracker-0.9.7.zip",
    "sha256": "1328c656cd54e3c4ca7e4f1628d07ec9fa69ca4a55e389796f49363c385edcd9",
-   "size": 54425827
+   "published": "2026-08-20"
   },
   {
    "game": "DOOM 1993",
@@ -734,9 +701,10 @@
    "license": "MIT",
    "core": true,
    "tag": "v1.2.3",
-   "url": "https://codeload.github.com/Ozone31/doom-ap-tracker/zip/refs/tags/v1.2.3",
-   "sha256": "afaf494db006904d7311dfaef1b7fae0c52c249435d2a213af0fe0baa3fbcdce",
-   "size": 3278828
+   "asset": "source",
+   "commit": "697977b78ee8b6f27bfef54157be7372df4ea75d",
+   "sha256": "e7588809ca3557e9dc4c8c8be6321d33ad72ed57c10b5e11cae88a9d29002dd0",
+   "published": "2026-10-03"
   },
   {
    "game": "DOOM II",
@@ -746,9 +714,10 @@
    "license": "MIT",
    "core": true,
    "tag": "v1.1.0",
-   "url": "https://codeload.github.com/Ozone31/doomii-ap-tracker/zip/refs/tags/v1.1.0",
-   "sha256": "fd51714ad8a18c147fdc17a17f2d4e76792135979d745aacc1d0368310675c80",
-   "size": 2215561
+   "asset": "source",
+   "commit": "2c9a22cee7800210e3a331343e03383d4575abb9",
+   "sha256": "4505c726ae67ac9022fb4b213784ed5e2526f37510aeb4e15efcb0795844c0a4",
+   "published": "2026-02-21"
   },
   {
    "game": "DuckGame",
@@ -759,9 +728,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v0.1.2",
-   "url": "https://github.com/blakelmenakle/Duck-Game-Poptracker/releases/download/v0.1.2/Duck-Game_Poptracker-v-0-1-2.zip",
    "sha256": "70a32cb939a5816a022f807ee86ced9d07f538fe9382aaae963df2da31927bc1",
-   "size": 405647
+   "published": "2026-10-22"
   },
   {
    "game": "DUSK",
@@ -779,9 +747,8 @@
    "source": "guide",
    "core": true,
    "tag": "ebpoptracker1.0",
-   "url": "https://github.com/PinkSwitch/earthbound_poptracker/releases/download/ebpoptracker1.0/earthbound_maptracker_4.2.3.zip",
    "sha256": "5eed717a58f0519bd5db944e31e1b2d70f0a6334dccc1ee81f8385231e2b763a",
-   "size": 13936285
+   "published": "2025-07-25"
   },
   {
    "game": "Easy Delivery Co.",
@@ -791,9 +758,10 @@
    "license": "MIT",
    "core": false,
    "tag": "1.01",
-   "url": "https://codeload.github.com/InkyCodes/Easy-Delivery-co.-AP-Tracker/zip/refs/tags/1.01",
-   "sha256": "e32a41c4969136c7cfad05638206e0b550313b62363519edf7b00b916cc61e9e",
-   "size": 4236338
+   "asset": "source",
+   "commit": "6143a367a8eb302fb65b01f865fb745e1609c7f4",
+   "sha256": "9be30971de4eefb4beb13321e3f0764895c40f3da6c53fbd3e9141147e0a74bb",
+   "published": "2026-08-20"
   },
   {
    "game": "Ender Lilies",
@@ -802,9 +770,10 @@
    "source": "wiki",
    "core": false,
    "tag": "0.2.1",
-   "url": "https://codeload.github.com/lurch9229/ender-lilies-poptracker/zip/refs/tags/0.2.1",
-   "sha256": "91730160a6cc3e9fa8dae540f9f0c1aa91ab58b7ef0e4fc7dbd6315ba8156549",
-   "size": 12594671
+   "asset": "source",
+   "commit": "b61062d0d2d26447f452716ba85f29babcd47d9f",
+   "sha256": "3dbf5cef731885a3655251d3a509d7d10968675ab6a15fbb319adb08350a7421",
+   "published": "2026-07-14"
   },
   {
    "game": "Faxanadu",
@@ -814,9 +783,8 @@
    "source": "sheet",
    "core": true,
    "tag": "1.0.2",
-   "url": "https://github.com/Ehseezed/Faxanadu-Tracker/releases/download/1.0.2/Faxanadu-Tracker.zip",
    "sha256": "8e6b505fa45676bf4ad31a5ab5c3e0af71894ad2fb24d3d12d07230a65ec7448",
-   "size": 867020
+   "published": "2025-10-08"
   },
   {
    "game": "Final Fantasy",
@@ -826,9 +794,10 @@
    "license": "GPL-3.0",
    "core": true,
    "tag": "0.1B",
-   "url": "https://codeload.github.com/haate/FFR_AP_autotracking/zip/refs/tags/0.1B",
-   "sha256": "c4272e272a30614bc56bab7c50db7b33e6ceb4e23bd7380dfcbdd691ac1223b1",
-   "size": 7032906
+   "asset": "source",
+   "commit": "60b7917ef77ac8aa8298605c340034feec91cb0e",
+   "sha256": "8e45048f661b65dd327d8b1db84078ab59f6fa8de6e0930ccb69c2871119ce24",
+   "published": "2022-02-24"
   },
   {
    "game": "Final Fantasy 12 Open World",
@@ -839,9 +808,8 @@
    "license": "MIT",
    "core": false,
    "tag": "0.3.5",
-   "url": "https://github.com/silasary/ffxii-poptracker/releases/download/0.3.5/ffxii-tracker-0.3.5.zip",
    "sha256": "fade2f1c635df885b781bbea535e4909b0b94855965cf1c41c763fd110a083e2",
-   "size": 183190881
+   "published": "2026-10-08"
   },
   {
    "game": "Final Fantasy Crystal Chronicles",
@@ -851,9 +819,8 @@
    "source": "wiki",
    "core": false,
    "tag": "0.0.7-beta",
-   "url": "https://github.com/EverydaySimpleDev/FFCC-TrackerPack/releases/download/0.0.7-beta/ffcc_randomizer_everydaysimpledev.zip",
    "sha256": "6078d2d0a3a94fda5a1f7e599a50cbeaaabdf0280b175b568f068a72560d0154",
-   "size": 93417271
+   "published": "2026-11-19"
   },
   {
    "game": "Final Fantasy IV Free Enterprise",
@@ -863,9 +830,10 @@
    "license": "MIT",
    "core": false,
    "tag": "v.0.2.0",
-   "url": "https://codeload.github.com/seto10987/Final-Fantasy-4-Free-Enterprise-AP-Poptracker-Pack/zip/refs/tags/v.0.2.0",
-   "sha256": "43529a3b4ae5c3de14680e1fae0535dfdd26e224401382cd45bcd120472f30c6",
-   "size": 2169934
+   "asset": "source",
+   "commit": "80d7eb11bacfc75863952020b4084862348ce8f0",
+   "sha256": "0b9be19c3960a4223e094f4feb6aa4b12b872bc440f862b5c7b48383527acb13",
+   "published": "2024-08-31"
   },
   {
    "game": "Final Fantasy Mystic Quest",
@@ -875,9 +843,8 @@
    "source": "wiki",
    "core": true,
    "tag": "v0.6.0",
-   "url": "https://github.com/D-Skye/ffmq-ap-poptracker/releases/download/v0.6.0/ffmq-ap.zip",
    "sha256": "7eaa9527ae379ab27830d9d50a31d6d3d61baa9f22be37aeed8f498179686ddd",
-   "size": 1179472
+   "published": "2026-02-01"
   },
   {
    "game": "Final Fantasy X",
@@ -887,9 +854,8 @@
    "source": "wiki",
    "core": false,
    "tag": "v0.10.0",
-   "url": "https://github.com/FFX-AP/FFX-Poptracker/releases/download/v0.10.0/FFX.zip",
    "sha256": "5d850c7db52df9a34fc57e6df37288abda27bea807d722fd55fc93d901e9c723",
-   "size": 104891417
+   "published": "2026-10-27"
   },
   {
    "game": "Funi Raccoon Game",
@@ -900,9 +866,8 @@
    "license": "MIT",
    "core": false,
    "tag": "1.4.0",
-   "url": "https://github.com/Jeffdev-Archipelago-Implementations/FuniRaccoonPopTracker/releases/download/1.4.0/FuniRaccoonPopTracker.zip",
    "sha256": "cbd8ceff4b07717bed32d1e765e14dbb14be3f606ef3833078f8da72928440e1",
-   "size": 44880671
+   "published": "2026-09-27"
   },
   {
    "game": "Gato Roboto",
@@ -912,9 +877,10 @@
    "license": "MIT",
    "core": false,
    "tag": "v1.0.2",
-   "url": "https://codeload.github.com/Ravenmist-Games/Gato-Roboto-AP-Tracker/zip/refs/tags/v1.0.2",
-   "sha256": "942b9bf9f67673fcd654d984a823faf247f0ba1dfcfbbf7078c1ae9b0cb3df42",
-   "size": 388976
+   "asset": "source",
+   "commit": "81d2c305685f622bea31750d627986e34b782e3d",
+   "sha256": "b0f86e79b3e337498f6c25e76265a1d95b1e6772535f15f316745a9e613d4809",
+   "published": "2026-01-12"
   },
   {
    "game": "Gauntlet Legends",
@@ -924,9 +890,10 @@
    "license": "MIT",
    "core": true,
    "tag": "2.0.0",
-   "url": "https://codeload.github.com/Kryen112/gauntlet_legends_n64_ap_tracker/zip/refs/tags/2.0.0",
-   "sha256": "a59995c4a52dbaae54f7c64ba0741181d38f8d3ac703776cc2505242d181095b",
-   "size": 4111343
+   "asset": "source",
+   "commit": "b507da95edad2843264af0a7a53bc0aadcc2c3be",
+   "sha256": "916286614f522c7892437320d5d468b6805a5217e35793211fd56c74a5c11996",
+   "published": "2026-01-03"
   },
   {
    "game": "Grand Theft Auto Vice City",
@@ -937,9 +904,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v1.0.0",
-   "url": "https://github.com/Kryen112/GTAVC_AP_Poptracker/releases/download/v1.0.0/GTAVC_AP_Poptracker_v1.0.0.zip",
    "sha256": "fd07344c97fedd598377a96e21729fc7624376868a458474c7ba32aa46e6636f",
-   "size": 478073
+   "published": "2026-09-02"
   },
   {
    "game": "Grim Dawn",
@@ -950,9 +916,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v2.3.1",
-   "url": "https://github.com/routhken/Grim_Dawn_tracker/releases/download/v2.3.1/Grim_Dawn_aptracker.zip",
    "sha256": "66755ce37c4caefa79c4e3d19496a2d0a07e59dd4251e574e6d2d459007fc5b1",
-   "size": 119960749
+   "published": "2026-06-15"
   },
   {
    "game": "Hades",
@@ -963,9 +928,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v3.0.3",
-   "url": "https://github.com/OmegaZeron/Hades-AP-Poptracker-Pack/releases/download/v3.0.3/hades_ap.zip",
    "sha256": "1267876c4033c911ca2d2b2a77a07429c69bbe67a5104a0e2fc7f617831c0031",
-   "size": 39740943
+   "published": "2026-08-10"
   },
   {
    "game": "Hammerwatch",
@@ -982,9 +946,10 @@
    "license": "MIT",
    "core": true,
    "tag": "v0.0.1.5",
-   "url": "https://codeload.github.com/Forsaken-angel/heretic-ap-tracker/zip/refs/tags/v0.0.1.5",
-   "sha256": "2c1ad5a2870872b5a4441801993591b45fa60dd553cc183dbefb953a70ee2029",
-   "size": 3547318
+   "asset": "source",
+   "commit": "6519fdac35d57091169b801837bea88b81a7e07e",
+   "sha256": "f3044f95da370ab77ed7568e2a69b2be184a7262a637861e7c3a195c28c0336d",
+   "published": "2025-01-07"
   },
   {
    "game": "HITMAN World of Assassination",
@@ -994,9 +959,8 @@
    "source": "wiki",
    "core": false,
    "tag": "v0.4.0",
-   "url": "https://github.com/BenDipp/HitmanPopTracker/releases/download/v0.4.0/HitmanPopTracker_0.4.0.zip",
    "sha256": "75ee17985369ca990905be1042038b9ee24e22a92617dc0755fb758f0dd0b403",
-   "size": 13697489
+   "published": "2025-12-19"
   },
   {
    "game": "holo8",
@@ -1006,9 +970,8 @@
    "source": "wiki",
    "core": false,
    "tag": "0.0.0.2",
-   "url": "https://github.com/ShinyNT/holo8-poptracker/releases/download/0.0.0.2/holo8-poptracker-v0.0.0.2.zip",
    "sha256": "d308359335a2b81728721db4d61cf96b0384fe92f624bc1765938ca21c79271a",
-   "size": 12386469
+   "published": "2025-11-14"
   },
   {
    "game": "Hunie Pop",
@@ -1027,9 +990,10 @@
    "license": "MIT",
    "core": false,
    "tag": "VX.X.X",
-   "url": "https://codeload.github.com/DotsofdarknessArchipelago/HuniePop2-PopTracker-AP-Plugin/zip/refs/tags/VX.X.X",
-   "sha256": "c0b956cdcdc03f2c250fb547eeabe7737ffd1ffc94ba9079b61939d56d231ade",
-   "size": 18106419
+   "asset": "source",
+   "commit": "6ac311ff30137cfebb5dddfccc12de0db9b7d038",
+   "sha256": "b1a5bb59ffdff7981ad3aaebceb36631eef3824cbc364d7edd2d276615a967d2",
+   "published": "2026-06-30"
   },
   {
    "game": "Hylics 2",
@@ -1039,9 +1003,10 @@
    "license": "MIT",
    "core": true,
    "tag": "v0.0.7",
-   "url": "https://codeload.github.com/superfid2006/Hylics2-poptracker/zip/refs/tags/v0.0.7",
-   "sha256": "81f8d2676b032d83002056d130f7cffc6881a725871a5a8b13e244fd1c59f50d",
-   "size": 57392687
+   "asset": "source",
+   "commit": "fe681eccddd0737b742647d70de6d630827f28dd",
+   "sha256": "a5305c4064a30dd1f6861725bd6b39d933a7a3b59be923ff12a78017cb677022",
+   "published": "2024-12-10"
   },
   {
    "game": "Hyperdimension Neptunia Re;Birth3 V GENERATION",
@@ -1052,9 +1017,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v0.1.2",
-   "url": "https://github.com/RazgrizEast/hyperdimension-neptunia-rebirth-3-poptracker-razgriz/releases/download/v0.1.2/hyperdimension_rebirth3_poptracker_razgriz_0.1.2.zip",
    "sha256": "466a8ce165bb99261d6865ea2bf11b0dbcd8d25b6c0109094f037afb441b96af",
-   "size": 25312979
+   "published": "2026-07-20"
   },
   {
    "game": "Inscryption",
@@ -1063,9 +1027,10 @@
    "source": "wiki",
    "core": true,
    "tag": "1.0.2",
-   "url": "https://codeload.github.com/DrBibop/Inscryption_Poptracker/zip/refs/tags/1.0.2",
-   "sha256": "6d34a1fdc87cc3a7d912e09f04fbca2c7f588901b7a972772ece8ba8865172ac",
-   "size": 2145757
+   "asset": "source",
+   "commit": "437c42134ffa0623be5e9e46dfcaa12ba4014c29",
+   "sha256": "307538ec92b454ba11cdd5578a791d2b77969de84873a08424e6c0da28b95582",
+   "published": "2024-01-07"
   },
   {
    "game": "Jak and Daxter: The Precursor Legacy",
@@ -1074,9 +1039,10 @@
    "source": "wiki",
    "core": true,
    "tag": "1.5.5",
-   "url": "https://codeload.github.com/LegsLegsLegs/Jak-and-Daxter-Poptracker/zip/refs/tags/1.5.5",
-   "sha256": "657f448e3638a9ff6f220277da77444e7dd853d53e1bac1c97b877410c0a40f6",
-   "size": 1631047
+   "asset": "source",
+   "commit": "a121051de2d0ff6a6b5b1c422927f3d65046fc67",
+   "sha256": "7acfb7bb6f8e79afe58137ed95c201588f41dbfa8518eb24caa3e13bd621e549",
+   "published": "2025-12-04"
   },
   {
    "game": "Jak II",
@@ -1085,9 +1051,10 @@
    "source": "wiki",
    "core": false,
    "tag": "1.0.0",
-   "url": "https://codeload.github.com/Blake645/Jak-II-AP-Poptracker/zip/refs/tags/1.0.0",
-   "sha256": "dbe0fd683d0a5439c84ef3374cf8f8699408d192390990215017d0291fef87a1",
-   "size": 35016116
+   "asset": "source",
+   "commit": "f77176ea3e21131cc033327f3e7329cb49b98afa",
+   "sha256": "bd310d1c38b2e3cd5b016decf5bf024814b0e3fac94d90cfdc8503821b21a33d",
+   "published": "2026-01-11"
   },
   {
    "game": "Kingdom Hearts",
@@ -1098,9 +1065,8 @@
    "license": "MIT",
    "core": true,
    "tag": "v1.6.1",
-   "url": "https://github.com/culk/Kingdom-Hearts-FM-AP-Tracker/releases/download/v1.6.1/kh1_ap_tracker.zip",
    "sha256": "21fe2f3d793bdfc7c628f20dda33b7796fb895aa49d0a829ba4f78aebe11ce27",
-   "size": 27725185
+   "published": "2026-11-12"
   },
   {
    "game": "Kingdom Hearts 2",
@@ -1109,9 +1075,10 @@
    "source": "guide+wiki",
    "core": true,
    "tag": "0.4.2",
-   "url": "https://codeload.github.com/palex00/kh2-ap-tracker/zip/refs/tags/0.4.2",
-   "sha256": "fd03a1a918bb25f992d60fe3655c09860a58f0bb0efcf84814d6e61511a17351",
-   "size": 2261070
+   "asset": "source",
+   "commit": "f26369cb34bab20b084bf63c0841e316fa9d5d45",
+   "sha256": "cf71da112873216b71156f9ab38c476a41bd351e9cb8dcb5a473bedd2d5b4e45",
+   "published": "2026-05-28"
   },
   {
    "game": "Kingdom Hearts 2",
@@ -1121,9 +1088,10 @@
    "license": "GPL-3.0",
    "core": true,
    "tag": "0.10",
-   "url": "https://codeload.github.com/JDProchaska/Kingdom-Hearts-2-FM-Pop-Tracker-Pack/zip/refs/tags/0.10",
-   "sha256": "4b27eac998f7c0fd88dec656843373ca80d6760b120fd2028a1b4bd34d8fb610",
-   "size": 18017725
+   "asset": "source",
+   "commit": "a47b2fdae63e911fbb5d490907f542a4310b78d5",
+   "sha256": "2949277aeb97fbbd18928c73f3c5694079770ce338864323683ef77866fe5bec",
+   "published": "2024-08-21"
   },
   {
    "game": "Kingdom Hearts Birth by Sleep",
@@ -1132,9 +1100,10 @@
    "source": "sheet",
    "core": false,
    "tag": "1.0.3",
-   "url": "https://codeload.github.com/esutley/Kingdom-Hearts-BBS-AP-Tracker/zip/refs/tags/1.0.3",
-   "sha256": "f073c3d27fd284011f26ebbdf8c8d53e58e9054f1430cdf64b1f94d88407a931",
-   "size": 4374689
+   "asset": "source",
+   "commit": "16b471d8cc1471fa9777bf11618125a9b7508e5b",
+   "sha256": "f882a8cb048e8abda63d759ed05acfbbf7b2d89e115c17be7e138305bf08e089",
+   "published": "2026-05-31"
   },
   {
    "game": "Kingdom Hearts Dream Drop Distance",
@@ -1144,9 +1113,8 @@
    "source": "sheet",
    "core": false,
    "tag": "v0.2.2",
-   "url": "https://github.com/jhobz/khddd-ap-tracker/releases/download/v0.2.2/khddd-ap-tracker.zip",
    "sha256": "a3ac13d85cb6e981f1c17f7b1e4f69798d0152780010d7aeb3bf5014acc7edf5",
-   "size": 5872554
+   "published": "2026-04-28"
   },
   {
    "game": "Kingdom Hearts III",
@@ -1156,9 +1124,8 @@
    "source": "wiki+sheet",
    "core": false,
    "tag": "v1.0.1",
-   "url": "https://github.com/z3xox/kh3-archipelago-poptracker/releases/download/v1.0.1/kh3-archipelago-poptracker-v1.0.1.zip",
    "sha256": "c2b857b3210543a555debe66dbe4d0c7567a21d2f69d7b028ee945788b1509d3",
-   "size": 32408697
+   "published": "2026-10-24"
   },
   {
    "game": "Kirby 64 - The Crystal Shards",
@@ -1169,9 +1136,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v1.0.4",
-   "url": "https://github.com/routhken/Kirby64_aptracker/releases/download/v1.0.4/Kirby64_aptracker.zip",
    "sha256": "b5725f5355d4f6edfcf06dce8ad7bf8ab490d625047bc8d9817d0577a159271d",
-   "size": 1145069
+   "published": "2026-09-17"
   },
   {
    "game": "Kirby 64 - The Crystal Shards",
@@ -1179,11 +1145,10 @@
    "asset": "Kirby64_AP_v1.1.zip",
    "source": "wiki",
    "core": false,
-   "uid": "Kirby and the Crystal Shards",
    "tag": "v1.1",
-   "url": "https://github.com/RunInAWeek/Kirby-64-Archipelago-Tracker/releases/download/v1.1/Kirby64_AP_v1.1.zip",
    "sha256": "b7e71d95ade3d381d7372068cfbd93fac98656a3737d3edb34e4578509dde70e",
-   "size": 983707
+   "published": "2025-12-31",
+   "uid": "Kirby and the Crystal Shards"
   },
   {
    "game": "Kirby Air Ride",
@@ -1194,9 +1159,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v0.5.4",
-   "url": "https://github.com/lighting8282/KAR-Poptracker/releases/download/v0.5.4/KAR-Poptracker-v0.5.4.zip",
    "sha256": "59b8fdd49e8548b70370e3037e11764bb295a38fb9a8a0ce8b0730f0df890cef",
-   "size": 6425032
+   "published": "2026-09-16"
   },
   {
    "game": "Kirby Super Star",
@@ -1207,9 +1171,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v0.2.1",
-   "url": "https://github.com/Talcerase/kss-ap-poptracker/releases/download/v0.2.1/kss-ap-poptracker-0.2.1.zip",
    "sha256": "787eaa2e3964bd93f2fd6d2799d7fcac1be016f02efc48ec6a839fe5900fdab4",
-   "size": 27545783
+   "published": "2026-01-31"
   },
   {
    "game": "Kirby's Dream Land 3",
@@ -1220,9 +1183,8 @@
    "license": "MIT",
    "core": true,
    "tag": "v0.1.3",
-   "url": "https://github.com/The-ROT8/Kirby_Dream_Land_3_AP_Poptracker/releases/download/v0.1.3/KDL3.Poptracker.0.1.3.zip",
    "sha256": "49a51f0e8e22adec77957e38c936c730fa885886483b1402ce23103a2a8a0dd1",
-   "size": 7678844
+   "published": "2026-05-31"
   },
   {
    "game": "La-Mulana 2",
@@ -1233,9 +1195,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v2.1.3",
-   "url": "https://github.com/Crownmuri/LaMulana2AP-PopTracker/releases/download/v2.1.3/LaMulana2AP-PopTracker.v2.1.3.zip",
    "sha256": "a30bf34f206ffca4a735ea004414ac62e8f133675f1a80015c9e460d8c4533ef",
-   "size": 74314761
+   "published": "2026-11-06"
   },
   {
    "game": "Lego Star Wars: The Complete Saga",
@@ -1244,9 +1205,10 @@
    "source": "wiki+sheet",
    "core": false,
    "tag": "v1.4.1",
-   "url": "https://codeload.github.com/Mysteryem/TCS_AP_PopTracker/zip/refs/tags/v1.4.1",
-   "sha256": "4acc65f0173b4653bad66b4d6f7b11c34b1fa6585609a444dea829766d864d98",
-   "size": 3423119
+   "asset": "source",
+   "commit": "17f19c1086b7a4c1f4068b2c8d84c7f17d166553",
+   "sha256": "f9341ef792f153ec104f112ba47e2098e038878fd47df150d94ed2f3a7540b63",
+   "published": "2026-04-20"
   },
   {
    "game": "Loonyland",
@@ -1256,9 +1218,8 @@
    "source": "wiki",
    "core": false,
    "tag": "0.2.3",
-   "url": "https://github.com/AutomaticFrenzy/loonyland_archipelago_tracker/releases/download/0.2.3/loonyland_archipelago_tracker.zip",
    "sha256": "7ca17db5edab5eb09bf6712fa7b4609b8dfd56e2d40c63f432c60482acee5dbd",
-   "size": 24734451
+   "published": "2025-02-23"
   },
   {
    "game": "Lost Kingdoms II",
@@ -1269,9 +1230,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v1.3.3",
-   "url": "https://github.com/culk/lost-kingdoms-2-poptracker-pack/releases/download/v1.3.3/lost_kingdoms_2_ap_tracker.zip",
    "sha256": "471c19a48edf058c81b33e12902617fc330ed15fe468ea9beeddd2b693e403da",
-   "size": 45459727
+   "published": "2026-12-01"
   },
   {
    "game": "Luigi's Mansion",
@@ -1282,9 +1242,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v0.1.1",
-   "url": "https://github.com/DevinLB/Luigis_Mansion_Poptracker/releases/download/v0.1.1/lmpt.zip",
    "sha256": "27e936443c03210acda046a31776c5c805f12d6d4be61fcee90350a219b8bebe",
-   "size": 23711370
+   "published": "2026-02-01"
   },
   {
    "game": "Mario & Luigi Superstar Saga",
@@ -1294,9 +1253,10 @@
    "license": "MIT",
    "core": true,
    "tag": "v.2.0.3",
-   "url": "https://codeload.github.com/seto10987/MLSS-PopTracker/zip/refs/tags/v.2.0.3",
-   "sha256": "ab4c52c713f01c1683d8145c4ff0c95faff5cd9b081330a13f04446dddc4f684",
-   "size": 11735233
+   "asset": "source",
+   "commit": "00e9ec09049c8d6c898479c3d1d9a511ee05da04",
+   "sha256": "b55522ffefcaa6ea603d9aaa6f0cc3f60492aaedd63c3549509d4f4e9cb8c332",
+   "published": "2024-08-20"
   },
   {
    "game": "Mario Golf 64",
@@ -1306,9 +1266,8 @@
    "source": "wiki",
    "core": false,
    "tag": "v0.1.0",
-   "url": "https://github.com/PangaeaPanga/mario_golf_64_poptracker/releases/download/v0.1.0/mario_golf_64_ap_v0.1.0.zip",
    "sha256": "2e654573ebc5f5f7ac309daf7d1746b89a9f1b92f4024ebef4fe950b4ef3c6ea",
-   "size": 10992398
+   "published": "2026-08-30"
   },
   {
    "game": "Mario Golf: Toadstool Tour",
@@ -1317,11 +1276,10 @@
    "source": "wiki",
    "license": "MIT",
    "core": false,
-   "uid": "mgtt_ap_accomplishment_tracker",
    "tag": "v1.1.1",
-   "url": "https://github.com/JackalopeSJ/MGTT-Archipelago/releases/download/v1.1.1/MGTT-PopTracker-1.1.1-rc6.zip",
    "sha256": "86b778b8e66b9b772f1c2dc0a8aaec8f2e5d49627797ff42954032eb505014c7",
-   "size": 4623529
+   "published": "2026-12-05",
+   "uid": "mgtt_ap_accomplishment_tracker"
   },
   {
    "game": "Mario Kart 64",
@@ -1331,9 +1289,8 @@
    "source": "wiki+sheet",
    "core": false,
    "tag": "v0.9.11",
-   "url": "https://github.com/SporyTike/Mario-Kart-64-AP-Tracker/releases/download/v0.9.11/Mario-Kart-64-AP-Tracker-v0.9.11.zip",
    "sha256": "3118da9e73e69b9109aff5917878a47cfa18aeb6a1227375f2decc833781afb7",
-   "size": 4984685
+   "published": "2026-09-01"
   },
   {
    "game": "Mario Kart Double Dash",
@@ -1342,9 +1299,10 @@
    "source": "wiki",
    "core": false,
    "tag": "1.0.12",
-   "url": "https://codeload.github.com/Razerock/double-dash-ap-tracker/zip/refs/tags/1.0.12",
-   "sha256": "804dcc2907fb1d67412c55230db8a158e56894e68b66327605cc82afde5b3945",
-   "size": 3510582
+   "asset": "source",
+   "commit": "8af3dc1dfbec3f1562f84035205f1c94f3509f28",
+   "sha256": "e731a64442fc2014fdb63d602e9b5b66b110d962d87dbb7d43f8d9cde1411331",
+   "published": "2026-08-14"
   },
   {
    "game": "Mario Super Sluggers",
@@ -1354,9 +1312,8 @@
    "source": "wiki",
    "core": false,
    "tag": "v0.3.0",
-   "url": "https://github.com/MarioManTAW/MarioSuperSluggersAPTracker/releases/download/v0.3.0/mss_tracker_0.3.0.zip",
    "sha256": "358cfd8e680abc09420e7c497d4b6f52f3b8ff78ef8bc5fef1bbe7dbd2736f2f",
-   "size": 3055220
+   "published": "2026-06-13"
   },
   {
    "game": "Medievil",
@@ -1366,9 +1323,10 @@
    "license": "MIT",
    "core": false,
    "tag": "v0.9.2",
-   "url": "https://codeload.github.com/Kuzurreesh/MedievilAp-Poptracker/zip/refs/tags/v0.9.2",
-   "sha256": "5157f217b86413bb207134f245a18d15d4c12174fb46df4cc9b8f2174803d2e6",
-   "size": 22205866
+   "asset": "source",
+   "commit": "278279ef44d35c712b53dc26e4cb2f16b8e06e66",
+   "sha256": "692015cb0047b4007d1e0600a2f1ce23d45da6b22f9231617557e9cee22751f8",
+   "published": "2026-11-29"
   },
   {
    "game": "Mega Man 2",
@@ -1378,9 +1336,8 @@
    "source": "wiki",
    "core": true,
    "tag": "v0.0.1",
-   "url": "https://github.com/BrianCumminger/megaman2-ap-poptracker/releases/download/v0.0.1/megaman2-ap-poptracker.zip",
    "sha256": "98dd5330bcab103cd1caea2e61113142c3a6b8a2dab85f34f83d1f96f85ecae9",
-   "size": 943251
+   "published": "2024-06-05"
   },
   {
    "game": "Mega Man 3",
@@ -1390,9 +1347,8 @@
    "source": "sheet",
    "core": true,
    "tag": "v0.0.2.4",
-   "url": "https://github.com/drothe/megaman3-ap-poptracker/releases/download/v0.0.2.4/megaman3-ap-poptracker.zip",
    "sha256": "00e4978bad0afe677c7639917a6909d12d43f00b2331429cd99752f47fbe890f",
-   "size": 9024416
+   "published": "2026-11-28"
   },
   {
    "game": "Mega Man 4",
@@ -1402,9 +1358,10 @@
    "license": "MIT",
    "core": false,
    "tag": "1.0.0",
-   "url": "https://codeload.github.com/Seatori/MM4-AP-poptracker-pack/zip/refs/tags/1.0.0",
-   "sha256": "f1c95b9c7a6af21e7d5c0f014b12eb3c556a0333e6e3dc19039c0805f8b99975",
-   "size": 1029015
+   "asset": "source",
+   "commit": "c7ac69f79934de073d2886bbcf18e621a08306a5",
+   "sha256": "4359e81771c9888ed2593e07d00a92ee414c5875504b4529c4d35bed8e35fa89",
+   "published": "2026-11-05"
   },
   {
    "game": "Mega Man X",
@@ -1414,9 +1371,8 @@
    "source": "wiki+sheet",
    "core": false,
    "tag": "1.0.9",
-   "url": "https://github.com/Michpem/megamanx-ap-poptracker/releases/download/1.0.9/megamanx-ap-poptracker.zip",
    "sha256": "7c2cf47cf07b305deceff2800bc848cde5ac69688fe2695f97c7576ee64e9943",
-   "size": 5234346
+   "published": "2026-02-20"
   },
   {
    "game": "Mega Man X Command Mission",
@@ -1426,9 +1382,8 @@
    "source": "wiki",
    "core": false,
    "tag": "0.0.5",
-   "url": "https://github.com/Zexbid/commandmission_poptracker/releases/download/0.0.5/commandmission_poptracker.zip",
    "sha256": "b844b761652377c4f354af44da266ab5f508fcfae3d4b937a14c108176c5a44f",
-   "size": 18653162
+   "published": "2025-11-15"
   },
   {
    "game": "Mega Man X2",
@@ -1438,9 +1393,8 @@
    "source": "wiki+sheet",
    "core": false,
    "tag": "1.1.4",
-   "url": "https://github.com/Michpem/megamanx2-ap-poptracker/releases/download/1.1.4/megamanx2-ap-poptracker.zip",
    "sha256": "51ef1222aa813d175a9284fda7d0e9a2954434f9f08a1fa85e43d5f7aee14c14",
-   "size": 5324198
+   "published": "2026-10-04"
   },
   {
    "game": "Mega Man X3",
@@ -1450,9 +1404,8 @@
    "source": "wiki+sheet",
    "core": false,
    "tag": "1.0.6",
-   "url": "https://github.com/Michpem/megamanx3-ap-poptracker/releases/download/1.0.6/megamanx3-ap-poptracker.zip",
    "sha256": "4960a21eda3ce630c988647c5410b227b8a8e6591ed57f58cc227279dcf93dbc",
-   "size": 6284159
+   "published": "2026-10-16"
   },
   {
    "game": "Mega Man X4",
@@ -1463,9 +1416,8 @@
    "license": "MIT",
    "core": false,
    "tag": "V0.1.7",
-   "url": "https://github.com/l337f00l/mega-man-x4-ap-poptracker/releases/download/V0.1.7/mega-man-x4-ap-poptracker_0.1.7.zip",
    "sha256": "9d49bd9eb6741f874b575ca7ef79db55b24156d8d8d23b33e2488df8a932af2a",
-   "size": 90739619
+   "published": "2026-10-25"
   },
   {
    "game": "MegaMan Battle Network 3",
@@ -1476,9 +1428,8 @@
    "license": "MIT",
    "core": true,
    "tag": "0.3.0.0",
-   "url": "https://github.com/MisterIbis/MMBN3_AP_Tracker/releases/download/0.3.0.0/MMBN3_AP_Tracker.zip",
    "sha256": "baee5a72a10802be86ef65eccef6c460b0afda3c6a4de0b8409ba85d73820b12",
-   "size": 5699444
+   "published": "2025-04-07"
   },
   {
    "game": "Metal Gear Solid Delta",
@@ -1497,9 +1448,8 @@
    "source": "wiki",
    "core": false,
    "tag": "v1.0.13",
-   "url": "https://github.com/RunInAWeek/Metroid-Fusion-AP-Tracker/releases/download/v1.0.13/Metroid.Fusion.Pack.zip",
    "sha256": "a7751c240072f6c2ba6f5a2c188d8c18f4149ebc6944bd90789f9800460f82dc",
-   "size": 22502822
+   "published": "2026-11-22"
   },
   {
    "game": "Metroid Prime",
@@ -1510,9 +1460,8 @@
    "license": "MIT",
    "core": false,
    "tag": "1.2.1",
-   "url": "https://github.com/lilDavid/MetroidPrimeAP-PoptrackerPack/releases/download/1.2.1/MetroidPrime-Archipelago-lilDavid.zip",
    "sha256": "268003861820711be8850ff9859cd67b505a5d6e5e0d837c1f710700f1458ee5",
-   "size": 3580361
+   "published": "2026-10-14"
   },
   {
    "game": "Metroid: Samus Returns",
@@ -1523,9 +1472,8 @@
    "license": "MIT",
    "core": false,
    "tag": "0.4.1",
-   "url": "https://github.com/LuigiXRules/Metroid-Samus-Returns-Poptracker-Pack/releases/download/0.4.1/samus_returns_pack.zip",
    "sha256": "897ac772f6d0a767fbe6e22470bc7eb3046bcc29b709965be09d6b5a6192c5a3",
-   "size": 1273607
+   "published": "2026-08-16"
   },
   {
    "game": "Metroid: Zero Mission",
@@ -1536,9 +1484,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v1.4.2",
-   "url": "https://github.com/ladybunne/MetroidZeroMission_PopTrackerPack/releases/download/v1.4.2/MetroidZeroMission_PopTrackerPack.zip",
    "sha256": "7a855ff67be27c8be1e543e03dac3edd80b1b9415b1e15b013ea65cf7004583c",
-   "size": 519202
+   "published": "2026-01-26"
   },
   {
    "game": "Momodora Moonlit Farewell",
@@ -1547,9 +1494,10 @@
    "source": "wiki",
    "core": false,
    "tag": "v1.8.1",
-   "url": "https://codeload.github.com/FuyumiSogeki/Momodora-Moonlit-Farewell-Poptracker/zip/refs/tags/v1.8.1",
-   "sha256": "01bfc0c721022906be419ccd073dbf4d7f72947a61eea4bee03fcd22353c1b07",
-   "size": 2789909
+   "asset": "source",
+   "commit": "0600eeba23d93433c379e59cf826aeab123a45ed",
+   "sha256": "e1a03d3cfe1126b749b7dca4884f6eb22b0a9a63355308612d1d00d6651ec316",
+   "published": "2026-10-26"
   },
   {
    "game": "Noita",
@@ -1560,9 +1508,8 @@
    "license": "MIT",
    "core": true,
    "tag": "2.1.0",
-   "url": "https://github.com/ScipioWright/Noita-poptracker/releases/download/2.1.0/Noita-poptracker.zip",
    "sha256": "626ddb91eb38ed3dd6188e9a13c873f71899f191915fd13cb38f7bddaa23c8ad",
-   "size": 1257648
+   "published": "2024-06-04"
   },
   {
    "game": "Paper Mario",
@@ -1573,9 +1520,8 @@
    "license": "MIT",
    "core": false,
    "tag": "1.2.32",
-   "url": "https://github.com/boiscljo/pmr-tracker/releases/download/1.2.32/pmr-tracker-1.2.32.zip",
    "sha256": "2992c10381b86efd280700566fb9f18faac24827b1843eb30d5d06d38922cbf0",
-   "size": 67871164
+   "published": "2026-11-30"
   },
   {
    "game": "Paper Mario",
@@ -1586,9 +1532,8 @@
    "license": "MIT",
    "core": false,
    "tag": "1.2.18",
-   "url": "https://github.com/Phantom5800/pmr-emotracker/releases/download/1.2.18/PaperMarioTrackerPhantom.zip",
    "sha256": "29bb721683b5f550d68f3ce294122ff43ba3efc51c37447e64af6b967917e15e",
-   "size": 44121467
+   "published": "2024-09-09"
   },
   {
    "game": "Paper Mario: The Thousand-Year Door",
@@ -1598,9 +1543,8 @@
    "source": "wiki",
    "core": false,
    "tag": "1.1.3",
-   "url": "https://github.com/ZobeePlays/TTYD-Randomizer-AP-Tracker/releases/download/1.1.3/TTYD-AP-1.1.3.zip",
    "sha256": "6cd755e85e6c7d16fd6ddef055deb44b86ac08e247cd208d18ae09261ec1a8d8",
-   "size": 37716226
+   "published": "2025-11-22"
   },
   {
    "game": "Path of Exile",
@@ -1610,9 +1554,8 @@
    "source": "wiki+sheet",
    "core": false,
    "tag": "1.2.1",
-   "url": "https://github.com/stubobis1/PathOfExilePoptracker/releases/download/1.2.1/PathOfExilePoptracker.zip",
    "sha256": "528a10e4af08c5a6e68165457e920bebed8dadce7b34a8de1bd15e05bef76344",
-   "size": 23467365
+   "published": "2025-11-30"
   },
   {
    "game": "Phantasy Star II",
@@ -1622,9 +1565,8 @@
    "source": "wiki+sheet",
    "core": false,
    "tag": "1.0.2",
-   "url": "https://github.com/lagdotcom/poptracker-phantasy-star-2/releases/download/1.0.2/PhantasyStar2-AP-Tracker-1.0.2.zip",
    "sha256": "0df1c132e4dcbbf8c2146c227751d9793399104b89e4330f13c49dc01c8ed072",
-   "size": 861695
+   "published": "2026-01-07"
   },
   {
    "game": "Pikmin",
@@ -1635,9 +1577,8 @@
    "license": "MIT",
    "core": false,
    "tag": "4.0.0-for-apworld-0.6.0",
-   "url": "https://github.com/TheLynk/Autotracker-Pikmin-1/releases/download/4.0.0-for-apworld-0.6.0/Pikmin-1.zip",
    "sha256": "ebb9765c9999c85a547e61ce96fb8ab7700a894ce09f292cfad95d60c8b2b9ee",
-   "size": 67053353
+   "published": "2026-09-29"
   },
   {
    "game": "Pikmin 2",
@@ -1648,9 +1589,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v0.2.1",
-   "url": "https://github.com/Vinaigre1/Pikmin2-PopTracker/releases/download/v0.2.1/Pikmin2-PopTracker.zip",
    "sha256": "633fd4f38586a8ae599f4b675324fffb43ec700da17d07cc12c3753bab2536bd",
-   "size": 19784452
+   "published": "2026-05-17"
   },
   {
    "game": "Pizza Tower",
@@ -1660,9 +1600,8 @@
    "source": "wiki",
    "core": false,
    "tag": "v0.5",
-   "url": "https://github.com/Fairweather-Furry/pt-fair/releases/download/v0.5/pt-fair.zip",
    "sha256": "de809a0b2a710cb0d04225ea3807aff1fa2bd60c041433b26d69720d65993cfc",
-   "size": 1108958
+   "published": "2026-07-31"
   },
   {
    "game": "Planet Zoo",
@@ -1673,9 +1612,8 @@
    "license": "MIT",
    "core": false,
    "tag": "0.0.1",
-   "url": "https://github.com/tinkieZo/Planet-Zoo-Poptracker/releases/download/0.0.1/Planet-Zoo-Poptracker.zip",
    "sha256": "9de0a8aec54c121fb7b1476ade8cc7ce903dbaa2a438d1074eaac1168a8e7cf2",
-   "size": 10057116
+   "published": "2026-09-20"
   },
   {
    "game": "Plok",
@@ -1686,9 +1624,8 @@
    "license": "MIT",
    "core": false,
    "tag": "plok_tracker_v0.1.0",
-   "url": "https://github.com/Happyhappyism/Plok_Tracker/releases/download/plok_tracker_v0.1.0/Plok_Tracker.zip",
    "sha256": "4f5327a15e2ec6588785403b8366ffa9ed5e1adbde1932271c7724fdaf763ba9",
-   "size": 784796
+   "published": "2026-05-26"
   },
   {
    "game": "Pokemon Black and White",
@@ -1699,9 +1636,8 @@
    "license": "MIT",
    "core": false,
    "tag": "4.1.1",
-   "url": "https://github.com/Radis7Noir/pokemon-bw-ap-tracker/releases/download/4.1.1/pokemon-bw-ap-tracker.zip",
    "sha256": "e61322252380900fb6972e7cf3043b41d4a2c68d01b83cd4d268c806fd0df727",
-   "size": 20952824
+   "published": "2026-11-13"
   },
   {
    "game": "Pokemon Crystal",
@@ -1711,9 +1647,10 @@
    "license": "MIT",
    "core": false,
    "tag": "12.2.0",
-   "url": "https://codeload.github.com/palex00/crystal-ap-tracker/zip/refs/tags/12.2.0",
-   "sha256": "b984d0d6bd7373b06cb2af80e747d6a8ba06faa3ca78867c4557abea1bf0e927",
-   "size": 13894329
+   "asset": "source",
+   "sha256": "ab997489c2fed5ae1195986091f6fe3061732e275cd401bd2ca2de07797c5008",
+   "published": "2026-12-06",
+   "commit": "ef19f34ff4fd853f7866491dda00088c9563b2a7"
   },
   {
    "game": "Pokemon Emerald",
@@ -1723,9 +1660,10 @@
    "license": "MIT",
    "core": true,
    "tag": "v.2.1.1",
-   "url": "https://codeload.github.com/seto10987/Archipelago-Emerald-AP-Tracker/zip/refs/tags/v.2.1.1",
-   "sha256": "8303f1f697af28bcbf3333376752556d1c94f71d73bd1401336907a431c4879f",
-   "size": 27943756
+   "asset": "source",
+   "commit": "07b0524e8fc32b72cf37422de496649234f1ad81",
+   "sha256": "1394ec71b0845acec3cc4c962185035d203e729e7b7880cfc3e54864c22794b1",
+   "published": "2026-07-10"
   },
   {
    "game": "Pokemon FireRed and LeafGreen",
@@ -1735,9 +1673,8 @@
    "source": "wiki+sheet",
    "core": false,
    "tag": "4.1.3",
-   "url": "https://github.com/vyneras/pokemon-frlg-tracker/releases/download/4.1.3/pokemon-frlg-tracker.zip",
    "sha256": "494e93dc24c83f6da4fac62c9358492d15b1319be4c4f625a2f15b84911daafc",
-   "size": 8666154
+   "published": "2026-09-28"
   },
   {
    "game": "Pokemon HeartGold and SoulSilver",
@@ -1746,9 +1683,10 @@
    "source": "wiki",
    "core": false,
    "tag": "0.3.2",
-   "url": "https://codeload.github.com/PainSeer/HGSS-AP-poptracker-pack/zip/refs/tags/0.3.2",
-   "sha256": "808c6c3e6c5b7c974688fab725751dfc47b99ee61fbb9eb9fb0ee82d7771b254",
-   "size": 28419650
+   "asset": "source",
+   "commit": "87373e13c2031014bd480b2ae2ac3f1800c9eac0",
+   "sha256": "f5feaa49670b3cd76b76a9ea3cc013c9a959eb55b0af83a530f25899d05cf8b3",
+   "published": "2026-12-01"
   },
   {
    "game": "Pokemon Pinball Ruby & Sapphire",
@@ -1758,9 +1696,10 @@
    "license": "MIT",
    "core": false,
    "tag": "v0.4.1",
-   "url": "https://codeload.github.com/Kuzurreesh/Pokemon-Pinball-Ruby-Sapphire-Poptracker/zip/refs/tags/v0.4.1",
-   "sha256": "9007a9304b61a1a6132140fc3cbd3c4415c497e0278a2825f1fa6a6a00100b8f",
-   "size": 1528803
+   "asset": "source",
+   "commit": "6f4830dec8cea4c4be2cad18b73ffc518e0a6fb6",
+   "sha256": "44bb9b7e6cc03f821bac2b2e7c164e0792f0eb092f145f3ec8f66df68cabd47b",
+   "published": "2026-08-16"
   },
   {
    "game": "Pokemon Platinum",
@@ -1770,9 +1709,10 @@
    "license": "MIT",
    "core": false,
    "tag": "2.2.1",
-   "url": "https://codeload.github.com/palex00/platinum-ap-tracker/zip/refs/tags/2.2.1",
-   "sha256": "eb40ad292d37abd7d75c064b1ba847a2ed1c027ea4161a0688c9aa22eb075333",
-   "size": 31690820
+   "asset": "source",
+   "commit": "c5632b0d4748e6c804f5cb4bba7618e4f0aab824",
+   "sha256": "9b09d50c87d2c14b510d088a85f8109208ba67ba48b9127184dc1ab050421659",
+   "published": "2026-10-08"
   },
   {
    "game": "Pokemon Red and Blue",
@@ -1782,9 +1722,10 @@
    "license": "MIT",
    "core": true,
    "tag": "3.3.1",
-   "url": "https://codeload.github.com/palex00/rby-ap-tracker/zip/refs/tags/3.3.1",
-   "sha256": "dddd2343afb203f0c84940192f18cfe978a1295738000cc1402d650fa7642ebb",
-   "size": 2642856
+   "asset": "source",
+   "commit": "594de097b714c131b6b0805e18d6678143ff66c2",
+   "sha256": "27ddffcd740d397b75ba869163907638b6752c6e4ac2f4a4f2476644ea920b10",
+   "published": "2026-11-10"
   },
   {
    "game": "Pokemon Snap",
@@ -1794,9 +1735,8 @@
    "source": "wiki",
    "core": false,
    "tag": "v1.8.0.3",
-   "url": "https://github.com/lighting8282/Pokemon-Snap-AP-Pop-Tracker/releases/download/v1.8.0.3/SnapTracker-1.8.0.3.zip",
    "sha256": "ea8177e2e742d05528cdaa9bd24daef22fba48418a177e5c8d2299c3e5ee92a7",
-   "size": 3832355
+   "published": "2026-12-03"
   },
   {
    "game": "PokePark",
@@ -1806,9 +1746,8 @@
    "source": "wiki",
    "core": false,
    "tag": "1.2.5",
-   "url": "https://github.com/Mekurushi/pokepark_ap_poptracker/releases/download/1.2.5/pokepark_ap_poptracker.zip",
    "sha256": "b438d0ea5bea39080aca358667bade1c6eef489604f7dc53b7dc6795c4d1cbe7",
-   "size": 8064923
+   "published": "2026-08-23"
   },
   {
    "game": "Pokémon Mystery Dungeon: Explorers of Sky",
@@ -1818,9 +1757,10 @@
    "license": "MIT",
    "core": false,
    "tag": "v0.2.5",
-   "url": "https://codeload.github.com/ScarredSceptile/pmd_eos-AP-poptracker/zip/refs/tags/v0.2.5",
-   "sha256": "5e7ad2512342c81703c4e9fa7bb8858fd05128e050fffea2177cd83015bfa777",
-   "size": 3369322
+   "asset": "source",
+   "commit": "7d4ec9e927b506e049119a66ae0b98ed63a02853",
+   "sha256": "dc775715ebfebb35074fd505978df386cccbed06c7f101162d5e80be5254a8ab",
+   "published": "2026-04-27"
   },
   {
    "game": "Pseudoregalia",
@@ -1830,9 +1770,8 @@
    "source": "wiki",
    "core": false,
    "tag": "0.2.0",
-   "url": "https://github.com/highrow623/pseudoregalia_brooty/releases/download/0.2.0/pseudoregalia_brooty.zip",
    "sha256": "e396fa8f651dc5d4e3abeb93a8149ea997d2d081ec6aa6870dd0f58b600c14b4",
-   "size": 3059947
+   "published": "2026-10-04"
   },
   {
    "game": "Psychonauts",
@@ -1841,9 +1780,10 @@
    "source": "wiki",
    "core": false,
    "tag": "v2.0.1",
-   "url": "https://codeload.github.com/Mysteryem/Psychonauts_AP_PopTracker/zip/refs/tags/v2.0.1",
-   "sha256": "cc05bcbcca52bf456ddce44313f370498b92cf7e1f48853ef98168db9e190850",
-   "size": 27800826
+   "asset": "source",
+   "commit": "8ad1194fc17134002593480bdd2733508a6d68cf",
+   "sha256": "65153cdbf41064516cabba383f7ad34b9e4116d8ba08a9dda3a9b167c3d66106",
+   "published": "2026-04-17"
   },
   {
    "game": "Puzzle Bobble 4",
@@ -1854,9 +1794,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v1.4.0",
-   "url": "https://github.com/HishLeo/PuzzleBobble4forArchipelago/releases/download/v1.4.0/PuzzleBobble4_PopTracker_v1.4.1.zip",
    "sha256": "94f4f911364f8fe178e09ca3a60b27dc94fe088e78388450a905b99ed4514eca",
-   "size": 2152911
+   "published": "2026-11-14"
   },
   {
    "game": "Q-UP",
@@ -1865,9 +1804,10 @@
    "source": "wiki",
    "core": false,
    "tag": "v3.0.0",
-   "url": "https://codeload.github.com/cxve/q-ap-poptracker/zip/refs/tags/v3.0.0",
-   "sha256": "f87154e8d28b5c21f15d4c61d32327507ef6c65aa65c07497dbaa70486855bd5",
-   "size": 418045
+   "asset": "source",
+   "commit": "a11b644bc64f5e72b70de5117171e86af332677a",
+   "sha256": "a2d21a9c6d380f15523b04f91cc7041244b1bbdba03bdfd08a51fde857522917",
+   "published": "2026-09-03"
   },
   {
    "game": "Rabi-Ribi",
@@ -1878,9 +1818,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v0.5",
-   "url": "https://github.com/rajanb/RabiRibiPoptracker/releases/download/v0.5/RabiRibiPoptracker.zip",
    "sha256": "3e53f14cb1f490fa2a1e7f8d2b2b1b5a760771061a5d82d032c3a334734f38d3",
-   "size": 275289
+   "published": "2025-05-23"
   },
   {
    "game": "Raft",
@@ -1889,9 +1828,10 @@
    "source": "wiki",
    "core": true,
    "tag": "v0.4",
-   "url": "https://codeload.github.com/PrimePentad/Raft-AP-Poptracker/zip/refs/tags/v0.4",
-   "sha256": "2661799cb8f1d001f338497dd9f8a27afb561c11f97e3fa8a3329b2f6f0f487e",
-   "size": 5417798
+   "asset": "source",
+   "commit": "83d9a1f2c4ce18395a6353b9276b78d6ac83dbcd",
+   "sha256": "a3b1734b2cab3eb24734b5475ff1cfe58fd72c44d947645287fe6acf36bb35b8",
+   "published": "2024-02-09"
   },
   {
    "game": "Rain World",
@@ -1902,9 +1842,8 @@
    "license": "NOASSERTION",
    "core": false,
    "tag": "v0.7.8",
-   "url": "https://github.com/jdmccork/Rain-World-PopTracker/releases/download/v0.7.8/Rain-World-PopTracker-0.7.8.zip",
    "sha256": "f0fdfe62f03b4be6fa6f2cad639d63d4ad135159877cb194e5ad871568c34943",
-   "size": 16913192
+   "published": "2026-11-12"
   },
   {
    "game": "Ratchet & Clank 2 - Going Commando",
@@ -1914,9 +1853,8 @@
    "source": "wiki",
    "core": false,
    "tag": "0.4.0",
-   "url": "https://github.com/cloudofdarkhole6/RaC2-poptracker/releases/download/0.4.0/RaC2-poptracker_0.4.0.zip",
    "sha256": "5c2d072e0bf7adf76685f1619e9d6b8083a545ab30c890b9180c4ef48c17021f",
-   "size": 8999007
+   "published": "2025-10-30"
   },
   {
    "game": "Ratchet & Clank: Size Matters",
@@ -1926,9 +1864,8 @@
    "source": "sheet",
    "core": false,
    "tag": "1.5.1",
-   "url": "https://github.com/SomeLazyGamer/RaC-5-SM-AP-Poptracker/releases/download/1.5.1/RaC5_Tracker_SLG_1.5.1.zip",
    "sha256": "17e52ba055352ca145999a5c0b1185f3b3251fc732053d919e667142cb8b7b0c",
-   "size": 3086129
+   "published": "2026-10-26"
   },
   {
    "game": "Ratchet and Clank",
@@ -1938,9 +1875,8 @@
    "source": "wiki+sheet",
    "core": false,
    "tag": "1.2.2",
-   "url": "https://github.com/SomeLazyGamer/RaC-AP-Poptracker/releases/download/1.2.2/RaC1_Tracker_SLG_1.2.2.zip",
    "sha256": "df8a59114b2675e61556014f2d22b49150fd6b33f7c433f8455149f0c3508498",
-   "size": 6285289
+   "published": "2026-11-03"
   },
   {
    "game": "Ratchet and Clank 3",
@@ -1950,9 +1886,8 @@
    "source": "wiki+sheet",
    "core": false,
    "tag": "1.8.3",
-   "url": "https://github.com/SomeLazyGamer/RaC-3-UYA-AP-Poptracker/releases/download/1.8.3/RaC3_Tracker_SLG_1.8.3.zip",
    "sha256": "a80af5f12085c3ebe77978b93fc34fa3f0c63167af1fa1c04e9bf34699954520",
-   "size": 4731841
+   "published": "2026-11-20"
   },
   {
    "game": "Resident Evil 2 Remake",
@@ -1971,9 +1906,8 @@
    "license": "MIT",
    "core": false,
    "tag": "0.2.6",
-   "url": "https://github.com/TheRealSolidusSnake/RE3R_Poptracker/releases/download/0.2.6/RE3R_POPTRACKER.zip",
    "sha256": "79075d9f3dd95253c2e84805189ec8ecc3624c3dfc4d3f86ef6751b2cefbd97e",
-   "size": 531284
+   "published": "2025-11-08"
   },
   {
    "game": "Reventure",
@@ -1982,9 +1916,10 @@
    "source": "wiki",
    "core": false,
    "tag": "v1.1.4",
-   "url": "https://codeload.github.com/fhnnhf/reventure_tracker/zip/refs/tags/v1.1.4",
-   "sha256": "c227b040f23dead4ab4c17802c19d4c194b90d7333f1ac5169b976244c5f61b4",
-   "size": 360767
+   "asset": "source",
+   "commit": "859fa9c575cf7244f973fe88aa10647262e3d91b",
+   "sha256": "55c07c435f42a4b39c39cf984f34bbf46d01316a9fdabb01d5e918d83417d59d",
+   "published": "2024-02-29"
   },
   {
    "game": "Risk of Rain 2",
@@ -1994,9 +1929,8 @@
    "source": "wiki",
    "core": true,
    "tag": "1.3",
-   "url": "https://github.com/bluejello42/Ror2-AP-tracker/releases/download/1.3/Ror_tracker_1.3.zip",
    "sha256": "f968f6bf535063d04a8670971ceab8dc92b986da9ad792dc1eb02ffad3e29416",
-   "size": 430237
+   "published": "2024-10-04"
   },
   {
    "game": "Risk of Rain 2",
@@ -2006,9 +1940,8 @@
    "source": "sheet",
    "core": true,
    "tag": "v1.6.2",
-   "url": "https://github.com/Swiftmane/Ror2-AP-tracker/releases/download/v1.6.2/Ror2-AP-tracker.zip",
    "sha256": "2b7513cb57acfa58773bf131f39fd66e4e9f73af5d4c15f784255adf734ee0f6",
-   "size": 3173491
+   "published": "2026-11-04"
   },
   {
    "game": "Rune Factory 4",
@@ -2019,9 +1952,8 @@
    "license": "MIT",
    "core": false,
    "tag": "0.5",
-   "url": "https://github.com/rdpeake/rune4-poptracker/releases/download/0.5/rune4-poptracker-0.5.zip",
    "sha256": "364791e45f901af762e37195ab0b3c4d8498e84fdc37d6001c2082f314c6f227",
-   "size": 83401521
+   "published": "2026-09-14"
   },
   {
    "game": "Satisfactory",
@@ -2032,9 +1964,8 @@
    "license": "MIT",
    "core": true,
    "tag": "v0.1.4",
-   "url": "https://github.com/snileaf/Satisfactory-poptracker/releases/download/v0.1.4/Satisfactory-PopTracker.v0.1.4.zip",
    "sha256": "60aa528c0f688373e4a1326a4c3647b97914ef16fbd5fe7ef56cc91f0e5e1c7d",
-   "size": 22312536
+   "published": "2026-11-28"
   },
   {
    "game": "Schedule I",
@@ -2045,9 +1976,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v1.3.3",
-   "url": "https://github.com/RazgrizEast/schedule-1-poptracker-razgriz/releases/download/v1.3.3/schedule_i_poptracker_razgriz_1.3.3.zip",
    "sha256": "b60dcbb8b6858750c3a4a2467d641b864491884422cd7af65ff7bde45564f7ee",
-   "size": 2623329
+   "published": "2026-06-24"
   },
   {
    "game": "Scooby-Doo! Night of 100 Frights",
@@ -2057,9 +1987,8 @@
    "source": "wiki",
    "core": false,
    "tag": "v1.1.0",
-   "url": "https://github.com/imklubb/no100f-poptracker/releases/download/v1.1.0/ap_n100f_1.1.0.zip",
    "sha256": "019f7883e6b670e3695b070de0127a8c24b98a0892b3e28f19378a38d48603a7",
-   "size": 6080761
+   "published": "2026-11-23"
   },
   {
    "game": "Sekiro: Shadows Die Twice",
@@ -2070,9 +1999,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v0.1.0",
-   "url": "https://github.com/vonTungsten/Sekiro-Poptracker/releases/download/v0.1.0/Sekiro-PopTracker-v0.1.0.zip",
    "sha256": "67be824f0ae8133bb3029452a9fff649f9e0dcfbe2c3c1a29792dabc2046df0e",
-   "size": 3268139
+   "published": "2026-08-19"
   },
   {
    "game": "Ship of Harkinian",
@@ -2083,9 +2011,8 @@
    "license": "MIT",
    "core": false,
    "tag": "1.0.2",
-   "url": "https://github.com/Brian0255/ship-of-harkinian-ap-tracker/releases/download/1.0.2/ship-of-harkinian-ap-tracker-1.0.2.zip",
    "sha256": "fac7789b804d0a4c448cff15856a313b19d234437543a33472d00170607e6ca5",
-   "size": 9626154
+   "published": "2026-07-03"
   },
   {
    "game": "Shivers",
@@ -2096,9 +2023,8 @@
    "license": "MIT",
    "core": true,
    "tag": "v0.5",
-   "url": "https://github.com/Shivers-Randomizer/Shivers-AP-Tracker/releases/download/v0.5/shivers-tracker-0.5.zip",
    "sha256": "b8ec6a6d416d1acce107a6072a98bed2f796faddff7c3dbc47e708f476b1672a",
-   "size": 2712906
+   "published": "2025-02-10"
   },
   {
    "game": "Simpsons Hit and Run",
@@ -2108,9 +2034,8 @@
    "source": "wiki+sheet",
    "core": false,
    "tag": "v0.2.0",
-   "url": "https://github.com/Tommaygun/SHAR-Poptracker/releases/download/v0.2.0/SHAR-Poptracker-v0.2.0.zip",
    "sha256": "5084dedad59b1a8a53083282f944c7c09e0eff7ce81397d071ee8451d02096ca",
-   "size": 37308057
+   "published": "2026-07-28"
   },
   {
    "game": "Slay The Princess",
@@ -2121,9 +2046,8 @@
    "license": "MIT",
    "core": false,
    "tag": "V1.0.0",
-   "url": "https://github.com/DannySchultzDev/Slay-The-Princess-PopTracker/releases/download/V1.0.0/Slay.The.Princess.Poptracker.zip",
    "sha256": "3b57bc5d45ced04c54b3068acb60cd020f28801560aac3f521ff46b37dde16c9",
-   "size": 329271659
+   "published": "2026-10-18"
   },
   {
    "game": "Sly 2: Band of Thieves",
@@ -2133,9 +2057,8 @@
    "source": "wiki",
    "core": false,
    "tag": "0.1.6",
-   "url": "https://github.com/lastingParadox/Sly2-Poptracker/releases/download/0.1.6/Sly2-Poptracker_0.1.6.zip",
    "sha256": "53feb03703a1264f3762430ca4d9b42dd03f6535bef366b78f3c650e40cbbfd7",
-   "size": 41221905
+   "published": "2026-03-08"
   },
   {
    "game": "Sly Cooper and the Thievius Raccoonus",
@@ -2154,9 +2077,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v1.3.11",
-   "url": "https://github.com/IsoFrieze/SMW_AP_Tracker/releases/download/v1.3.11/WafflesTracker.zip",
    "sha256": "90f50f9a9a93764cc356fa0a36d859489e2f83a3c63f413b56db367bd7974e08",
-   "size": 13142981
+   "published": "2026-11-17"
   },
   {
    "game": "SMZ3",
@@ -2167,9 +2089,8 @@
    "license": "MIT",
    "core": true,
    "tag": "1.5.1",
-   "url": "https://github.com/Dessyreqt/smz3-ap-tracker/releases/download/1.5.1/smz3-ap-tracker-1.5.1.zip",
    "sha256": "ba38e4ad98d168d696c02ce76a7160cf0b8ac847a4a776c50a68cfe797815e3b",
-   "size": 2882924
+   "published": "2025-09-24"
   },
   {
    "game": "Sonic Adventure 2 Battle",
@@ -2180,9 +2101,8 @@
    "license": "MIT",
    "core": true,
    "tag": "v2.4.6",
-   "url": "https://github.com/PoryGone/SA2B_AP_Tracker/releases/download/v2.4.6/sonic_adventure_2_battle_randomizer_porygone.zip",
    "sha256": "4f495306d874df2d19e987c353baed08f93f134fd74dc3630a77dd98ad276813",
-   "size": 3370318
+   "published": "2026-09-16"
   },
   {
    "game": "Sonic Adventure DX",
@@ -2193,9 +2113,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v1.112.11",
-   "url": "https://github.com/RaceProUK/SADX-APTracker/releases/download/v1.112.11/sadx_rando_raceprouk.zip",
    "sha256": "23f645f99b28551ec52ce9545a1195232e6ee736d230a8f4dae5f140cecc9d37",
-   "size": 7512480
+   "published": "2026-04-03"
   },
   {
    "game": "Sonic Battle",
@@ -2206,9 +2125,8 @@
    "license": "MIT",
    "core": false,
    "tag": "sonic_battle_poptracker_v0.1.0",
-   "url": "https://github.com/Happyhappyism/sonic_battle_poptracker/releases/download/sonic_battle_poptracker_v0.1.0/sonic_battle.zip",
    "sha256": "286ac45cf26239612d346e259533a46fa2391693aa46065d95452b0ec42a08ba",
-   "size": 149652
+   "published": "2026-09-11"
   },
   {
    "game": "Sonic Colours (DS)",
@@ -2218,9 +2136,10 @@
    "license": "MIT",
    "core": false,
    "tag": "v0.1.1",
-   "url": "https://codeload.github.com/SilicDev/SonicColoursDS-poptracker/zip/refs/tags/v0.1.1",
-   "sha256": "943bf499175e86f2cc32f53bff22730c8e98fc3b3e926ab5300bb6a5ae6a9646",
-   "size": 447885
+   "asset": "source",
+   "commit": "00ae731fd0dbf310338f019e98a85b80ed5a16cd",
+   "sha256": "da931c6c0d1f8d608a68f99efbb7713c311b879f3ecc81c241c8c9308cec9499",
+   "published": "2026-04-19"
   },
   {
    "game": "Sonic the Hedgehog 1",
@@ -2228,11 +2147,10 @@
    "asset": "sonic1.poptracker.zip",
    "source": "wiki",
    "core": false,
-   "uid": "ap_sonic1",
    "tag": "sonic_1-v0.1.1",
-   "url": "https://github.com/kaithar/Archipelago/releases/download/sonic_1-v0.1.1/sonic1.poptracker.zip",
    "sha256": "35c87e0def118e351a8e1684719308a50d442aa5cbf739440057009c09fbbe12",
-   "size": 585150
+   "published": "2025-08-07",
+   "uid": "ap_sonic1"
   },
   {
    "game": "Soul Blazer",
@@ -2243,9 +2161,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v2.5.2",
-   "url": "https://github.com/powerlord/soulblazer-poptracker/releases/download/v2.5.2/soulblazer-poptracker-2.5.2.zip",
    "sha256": "68a317fd1317fdc2a3fd1181e6bcf3b4e385f4f703b5e6221fc43e376a36152f",
-   "size": 1772056
+   "published": "2025-12-09"
   },
   {
    "game": "Spelunker",
@@ -2255,9 +2172,8 @@
    "source": "sheet",
    "core": false,
    "tag": "0.2.0",
-   "url": "https://github.com/GirambQuamb/spelunker_archipelago_tracker/releases/download/0.2.0/spelunker_archipelago_tracker.v0.2.0.zip",
    "sha256": "0b8d608cdee5c91f00e22bf75e946bc8de09aacf9bdfa1268f7052d8b418378b",
-   "size": 251973
+   "published": "2024-05-30"
   },
   {
    "game": "Spelunky 2",
@@ -2268,9 +2184,8 @@
    "license": "MIT",
    "core": false,
    "tag": "Release_4.1",
-   "url": "https://github.com/Bogdan1000pink/Spelunky-2-Tracker/releases/download/Release_4.1/Spelunky2_AP_Tracker_4.1.zip",
    "sha256": "ca01f4a2397315f82d2f9640f660a4fa8aa8f49a1e553f2802a8dc5941204008",
-   "size": 13146907
+   "published": "2025-10-01"
   },
   {
    "game": "Spirit Tracks",
@@ -2290,9 +2205,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v0.8.0",
-   "url": "https://github.com/Ung-W/Splasher-AP-Poptracker/releases/download/v0.8.0/Splasher-AP-Poptracker-0.8.0.zip",
    "sha256": "7d83e79d2c1d0e568c3d6fe8f69fceaae47b6227c8d287f02ff604eb931fcd89",
-   "size": 6600156
+   "published": "2026-08-25"
   },
   {
    "game": "Spyro 2",
@@ -2303,9 +2217,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v1.4.1",
-   "url": "https://github.com/routhken/Spyro_2_tracker/releases/download/v1.4.1/Spyro_2_aptracker.zip",
    "sha256": "aceca7630e2fbbe13cae88b74d88375dc60b66aeed865755b5a714403da22f24",
-   "size": 61130826
+   "published": "2026-08-21"
   },
   {
    "game": "Star Fox 64",
@@ -2315,9 +2228,8 @@
    "source": "wiki",
    "core": false,
    "tag": "v1.0.0.1",
-   "url": "https://github.com/Fouton/StarFox64Tracker/releases/download/v1.0.0.1/foutons_sf64.zip",
    "sha256": "ae0e6d08a5cfd22cfcb25ab7fdf2d21a794d3f979f4ad9ad7c758b3d4df3716a",
-   "size": 3832874
+   "published": "2025-11-19"
   },
   {
    "game": "Stardew Valley",
@@ -2327,9 +2239,8 @@
    "source": "wiki",
    "core": true,
    "tag": "1.6.2",
-   "url": "https://github.com/LuckwurstJoe/SDV_Visual_Tracker/releases/download/1.6.2/stardew_valley_randomizer.zip",
    "sha256": "7c72ecd7e704402a1be954986cba84a380134b7bca747fd0b8ed6ffbff2dea98",
-   "size": 4994151
+   "published": "2025-02-22"
   },
   {
    "game": "Streets of Rage",
@@ -2339,9 +2250,8 @@
    "source": "wiki",
    "core": false,
    "tag": "v0.0.4",
-   "url": "https://github.com/UltiNaruto/SOR_AP_Tracker/releases/download/v0.0.4/SOR_AP_Tracker_0.0.4.zip",
    "sha256": "ea7783888a42663d22551646c4fd38a449a59e73524ba63fb66f744ec75cd544",
-   "size": 327309
+   "published": "2025-11-09"
   },
   {
    "game": "Subnautica",
@@ -2350,9 +2260,10 @@
    "source": "wiki",
    "core": true,
    "tag": "0.2.1",
-   "url": "https://codeload.github.com/lurch9229/SubnauticaAP_maptracker_lurch9229/zip/refs/tags/0.2.1",
-   "sha256": "3aa14b2637dd74cbcb82d38e5d3cc03f46984a96d0510b37dffd093d6f9fff0b",
-   "size": 4344820
+   "asset": "source",
+   "commit": "c8efe07fe87d92ae4b109cf29fbd51a56e04c05e",
+   "sha256": "b68b204a1bc9863f48b945ef099f42c70b9a75ddcaff668044fe09bbcbf099a0",
+   "published": "2025-02-06"
   },
   {
    "game": "Super Mario 64",
@@ -2361,11 +2272,10 @@
    "source": "wiki",
    "license": "MIT",
    "core": true,
-   "uid": "pharware-sm64-pack",
    "tag": "1.5.1",
-   "url": "https://github.com/thephar/APSM64TrackerPack/releases/download/1.5.1/pharware-sm64-pack_1.5.1.zip",
    "sha256": "12e9ef00c94f1059fabf8b31cf152fe37535c479b663fbbdc70a823d9efa6852",
-   "size": 2103884
+   "published": "2026-01-30",
+   "uid": "pharware-sm64-pack"
   },
   {
    "game": "Super Mario 64",
@@ -2376,9 +2286,8 @@
    "license": "MIT",
    "core": true,
    "tag": "v0.6.0",
-   "url": "https://github.com/RaceProUK/SM64EX-APTracker/releases/download/v0.6.0/sm64ex_rando_raceprouk.zip",
    "sha256": "f2d43967bc70860cecc3756fde9e197267043da61d10c51dda074bf41bbbaef5",
-   "size": 414581
+   "published": "2026-04-02"
   },
   {
    "game": "Super Mario 64",
@@ -2389,9 +2298,8 @@
    "license": "MIT",
    "core": true,
    "tag": "v1.7.3",
-   "url": "https://github.com/RBmans/SM64APMoveRandoPopTracker/releases/download/v1.7.3/sm64_moverando_rbm_v1.7.3.zip",
    "sha256": "fa8391ac1574097484bb1824db6052b8a57961647f59105889d185593c085139",
-   "size": 4222988
+   "published": "2024-05-21"
   },
   {
    "game": "Super Mario Land 2",
@@ -2402,9 +2310,8 @@
    "license": "MIT",
    "core": true,
    "tag": "0.8.2",
-   "url": "https://github.com/mobby45/SuperMarioLand2TrackerAP/releases/download/0.8.2/SuperMarioLand2TrackerAP.zip",
    "sha256": "8bac29c6e6b756878b0d0007186054b12657127dddc4111375669bb809290be8",
-   "size": 1568585
+   "published": "2025-12-23"
   },
   {
    "game": "Super Mario Sunshine",
@@ -2415,9 +2322,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v0.5.1",
-   "url": "https://github.com/LiterallyNoOne1/Sunshine_Pop/releases/download/v0.5.1/SunshinePoptracker0.5.1.zip",
    "sha256": "f28e988db8a639a258ba10659bd5efd382e95f243c9d19943532773369270512",
-   "size": 87826627
+   "published": "2026-08-24"
   },
   {
    "game": "Super Mario Sunshine",
@@ -2428,9 +2334,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v0.4.1",
-   "url": "https://github.com/UmedMuzl/Sunshine_Pop/releases/download/v0.4.1/sms-poptracker.zip",
    "sha256": "1b6f992987ed14032bf82ec82803b8eec8a7031c0c41c9bd7fe688f427736da5",
-   "size": 22505386
+   "published": "2026-03-26"
   },
   {
    "game": "Super Mario World",
@@ -2441,9 +2346,8 @@
    "license": "MIT",
    "core": true,
    "tag": "v2.2.1",
-   "url": "https://github.com/PoryGone/SMW_AP_Tracker/releases/download/v2.2.1/super_mario_world_randomizer.zip",
    "sha256": "2b36c86e8100d74e587b3ea9d6b37cdc81f8806cd9969b818ea84d1ceded1fbc",
-   "size": 12103173
+   "published": "2025-09-15"
   },
   {
    "game": "Super Metroid",
@@ -2454,9 +2358,8 @@
    "license": "MIT",
    "core": true,
    "tag": "0.1.1.1",
-   "url": "https://github.com/Cyb3RGER/sm_ap_tracker/releases/download/0.1.1.1/sm_ap_tracker-v0_1_1_1.zip",
    "sha256": "c47852532aa14ecb3da0fe0408e9966c6877df32c4c88fc95cf6ccff137a8672",
-   "size": 221088
+   "published": "2025-11-19"
   },
   {
    "game": "Symphony of the Night",
@@ -2467,9 +2370,8 @@
    "license": "GPL-3.0",
    "core": false,
    "tag": "v0.2.10",
-   "url": "https://github.com/DorkmasterFlek/SOTN-AP-MapTracker/releases/download/v0.2.10/SOTN-AP-MapTracker.zip",
    "sha256": "15a549d6380eaa84031d6dbba396411a93a398af70e8fc7d9dab7d5c8220bb68",
-   "size": 192484
+   "published": "2025-08-16"
   },
   {
    "game": "Symphony of the Night",
@@ -2480,9 +2382,8 @@
    "license": "GPL-3.0",
    "core": false,
    "tag": "0.2.15",
-   "url": "https://github.com/Michpem/SOTN-AP-MapTracker/releases/download/0.2.15/SOTN-AP-MapTracker.zip",
    "sha256": "7460eb2aab1508919450f6d4bc48391777cbe479f3f02172ba7da14d1ac6a0f9",
-   "size": 676459
+   "published": "2026-10-16"
   },
   {
    "game": "Taz Wanted",
@@ -2492,9 +2393,8 @@
    "source": "wiki",
    "core": false,
    "tag": "1.2.0",
-   "url": "https://github.com/imklubb/Taz-Wanted-Poptracker/releases/download/1.2.0/Taz-Wanted-Poptracker-1.2.0.zip",
    "sha256": "5737e267342392b4f7d2065f551e3835cab8f9931da1289e893bf7393674ce39",
-   "size": 25364844
+   "published": "2026-08-27"
   },
   {
    "game": "The Grinch",
@@ -2504,9 +2404,10 @@
    "license": "MIT",
    "core": false,
    "tag": "0.0.5",
-   "url": "https://codeload.github.com/JAHapner01/Grinch-AP-Tracker/zip/refs/tags/0.0.5",
-   "sha256": "a777d567c01a7aec7f2f04d7a223e45ec7e84fa982f5d749e812057d652736d0",
-   "size": 9467393
+   "asset": "source",
+   "commit": "b7d001d63585f939b8ec623ea846ee4cc7c2590d",
+   "sha256": "1d8e71297abd7f72833e009b58e5ce0c5b4b4971f2a60b27681ac97449ffbdc9",
+   "published": "2026-08-25"
   },
   {
    "game": "The Legend of Zelda",
@@ -2516,9 +2417,8 @@
    "source": "guide+wiki",
    "core": true,
    "tag": "1.5.5.1",
-   "url": "https://github.com/Br00ty/tloz_brooty/releases/download/1.5.5.1/tloz_brooty.zip",
    "sha256": "f53cc03ed4e1e8ae9713e87ea5e99ee810e5c7c002b8a7471d145558fb0d8108",
-   "size": 882580
+   "published": "2024-12-14"
   },
   {
    "game": "The Legend of Zelda - Oracle of Ages",
@@ -2529,9 +2429,8 @@
    "license": "MIT",
    "core": false,
    "tag": "0.9.13",
-   "url": "https://github.com/Dranzior/ooa_brooty/releases/download/0.9.13/ooa.zip",
    "sha256": "bd7beda3d67070690c6b9a4cd1523d095e4c82a71be3f5a4a5b66791b1bf7a9b",
-   "size": 5085283
+   "published": "2026-11-07"
   },
   {
    "game": "The Legend of Zelda - Oracle of Seasons",
@@ -2542,9 +2441,8 @@
    "license": "MIT",
    "core": false,
    "tag": "10.2.1",
-   "url": "https://github.com/OmegaZeron/Oracle-of-Seasons-AP-Poptracker-Pack/releases/download/10.2.1/seasons_ap.zip",
    "sha256": "41fdb6b9014eaf477cbcc5b9860c223d0fb40f3e73909636f6110b727fb6ca94",
-   "size": 8762498
+   "published": "2026-11-29"
   },
   {
    "game": "The Messenger",
@@ -2554,9 +2452,8 @@
    "source": "guide+wiki+packlist",
    "core": true,
    "tag": "1.4.11",
-   "url": "https://github.com/alwaysintreble/TheMessengerTrackPack/releases/download/1.4.11/TheMessengerTrackPack.zip",
    "sha256": "d8a3397016018080f690edca1b7b5d54b9556ddf3d94fd7a219739937ab6248c",
-   "size": 9176520
+   "published": "2024-01-16"
   },
   {
    "game": "The Minish Cap",
@@ -2567,9 +2464,8 @@
    "license": "MIT",
    "core": false,
    "tag": "stable_v1.0.0.50",
-   "url": "https://github.com/deoxis9001/tmcrando_maptracker_deoxis/releases/download/stable_v1.0.0.50/StableTmcrTrackerDeoxis.zip",
    "sha256": "5d97829eb93e3c260a482a1ba4e341dfdbf1f7ec98bfd112829ef2198534c3f9",
-   "size": 26148679
+   "published": "2026-01-28"
   },
   {
    "game": "The Wind Waker",
@@ -2579,9 +2475,10 @@
    "license": "MIT",
    "core": true,
    "tag": "v1.3.0",
-   "url": "https://codeload.github.com/Mysteryem/ww-poptracker/zip/refs/tags/v1.3.0",
-   "sha256": "00cbf726e400dae9923d2d3a1d15af2d5c2e2e55e01cb291e2f82b6ae2c00737",
-   "size": 8812167
+   "asset": "source",
+   "commit": "9fb6327e763e93a07fa6f2e55dc06966ba37b5de",
+   "sha256": "9578d4e37fac4a93f425c0c7a4852bbd922dfe996cc9c0d93ebc3f7e40609a34",
+   "published": "2026-02-25"
   },
   {
    "game": "The Witness",
@@ -2591,9 +2488,8 @@
    "source": "guide+wiki",
    "core": true,
    "tag": "v0.6.8.2",
-   "url": "https://github.com/NewSoupVi/witness_archipelago_tracker/releases/download/v0.6.8.2/witness_archipelago_tracker.zip",
    "sha256": "a8f86fc60985f8e858b6d39995ec35665c545a4fe2ef150d09b46dffb28134be",
-   "size": 6253578
+   "published": "2026-11-23"
   },
   {
    "game": "ToeJam and Earl",
@@ -2603,9 +2499,8 @@
    "source": "sheet",
    "core": false,
    "tag": "v1.2.1.0",
-   "url": "https://github.com/graygooglitch/Toejam-and-Earl-AP-Tracker/releases/download/v1.2.1.0/TJE_Tracker_v1.2.1.0.zip",
    "sha256": "9ec6830f0bb74ed9bab34c6c86a8fc33d0d67d8aa4278997d862b719b5f3e5c8",
-   "size": 338383
+   "published": "2026-07-23"
   },
   {
    "game": "TOEM: A Photo Adventure",
@@ -2616,9 +2511,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v1.2.1",
-   "url": "https://github.com/culk/toem-poptracker-pack/releases/download/v1.2.1/toem_ap_tracker.zip",
    "sha256": "650f02c62b54c13cce335e976223833bfe624c45ac57cd8ddccfd05711ae3c31",
-   "size": 15537068
+   "published": "2026-11-30"
   },
   {
    "game": "Tomba!",
@@ -2628,9 +2522,8 @@
    "source": "wiki+sheet",
    "core": false,
    "tag": "v0.3.0",
-   "url": "https://github.com/T4g1/PopTrackerTomba/releases/download/v0.3.0/Tomba.pack.zip",
    "sha256": "67bc8a789f18c57e611622fabacd36cc759372a27cffdeabe96941e3c8354b88",
-   "size": 56290843
+   "published": "2026-11-02"
   },
   {
    "game": "Touhou Eiyashou ~ Imperishable Night",
@@ -2640,9 +2533,10 @@
    "license": "MIT",
    "core": false,
    "tag": "v1.1.0",
-   "url": "https://codeload.github.com/Nepley/in-poptracker/zip/refs/tags/v1.1.0",
-   "sha256": "0d137a7294e277c8dedcad2e1716f5242c7fe9ce47dc3622b89445f812c00cff",
-   "size": 1421106
+   "asset": "source",
+   "commit": "ac37636622be99b47a1da0cf2e6e74d0200be8d7",
+   "sha256": "16822bd8185e97de56f187f3a583942139fc8c0aad76b3beb402e7fe63fe6d56",
+   "published": "2026-07-05"
   },
   {
    "game": "Touhou Koumakyou ~ the Embodiment of Scarlet Devil",
@@ -2651,9 +2545,10 @@
    "source": "wiki+sheet",
    "core": false,
    "tag": "v1.1",
-   "url": "https://codeload.github.com/Nepley/eosd-poptracker/zip/refs/tags/v1.1",
-   "sha256": "2254a6d9a4b4f2db6ab5f2a5de300e58e7dc34528e51be0817366b901ee09c03",
-   "size": 221703
+   "asset": "source",
+   "commit": "29db695384e3e9499476c028dcc9edd353a092dd",
+   "sha256": "9c57b2176b0f8a4ab90551e8e7e943704ae7088a6627fac293daad13eac7dd42",
+   "published": "2025-06-27"
   },
   {
    "game": "Touhou Youyoumu ~ Perfect Cherry Blossom",
@@ -2663,9 +2558,10 @@
    "license": "MIT",
    "core": false,
    "tag": "v1.1",
-   "url": "https://codeload.github.com/Nepley/pcb-poptracker/zip/refs/tags/v1.1",
-   "sha256": "2c904a394c412c0d4de5f2fbb522611067e8fd809fe73817933073b5aa4b32e8",
-   "size": 392156
+   "asset": "source",
+   "commit": "7462c0d69fca784e444f3c1597f7c24520abb47d",
+   "sha256": "b7b9aa5ed9b65558833d141f1aa439dab58f14950373f704289c15e0f0a91350",
+   "published": "2026-01-31"
   },
   {
    "game": "Toy Story 2",
@@ -2675,9 +2571,8 @@
    "source": "wiki",
    "core": false,
    "tag": "4.0.2",
-   "url": "https://github.com/imklubb/Toy-Story-2-Poptracker/releases/download/4.0.2/toystory2_ap_4.0.2.zip",
    "sha256": "026318f2917c06709fe8b6f16ab3a28e9d73f690ccfd63669e4d11e9c2753408",
-   "size": 71427828
+   "published": "2026-12-06"
   },
   {
    "game": "Transformers (2004)",
@@ -2687,9 +2582,8 @@
    "source": "wiki+sheet",
    "core": false,
    "tag": "1.2.2",
-   "url": "https://github.com/walle515/TF04_AP_Poptracker/releases/download/1.2.2/TF04_AP_Poptracker.zip",
    "sha256": "cde94d086313a7286388b8cd15ef814f2ea43d402a55d18083cdb0a9a5cdbaea",
-   "size": 14186049
+   "published": "2026-11-16"
   },
   {
    "game": "TUNIC",
@@ -2700,9 +2594,8 @@
    "license": "MIT",
    "core": true,
    "tag": "2.3.0",
-   "url": "https://github.com/SapphireSapphic/TunicTracker/releases/download/2.3.0/TunicTracker.zip",
    "sha256": "1a54f7b9da5cbc46bd3feb1d9a2371370277f578655376c2f4cd20ad7e1e1b01",
-   "size": 57492511
+   "published": "2026-08-30"
   },
   {
    "game": "Turok 2",
@@ -2713,9 +2606,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v1.0.1",
-   "url": "https://github.com/chikakoo/Turok-2-Poptracker/releases/download/v1.0.1/Turok-2-Poptracker-1.0.1.zip",
    "sha256": "32b2101a4444381b68fe7aae50094aa6464feaae2bd8a5a3a3e6ec0f27cbe29d",
-   "size": 4681786
+   "published": "2026-10-19"
   },
   {
    "game": "Twilight Princess",
@@ -2726,9 +2618,8 @@
    "license": "GPL-3.0",
    "core": false,
    "tag": "v0.10.2",
-   "url": "https://github.com/Kizugaya/TPRAP_poptracker/releases/download/v0.10.2/TPRAP_poptracker_v0.10.2.zip",
    "sha256": "2f4711843102077198a4a403ae4c627956e9d7a88c6dd1083b513e04ad2cf23b",
-   "size": 29779852
+   "published": "2025-12-22"
   },
   {
    "game": "Ty the Tasmanian Tiger",
@@ -2738,9 +2629,8 @@
    "source": "wiki+sheet",
    "core": false,
    "tag": "v1.0.9",
-   "url": "https://github.com/FyreDay/Ty1-Poptracker/releases/download/v1.0.9/Ty1-Poptracker-v1.0.9.zip",
    "sha256": "5b0cb1eb40473438fef6d76421830e16a87126b75c641b60c50f99236486921d",
-   "size": 148913542
+   "published": "2025-11-02"
   },
   {
    "game": "ULTRAKILL",
@@ -2750,9 +2640,8 @@
    "source": "wiki",
    "core": false,
    "tag": "0.7.8",
-   "url": "https://github.com/BowserCrusher/UltrakillPoptracker/releases/download/0.7.8/UltrakillPoptracker.zip",
    "sha256": "f0df36d3b6caed94b4bcaaa308fe235eb16cf8cd7cf352c233b93fe943cd88fc",
-   "size": 16834769
+   "published": "2026-08-13"
   },
   {
    "game": "Undertale",
@@ -2762,9 +2651,8 @@
    "source": "sheet",
    "core": true,
    "tag": "0.0.2",
-   "url": "https://github.com/Pikachu979/Undertale-Poptracker/releases/download/0.0.2/Undertale-Poptracker-0.0.2.zip",
    "sha256": "91fd56457266f1013cabc9f10f402e2c38d3dc3c9172bfe2edac50f3d7a2ef47",
-   "size": 2593786
+   "published": "2025-09-05"
   },
   {
    "game": "Unfair Flips",
@@ -2775,9 +2663,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v0.0.4",
-   "url": "https://github.com/lighting8282/Unfair-Flips-PopTracker/releases/download/v0.0.4/Unfair-Flips-PopTracker-v0.0.4.zip",
    "sha256": "b36671f11eeb9d2029f8b59fd3c7056c82a1dc97a34a9165dc885fcec58851aa",
-   "size": 489941
+   "published": "2026-07-26"
   },
   {
    "game": "Vision Soft Reset",
@@ -2788,9 +2675,8 @@
    "license": "MIT",
    "core": false,
    "tag": "1.0.1",
-   "url": "https://github.com/kumquat-ir/vsr-tracker/releases/download/1.0.1/vsr-tracker-1.0.1.zip",
    "sha256": "fd0e93b4a3a931cbbf4a0370df53250a9452d9f2e61192aef64af2d9fa8bc4da",
-   "size": 28057
+   "published": "2026-08-06"
   },
   {
    "game": "VVVVVV",
@@ -2800,9 +2686,8 @@
    "source": "wiki",
    "core": true,
    "tag": "v0.2.0",
-   "url": "https://github.com/JBarrows/vvvvvv_archipelago_tracker/releases/download/v0.2.0/vvvvvv_ap_tracker.zip",
    "sha256": "40a20565d350a9f73eae38ceb982c2bd752c8dacd72db1312410ef9b6979d169",
-   "size": 142498
+   "published": "2023-12-11"
   },
   {
    "game": "Wario Land",
@@ -2812,9 +2697,8 @@
    "source": "sheet",
    "core": false,
    "tag": "1.2.0",
-   "url": "https://github.com/randomcodegen/wl_ap_tracker/releases/download/1.2.0/wl_ap_tracker_1.2.0.zip",
    "sha256": "cc92d1d16a5b8681d32bd59a84f9105621e78d57e170c749281ebb72f7547506",
-   "size": 6589270
+   "published": "2026-11-01"
   },
   {
    "game": "Wario Land 3",
@@ -2824,9 +2708,8 @@
    "source": "wiki",
    "core": false,
    "tag": "v0.4.1",
-   "url": "https://github.com/LizzieTwoShoes/WL3-AP-PopTracker-Pack/releases/download/v0.4.1/WL3-AP-PopTracker-Pack.zip",
    "sha256": "dd4c39fedcb882d0c50c238ab6c79a5e9cd827674c4438015525c5d921154e05",
-   "size": 271778
+   "published": "2026-05-22"
   },
   {
    "game": "Wario Land 4",
@@ -2836,9 +2719,8 @@
    "source": "wiki",
    "core": false,
    "tag": "v0.10.3",
-   "url": "https://github.com/JackTHerbert/wl4_jth/releases/download/v0.10.3/wl4_jth.zip",
    "sha256": "7a292dff8f72bf181b4976339c982a113871258ea724b1e91f3e79e7e34e345b",
-   "size": 20777060
+   "published": "2026-03-30"
   },
   {
    "game": "Xenoblade X",
@@ -2847,9 +2729,10 @@
    "source": "wiki",
    "core": false,
    "tag": "beta-0.2.0",
-   "url": "https://codeload.github.com/limited-fears/Xenoblade-Chronicles-X-poptracker/zip/refs/tags/beta-0.2.0",
-   "sha256": "4ce0d10f772c5dcacbc18ead15ec430b337588cf26b8a148c84fe2428d537210",
-   "size": 12255539
+   "asset": "source",
+   "commit": "6957419ee357b98c619f5f0ee221a860426c0ef4",
+   "sha256": "29b362015f63e6bde22fe3a91b6136578e4fdb50d739a3c296f85691f5b98545",
+   "published": "2026-07-20"
   },
   {
    "game": "YOHANE THE PARHELION -BLAZE in the DEEPBLUE-",
@@ -2859,9 +2742,10 @@
    "license": "MIT",
    "core": false,
    "tag": "0.4.1",
-   "url": "https://codeload.github.com/SeanCass/YohaneTheParhelion-BlazeInTheDeepblue-Poptracker/zip/refs/tags/0.4.1",
-   "sha256": "84d79b7368a86a571c58a4eea9399f51bc28b5fba14cc4b86fe634306023c19d",
-   "size": 1580125
+   "asset": "source",
+   "commit": "9940a08e4d8c49fe26f5a82a17b17304a60cb983",
+   "sha256": "da3812bd4fdcbabd595ae7bb9422384a3661f3614cd460a6bde9650794072858",
+   "published": "2026-07-05"
   },
   {
    "game": "Yooka-Laylee",
@@ -2872,9 +2756,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v0.0.3",
-   "url": "https://github.com/RisingPhoenix64/Yooka-Laylee-AP-tracker/releases/download/v0.0.3/Yooka-Laylee-AP-tracker.zip",
    "sha256": "3c1d9d99ace6e5a2ccd05bcf3e4ad43d13b49f0cc85a0b37f9117aab3b0c4145",
-   "size": 35832301
+   "published": "2025-07-03"
   },
   {
    "game": "Ys 8",
@@ -2885,9 +2768,8 @@
    "license": "MIT",
    "core": false,
    "tag": "v2.5",
-   "url": "https://github.com/AkagiCritMagnet/Ys-VIII-randomizer-poptracker-pack/releases/download/v2.5/Ys.8.pack.zip",
    "sha256": "4c8ef6b7a9d7a4eab00051ec38516cb1f9d9d9886486b7c10f28c4195e6ae7c3",
-   "size": 62555450
+   "published": "2026-12-06"
   },
   {
    "game": "Yu-Gi-Oh! 2006",
@@ -2897,9 +2779,8 @@
    "source": "sheet",
    "core": true,
    "tag": "v0.0.3",
-   "url": "https://github.com/Rensen3/poptracker-ygo06/releases/download/v0.0.3/ygo06.-.poptracker.zip",
    "sha256": "30d916a518e45f141134339ae78170c41b8178c62041b9c8fffc344229d5233d",
-   "size": 104789018
+   "published": "2025-04-18"
   },
   {
    "game": "Zelda II: The Adventure of Link",
@@ -2909,9 +2790,10 @@
    "license": "MIT",
    "core": false,
    "tag": "0.0.4",
-   "url": "https://codeload.github.com/palex00/zelda-2-ap-tracker/zip/refs/tags/0.0.4",
-   "sha256": "47f03802d1cb74a631bab9fc20d99499f48768479f1dbd220e62145265f91251",
-   "size": 635089
+   "asset": "source",
+   "commit": "b621b0780d06f47393a6a7f5005664fb5e115d92",
+   "sha256": "aaded8c5aea5a01aa127b6fb0704db0e73b6d4cda7ab3cad74a52f53bf50796f",
+   "published": "2025-02-05"
   },
   {
    "game": "Zillion",
@@ -2921,10 +2803,8 @@
    "source": "sheet",
    "core": true,
    "tag": "1.0",
-   "url": "https://github.com/Br00ty/zillion_brooty/releases/download/1.0/zillion_brooty.zip",
    "sha256": "fb6612eceb5099ca77d066d926eae6ed27a6dbdbfcbad3d845750c6a576e20dd",
-   "size": 162379
+   "published": "2022-10-18"
   }
- ],
- "pinned": "2026-12-07"
+ ]
 }

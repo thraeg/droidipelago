@@ -58,7 +58,7 @@ fi
 # The list of known tracker packs (the launcher's own copy is inside a runtime layer) goes in as an asset, for
 # the new-game screens' tracker step.
 mkdir -p "$W/assets"
-cp build/files/tracker_packs.json "$W/assets/"
+cp community/tracker_packs.json "$W/assets/"
 "$(x aapt2)" compile --dir companion/res -o "$W/res.zip"
 "$(x aapt2)" link -I "$JAR" --manifest "$MANIFEST" --java "$W/gen" --custom-package org.droidipelago.companion \
   --min-sdk-version 26 --target-sdk-version 34 -A "$W/assets" -o "$W/unsigned.apk" "$W/res.zip"

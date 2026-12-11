@@ -52,7 +52,7 @@ PY="$S/python/bin/python3"
 "$PY" -m pip install --no-warn-script-location --disable-pip-version-check -q --no-deps --no-build-isolation   "$B"/dl/pyevermizer-*.whl "$B/dl/zilliandomizer.zip"
 # Installed from local files, pip notes where they came from (direct_url.json): a build folder path, which
 # must not ship (tools/check-private.sh). Archipelago does not read it.
-for d in "$("$PY" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"/{pyevermizer,zilliandomizer}-*.dist-info; do
+for d in "$("$PY" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"/{kivymd,pyevermizer,zilliandomizer}-*.dist-info; do
   rm -f "$d/direct_url.json"; sed -i '/^[^,]*direct_url\.json,/d' "$d/RECORD"
 done
 "$PY" -c "import pyevermizer, zilliandomizer; print('randomizers: pyevermizer', pyevermizer.__version__ if hasattr(pyevermizer, '__version__') else '', 'zilliandomizer ok')"
