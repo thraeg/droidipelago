@@ -23,6 +23,19 @@ What the stub does that the clients do not expect, and what this module does abo
   it resumes (timeout below, then RuntimeError like a failed read in the real module).
 - RetroAchievements Hardcore mode stops Dolphin from starting the stub.
 - A read of more than 4998 bytes overruns the stub's reply buffer, so reads go in chunks of 2048.
+- The stub checks an address with the game's own address translation at that moment. When its poll lands
+  while the game runs an exception handler (translation off), even 0x80000000 is "not RAM" and the answer is
+  E00. Reads and writes of valid addresses that get E00 are sent again a few times (RETRIES) before failing.
+- The stub sends its `+` ack and its reply as two small writes, without TCP_NODELAY. With Nagle's algorithm
+  the reply then waits for our ACK of the `+`, and a delayed ACK takes about 40 ms (seen on Android). So
+  TCP_QUICKACK is set before every receive where the system has it (Linux, Android).
+- Every `M` (write) makes the stub reset the emulated instruction cache, which throws away all of Dolphin's
+  compiled code; recompiling it takes the CPU thread about half a second (a visible hitch, measured on an
+  Android handheld). The clients write the same values back every cycle (Metroid Prime: three writes about
+  once a second), so write_bytes() reads first and sends only the bytes that change; a write that changes
+  nothing sends no `M`.
+- DROIDIPELAGO_DOLPHIN_GDB_LOG=<file> appends one line per exchange with the stub (for finding stalls):
+  monotonic time, packets, bytes asked for, milliseconds, retries, the first packet's head.
 """
 from __future__ import annotations
 
@@ -43,6 +56,9 @@ __all__ = [
 READ_CHUNK = 2048       # bytes per `m` packet (the stub's reply buffer holds 4998)
 WRITE_CHUNK = 2048      # bytes per `M` packet (its command buffer holds 10000 characters)
 TIMEOUT = float(os.environ.get("DROIDIPELAGO_DOLPHIN_GDB_TIMEOUT", "2.0"))
+RETRIES = 20            # E00 for a valid address: send again, 1 ms apart (the stub polls every ~0.2 ms)
+_LOG = os.environ.get("DROIDIPELAGO_DOLPHIN_GDB_LOG")
+_QUICKACK = getattr(socket, "TCP_QUICKACK", None)
 
 
 class DolphinStatus(enum.IntEnum):
@@ -119,6 +135,11 @@ class _Stub:
                 self.buf = self.buf.lstrip(b"+")
             if time.monotonic() > deadline:
                 raise TimeoutError("no answer from Dolphin's GDB stub (paused?)")
+            if _QUICKACK is not None:
+                try:
+                    self.sock.setsockopt(socket.IPPROTO_TCP, _QUICKACK, 1)   # Linux resets it after use
+                except OSError:
+                    pass
             chunk = self.sock.recv(65536)
             if not chunk:
                 raise ConnectionError("Dolphin closed the GDB connection")
@@ -185,13 +206,39 @@ def get_status() -> DolphinStatus:
         DolphinStatus.unHooked if _stub.status == DolphinStatus.unHooked else DolphinStatus.notRunning)
 
 
+def _exchange(packets: list[bytes], ok, addresses: list[int], size: int) -> list[bytes]:
+    """Send the packets; send again the ones that got E00 for a valid address (see RETRIES).
+    ok(i, reply) says whether packet i's reply is good. Returns the replies, in order."""
+    start = time.monotonic()
+    replies: list[bytes | None] = [None] * len(packets)
+    todo = list(range(len(packets)))
+    retries = 0
+    while True:
+        for i, r in zip(todo, _stub.transact([packets[i] for i in todo])):
+            replies[i] = r
+        todo = [i for i in todo if not ok(i, replies[i]) and replies[i] == b"E00" and _valid(addresses[i])]
+        if not todo or retries >= RETRIES:
+            break
+        retries += 1
+        time.sleep(0.001)
+    if _LOG:
+        try:
+            with open(_LOG, "a") as f:
+                f.write(f"{start:.4f} {len(packets)} {size} {1000 * (time.monotonic() - start):.2f} {retries} "
+                        f"{packets[0][:12].decode('ascii', 'replace') if packets else '-'}\n")
+        except OSError:
+            pass
+    return replies  # type: ignore[return-value]
+
+
 def read_bytes(console_address: int, size: int) -> bytes:
     assert_hooked()
     spans = [(console_address + o, min(READ_CHUNK, size - o)) for o in range(0, size, READ_CHUNK)]
-    replies = _stub.transact([b"m%x,%x" % (a, n) for a, n in spans])
+    # Errors are "E" and two digits; data is upper-case hex and may itself start with "E".
+    replies = _exchange([b"m%x,%x" % (a, n) for a, n in spans], lambda i, r: len(r) == 2 * spans[i][1],
+                        [a for a, _ in spans], size)
     out = bytearray()
     for (a, n), r in zip(spans, replies):
-        # Errors are "E" and two digits; data is upper-case hex and may itself start with "E".
         if len(r) != 2 * n:
             raise RuntimeError(f"Could not read memory at {a}: GDB stub answered {r[:8]!r}")
         out += bytes.fromhex(r.decode("ascii"))
@@ -201,8 +248,20 @@ def read_bytes(console_address: int, size: int) -> bytes:
 def write_bytes(console_address: int, memory: bytes):
     assert_hooked()
     memory = bytes(memory)
+    if not memory:
+        return
+    try:
+        current = read_bytes(console_address, len(memory))
+    except RuntimeError:
+        current = None                           # could not compare: write it all
+    if current is not None:
+        diff = [i for i in range(len(memory)) if memory[i] != current[i]]
+        if not diff:
+            return                               # already there: no `M`, no recompile in Dolphin
+        console_address, memory = console_address + diff[0], memory[diff[0]:diff[-1] + 1]
     spans = [(console_address + o, memory[o:o + WRITE_CHUNK]) for o in range(0, len(memory), WRITE_CHUNK)]
-    replies = _stub.transact([b"M%x,%x:%s" % (a, len(d), d.hex().encode()) for a, d in spans])
+    replies = _exchange([b"M%x,%x:%s" % (a, len(d), d.hex().encode()) for a, d in spans],
+                        lambda i, r: r == b"OK", [a for a, _ in spans], len(memory))
     for (a, _), r in zip(spans, replies):
         if r != b"OK":
             raise RuntimeError(f"Could not write memory at {a}: GDB stub answered {r[:8]!r}")

@@ -1,4 +1,8 @@
-# Upstream pull request for dolphin-emu/dolphin (draft, not submitted)
+# Upstream pull request for dolphin-emu/dolphin
+
+Submitted by the maintainer on 11 Dec 2026 as
+[dolphin-emu/dolphin#15106](https://github.com/dolphin-emu/dolphin/pull/15106). What follows is the draft it
+started from.
 
 The change in `upstream-master.patch` is made against Dolphin master (d15875a, 7 Dec 2026). It replaces
 `0001-GDBStub-poll-without-sleeping.patch` for upstream use:

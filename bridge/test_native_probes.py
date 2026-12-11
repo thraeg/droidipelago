@@ -11,6 +11,7 @@ usage: python3 -I test_native_probes.py      (exits non-zero on failure)
 from __future__ import annotations
 
 import os
+import tempfile
 import socket
 import struct
 import sys
@@ -33,6 +34,8 @@ class FakeDolphin(threading.Thread):
         self.mem = bytearray(0x1800000)
         self.mem[0:6] = b"GM8E01"
         self.running = False
+        self.translation_off = 0                 # next N RAM requests get E00, as during an exception handler
+        self.writes = []                         # (address, length) of every M that changed memory
         self.srv = socket.socket()
         self.srv.bind(("127.0.0.1", 0))
         self.srv.listen(1)
@@ -65,7 +68,8 @@ class FakeDolphin(threading.Thread):
                                          "but the shim must let the game run first")
                 if body[:1] == b"m":
                     a, n = (int(x, 16) for x in body[1:].split(b","))
-                    if not 0x80000000 <= a < 0x81800000:
+                    if not 0x80000000 <= a < 0x81800000 or self.translation_off:
+                        self.translation_off = max(0, self.translation_off - 1)
                         self.reply(c, b"E00")
                     else:
                         o = a - 0x80000000
@@ -73,11 +77,13 @@ class FakeDolphin(threading.Thread):
                 elif body[:1] == b"M":
                     head, hexdata = body[1:].split(b":")
                     a, n = (int(x, 16) for x in head.split(b","))
-                    if not 0x80000000 <= a < 0x81800000:
+                    if not 0x80000000 <= a < 0x81800000 or self.translation_off:
+                        self.translation_off = max(0, self.translation_off - 1)
                         self.reply(c, b"E00")
                     else:
                         o = a - 0x80000000
                         self.mem[o:o + n] = bytes.fromhex(hexdata.decode())
+                        self.writes.append((a, n))
                         self.reply(c, b"OK")
                 else:
                     self.reply(c, b"")
@@ -128,6 +134,8 @@ def test_dolphin():
     fake = FakeDolphin()
     fake.start()
     os.environ["DROIDIPELAGO_DOLPHIN_GDB"] = f"127.0.0.1:{fake.port}"
+    log = os.path.join(tempfile.mkdtemp(), "gdb.log")
+    os.environ["DROIDIPELAGO_DOLPHIN_GDB_LOG"] = log
     import dolphin_memory_engine as dme
     assert not dme.is_hooked()
     dme.hook()
@@ -135,6 +143,8 @@ def test_dolphin():
     assert dme.read_bytes(0x80000000, 6) == b"GM8E01"
     big = dme.read_bytes(0x80000000, 0x5000)     # several chunks, pipelined
     assert big[:6] == b"GM8E01" and len(big) == 0x5000
+    assert dme.read_bytes(0x80000000, 0) == b""  # no packets: the log line must not fail
+    assert len(open(log).read().splitlines()) == 3, open(log).read()
     dme.write_word(0x80001810, 0xEC00F828)
     assert dme.read_word(0x80001810) == 0xEC00F828             # a reply starting with "E" is data
     dme.write_word(0x80001800, 0x12345678)
@@ -152,6 +162,28 @@ def test_dolphin():
     except RuntimeError:
         pass
     assert dme.is_hooked()                       # an E00 answer does not drop the connection
+    fake.translation_off = 3                     # the stub polled during an exception handler: E00, then data
+    assert dme.read_bytes(0x80000000, 0x1800)[:6] == b"GM8E01"
+    fake.translation_off = 2
+    dme.write_word(0x80001800, 0x0BADF00D)
+    assert dme.read_word(0x80001800) == 0x0BADF00D
+    fake.translation_off = 1000                  # never comes back: fails after RETRIES, connection kept
+    try:
+        dme.read_word(0x80000000)
+        raise AssertionError("endless E00 should fail")
+    except RuntimeError:
+        pass
+    fake.translation_off = 0
+    assert dme.is_hooked()
+    # Writes that change nothing send no M (each M makes Dolphin throw away its compiled code); others send
+    # only the bytes that differ.
+    fake.writes.clear()
+    dme.write_word(0x80001800, 0x0BADF00D)
+    dme.write_bytes(0x80002000, bytes(range(256)) * 20)
+    assert fake.writes == [], fake.writes
+    dme.write_bytes(0x80004000, b"\0\0\x07\0\x09\0")
+    assert fake.writes == [(0x80004002, 3)], fake.writes
+    assert dme.read_bytes(0x80004000, 6) == b"\0\0\x07\0\x09\0"
     dme.un_hook()
     dme.hook()                                   # same connection kept: Dolphin takes no second one
     assert dme.is_hooked() and dme.read_byte(0x80000000) == ord("G")
