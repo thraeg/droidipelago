@@ -746,10 +746,11 @@ IF SOMETHING GOES WRONG
 
   To update, unzip the new download over your Droidipelago folder and let it replace the files that
   are already there. Your roms, patches, settings and saves are not touched, and the tile uses the new
-  files by itself. Each release page has two downloads:
+  files by itself. Each release page has the whole download and small updates:
       Droidipelago.zip                        the whole thing; always works.
       Droidipelago-update-from-<version>.zip  much smaller, but only for when you have exactly that
-                                              version. Yours is written in Droidipelago/runtime/release.txt
+                                              version. There is one for each of the last few versions.
+                                              Yours is written in Droidipelago/runtime/release.txt
                                               (from the version after v0.3-test on).
   If you put the small one on another version, Droidipelago says so on screen and changes nothing:
   then get Droidipelago.zip. The first start after an update unpacks only the parts that changed (a

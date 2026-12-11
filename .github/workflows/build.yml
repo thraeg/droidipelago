@@ -69,6 +69,10 @@ jobs:
           DROIDIPELAGO_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
         run: bash build/build.sh --docker
 
+      # The release job's update downloads (tools/make-updates.sh), against this build and made-up earlier releases.
+      - name: Update downloads test
+        run: bash tools/test-make-updates.sh dist/Droidipelago.zip
+
       - name: Keep the build
         if: always()
         uses: actions/upload-artifact@v4
@@ -123,18 +127,12 @@ jobs:
             exit 1
           fi
           ID=$(cat dist/payload.id)
-          # The small update: the layers that changed since the newest earlier release, for players who have
-          # that one. Releases from before the layers have no layers.txt and get none.
-          PREV=$(gh release list --limit 30 --json tagName,createdAt --jq "[.[] | select(.tagName != \"$TAG\")] | sort_by(.createdAt) | last | .tagName // empty")
-          UPDATE=
-          if [ -n "$PREV" ] && gh release download "$PREV" --pattern layers.txt --dir prev 2>/dev/null; then
-            UPDATE=dist/Droidipelago-update-from-$PREV.zip
-            python3 build/layers.py update dist/Droidipelago.zip prev/layers.txt "$PREV" "$UPDATE"
-            python3 tools/check-zip.py --update "$UPDATE"
-            # Only worth offering when it is clearly smaller than the full download.
-            if [ "$(stat -c %s "$UPDATE")" -gt "$(( $(stat -c %s dist/Droidipelago.zip) * 3 / 4 ))" ]; then rm -f "$UPDATE"; UPDATE=; fi
-          fi
-          bash tools/release-notes.sh "$TAG" "$ID" "$GITHUB_SHA" dist/layers.txt "$UPDATE" "$PREV" > notes.md
+          # The small updates: one for each of the three newest earlier releases with a layers.txt, holding the
+          # layers that changed since it (tools/make-updates.sh), so a player a few releases behind can skip the
+          # full download too.
+          bash tools/make-updates.sh "$TAG" dist/Droidipelago.zip dist > dist/updates.txt
+          mapfile -t UPDATES < <(cut -d' ' -f1 dist/updates.txt)
+          bash tools/release-notes.sh "$TAG" "$ID" "$GITHUB_SHA" dist/layers.txt dist/updates.txt > notes.md
           PRE=; case "$TAG" in *-*) PRE=--prerelease ;; esac
           # The source of every program built here (GPL and LGPL), as one asset instead of dozens: an
           # uncompressed tar of the pinned source tarballs and patches. Several builds pin the same tarball
@@ -183,7 +181,7 @@ jobs:
           # only from a list its key signed, once the app carries the key.
           python3 tools/release-files.py dist/Droidipelago.zip "$TAG" dist/Droidipelago-files.txt
           # Checksums of every asset, so a download can be checked against what this workflow published.
-          ASSETS=(dist/Droidipelago.zip dist/layers.txt ${UPDATE:+"$UPDATE"} dist/pinned-cores/pinned-retroarch-cores.tar.gz "$BUNDLE" dist/Droidipelago-files.txt)
+          ASSETS=(dist/Droidipelago.zip dist/layers.txt "${UPDATES[@]}" dist/pinned-cores/pinned-retroarch-cores.tar.gz "$BUNDLE" dist/Droidipelago-files.txt)
           for f in "${ASSETS[@]}"; do (cd "$(dirname "$f")" && sha256sum "$(basename "$f")"); done > dist/SHA256SUMS
           gh release create "$TAG" --verify-tag --title "Droidipelago $TAG" --notes-file notes.md $PRE \
             "${ASSETS[@]}" dist/SHA256SUMS

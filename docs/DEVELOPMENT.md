@@ -70,9 +70,12 @@ so it reaches the screen on handhelds without zenity; the old dialog fallback st
 
 **The small update.** `build/layers.py update <full zip> <earlier layers.txt> <earlier tag> <out zip>` writes the
 same `Droidipelago` folder as the full zip minus the layer archives the earlier release already had, plus
-`runtime/update-base.txt` naming that release. The release job does this against the newest earlier release that
-has a `layers.txt` asset, checks it with `tools/check-zip.py --update`, and attaches it as
-`Droidipelago-update-from-<earlier tag>.zip` when it is under three quarters of the full zip. Each release also
+`runtime/update-base.txt` naming that release. The release job (`tools/make-updates.sh`) does this against each of
+the three newest earlier releases that have a `layers.txt` asset (older ones and those from before the layers are
+skipped), checks each with `tools/check-zip.py --update`, and attaches it as
+`Droidipelago-update-from-<earlier tag>.zip` when it is under three quarters of the full zip; once one is not, the
+older ones are not tried. The release notes list each. `tools/test-make-updates.sh` checks this in CI against the
+build and made-up earlier releases (a stand-in for `gh`). Each release also
 gets its `layers.txt` as an asset, for the next one to compare with and for the update check below. The first
 layered release has nothing to compare with and gets no small update.
 

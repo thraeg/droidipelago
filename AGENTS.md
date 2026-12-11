@@ -18,7 +18,7 @@ to build and tested it on real handhelds. Keep both statements when editing thos
 
 | Path | What it is |
 |---|---|
-| `build/build.sh` | The one command: builds the download, checks it and runs the no-ROM tests, in Docker (`build/Dockerfile`) or in WSL chroots. CI (`.github/workflows/build.yml`) runs the same command, and `tools/test-companion.sh` beside it. |
+| `build/build.sh` | The one command: builds the download, checks it and runs the no-ROM tests, in Docker (`build/Dockerfile`) or in WSL chroots. CI (`.github/workflows/build.yml`) runs the same command, then `tools/test-make-updates.sh` (the release's update downloads) on its zip, and `tools/test-companion.sh` beside it. |
 | `build/01..05-*.sh` | The build steps `build.sh` runs. `01-download.sh` holds the pinned versions and checksums, `04b-poptracker.sh` builds PopTracker and its SDL and copies in Debian's Xvfb for it to draw into (sources pinned in `build/poptracker.lock`; skipped when already built from them), `04c`, `04d`, `04e`, `04f`, `04g` and `04h` build snes9x-nwa, Secret of Evermore's client, Meritous, APDOOM, V6AP (VVVVVV) and the Aquaria randomizer the same way (`snes9x.lock`, `soeclient.lock`, `meritous.lock`, `apdoom.lock`, `v6ap.lock`, `aquaria.lock`; Meritous's and APDOOM's patches in `build/patches/meritous-ap/` and `build/patches/apdoom/`; `lib-source.sh` holds the shared fetch, CMake and library-bundling helpers), `05-runtime.sh` produces the download (libraries that two PC games carry go into `pcgames/lib` once; a new PC game joins its `PCGAMES` list and looks there; it also compiles `build/loopback.c`, the preload that keeps RetroArch's and snes9x-nwa's control ports on 127.0.0.1). `donor-setup.sh` and `clean-setup.sh` set up the two Debian 11 systems. |
 | `build/06..09-*.sh` | Older per-game packaging and the chroot test runners (`09-test-generic.sh` is the one in use). |
 | `build/files/` | Everything that ships: `Droidipelago.sh` (entry point, runs natively on ARM), `launch.sh` with `launch-retroarch.sh` (and `launch-retroarch-android.sh`, for games played in the RetroArch app with `RETROARCH=android`), `launch-snes9x.sh`, `launch-pcgame.sh` and `launch-armsx2.sh` (PS2 games, played in the ARMSX2 app; `pine_tcp/sitecustomize.py` lets their client reach it) (run under x86 translation), helpers (`patch_any.py`, `run_client.py` (starts the client a world registers for a patch file), `wake_room.py`, `msgbox.py`, `ap_status.py`, `ap_panel.py`, `ap_tracker.py` with `tracker_packs.json`, `apmenu.lua`, `hidewin.py`, `ra_import.py`, `savesync.sh`: keeps `Droidipelago/saves` in step with the emulators' saves), `patch_ap.py` (patches applied to Archipelago at build time), `README-runtime.txt` (the player guide, shipped as `README.txt`). |
@@ -137,8 +137,8 @@ true; they are different claims.
 2. Commit and push, then push a new tag starting with `v` on that commit (`-` in it, as in `v0.2-test`, marks a
    pre-release).
 3. The workflow builds from the tag, runs the checks and tests, and publishes the release with `Droidipelago.zip`,
-   `layers.txt`, `SHA256SUMS` (every asset's checksum), a small `Droidipelago-update-from-<previous tag>.zip` (only the layers that changed since the
-   newest earlier release with a `layers.txt`), `pinned-retroarch-cores.tar.gz` and one
+   `layers.txt`, `SHA256SUMS` (every asset's checksum), small `Droidipelago-update-from-<earlier tag>.zip` files (only the layers that changed since each of the three
+   newest earlier releases with a `layers.txt`; `tools/make-updates.sh`), `pinned-retroarch-cores.tar.gz` and one
    `Droidipelago-sources-<tag>.tar` holding the PopTracker, SDL, snes9x-nwa, Meritous, APDOOM, V6AP and Aquaria
    source tarballs, each name once, the Aquaria randomizer's without its unused `docs/` pictures, and in `upstream/` the
    source of RetroArch, the GPL cores and pyevermizer that `tools/fetch-sources.sh` fetches and checks against
