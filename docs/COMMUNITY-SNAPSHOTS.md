@@ -30,6 +30,8 @@ pinned somewhere in this repository.
 | PopTracker itself, snes9x-nwa, ap-soeclient (community programs built from source) | `build/poptracker.lock`, `snes9x.lock`, `soeclient.lock`; `helpers` layer | They are compiled programs: a rebuild in the Debian chroot, GPL source tarballs attached to the release, entries in `mknotices.py`, and the no-ROM tests. That is the full release process. `tools/upstream-versions.py` already watches them |
 | Meritous, APDOOM, V6AP, the Aquaria randomizer | `build/*.lock`; `pcgames` layer | Same as above, and V6AP's licence allows only non-commercial redistribution |
 | pyevermizer, zilliandomizer | `build/01-download.sh` | They follow the versions Archipelago's own worlds ask for, so they move with `AP_VER` |
+| Undertale and Wargroove (Steam, under Proton; added on main after the first snapshot) | `steam_mods.py` | Nothing community-made is downloaded. Undertale's copy is patched with the bsdiff in Archipelago's own Undertale world, checked against a pinned sha256 of Steam's `data.win` (`UNDERTALE_DATA`), so it moves with `AP_VER`. Wargroove is started from Steam as it is |
+| ARMSX2 and RetroArch for Android (the PS2 route and `RETROARCH=android`) | Not pinned | The player installs these Android apps; Droidipelago only talks to them (PINE, network commands). docs/RETROARCH-ANDROID.md records which builds were tested |
 | RetroArch cores | `build/cores.lock` | libretro's buildbot keeps no old builds, so the pinned zips go on a release. Each core change needs its games tested |
 
 So the snapshot is the two **data** files whose contents are fetched on the player's device. Programs that
