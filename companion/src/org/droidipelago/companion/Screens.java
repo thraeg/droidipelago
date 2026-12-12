@@ -39,8 +39,6 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * The app's own screens, which work with no game running: which game to play next, the room for it, and
@@ -54,7 +52,7 @@ final class Screens {
     static final String SETTINGS = "settings.conf";
 
     private final MainActivity a;
-    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final Worker io = new Worker();
     private int token;                        // a screen still loading is not shown once another was asked for
 
     Screens(MainActivity a) {
@@ -62,7 +60,7 @@ final class Screens {
     }
 
     void shutdown() {
-        io.shutdownNow();
+        io.close();
     }
 
     // ---------------------------------------------------------------- building blocks
@@ -180,7 +178,7 @@ final class Screens {
         LinearLayout c = column();
         note(c, "Reading the Droidipelago folder...");
         a.setScreen(scroll(c));
-        io.execute(() -> {
+        io.run(() -> {
             T data;
             try {
                 data = work.call();
@@ -189,7 +187,7 @@ final class Screens {
             }
             T d = data;
             a.runOnUiThread(() -> {
-                if (mine != token || a.isFinishing()) return;
+                if (mine != token || a.gone()) return;
                 if (d == null) {
                     LinearLayout err = column();
                     heading(err, "The Droidipelago folder could not be read");
@@ -211,11 +209,7 @@ final class Screens {
      * and in the order asked, so two quick changes to the same file never overwrite each other.
      */
     void background(Runnable work) {
-        try {
-            io.execute(work);
-        } catch (java.util.concurrent.RejectedExecutionException e) {
-            // the app is closing
-        }
+        io.run(work);
     }
 
     /** Changes one line of settings.conf, re-reading it first so a hand edit made meanwhile is kept. */
@@ -232,7 +226,7 @@ final class Screens {
         background(() -> {
             try {
                 writeSetting(f, key, value);
-                if (saved != null) a.runOnUiThread(saved);
+                if (saved != null) a.ui(saved);
             } catch (IOException | RuntimeException e) {
                 toast("Could not save settings.conf: " + e.getMessage());
             }
@@ -442,7 +436,7 @@ final class Screens {
                 + " add it again.")
             .setPositiveButton("Delete", (dlg, w) -> {
                 Folder f = a.folder;
-                io.execute(() -> {
+                io.run(() -> {
                     String err = null;
                     try {
                         f.delete(g.file);
@@ -467,7 +461,7 @@ final class Screens {
                             return;
                         }
                         toast("Deleted " + g.title());
-                        if (a.folder == f) showPlay();
+                        if (a.folder == f && !a.gone()) showPlay();
                     });
                 });
             })
@@ -658,7 +652,7 @@ final class Screens {
                 String p = problem;
                 a.runOnUiThread(() -> {
                     v.setEnabled(true);
-                    if (a.isFinishing() || !v.isAttachedToWindow()) return;
+                    if (a.gone() || !v.isAttachedToWindow()) return;
                     if (p != null) {
                         err.setText(p);
                         return;
@@ -779,7 +773,7 @@ final class Screens {
                 String p = problem;
                 a.runOnUiThread(() -> {
                     v.setEnabled(true);
-                    if (a.isFinishing() || !v.isAttachedToWindow()) {
+                    if (a.gone() || !v.isAttachedToWindow()) {
                         if (p != null) toast(p);
                         return;
                     }
@@ -828,7 +822,7 @@ final class Screens {
     private void loadTracker(LinearLayout box, String host, String roomId, Game g) {
         box.removeAllViews();
         TextView status = note(box, "Asking " + host + " ...");
-        io.execute(() -> {
+        io.run(() -> {
             String msg = null, url = null, port = null;
             try {
                 JSONObject j = new JSONObject(get("https://" + host + "/api/room_status/" + roomId));
@@ -852,7 +846,7 @@ final class Screens {
                 msg = "The room's answer could not be read.";
             }
             String m = msg, u = url, p = port;
-            a.runOnUiThread(() -> {
+            a.ui(() -> {
                 if (m != null) {
                     status.setText(m);
                     status.setTextColor(BAD);

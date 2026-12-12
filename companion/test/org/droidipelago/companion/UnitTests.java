@@ -49,6 +49,8 @@ public class UnitTests {
         manifest();
         arrival();
         signed();
+        worker();
+        screenGone();
         if (Arrays.asList(args).contains("--net")) net();
         System.out.println(passed + " passed, " + failed + " failed");
         System.exit(failed == 0 ? 0 : 1);
@@ -560,6 +562,56 @@ public class UnitTests {
             Signed.Manifest pm = Signed.parse(l);
             check(pm.tag.equals("v9.9-test") && pm.sha.size() == 2, "release-files.py's list reads: " + pm.sha.keySet());
             check(pm.size.get("Droidipelago/README.txt") == 6, "release-files.py's sizes");
+        }
+    }
+
+    // ---- background work that outlives its screen (Worker)
+
+    static void worker() throws Exception {
+        Worker w = new Worker();
+        java.util.concurrent.CountDownLatch started = new java.util.concurrent.CountDownLatch(1),
+            closed = new java.util.concurrent.CountDownLatch(1), ended = new java.util.concurrent.CountDownLatch(1);
+        Object[] late = {null};
+        boolean[] ran = {false};
+        check(w.run(() -> {
+            started.countDown();
+            // Like a page check, which close() cannot cut short: it ends after the screen is gone, then asks for another.
+            while (closed.getCount() > 0) {
+                try {
+                    closed.await();
+                } catch (InterruptedException e) {
+                    // carry on
+                }
+            }
+            try {
+                late[0] = w.run(() -> ran[0] = true);
+            } catch (RuntimeException e) {
+                late[0] = e;
+            }
+            ended.countDown();
+        }), "an open worker takes work");
+        check(started.await(5, java.util.concurrent.TimeUnit.SECONDS), "the work starts");
+        check(w.run(() -> ran[0] = true), "more work waits its turn");
+        w.close();
+        closed.countDown();
+        check(ended.await(5, java.util.concurrent.TimeUnit.SECONDS), "the work ends");
+        check(Boolean.FALSE.equals(late[0]), "work asked for after close is dropped, not thrown: " + late[0]);
+        check(!w.run(() -> ran[0] = true), "a closed worker takes no work");
+        Thread.sleep(100);
+        check(!ran[0], "nothing runs after close");
+        w.close();
+    }
+
+    /** The one test for "this screen is gone" is MainActivity.gone(): isFinishing() alone misses Android's own destroys. */
+    static void screenGone() throws IOException {
+        for (File f : new File("companion/src/org/droidipelago/companion").listFiles()) {
+            String t = read(f.getPath());
+            if (f.getName().equals("MainActivity.java")) {
+                check(t.contains("return isFinishing() || isDestroyed();"), "gone() asks both");
+                t = t.replace("return isFinishing() || isDestroyed();", "").replace("isFinishing() alone", "");
+            }
+            check(!t.contains("isFinishing()"), f.getName() + ": gone(), not isFinishing()");
+            check(f.getName().equals("Worker.java") || !t.contains("Executors."), f.getName() + ": a Worker, not a plain executor");
         }
     }
 }
