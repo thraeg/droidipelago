@@ -439,16 +439,24 @@ if [ -x "$PROTONRUN" ]; then
     case "$PREFIX" in ""|*[!0-9]*) echo "bad prefix '$PREFIX'"; echo 2 > "$AP_PROTON_REQ/rc"; exit 0 ;; esac
     [ -f "$EXE" ] || { echo "no program '$EXE'"; echo 2 > "$AP_PROTON_REQ/rc"; exit 0; }
     [ -n "$LOG" ] && [ -d "$(dirname "$LOG")" ] || LOG=/tmp/ap-proton-game-$$.log
-    # In a session of its own, so that stopping it reaches Wine's processes too.
-    setsid "$PROTONRUN" --prefix "$PREFIX" "$EXE" > "$LOG" 2>&1 &
-    GAME=$!; echo "$GAME" > "$AP_PROTON_REQ/pid"
+    # In a session of its own, so that stopping it reaches Wine's processes too. The shell inside that session says
+    # which process it is and how the game ended: setsid itself sometimes forks and returns at once (it did on DroidDeck
+    # 0.8.0), and its exit then looked like the game's.
+    rm -f "$AP_PROTON_REQ/game" "$AP_PROTON_REQ/ended"
+    setsid /bin/bash -c 'r=$1; shift; echo "$$" > "$r/game.tmp"; mv "$r/game.tmp" "$r/game"
+      "$@"; echo "$?" > "$r/ended.tmp"; mv "$r/ended.tmp" "$r/ended"' game "$AP_PROTON_REQ" \
+      "$PROTONRUN" --prefix "$PREFIX" "$EXE" > "$LOG" 2>&1 &
+    n=0; until [ -f "$AP_PROTON_REQ/game" ] || [ "$n" -ge 15 ]; do sleep 1; n=$((n + 1)); done
+    GAME=$(cat "$AP_PROTON_REQ/game" 2>/dev/null)
+    [ -n "$GAME" ] || { echo "the game's own session did not start"; echo 70 > "$AP_PROTON_REQ/rc"; exit 0; }
+    echo "$GAME" > "$AP_PROTON_REQ/pid"
     while kill -0 "$GAME" 2>/dev/null; do
       if [ -f "$AP_PROTON_REQ/stop" ] || ! kill -0 "$PROTON_FOR" 2>/dev/null; then
         kill -TERM -- -"$GAME" 2>/dev/null; sleep 5; kill -KILL -- -"$GAME" 2>/dev/null; break
       fi
       sleep 1
     done
-    wait "$GAME"; echo "$?" > "$AP_PROTON_REQ/rc.tmp"; mv "$AP_PROTON_REQ/rc.tmp" "$AP_PROTON_REQ/rc"
+    cat "$AP_PROTON_REQ/ended" > "$AP_PROTON_REQ/rc.tmp" 2>/dev/null || echo 143 > "$AP_PROTON_REQ/rc.tmp"; mv "$AP_PROTON_REQ/rc.tmp" "$AP_PROTON_REQ/rc"
     # (Left for the launcher to read; the next start clears it.)
   ) > "/tmp/ap-proton-$$.log" 2>&1 &
   export AP_PROTON_PID=$!
