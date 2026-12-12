@@ -147,7 +147,7 @@ maintainer's own discs (6 Dec 2026):
 | System | What the clients speak | What the Android emulator has | Fork? | Effort | Risk |
 |---|---|---|---|---|---|
 | **3DS** (Azahar) | Citra/Azahar scripting RPC, UDP 45987 | **The same RPC server, built into the Android app**, with a switch in its settings | **No** | Small. The clients run unchanged; only launcher work and player instructions remain. | UDP between apps has not been tried. Each world delivers its patch differently. |
-| **GameCube** (Dolphin) | `dolphin_memory_engine`, which reads another process's memory. That is impossible between Android apps. | A **GDB remote stub, compiled into the Android build**. It is switched on by `GDBPort` in `Dolphin.ini`. It answers memory reads and writes while the game runs (seen on PC). | **Not to start with.** With the shim's block cache, stock Dolphin holds 96-100 % speed on the Thor at the one spot measured, with no headroom left. On Windows and Linux the stock stub slows Dolphin badly. `build/patches/dolphin-gdbstub/` holds the fix: with it, Dolphin connected to the shim runs as fast as with the stub off (Linux build). `bridge/dme_shim` replaces the memory module, so the clients stay unchanged. | Medium: a way for the player to set `GDBPort`, and launcher work. | The patched build is measured on x86-64 Linux and on the Thor, where it holds full speed. Stock Dolphin has no headroom with the stub on, so heavier scenes or slower handhelds may run below full speed until upstream merges the fix. |
+| **GameCube** (Dolphin) | `dolphin_memory_engine`, which reads another process's memory. That is impossible between Android apps. | A **GDB remote stub, compiled into the Android build**. It is switched on by `GDBPort` in `Dolphin.ini`. It answers memory reads and writes while the game runs (seen on PC). | **Not to start with.** With the shim's block cache, stock Dolphin holds 96-100 % speed on the Thor at the one spot measured, with no headroom left. On Windows and Linux the stock stub slows Dolphin badly. `build/patches/dolphin-gdbstub/` holds the fix: with it, Dolphin connected to the shim runs as fast as with the stub off (Linux build). `bridge/dme_shim` replaces the memory module, so the clients stay unchanged. | Done for Metroid Prime ("What ships for GameCube" below): a per-game settings file sets `GDBPort`, and the launcher has a Dolphin route. | The patched build is measured on x86-64 Linux and on the Thor, where it holds full speed. Stock Dolphin has no headroom with the stub on, so heavier scenes or slower handhelds may run below full speed until upstream merges the fix. |
 | **DS** (WatermelonDS) | BizHawk's connector protocol, through BizHawk's melonDS | Nothing. No socket, no scripting. Its melonDS GDB stub is switched off at build time. | Yes, for WatermelonDS | Medium to large: an Android fork kept in step with upstream | High upkeep, for an emulator with a single maintainer |
 | **DS** (RetroArch for Android) | as above | RetroArch's network commands, which `ra_bridge.py` already speaks, with the melonDS DS core | **No** | Small to medium. The bridge must wait for the port without RetroArch's log. | UDP between apps has not been tried. The bridge's probing must never reach a RetroArch that is still loading. |
 
@@ -446,7 +446,7 @@ rafaelvcaetano/melonDS-android, and its core is `melonDS-android-lib`.
 
 | Step | 3DS | GameCube | DS (RetroArch) |
 |---|---|---|---|
-| Once, in the emulator | Switch on "Enable RPC Server" | Add `GDBPort = 2345` to Dolphin.ini (or let the companion do it). Switch off Hardcore mode. Add the Droidipelago folder to the game folders. | Switch on Network Commands. Leave the port at 55355. |
+| Once, in the emulator | Switch on "Enable RPC Server" | Copy the game's settings file, which Droidipelago writes, into Dolphin's GameSettings folder ("What ships for GameCube" below). Add the disc's folder to the game list. | Switch on Network Commands. Leave the port at 55355. |
 | Each play | Start the game in Azahar, then start the client in Droidipelago (either order) | Start Droidipelago (client) first, then the game in Dolphin | Start the game in RetroArch, then Droidipelago (bridge and client) |
 | One screen | Home, so DroidDeck floats in picture-in-picture | same | same |
 | Two screens (Thor) | DroidDeck or the companion on the second screen | same | same |
@@ -454,12 +454,12 @@ rafaelvcaetano/melonDS-android, and its core is `melonDS-android-lib`.
 **DroidDeck must not be paused.** It pauses when another app comes to the front, and the client with it. Every
 start screen and player guide section for a game in another app must say how to prevent that: press Home so
 DroidDeck floats in picture-in-picture and leave that window open, or set its Background behavior to Never once
-(Steam tab > Options > Session). The ARMSX2 and RetroArch app screens say so, and the player guide has a section
-for it ("Keep DroidDeck running behind another app"); the Dolphin and Azahar screens must too.
+(Steam tab > Options > Session). The ARMSX2, Dolphin and RetroArch app screens say so, and the player guide has a section
+for it ("Keep DroidDeck running behind another app"); an Azahar screen must too.
 
 What the companion could do:
 
-- edit Dolphin's ini through Android's file picker;
+- copy the game's settings file into Dolphin's folder through Android's file picker;
 - show "waiting for the emulator" and "connected" from the panel's state, while DroidDeck floats;
 - later, launch the emulator with an intent. Dolphin's `EmulationActivity` takes game paths as an extra,
   but whether another app may start it was not checked, nor Azahar's
@@ -478,7 +478,50 @@ What the companion could do:
 Tested: the Metroid Prime client through the shim receiving an item, on PC and on the Thor with stock Dolphin
 (see Status). Not tested: ALBW's client in a room, and anything 3DS or DS on a handheld.
 
-Nothing here is shipped yet. `05-runtime.sh` does not copy these files.
+Of these, `05-runtime.sh` puts only `dme_shim/` in the download.
+
+## What ships for GameCube
+
+The launcher route for games whose client uses `dolphin_memory_engine`, on stock Dolphin:
+
+- **Which games.** `build/files/gamecube.py` looks in the world's files for the game's name and for
+  `dolphin_memory_engine`. `patch_any.py` hands those patch files to it; `launch.sh` then sets `EMU=dolphin`.
+- **The disc.**
+  - Metroid Prime (`.apmp1`): made on the handheld from the player's `.iso`, with the apworld's own patcher
+    (`py_randomprime`), into `Droidipelago/gamecube` or the folder `GC_FOLDER` names. The patcher refuses RVZ and
+    other compressed discs, so the message says how to convert one in Dolphin. Two runs on the same input do not
+    give identical files, so a checksum says nothing about the result.
+  - The patcher maps the whole 1.4 GB disc and fills the write cache with the new one. On the Thor, Android
+    then stopped DroidDeck for low memory a third of the way through. `_Memory` in `gamecube.py` gives the pages
+    back from the progress callback: 1426 MB at the peak became 623 MB on PC, and the Thor finished in under half
+    a minute.
+  - A disc made on a computer works for every game, Metroid Prime included, and is used as it is (`.iso` or `.rvz`).
+    Its name has to contain the patch file's name (or `AP_<seed>_P<slot>` for The Wind Waker). A Metroid Prime
+    `.iso` is also recognised by its contents: the patcher leaves `randomprime.json` on the disc, with the artifact
+    hints of that room in it. With hints switched off in the player's options, only the name can tell.
+  - The Wind Waker (`.aptww`) and others can only be brought that way: The Wind Waker's randomizer is not in the
+    download.
+- **`GDBPort`, for one game only.** With the stub on, Dolphin holds a game at a black screen until a client
+  connects. In `Dolphin.ini` the setting would do that to every game. `launch-dolphin.sh` instead writes
+  `Droidipelago/gamecube/<game id>.ini`, which sets `GDBPort` and turns RetroAchievements Hardcore mode off, and the
+  player copies it once into Dolphin's `GameSettings` folder. Android's Files app can open that folder; other apps
+  cannot.
+- **The client** is the world's own, started as before with `dme_shim/` on `PYTHONPATH`. The shim writes "up" or
+  "down" to the file `DROIDIPELAGO_DOLPHIN_STATE` names, from which the companion page gets its messages.
+
+Played from start to finish on the Thor (11 Dec 2026), with stock Dolphin 2609b, Metroid Prime and a local
+room: the disc was made there, the settings file copied with the Files app and the folder added in Dolphin.
+
+- The game waited at the black screen while DroidDeck was paused, and started by itself when it was resumed.
+- A Missile Expansion sent from another slot arrived ("Missile capacity increased by 5 (CtTWW)") and could be fired.
+- After the game was closed and started again, the client connected again without a restart of Droidipelago.
+- Tapping the start screen ended the session.
+
+Bringing a ready-made Metroid Prime disc was tested on PC only (`patch_any.py`, with the room's real disc as `.iso`).
+
+This run on the Thor did not measure speed, send a check out of the game, or last longer than a few minutes. Not tried: The
+Wind Waker or any other game's disc, and another handheld. RetroAchievements was on in Dolphin, with Hardcore at its
+default (on), so the settings file's Hardcore line was needed and worked.
 
 ## Next steps
 
@@ -493,8 +536,8 @@ Nothing here is shipped yet. `05-runtime.sh` does not copy these files.
      minutes on x86-64 Linux with NDK 30.0.15729638. The debug variant already has its own application id
      (`org.dolphinemu.dolphinemu.debug`) and installs beside the stock app; its native code is still built
      RelWithDebInfo. It is for testing only: a release fork still needs its own id and signing key.
-3. **Handheld, Dolphin:** stock and the patched test APK are measured, and the hitches and `E00` answers are
-   found and fixed in the shim (see Status). Possible second upstream change: have `M` drop only the compiled code
+3. **Handheld, Dolphin:** the route ships (see "What ships for GameCube"). Left: The Wind Waker with a real disc,
+   a long session, and the companion copying the settings file. Possible second upstream change: have `M` drop only the compiled code
    for the bytes written, not all of it.
-4. After that: launcher modes for "external emulator" games, and the player guide's setup steps per emulator.
+4. A launcher route and player guide section for 3DS, shaped like the GameCube one.
    The import aliasing for TTYD and Pikmin 2 is written and tested offline.

@@ -40,6 +40,8 @@ What the stub does that the clients do not expect, and what this module does abo
   the same one-byte "is the game still there" check). So a small read fetches the whole 256-byte block around
   it, and the block answers further reads for CACHE_MS, about one game frame. Any write empties the cache, and
   the comparison before a write always reads afresh. DROIDIPELAGO_DOLPHIN_CACHE_MS=0 turns this off.
+- DROIDIPELAGO_DOLPHIN_STATE=<file> is kept at "up" or "down", whether the connection is there (the launcher tells
+  the player when it stays down).
 - DROIDIPELAGO_DOLPHIN_GDB_LOG=<file> appends one line per exchange with the stub (for finding stalls):
   monotonic time, packets, bytes asked for, milliseconds, retries, the first packet's head.
 """
@@ -66,6 +68,7 @@ RETRIES = 20            # E00 for a valid address: send again, 1 ms apart (the s
 BLOCK = 256             # small reads fetch the aligned block(s) of this size around them
 CACHE_MS = float(os.environ.get("DROIDIPELAGO_DOLPHIN_CACHE_MS", "16"))  # how long a block may answer reads
 _LOG = os.environ.get("DROIDIPELAGO_DOLPHIN_GDB_LOG")
+_STATE = os.environ.get("DROIDIPELAGO_DOLPHIN_STATE")
 _QUICKACK = getattr(socket, "TCP_QUICKACK", None)
 
 
@@ -94,6 +97,17 @@ class _Unreadable(RuntimeError):
     """The stub answered, but not with the memory asked for (E00)."""
 
 
+def _note(state: str, last: list[str] = [""]):
+    if not _STATE or last[0] == state:
+        return
+    last[0] = state
+    try:
+        with open(_STATE, "w") as f:
+            f.write(state + "\n")
+    except OSError:
+        pass
+
+
 class _Stub:
     """One connection to Dolphin's GDB stub. Packets are `$body#cs`; the stub acks ours with `+`."""
 
@@ -117,8 +131,10 @@ class _Stub:
         # Dolphin is holding the CPU for the debugger that just attached. `c` lets the game run; the stub
         # sends no reply to it (it would send a stop packet only if the CPU stopped again).
         self._send(b"c")
+        _note("up")
 
     def close(self):
+        _note("down")
         if self.sock is not None:
             try:
                 self.sock.close()

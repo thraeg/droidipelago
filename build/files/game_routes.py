@@ -85,6 +85,11 @@ PATCH_ENDINGS = {
 PATCH_RESULTS = {
     ".iso": {"emulator": "armsx2", "client": "component"},
 }
+# The exception, whatever the patch file makes: a game whose world uses one of these Python modules to reach its
+# emulator (gamecube.py looks for it in the world's files). Same keys.
+WORLD_MODULES = {
+    "dolphin_memory_engine": {"emulator": "dolphin", "client": "component"},
+}
 
 # ---- PC games started by a game file's GAME= line (lower case, spaces removed). Keys of an entry:
 #   aliases       other GAME= values that mean this game.

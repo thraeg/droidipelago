@@ -529,8 +529,8 @@ Fixes made for this sweep, all in `launch.sh`, `patch_any.py` and `patch_ap.py`:
   player's file from the room host's generated zip. That file has no server address, so put `SERVER=` in the
   game's `.conf`.
 
-That is 26 of the 27 core games on systems Droidipelago supports. (The Wind Waker is a core game too, but on
-GameCube, which Droidipelago does not support: there is no Dolphin in the download.) The one left:
+That is 26 of the 27 core games on systems Droidipelago supports. (The Wind Waker is a core game too, on
+GameCube: it goes through the Dolphin app, docs/NATIVE-EMULATORS.md, and has not been played that way yet.) The one left:
 
 **Ocarina of Time (N64), on hold.** Castlevania 64 works through the bridge because its Archipelago logic is
 Python, in BizHawk Client's `worlds/cv64` client; BizHawk's side is a thin Lua connector that only reads and

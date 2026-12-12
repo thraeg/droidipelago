@@ -221,10 +221,10 @@ ask_player() {
   "$PY" "$APP/msgbox.py" --ask --seconds 180 "$*" > "$LOGS/msgbox.log" 2>&1
   local rc=$?; grep '^msgbox: answer' "$LOGS/msgbox.log"; return $rc
 }
-# The folder a PS2_FOLDER setting names, as this session sees it, if it exists and can be written to. Players
+# The folder a PS2_FOLDER or GC_FOLDER setting names, as this session sees it, if it exists and can be written to. Players
 # copy the place a file manager shows: a path from the top of internal storage ("ROMs/ps2", with or without
 # "Internal storage/" in front) or a full path ("/storage/XXXX-XXXX/ROMs/ps2" on an SD card).
-ps2_folder() {
+disc_folder() {
   local want=${1#Internal storage/} rest d
   want=${want%/}
   case "$want" in
@@ -606,54 +606,64 @@ elif [ -n "$PATCH" ]; then
   mkdir -p "$DATA/rom"
   STAMP=$(cksum < "$PATCH")
   ROM=$(cat "$DATA/rom/.rom" 2>/dev/null)
-  # A PS2 disc is made again when PS2_FOLDER now names another folder than the one it is in (or one that is
+  # MADEDISC: the game disc Droidipelago made at an earlier start, for ARMSX2 (PS2) or Dolphin (GameCube). A disc
+  # the player made on a computer (.own) is not one: it stays where the player put it, and is never deleted.
+  # It is made again when PS2_FOLDER (GC_FOLDER) now names another folder than the one it is in (or one that is
   # missing, so that the message about it is shown).
-  REDO=0
-  if [ "$(cat "$DATA/rom/.emulator" 2>/dev/null)" = armsx2 ] && [ -f "$ROM" ]; then
-    WANTDIR=$SHARED/ps2; [ -n "${PS2_FOLDER:-}" ] && WANTDIR=$(ps2_folder "$PS2_FOLDER")
+  REDO=0; MADEDISC=; DISC_SET=
+  case "$(cat "$DATA/rom/.emulator" 2>/dev/null)" in
+    armsx2) DISC_SET=PS2_FOLDER; WANTDIR=$SHARED/ps2 ;;
+    dolphin) DISC_SET=GC_FOLDER; WANTDIR=$SHARED/gamecube ;;
+  esac
+  if [ -n "$DISC_SET" ] && [ -f "$ROM" ] && [ "$(cat "$DATA/rom/.own" 2>/dev/null)" != 1 ]; then
+    MADEDISC=$ROM
+    [ -n "${!DISC_SET:-}" ] && WANTDIR=$(disc_folder "${!DISC_SET}")
     if [ -z "$WANTDIR" ] || [ "$(cd "$(dirname "$ROM")" && pwd -P)" != "$(cd "$WANTDIR" 2>/dev/null && pwd -P)" ]; then
-      echo "== the PS2 disc is not in the folder PS2_FOLDER names now; making it again"; REDO=1
+      echo "== the game disc is not in the folder $DISC_SET names now; making it again"; REDO=1
     fi
   fi
   if [ ! -f "$ROM" ] || [ "$(cat "$DATA/rom/.patch" 2>/dev/null)" != "$STAMP" ] || [ "$REDO" = 1 ]; then
     echo "== patching $(basename "$PATCH") with the player's own ROM"
-    # The disc made before (for an earlier patch file, or in the folder PS2_FOLDER named then) is removed once
-    # the folder for the new one is known to be good (below): each is several GB.
-    OLDDISC=; [ "$(cat "$DATA/rom/.emulator" 2>/dev/null)" = armsx2 ] && [ -f "$ROM" ] && OLDDISC=$ROM
+    # The disc made before (MADEDISC: for an earlier patch file, or in the folder named then) is removed once the
+    # folder for the new one is known to be good (below): each is 1.4 to 4 GB.
     ROMDIRS="$SHARED/roms:$SHARED"
     # A patch file that makes a disc image (.iso: PS2 games) is played in ARMSX2, an Android app, which can
     # only open the disc in shared storage: it goes to the folder PS2_FOLDER names (one ARMSX2 already lists,
     # say), or else Droidipelago/ps2. Copying a disc takes minutes, so the player is told what is happening.
     # (The patch file's manifest says what it makes; patch_any.py decides whether the game's client can reach
-    # ARMSX2.)
-    OUTDIR=$DATA/rom; DISC_NOTE=
+    # ARMSX2.) A GameCube game, one whose client talks to Dolphin, is played in Dolphin for Android, and its disc
+    # goes to the folder GC_FOLDER names, or else Droidipelago/gamecube (gamecube.py).
+    OUTDIR=$DATA/rom; DISC_NOTE=; DISC_SET=
     MAKES=$("$PY" -c 'import json, sys, zipfile; print(json.loads(zipfile.ZipFile(sys.argv[1]).read("archipelago.json")).get("result_file_ending") or "")' "$PATCH" 2>/dev/null | grep '^\.' | tail -1)
-    if [ "$(echo "$MAKES" | tr 'A-Z' 'a-z')" = .iso ]; then
+    [ "$(echo "$MAKES" | tr 'A-Z' 'a-z')" = .iso ] && { DISC_SET=PS2_FOLDER; DISC_DIR=ps2; }
+    if ( cd "$AP" && "$PY" "$APP/gamecube.py" "$PATCH" ) > /dev/null 2>&1; then DISC_SET=GC_FOLDER; DISC_DIR=gamecube; fi
+    if [ -n "$DISC_SET" ]; then
       [ -n "$SHARED" ] || stop_early "$(basename "$PATCH")
 
 Games played from a disc need the Droidipelago folder from the download, with its patches and roms folders."
-      if [ -n "${PS2_FOLDER:-}" ]; then
-        OUTDIR=$(ps2_folder "$PS2_FOLDER")
-        [ -n "$OUTDIR" ] || stop_early "PS2_FOLDER=$PS2_FOLDER
+      DISC_WANT=${!DISC_SET:-}
+      if [ -n "$DISC_WANT" ]; then
+        OUTDIR=$(disc_folder "$DISC_WANT")
+        [ -n "$OUTDIR" ] || stop_early "$DISC_SET=$DISC_WANT
 
-This folder (from settings.conf, or this game's .conf file) was not found, or Droidipelago cannot write to it. Write it as the folder's place from the top of the handheld's internal storage, such as  PS2_FOLDER=ROMs/ps2 , or as a full path, such as  PS2_FOLDER=/storage/XXXX-XXXX/ROMs/ps2  for a folder on an SD card. Or remove the line, and the disc goes to the Droidipelago/ps2 folder."
-        DISC_WHERE=$PS2_FOLDER
+This folder (from settings.conf, or this game's .conf file) was not found, or Droidipelago cannot write to it. Write it as the folder's place from the top of the handheld's internal storage, such as  $DISC_SET=ROMs/$DISC_DIR , or as a full path, such as  $DISC_SET=/storage/XXXX-XXXX/ROMs/$DISC_DIR  for a folder on an SD card. Or remove the line, and the disc goes to the Droidipelago/$DISC_DIR folder."
+        DISC_WHERE=$DISC_WANT
       else
-        mkdir "$SHARED/ps2" 2>/dev/null; OUTDIR=$SHARED/ps2; DISC_WHERE=Droidipelago/ps2
+        mkdir "$SHARED/$DISC_DIR" 2>/dev/null; OUTDIR=$SHARED/$DISC_DIR; DISC_WHERE=Droidipelago/$DISC_DIR
       fi
     fi
-    rm -f "$DATA"/rom/* 2>/dev/null
-    if [ -n "$OLDDISC" ]; then
-      rm -f "$OLDDISC" && echo "== removed the disc made before: $OLDDISC"
+    rm -f "$DATA"/rom/* "$DATA"/rom/.rom "$DATA"/rom/.own 2>/dev/null      # (.rom with .own: MADEDISC goes by both)
+    if [ -n "$MADEDISC" ]; then
+      rm -f "$MADEDISC" && echo "== removed the disc made before: $MADEDISC"
     fi
-    if [ "$(echo "$MAKES" | tr 'A-Z' 'a-z')" = .iso ]; then
+    if [ -n "$DISC_SET" ]; then
       echo "$DISC_WHERE" > "$DATA/rom/.where"
       if [ -z "${AP_SELFTEST:-}" ]; then
         "$PY" "$APP/msgbox.py" --seconds 0 --title "Preparing your game disc" "Droidipelago is making your own copy of the game disc with this room's changes, in the $DISC_WHERE folder. This takes a few minutes and happens once for each patch file. Please wait." > /dev/null 2>&1 &
         DISC_NOTE=$!
       fi
     fi
-    ( cd "$AP" && SKIP_REQUIREMENTS_UPDATE=1 AP_HEADLESS=1 "$PY" "$APP/patch_any.py" "$PATCH" "$ROMDIRS" "$OUTDIR" ) > "$LOGS/patch.log" 2>&1
+    ( cd "$AP" && SKIP_REQUIREMENTS_UPDATE=1 AP_HEADLESS=1 PYTHONPATH="$APP/dme_shim${PYTHONPATH:+:$PYTHONPATH}" "$PY" "$APP/patch_any.py" "$PATCH" "$ROMDIRS" "$OUTDIR" ) > "$LOGS/patch.log" 2>&1
     [ -n "$DISC_NOTE" ] && kill "$DISC_NOTE" 2>/dev/null
     ROM=$(tail -1 "$LOGS/patch.log")
     grep -E '^(patch:|base rom:|!!)' "$LOGS/patch.log"
@@ -671,7 +681,14 @@ $WHY"
     fi
     echo "$ROM" > "$DATA/rom/.rom"; echo "$STAMP" > "$DATA/rom/.patch"
     sed -n 's/^patch: .*  server: \([^ ]*\)$/\1/p' "$LOGS/patch.log" | grep -v '^-$' > "$DATA/rom/.server"
-    # Disc games: which emulator, and the game's name for the screens (patch_any.py).
+    # Disc games: which emulator, and the game's name for the screens (patch_any.py); for GameCube games also the
+    # disc's game id, and whether it is the player's own file, which can be in another folder (gamecube.py).
+    sed -n 's/^game id: //p' "$LOGS/patch.log" | tail -1 > "$DATA/rom/.gameid"
+    sed -n 's/^own: //p' "$LOGS/patch.log" | tail -1 > "$DATA/rom/.own"
+    if [ "$(cat "$DATA/rom/.own")" = 1 ]; then
+      OWNDIR=$(dirname "$ROM"); PKGDIR=$(cd "$SHARED" && pwd -P)
+      case "$OWNDIR/" in "$PKGDIR"/*) echo "Droidipelago${OWNDIR#"$PKGDIR"}" > "$DATA/rom/.where" ;; esac
+    fi
     sed -n 's/^emulator: //p' "$LOGS/patch.log" | tail -1 > "$DATA/rom/.emulator"
     sed -n 's/^patch: .*  game: \(.*\)  player: .*/\1/p' "$LOGS/patch.log" | head -1 > "$DATA/rom/.game"
   fi
@@ -710,6 +727,11 @@ esac
 # route when it made the disc; the .iso must not send the game to the PlayStation bridge.
 if [ -n "$PATCH" ] && [ "$(cat "$DATA/rom/.emulator" 2>/dev/null)" = armsx2 ]; then
   CLIENT=component; BRIDGE_CORE=; EMU=armsx2; GTITLE=$(cat "$DATA/rom/.game" 2>/dev/null)
+fi
+# GameCube games are the same, in Dolphin for Android, which the client reaches through Dolphin's GDB stub
+# (launch-dolphin.sh).
+if [ -n "$PATCH" ] && [ "$(cat "$DATA/rom/.emulator" 2>/dev/null)" = dolphin ]; then
+  CLIENT=component; BRIDGE_CORE=; EMU=dolphin; GTITLE=$(cat "$DATA/rom/.game" 2>/dev/null)
 fi
 # A PC game joins the room itself; Archipelago's text client joins the same slot beside it, for the companion
 # page (messages, hints, chat) and the room-connection loop below.
@@ -907,13 +929,20 @@ if [ "$CLIENT" = gl ]; then
 from worlds.gl.GauntletLegendsClient import launch; launch(*sys.argv[1:])')
   CLIENT_NAME="Gauntlet Legends client"
 fi
-# Disc games: the client the game's world registers for its patch files (run_client.py). It talks to the
-# emulator over PINE, which ARMSX2 serves on loopback TCP. The PS2 worlds' PINE code uses TCP only on Windows;
-# the runtime's sitecustomize.py (pine_tcp/) makes it take that branch here, without changing the .apworld.
+# Disc games: the client the game's world registers for its patch files (run_client.py). A PS2 game's talks to
+# the emulator over PINE, which ARMSX2 serves on loopback TCP. The PS2 worlds' PINE code uses TCP only on Windows;
+# the runtime's sitecustomize.py (pine_tcp/) makes it take that branch here, without changing the .apworld. A
+# GameCube game's client uses the dolphin_memory_engine module; the one in dme_shim/ reaches Dolphin for Android
+# through its GDB stub, on loopback TCP too.
 if [ "$CLIENT" = component ]; then
   CLIENT_CMD=("$APP/run_client.py" "$PATCH")
-  CLIENT_NAME="${GTITLE:-disc game} client (ARMSX2 over PINE)"
-  rm -f "$LOGS/pine.state"; export DROIDIPELAGO_PINE_TCP=1 DROIDIPELAGO_PINE_STATE="$LOGS/pine.state" PYTHONPATH="$APP/pine_tcp${PYTHONPATH:+:$PYTHONPATH}"
+  if [ "$EMU" = dolphin ]; then
+    CLIENT_NAME="${GTITLE:-disc game} client (Dolphin's GDB stub)"
+    rm -f "$LOGS/dolphin.state"; export DROIDIPELAGO_DOLPHIN_STATE="$LOGS/dolphin.state" PYTHONPATH="$APP/dme_shim${PYTHONPATH:+:$PYTHONPATH}"
+  else
+    CLIENT_NAME="${GTITLE:-disc game} client (ARMSX2 over PINE)"
+    rm -f "$LOGS/pine.state"; export DROIDIPELAGO_PINE_TCP=1 DROIDIPELAGO_PINE_STATE="$LOGS/pine.state" PYTHONPATH="$APP/pine_tcp${PYTHONPATH:+:$PYTHONPATH}"
+  fi
 fi
 # A few games played in BizHawk have an Archipelago client of their own rather than BizHawk Client, and talk
 # to it through their own connector script (loaded into BizHawk below). The patch file says which game it is.
@@ -1209,6 +1238,7 @@ if [ "$EMU" = retroarch ]; then . "$APP/launch-retroarch.sh"; fi
 if [ "$EMU" = snes9x ]; then . "$APP/launch-snes9x.sh"; fi
 if [ "$EMU" = pcgame ]; then . "$APP/launch-pcgame.sh"; fi
 if [ "$EMU" = armsx2 ]; then . "$APP/launch-armsx2.sh"; fi
+if [ "$EMU" = dolphin ]; then . "$APP/launch-dolphin.sh"; fi
 
 # ---- BizHawk settings: created once, then BizHawk keeps them (controller remaps etc. persist)
 CFG=$DATA/bizhawk/config.ini

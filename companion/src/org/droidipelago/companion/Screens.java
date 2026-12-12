@@ -962,6 +962,10 @@ final class Screens {
             "Where Droidipelago puts the PS2 game disc it makes, for ARMSX2 to open: a folder ARMSX2 already lists, such as"
                 + " ROMs/ps2 (from the top of internal storage) or /storage/XXXX-XXXX/ROMs/ps2 on an SD card. Empty: the"
                 + " Droidipelago/ps2 folder.", TEXT_OPT, false),
+        new Opt("GC_FOLDER", "", "Folder for GameCube game discs",
+            "Where Droidipelago puts the GameCube game disc it makes, for Dolphin to open: a folder Dolphin already lists, such"
+                + " as ROMs/gc (from the top of internal storage) or /storage/XXXX-XXXX/ROMs/gc on an SD card. Empty: the"
+                + " Droidipelago/gamecube folder.", TEXT_OPT, false),
         sw("AP_PANEL", "1", "Game page for this app",
             "While a game runs, its messages, hints, chat and tracker appear in the Running tab. Off: nothing appears there."),
         sw("TRACKER", "1", "Map and item tracker (PopTracker)",

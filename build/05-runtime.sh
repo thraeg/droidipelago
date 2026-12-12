@@ -170,6 +170,10 @@ cp "$HERE/files/launch-pcgame.sh" "$OUT/launch-pcgame.sh"
 cp "$HERE/files/launch-armsx2.sh" "$OUT/launch-armsx2.sh"
 # PS2 games: makes the worlds' PINE client use loopback TCP to reach ARMSX2 (launch.sh, CLIENT=component)
 mkdir -p "$OUT/pine_tcp"; cp "$HERE/files/pine_tcp/sitecustomize.py" "$OUT/pine_tcp/"
+# GameCube games in Dolphin: the disc maker, the start screen, and the stand-in for the dolphin_memory_engine module
+cp "$HERE/files/launch-dolphin.sh" "$HERE/files/gamecube.py" "$OUT/"
+mkdir -p "$OUT/dme_shim/dolphin_memory_engine"; cp "$HERE/../bridge/dme_shim/sitecustomize.py" "$OUT/dme_shim/"
+cp "$HERE/../bridge/dme_shim/dolphin_memory_engine/__init__.py" "$OUT/dme_shim/dolphin_memory_engine/"
 cp "$HERE/files/savesync.sh" "$OUT/savesync.sh"
 cp "$HERE/files/steam_mods.py" "$HERE/files/proton_client.py" "$OUT/"
 cp "$HERE/files/steam_wrap.sh" "$OUT/steam_wrap.sh"     # Wargroove's Steam launch option (docs/STEAM-WINDOWS.md)
@@ -188,7 +192,7 @@ cp "$HERE/files/ap_tracker.py" "$OUT/"
 cp "$HERE/files/msgbox.py" "$HERE/files/check_update.py" "$OUT/"
 mkdir -p "$OUT/bridge" && cp "$HERE/../bridge/ra_bridge.py" "$HERE/../bridge/ra_wait.py" "$HERE/../bridge/systems.py" "$OUT/bridge/"
 # The same file modes whatever the checkout gave (git stores these as 644; a Windows drive shows 755).
-chmod 644 "$OUT"/*.py "$OUT"/*.lua "$OUT"/bridge/*.py; chmod 755 "$OUT"/*.sh
+chmod 644 "$OUT"/*.py "$OUT"/*.lua "$OUT"/bridge/*.py "$OUT"/dme_shim/*.py "$OUT"/dme_shim/*/*.py; chmod 755 "$OUT"/*.sh
 "$S/python/bin/python3" "$HERE/files/patch_ap.py" "$OUT/archipelago"
 ln -sfn ../sni "$OUT/archipelago/SNI"       # where the SNES client looks for SNI by default
 

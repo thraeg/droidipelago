@@ -39,7 +39,8 @@ WHAT THIS IS
   Should work, untried:   Game Gear.
   Experimental:           Genesis / Mega Drive, Nintendo DS (wired up, not yet tried with a real
                           multiworld on a handheld; DS may be slow). PlayStation 2: Ratchet & Clank 2,
-                          played in the ARMSX2 app (see "PlayStation 2" below).
+                          played in the ARMSX2 app (see "PlayStation 2" below). GameCube: Metroid
+                          Prime and The Wind Waker, played in the Dolphin app (see "GameCube" below).
   PC games:               Meritous, which comes with Droidipelago (no ROM needed; see "Meritous"
                           below), and APQuest, which is part of Archipelago itself; DOOM, DOOM II,
                           Heretic, VVVVVV and Aquaria, with your own game data (see below).
@@ -388,6 +389,81 @@ PLAYSTATION 2: RATCHET & CLANK 2 IN ARMSX2 (EXPERIMENTAL)
   hold them.
 
 
+GAMECUBE: METROID PRIME AND THE WIND WAKER IN DOLPHIN (EXPERIMENTAL)
+--------------------------------------------------------------------
+
+  GameCube games run in Dolphin, the Android GameCube emulator. Install it from Google Play or from
+  Dolphin's own download page. Droidipelago runs the Archipelago client, which talks to Dolphin while
+  you play. Metroid Prime is the one played so far.
+
+  You need the patch file from the room in Droidipelago/patches, as for any game, and:
+    - Metroid Prime (.apmp1): the game's .apworld in Droidipelago/apworlds (it is a community game),
+      and your own GameCube disc of Metroid Prime in Droidipelago/roms, as a plain .iso file. Droidipelago
+      makes the room's disc from it. If yours is an .rvz or another compressed file, Dolphin can
+      convert it: hold your finger on the game, tap Convert File, and choose the format ISO.
+      Or bring the room's disc ready-made from a computer (see below).
+    - The Wind Waker (.aptww): the room's disc, made on a computer. Open the patch file there with the
+      Wind Waker randomizer for Archipelago (the game's setup guide on archipelago.gg has the link),
+      and copy the .iso it makes into Droidipelago/roms. Keep its name: Droidipelago uses it to see
+      that the disc belongs to the patch file.
+    - Another GameCube game whose client talks to Dolphin: the same, with a disc made on a computer as
+      its setup guide says, and named after the patch file. None of these has been tried.
+
+  Bringing a disc you already made on a computer (every GameCube game can do this):
+    - Put the finished disc in Droidipelago/roms, or in the folder GC_FOLDER names (see below). You do not
+      need the original disc on the handheld. You still need the patch file in Droidipelago/patches,
+      and the .apworld if it is a community game: they tell Droidipelago which game and room it is.
+    - Give it the patch file's name: for  AP_12345_P1_YourName.apmp1  the disc is
+      AP_12345_P1_YourName.iso . The name may have more before or after that. The programs that make
+      these discs usually name them this way already. (A Metroid Prime .iso is normally recognised
+      under any name, by the artifact hints on it.)
+    - It can be an .iso, or an .rvz to save space.
+    - Droidipelago uses the disc as it is, and never changes or deletes it.
+
+  Once for each game, before you first play it:
+    - Start the Droidipelago tile with the patch file in place. It puts a small settings file in
+      Droidipelago/gamecube: GM8E01.ini for Metroid Prime, GZLE99.ini for The Wind Waker. (Other
+      versions of a game have another name; the screen says which.)
+    - Open Dolphin at least once, then copy that file into Dolphin's GameSettings folder. Use the
+      handheld's own Files app: open its menu, choose Dolphin Emulator from the list of places, and
+      paste the file into GameSettings there. Most other file managers cannot open that folder.
+      This file lets Droidipelago reach that one game, and turns RetroAchievements Hardcore mode off
+      for it (Hardcore would block the connection). Your other games are not changed.
+    - Add the folder the disc is in to Dolphin's game list, with the Add Games button:
+      Droidipelago/gamecube for a disc Droidipelago made, Droidipelago/roms for one you made. If
+      DroidDeck's small window covers the button, drag the window to another corner. To have Droidipelago's disc
+      put in a folder Dolphin already lists instead, put a line in Droidipelago/settings.conf with
+      that folder's place, for example
+          GC_FOLDER=ROMs/gc
+      or its full path for a folder on an SD card, for example  GC_FOLDER=/storage/XXXX-XXXX/ROMs/gc .
+      The companion app's Settings tab has this setting too.
+    - Decide how DroidDeck keeps running behind Dolphin: in a small window each time, or always
+      (see "Keep DroidDeck running behind another app" below).
+
+  Each time:
+    1. Open the Droidipelago tile as usual. With a new Metroid Prime patch file it makes the disc
+       first, which takes a minute or two and about 1.4 GB. Discs made for earlier rooms stay in
+       Droidipelago/gamecube: delete them there once you are done with those rooms. Dolphin lists them
+       all under the same title, so it is best to keep only the one you are playing.
+    2. A screen then tells you the disc's name. Press Home: DroidDeck shrinks to a small window and
+       keeps running; leave it open. (With Background behavior set to Never, you can skip this step.)
+    3. Open Dolphin and start the game. Dolphin lists it by its title (Metroid Prime), not by the
+       disc's file name. The screen stays black until Droidipelago connects, up to a minute. Then
+       play: items and checks go through while you do.
+    4. To stop, close the game in Dolphin, go back to DroidDeck and tap the Droidipelago screen.
+
+  If the screen stays black, DroidDeck is probably paused: go back to it, press Home so that it shrinks to
+  its small window, and open Dolphin again. The game starts once Droidipelago connects.
+  If items stop arriving, do the same. If that does not help, save in the game, close it in Dolphin and
+  start it again: Droidipelago can connect only when the game starts.
+  To play your own copy of the same game without Droidipelago, delete the settings file from Dolphin's
+  GameSettings folder; with the file there, the game waits for Droidipelago at a black screen.
+
+  Your saves are Dolphin's memory cards, as with any GameCube game in Dolphin; Droidipelago/saves does
+  not hold them. Every room's Metroid Prime disc uses the same memory card, so saves from an earlier room
+  show up in the game's menu too: start a new room in an empty slot, and do not continue an old one there.
+
+
 YOUR SAVES
 ----------
 
@@ -685,13 +761,14 @@ EXPERIMENTAL: PLAY IN THE RETROARCH APP INSTEAD
 KEEP DROIDDECK RUNNING BEHIND ANOTHER APP
 -----------------------------------------
 
-  For games played in another app (ARMSX2, or the RetroArch app), DroidDeck still runs the part that
+  For games played in another app (ARMSX2, Dolphin or the RetroArch app), DroidDeck still runs the part that
   is connected to the room. Normally DroidDeck pauses when another app comes to the front. While it is
   paused, no items arrive and your checks are not sent. Use one of these two ways to keep it running:
 
     - The small window, each time: once Droidipelago's screen says what to do next, press Home.
       DroidDeck shrinks to a small window on top of the other app. Drag it to a corner where it does
-      not cover anything you need, and leave it open until you stop playing.
+      not cover anything you need, and leave it open until you stop playing. Take care not to drop it
+      on the X that appears while you drag: that closes the window and pauses DroidDeck.
     - Always, set once: set DroidDeck's "Background behavior" to "Never". Use the one on DroidDeck's
       Steam tab, not the Desktop tab: press Options under Play Steam (or swipe up), choose Session,
       then Background behavior. DroidDeck then keeps running behind any app, with no small window. It
@@ -699,7 +776,8 @@ KEEP DROIDDECK RUNNING BEHIND ANOTHER APP
       games too. Stop Droidipelago when you are done playing.
 
   If items stop arriving, open DroidDeck once so it carries on, then go back to your game one of these
-  two ways.
+  two ways. If DroidDeck opens on its front page instead of Droidipelago's screen, pull down Android's
+  notifications and tap DroidDeck's ("Steam is running").
 
 
 IF SOMETHING GOES WRONG
@@ -739,6 +817,7 @@ IF SOMETHING GOES WRONG
       FEX_LOG=1               keep the x86 translation's own notes in the logs, for looking into a
                               crash (the logs get much longer)
       PS2_FOLDER=ROMs/ps2     where to put the PS2 game disc Droidipelago makes (see "PlayStation 2")
+      GC_FOLDER=ROMs/gc       where to put the GameCube game disc Droidipelago makes (see "GameCube")
       RETROARCH=android       play the games that run in RetroArch in the RetroArch app instead
                               (experimental; see "Play in the RetroArch app instead")
 

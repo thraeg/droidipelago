@@ -17,7 +17,8 @@ import shutil
 import sys
 import zipfile
 
-import rom_match                              # next to this file
+import gamecube                               # next to this file
+import rom_match
 
 patch =os.path.abspath(sys.argv[1])
 sources = list(dict.fromkeys(os.path.realpath(p) for p in sys.argv[2].split(os.pathsep) if p))   # the same folder may be named twice
@@ -229,6 +230,8 @@ def rom_settings(group):
     return group, field, type(defaults[field])
 
 
+if gamecube.uses_dolphin(game):
+    gamecube.disc(patch, meta, world, sources, outdir, die)
 if (meta.get("result_file_ending") or "").lower() == ".iso":
     disc_patch()
 
