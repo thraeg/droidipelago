@@ -683,8 +683,10 @@ $WHY"
     echo "$ROM" > "$DATA/rom/.rom"; echo "$STAMP" > "$DATA/rom/.patch"
     sed -n 's/^patch: .*  server: \([^ ]*\)$/\1/p' "$LOGS/patch.log" | grep -v '^-$' > "$DATA/rom/.server"
     # Disc games: which emulator, and the game's name for the screens (patch_any.py); for GameCube games also the
-    # disc's game id, and whether it was there already (made on a computer, say: gamecube.py).
+    # disc's game id, the Dolphin settings the game needs, and whether the disc was there already (made on a
+    # computer, say: gamecube.py).
     sed -n 's/^game id: //p' "$LOGS/patch.log" | tail -1 > "$DATA/rom/.gameid"
+    sed -n 's/^dolphin core: //p' "$LOGS/patch.log" > "$DATA/rom/.dolphincore"
     sed -n 's/^own: //p' "$LOGS/patch.log" | tail -1 > "$DATA/rom/.own"
     sed -n 's/^emulator: //p' "$LOGS/patch.log" | tail -1 > "$DATA/rom/.emulator"
     sed -n 's/^patch: .*  game: \(.*\)  player: .*/\1/p' "$LOGS/patch.log" | head -1 > "$DATA/rom/.game"

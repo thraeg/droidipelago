@@ -394,7 +394,7 @@ GAMECUBE GAMES IN DOLPHIN (EXPERIMENTAL)
 
   GameCube games run in Dolphin, the Android GameCube emulator. Install it from Google Play or from
   Dolphin's own download page. Droidipelago runs the Archipelago client, which talks to Dolphin while
-  you play. Metroid Prime is the one played so far.
+  you play. Metroid Prime and Paper Mario: The Thousand-Year Door are the ones played so far.
 
   Any GameCube game whose Archipelago client talks to Dolphin can be started this way. You need its patch
   file in Droidipelago/patches and, if it is a community game, its .apworld in Droidipelago/apworlds.
@@ -421,7 +421,8 @@ GAMECUBE GAMES IN DOLPHIN (EXPERIMENTAL)
       handheld's own Files app: open its menu, choose Dolphin Emulator from the list of places, and
       paste the file into GameSettings there. Most other file managers cannot open that folder.
       This file lets Droidipelago reach that one game, and turns RetroAchievements Hardcore mode off
-      for it (Hardcore would block the connection). Your other games are not changed.
+      for it (Hardcore would block the connection). If the game's setup guide asks for special Dolphin
+      settings, such as dual core off, they are in the file too. Your other games are not changed.
     - Add the Droidipelago/patched_games/gamecube folder to Dolphin's game list, with the Add Games button. If
       DroidDeck's small window covers the button, drag the window to another corner. If Dolphin
       already lists a folder of yours, you can keep the room's discs there instead: put a line in
@@ -431,6 +432,12 @@ GAMECUBE GAMES IN DOLPHIN (EXPERIMENTAL)
       The companion app's Settings tab has this setting too.
     - Decide how DroidDeck keeps running behind Dolphin: in a small window each time, or always
       (see "Keep DroidDeck running behind another app" below).
+
+  Paper Mario: The Thousand-Year Door runs slower than normal while Droidipelago is connected: about
+  four fifths of full speed on an AYN Thor. Walking about is much slower still if the room was made
+  with the game's "multiplayer" option on, which shows other players in your game. If you can, set
+      multiplayer: false
+  in your YAML file before the room is made.
 
   Each time:
     1. Open the Droidipelago tile as usual. With a new patch file it makes the disc first, if

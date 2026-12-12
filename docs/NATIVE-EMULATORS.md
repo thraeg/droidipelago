@@ -488,8 +488,8 @@ The launcher route for games whose client uses `dolphin_memory_engine`, on stock
   `dolphin_memory_engine`. `patch_any.py` hands those patch files to it; `launch.sh` then sets `EMU=dolphin`.
 - **The folders** are as for PS2: the original disc in `Droidipelago/roms`, the disc changed for the room in
   `Droidipelago/patched_games/gamecube` or the folder `GC_FOLDER` names.
-- **The disc** is made by the world's own code. Nothing in `gamecube.py` is about one game; Metroid Prime is the one
-  it was tried with. The worlds share two mechanisms:
+- **The disc** is made by the world's own code. Nothing in `gamecube.py` is about one game; Metroid Prime and Paper
+  Mario: The Thousand-Year Door are the ones it was tried with. The worlds share two mechanisms:
   - A patch class registered with Archipelago whose `result_file_ending` is a disc. Read in the source of Paper
     Mario: The Thousand-Year Door, Super Mario Sunshine, Luigi's Mansion and Mario Party 7. (The middle two take the
     patch file instead of the target in `patch()`, and download their libraries on first use.)
@@ -512,6 +512,9 @@ The launcher route for games whose client uses `dolphin_memory_engine`, on stock
   `Droidipelago/patched_games/gamecube/<game id>.ini`, which sets `GDBPort` and turns RetroAchievements Hardcore mode off, and the
   player copies it once into Dolphin's `GameSettings` folder. Android's Files app can open that folder; other apps
   cannot.
+- **Dolphin settings a game needs.** If the world's setup guide has a block of settings for Dolphin's `[Core]` section,
+  its on/off lines go into the same file (`core_settings()` in `gamecube.py`). The Thousand-Year Door needs dual core
+  off; other games keep Dolphin's faster default. A player who copied the file before has to copy it again.
 - **The client** is the world's own, started as before with `dme_shim/` on `PYTHONPATH`. The shim writes "up" or
   "down" to the file `DROIDIPELAGO_DOLPHIN_STATE` names, from which the companion page gets its messages.
 - **Staying in the room** (`stay_in_room()` in `run_client.py`). Many of these clients leave the room whenever they do
@@ -540,7 +543,38 @@ handheld and before any disc was being made; it did not happen again once the co
 
 A ready-made disc was tested on PC only (Metroid Prime's, in `patch_any.py`). `tools/test-gamecube.py` covers both
 mechanisms with made-up worlds and discs.
-Not tried: any other game's world or disc, and another handheld. RetroAchievements was on in Dolphin, with Hardcore at its
+
+**Paper Mario: The Thousand-Year Door on the Thor (11 Dec 2026)**, community world 0.15.0, US disc, stock Dolphin
+2609b, a local room, runtime `0acc82c6183578f1`:
+
+- The disc was made on the handheld, the settings file was written with the game's `[Core]` lines, and the client
+  connected. Starting a new file sent a check out of the game ("Goombella"). Two items sent from another slot arrived
+  and were shown in the game. After a restart of the game from an older save, the missing item was given again.
+- **Dual core.** With Dolphin's default (on), the game stopped with a graphics warning before the title screen in 4 of 4
+  starts without our connection and 3 of 6 with it. With it off, 0 of 5. So the connection is not the cause.
+- **Speed**, in Rogueport, from Android's count of frames shown:
+
+  | Case | Frames a second |
+  |---|---|
+  | No connection (with or without the MMU setting) | 60 |
+  | Connected, client frozen: standing, walking | 49, 52 |
+  | Connected, client running: standing | 47-48 |
+  | Connected, client running: walking | 25 |
+  | The same in a room made with `multiplayer: false`: standing, walking | 46-48, 49 |
+
+  - The stock stub costs the first step, as with Metroid Prime; only the upstream change can remove it (not measured
+    with this game).
+  - Walking halves what is left because this world shows other players in the game. Its client reads the footsteps
+    from a ring in memory and writes one byte back about twice a second, and every write throws away Dolphin's compiled
+    code. The byte does change, so the shim cannot skip it. The world's `multiplayer` option, on by default, turns
+    that off; it has to be chosen before the room is made.
+- The first start ended with Android closing Dolphin and DroidDeck for low memory, minutes after 1.8 GB had been
+  copied over and with the room's server on the handheld too. About 20 later starts, with the server on a PC, had no
+  such trouble.
+- After those starts, Dolphin's RetroAchievements sign-in was empty and the player has to sign in again. The cause was not
+  found; many starts in an hour may have to do with it.
+
+Not tried: The Thousand-Year Door's European and Japanese discs, and another handheld. With Metroid Prime, RetroAchievements was on in Dolphin, with Hardcore at its
 default (on), so the settings file's Hardcore line was needed and worked.
 
 ## Next steps
@@ -556,7 +590,7 @@ default (on), so the settings file's Hardcore line was needed and worked.
      minutes on x86-64 Linux with NDK 30.0.15729638. The debug variant already has its own application id
      (`org.dolphinemu.dolphinemu.debug`) and installs beside the stock app; its native code is still built
      RelWithDebInfo. It is for testing only: a release fork still needs its own id and signing key.
-3. **Handheld, Dolphin:** the route ships (see "What ships for GameCube"). Left: a second game's world and disc, a long session,
+3. **Handheld, Dolphin:** the route ships (see "What ships for GameCube"). Left: a long session,
    and the companion copying the settings file. Possible second upstream change: have `M` drop only the compiled
    code for the bytes written, not all of it.
 4. A launcher route and player guide section for 3DS, shaped like the GameCube one.

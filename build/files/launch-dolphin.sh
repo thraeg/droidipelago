@@ -24,7 +24,9 @@ case "$GAMEID" in
   [A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9])
     printf '%s\n' "# Made by Droidipelago (unofficial): lets its Archipelago client reach $GTITLE in Dolphin." \
       "# Copy this file into Dolphin's GameSettings folder. Delete it there to play without Archipelago." \
-      "[Dolphin.General]" "GDBPort = 2345" "[Achievements.Achievements]" "HardcoreEnabled = False" > "$SHARED/patched_games/gamecube/$INI" ;;
+      "[Dolphin.General]" "GDBPort = 2345" "[Achievements.Achievements]" "HardcoreEnabled = False" > "$SHARED/patched_games/gamecube/$INI"
+    # What the game's own setup guide asks for, dual core off say (gamecube.py reads it from there).
+    [ ! -s "$DATA/rom/.dolphincore" ] || { echo "[Core]"; cat "$DATA/rom/.dolphincore"; } >> "$SHARED/patched_games/gamecube/$INI" ;;
   *) INI="the settings file" ;;
 esac
 echo "== Dolphin: disc $ROM (${GAMEID:-no game id}); waiting for the game on 127.0.0.1:2345"
