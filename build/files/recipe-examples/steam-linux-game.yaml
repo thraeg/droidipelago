@@ -1,4 +1,3 @@
-# NOT YET: Droidipelago does not start a recipe of yours that downloads something (url:). This shows how one will look.
 # A Steam game with a Linux version, and mods that come as zip files. Steam's own copy is never changed: Droidipelago
 # makes a modded copy beside it.
 # Copy this file into Droidipelago/recipes, name it after the game (mygame.yaml starts with GAME=mygame) and change it.

@@ -4,15 +4,15 @@ A recipe is a text file that tells Droidipelago how to start one PC game. `docs/
 one; this is why it looks the way it does. The reader and checker is `build/files/recipe.py`, what carries a recipe
 out is `build/files/pcgame.py`.
 
-## Decisions the maintainer may still change
+## Decisions
 
-These are built as recommended here (the third is switched off) and are cheap to change until a release ships them.
+Made by the maintainer on 11 December 2026:
 
 1. **YAML, with every value read as plain text.**
-2. **A player's recipes go in `Droidipelago/recipes`, and win over a shipped recipe for the same game.**
-3. **A player's recipe may download a program and run it**, if the download has a checksum and the player said yes.
-   The alternative is to allow only files the player copied in, which rules out most mods. Built and tested, but
-   **switched off** until this is decided: `PLAYER_DOWNLOADS` in `recipe.py`.
+2. **A player's recipes go in `Droidipelago/recipes`, and win over a shipped recipe for the same game.** Someone can fix a
+   game without waiting for a release; an old recipe left there also hides a newer shipped one.
+3. **A player's recipe may download a program and run it**, if the download has an https address and a checksum and the
+   player said yes. Allowing only files the player copied in would rule out most mods.
 
 ## Format
 

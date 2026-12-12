@@ -740,18 +740,6 @@ def list_of(tree, key):
 
 # ---------------------------------------------------------------- what a recipe does, in plain words
 
-# May a recipe that did not come with Droidipelago download something and run it? Off until the maintainer has decided
-# (docs/RECIPES-DESIGN.md). Everything for it is here and tested: this is the one switch.
-PLAYER_DOWNLOADS = False
-NO_DOWNLOADS = ("it downloads a game or mods, and Droidipelago does not support that yet in a recipe that did not come with it. "
-                "A linux-download recipe can use  needs:  instead, for an archive the player copies in.")
-
-
-def not_yet(r, trusted):
-    """Why this version does not start a recipe that is written correctly, or ""."""
-    return NO_DOWNLOADS if not trusted and not PLAYER_DOWNLOADS and downloads(r) else ""
-
-
 def downloads(r):
     """[(name, version, address, sha256)] for what the recipe itself names (not pins from the snapshot)."""
     out = []
@@ -978,8 +966,7 @@ def cmd_check(args):
     for path in files:
         try:
             # (The ones beside this file came with Droidipelago, which may do a little more: see check.)
-            trusted = os.path.dirname(os.path.abspath(path)) == os.path.join(os.path.dirname(os.path.abspath(__file__)), "recipes")
-            r = Recipe(path, trusted)
+            r = Recipe(path, os.path.dirname(os.path.abspath(path)) == os.path.join(os.path.dirname(os.path.abspath(__file__)), "recipes"))
         except ImportError:
             print("This needs PyYAML, which this Python does not have. Install it with:  python -m pip install pyyaml")
             return 1
@@ -995,9 +982,6 @@ def cmd_check(args):
         print(f"  {r.name}: {KINDS[r.kind]}. Players start it with  GAME={r.id} .")
         for s in what_it_does(r):
             print(f"  - {s}")
-        if not_yet(r, trusted):
-            print(f"  NOT SUPPORTED YET: {not_yet(r, trusted)}")
-            bad = 1
         if folder:
             steam = r.get("steam") or {}
             program = str(steam.get("program") or r.get("program") or "")

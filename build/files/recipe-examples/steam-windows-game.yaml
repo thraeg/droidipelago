@@ -1,4 +1,3 @@
-# NOT YET: Droidipelago does not start a recipe of yours that downloads something (url:). This shows how one will look.
 # A Steam game that only has a Windows version, run by DroidDeck's Proton without Steam. It must be a game that starts
 # when Steam is closed; one that does not (it has Steam's copy protection) cannot work this way.
 # Mod loaders that need a replaced Windows file (BepInEx with winhttp.dll, for example) do not work yet.

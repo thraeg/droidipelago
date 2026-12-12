@@ -98,8 +98,6 @@ class Game:
             raise Stop(f"The recipe {os.path.basename(path)} in Droidipelago/recipes has something to fix:\n\n{lines}{more}"
                        if self.whose == "own" else f"Droidipelago's recipe for this game is damaged ({self.id}).\n\n{lines}")
         self.title, self.kind = self.r.name, self.r.kind
-        if rc.not_yet(self.r, self.whose == "shipped"):
-            raise Stop(f"{self.title} cannot be started from its recipe, {os.path.basename(path)}: {rc.NO_DOWNLOADS}")
         self.steam = self.r.get("steam") or {}
         self.start = self.r.get("start") or {}
         self.needed = self.copy = self.gamedir = self.user = self.program = ""
