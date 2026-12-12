@@ -1095,7 +1095,8 @@ final class Screens {
         note(c, "See which ones this handheld has, download the ones you want, or remove one to free space.");
         button(c, "Emulators and PC games", v -> a.updates.showParts());
         heading(c, "New versions");
-        note(c, "Ask GitHub whether there is a newer Droidipelago or a newer version of this app, and update them here.");
+        note(c, "Ask GitHub whether there is a newer version of this app or of the files in your Droidipelago folder, and"
+            + " update them here.");
         button(c, "Check for new versions", v -> a.updates.show());
         note(c, "Each game's room address and password are on its edit screen under Games.");
         appIconSection(c);
@@ -1120,8 +1121,7 @@ final class Screens {
             });
         }
         c.addView(rg);
-        note(c, "Only changes how this app looks in your app list and on your home screen. Some home apps, such as"
-            + " NeoStation, always show Islands.");
+        note(c, "How this app appears in your app list and in home apps that support alternate app icons.");
     }
 
     /** Asks first: Android closes an app whose launcher entry is switched off, and drops home screen shortcuts to it. */

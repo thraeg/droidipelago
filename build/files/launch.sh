@@ -75,7 +75,7 @@ if [ -n "$SHARED" ]; then
   # Always run, so the record of arrivals stays up to date while GAME= picks the game.
   ORDER=$(arrival_order)
   if [ -n "$PATCH$GAMEFILE" ]; then
-    PICKED="chosen in the companion app or settings.conf (GAME=)"
+    PICKED="chosen in the Droidipelago app or settings.conf (GAME=)"
   elif [ -n "$ORDER" ]; then
     f=${ORDER%%$'\n'*}
     if is_patch_name "$f"; then PATCH=$f; else GAMEFILE=$f; fi
@@ -182,7 +182,7 @@ print(str(j.get("game") or "") + "\t" + str(j.get("player_name") or ""))' "$PATC
 In: $place
 Picked because it is $why.
 
-To play another game, choose it under Games in the companion app, or put its name in settings.conf as GAME=<file name>." > /dev/null 2>&1
+To play another game, choose it under Games in the Droidipelago app, or put its name in settings.conf as GAME=<file name>." > /dev/null 2>&1
   ) &
   START_BOX=$!
 }
@@ -1186,7 +1186,7 @@ fi
 if [ "${AP_PANEL:-1}" != 0 ]; then
   [ "$PANEL_NATIVE" = 1 ] || { "$PY" "$APP/ap_panel.py" "$LOGS" $$ > "$LOGS/panel.log" 2>&1 & PIDS+=($!); }
   ( for _ in $(seq 30); do                    # (Python starts slowly under x86 translation)
-      [ -s "$LOGS/panel.url" ] && { echo "== companion page: $(head -1 "$LOGS/panel.url")" >> "$LOGS/client.log"; break; }
+      [ -s "$LOGS/panel.url" ] && { echo "== game page for the Droidipelago app: $(head -1 "$LOGS/panel.url")" >> "$LOGS/client.log"; break; }
       nap 1
     done ) &
   PIDS+=($!)
@@ -1227,7 +1227,7 @@ if [ "$TRACKER_ON" = 1 ]; then
     else
       ( umask 077; { printf 'exec'; printf ' %q' "${TRACKER_CMD[@]}"; printf ' > %q 2>&1\n' "$LOGS/tracker.log"; } > "$LOGS/tracker.start" )
     fi
-    echo "== tracker: starts when the companion page's Tracker tab is first opened"
+    echo "== tracker: starts when the Tracker tab in the Droidipelago app is first opened"
   fi
 fi
 

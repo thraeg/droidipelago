@@ -1,4 +1,8 @@
-# Droidipelago Companion (Android app)
+# The Droidipelago app (Companion)
+
+Players see this app as "Droidipelago" and download it as `Droidipelago.apk`; the runtime bundle (the zip they unpack
+into the `Droidipelago` folder) is `Droidipelago.zip`. Up to version 0.4 the app was called Droidipelago Companion, and
+this repository still says companion for it, as does its package name.
 
 A small Android app for the bottom screen of a two-screen handheld. Its Running tab shows the page that a running
 Droidipelago game serves on the same device (`build/files/ap_panel.py`, `http://127.0.0.1:38290/`): the
@@ -30,11 +34,11 @@ decided what to build and tested it on real handhelds.
 - `AppLinks.java`: opening other apps (DroidDeck at a tab, settings section or tile; an app's start screen; a file
   handed to one app). Settings has "Open DroidDeck's Steam tab" for Background behavior, Help "Open DroidDeck's
   Desktop tab". What DroidDeck accepts from other apps: [docs/DROIDDECK-LINKS.md](../docs/DROIDDECK-LINKS.md).
-- `AppIcon.java`: the app's icon, Islands or Sunset, chosen in Settings. Android takes the icon from the launcher
+- `AppIcon.java`: the app's icon, Sunset or Islands, chosen in Settings. Android takes the icon from the launcher
   entry, so the manifest has one `activity-alias` per icon and the app switches one on and the other off. It closes
   itself afterwards: Android closes an app whose entry goes off. A home app that shows the app's own icon rather than its
-  entry's (NeoStation) always shows Islands, and still opens the app. The one screen is `CompanionActivity`
-  (`MainActivity` under another name), because the first entry keeps the name `MainActivity` for players' shortcuts.
+  entry's (NeoStation) always shows Sunset, and still opens the app. The entries are
+  `SunsetIcon` and `IslandsIcon`, both opening `MainActivity`.
   The drawings are `icons/*.svg` (`*-mono.svg`: the one-colour layer for themed icons); the layers in `res/drawable`
   hold the same paths, so change both. Important shapes stay within 33 units of the middle of the 108-unit square,
   which every launcher shows. The drawings are Droidipelago's own and use neither Archipelago's logo nor Android's robot.
@@ -74,22 +78,21 @@ bash tools/test-companion.sh [--net]      # unit tests of the parts that need no
 
 Uses the Android SDK's command-line tools directly (aapt2, javac, d8, zipalign, apksigner); no Gradle. It
 finds Android Studio's SDK and its bundled JDK by itself, or takes `ANDROID_SDK_ROOT` and `JAVA_HOME`. The
-result is `dist/DroidipelagoCompanion.apk`.
+result is `dist/Droidipelago.apk`.
 
 Signing: set `COMPANION_KEYSTORE`, `COMPANION_KS_PASS` and `COMPANION_KS_ALIAS` in `tools/local.env` for a
 release. Every release must be signed with the same key, or Android refuses to install it over the
 previous one. Without them the script signs with Android's standard debug key, for testing only. A debug-key build is a separate app,
-`org.droidipelago.companion.debug` labelled "Droidipelago Companion (test)", so it installs next to the released
+`org.droidipelago.companion.debug` labelled "Droidipelago (test)", so it installs next to the released
 app; it keeps its own chosen folder. Keystores
 never go in the repo.
 
 ## Install on a handheld
 
 Copy the APK to the handheld and open it (Android asks to allow installing apps from that source), or with
-adb: `adb install -r dist/DroidipelagoCompanion.apk`. Start it on the bottom screen with the handheld's own
+adb: `adb install -r dist/Droidipelago.apk`. Start it on the bottom screen with the handheld's own
 way of opening an app there; with adb: `adb shell am start --display <id> -n org.droidipelago.companion/.MainActivity` (a test build:
-`org.droidipelago.companion.debug/org.droidipelago.companion.MainActivity`). With the Sunset icon chosen, the name is
-`SunsetIcon` instead of `MainActivity`.
+`org.droidipelago.companion.debug/org.droidipelago.companion.MainActivity`).
 
 DroidDeck draws its own bottom-screen panel over other apps unless its optional "Home button shortcuts"
 accessibility service is on; close the panel with its X to see the app.

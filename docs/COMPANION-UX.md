@@ -49,7 +49,7 @@ check its launcher layer's checksum).
 new versions". Nothing is checked until it is pressed. The check sends three plain HTTPS requests to GitHub with
 a fixed User-Agent (`Droidipelago-Companion`) and no identifier: the release list
 (`/repos/thraeg/droidipelago/releases`, not `/latest`, because every release is a pre-release), the newest
-`layers.txt`, and the newest `DroidipelagoCompanion.apk` (about 75 KB). Download addresses are accepted only from
+`layers.txt`, and the newest `Droidipelago.apk` (about 75 KB). Download addresses are accepted only from
 the project's own release pages.
 
 - **The app.** The APK carries no version in its name, so the app downloads it into its own cache and reads its

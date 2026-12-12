@@ -461,19 +461,18 @@ public class UnitTests {
         for (String k : new String[] {"orientation", "screenSize", "uiMode", "locale", "fontScale", "density"}) {
             check(kept.contains(k), "configChanges has " + k);
         }
-        // One launcher entry per icon, only the first of them on, each opening the one screen; the first keeps the
-        // name players' shortcuts use.
+        // One launcher entry per icon, only the first of them on, each opening the one screen.
         java.util.regex.Matcher al = java.util.regex.Pattern.compile("<activity-alias[^>]*>").matcher(m);
         List<String> entries = new ArrayList<>();
         String icons = read("companion/src/org/droidipelago/companion/AppIcon.java");
         while (al.find()) {
             String e = al.group(), name = e.replaceAll("(?s).*android:name=\"org\\.droidipelago\\.companion\\.([^\"]*)\".*", "$1");
             check(e.contains("android:enabled=\"" + entries.isEmpty() + "\""), "only the first launcher entry is on: " + name);
-            check(e.contains("android:targetActivity=\"org.droidipelago.companion.CompanionActivity\""), name + " opens the app");
+            check(e.contains("android:targetActivity=\"org.droidipelago.companion.MainActivity\""), name + " opens the app");
             check(icons.contains("\"" + name + "\""), "AppIcon knows " + name);
             entries.add(name);
         }
-        check(entries.equals(Arrays.asList("MainActivity", "SunsetIcon")), "launcher entries: " + entries);
+        check(entries.equals(Arrays.asList("SunsetIcon", "IslandsIcon")), "launcher entries: " + entries);
         File src = new File("companion/src/org/droidipelago/companion");
         for (File f : src.listFiles()) {
             String t = read(f.getPath());

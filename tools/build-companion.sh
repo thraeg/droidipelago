@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the Droidipelago Companion Android app (companion/) into dist/DroidipelagoCompanion.apk with the
+# Builds the Droidipelago Companion Android app (companion/) into dist/Droidipelago.apk with the
 # Android SDK's command-line tools; no Gradle. Works in Git Bash on Windows and on Linux.
 #
 # Needs an Android SDK with the pinned build-tools and platform below (Android Studio installs them, or
@@ -51,7 +51,7 @@ MANIFEST=companion/AndroidManifest.xml
 if [ -z "${COMPANION_KEYSTORE:-}" ]; then
   MANIFEST=$W/AndroidManifest.xml
   sed -e 's/package="org.droidipelago.companion"/package="org.droidipelago.companion.debug"/' \
-      -e 's/android:label="Droidipelago Companion"/android:label="Droidipelago Companion (test)"/' \
+      -e 's/android:label="Droidipelago"/android:label="Droidipelago (test)"/' \
       companion/AndroidManifest.xml > "$MANIFEST"
 fi
 # The list of known tracker packs (the launcher's own copy is inside a runtime layer) goes in as an asset, for
@@ -88,7 +88,7 @@ fi
 # friends in its arguments. In tools/local.env, put a password with such characters in single quotes.
 export DROIDIPELAGO_KS_PASS=$PASS
 "$(x apksigner)" sign --ks "$KS" --ks-pass env:DROIDIPELAGO_KS_PASS --ks-key-alias "$ALIAS" \
-  --out dist/DroidipelagoCompanion.apk "$W/aligned.apk"
+  --out dist/Droidipelago.apk "$W/aligned.apk"
 unset DROIDIPELAGO_KS_PASS
-"$(x apksigner)" verify dist/DroidipelagoCompanion.apk
-ls -l dist/DroidipelagoCompanion.apk
+"$(x apksigner)" verify dist/Droidipelago.apk
+ls -l dist/Droidipelago.apk

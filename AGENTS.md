@@ -26,7 +26,7 @@ to build and tested it on real handhelds. Keep both statements when editing thos
 | `build/files/licenses/`, `build/files/mknotices.py`, `build/cores.lock` | Licence texts, the generator for `LICENSES.txt`, and the pinned RetroArch cores. |
 | `community/` | The community snapshot, versioned apart from the rest (`snapshot.json`): `tracker_packs.json` (PopTracker packs a handheld may download) and `steam_mods.lock` (the Steam games' mods), every file pinned by tag and sha256. Ships as its own runtime layer. `tools/check-community-updates.py` proposes bumps; docs/COMMUNITY-SNAPSHOTS.md is the procedure. |
 | `bridge/` | `ra_bridge.py` + `systems.py`, and `ra_wait.py` (waits for the RetroArch app, then marks the game ready): `ra_bridge.py` speaks BizHawk's connector protocol to the Archipelago client and RetroArch's network commands to the emulator. `dme_shim/` stands in for the `dolphin_memory_engine` module and talks to Dolphin for Android (docs/NATIVE-EMULATORS.md). Has its own README. |
-| `companion/` | The Droidipelago Companion Android app: a WebView of the page `ap_panel.py` serves, for a handheld's second screen, plus native tabs that work with no game running (Running, Games with each game's room, Settings, Help, and ⊕ for adding a game step by step; they edit `settings.conf` and `<game>.conf` in the player's folder). Built by `tools/build-companion.sh`; shipped as a separate release asset, not in the zip. |
+| `companion/` | The Companion, the Android app players see as "Droidipelago": a WebView of the page `ap_panel.py` serves, for a handheld's second screen, plus native tabs that work with no game running (Running, Games with each game's room, Settings, Help, and ⊕ for adding a game step by step; they edit `settings.conf` and `<game>.conf` in the player's folder). Built by `tools/build-companion.sh`; shipped as a separate release asset, not in the zip. |
 | `tools/` | Test, check and device helpers. `env.sh` is sourced by everything; `dd.sh` drives a handheld over adb; `check-zip.py`, `check-private.sh`, `test-game-routes.py` and `test-norom.sh` are among the checks `build.sh` and CI run. |
 | `dist/` | Git-ignored. Built zip, unpacked copy, test screenshots. |
 
@@ -161,7 +161,7 @@ true; they are different claims.
 4. If the cores changed, change the `# pinned zips:` line in `cores.lock` to the new release afterwards.
 5. If `companion/` changed: raise `versionCode` in its manifest, build it with `tools/build-companion.sh` signed
    with the project's release key (never the debug key; CI has no key), and attach it to the release the
-   workflow published: `gh release upload <tag> dist/DroidipelagoCompanion.apk`.
+   workflow published: `gh release upload <tag> dist/Droidipelago.apk`.
 6. Sign the release on your own computer: `bash tools/sign-release.sh <tag> <release key .pem>`. It checks
    `Droidipelago-files.txt` (every file in the zip with its sha256, published by the workflow) and `SHA256SUMS`
    against the zip, signs both and uploads the `.sig` files. Once `RELEASE_KEY` is set in the companion's

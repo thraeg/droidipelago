@@ -9,8 +9,8 @@ import android.content.pm.PackageManager;
  * (an activity-alias in the manifest) per icon, of which one is enabled; Android remembers which, updates included.
  */
 enum AppIcon {
-    ISLANDS("Islands", "MainActivity", R.mipmap.icon_islands),
-    SUNSET("Sunset", "SunsetIcon", R.mipmap.icon_sunset);
+    SUNSET("Sunset", "SunsetIcon", R.mipmap.icon_sunset),
+    ISLANDS("Islands", "IslandsIcon", R.mipmap.icon_islands);
 
     final String label;
     final int image;
@@ -26,8 +26,8 @@ enum AppIcon {
     }
 
     static AppIcon current(Context c) {
-        return c.getPackageManager().getComponentEnabledSetting(SUNSET.component(c))
-            == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ? SUNSET : ISLANDS;
+        return c.getPackageManager().getComponentEnabledSetting(ISLANDS.component(c))
+            == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ? ISLANDS : SUNSET;
     }
 
     /** The chosen entry goes on before the other goes off, so the app is never without one. */

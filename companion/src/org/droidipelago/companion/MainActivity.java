@@ -38,7 +38,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Droidipelago Companion, meant for the bottom screen of a two-screen handheld. Its Running tab shows the page
+ * The Droidipelago app (the Companion in this repository), meant for the bottom screen of a two-screen handheld. Its Running tab shows the page
  * that the running Droidipelago game serves on this device (ap_panel.py, http://127.0.0.1:38290/). Its other
  * tabs (Screens) work with no game running: which game to play next, the room for it, and the settings, all
  * kept in the player's Droidipelago folder (Folder), which the player picks once.
