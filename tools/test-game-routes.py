@@ -106,6 +106,11 @@ if "\nSNES=1\n" not in start:
 for e, v in gr.PATCH_RESULTS.items():
     if f"= {e} ]" not in launch or f"EMU={v['emulator']}" not in launch or f"CLIENT={v['client']}" not in launch:
         problems.append(f"launch.sh does not send a patch that makes {e} to {v['emulator']} with client {v['client']}")
+for m, v in gr.WORLD_MODULES.items():
+    if f'= {v["emulator"]} ]' not in launch or f"CLIENT={v['client']}; BRIDGE_CORE=; EMU={v['emulator']};" not in launch:
+        problems.append(f"launch.sh does not send a game that uses {m} to {v['emulator']} with client {v['client']}")
+    if m not in read("gamecube.py"):
+        problems.append(f"gamecube.py does not look for {m}")
 for e, v in PATCH.items():
     for core, opts in v.get("core_options", {}).items():
         for k, val in opts.items():

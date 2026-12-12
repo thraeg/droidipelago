@@ -91,7 +91,7 @@ fi
 EXTRA=
 [ "${CLIENT:-}" = gl ] && EXTRA="
 Gauntlet Legends, once: in RetroArch's Quick Menu > Core Options, set Count Per Op to 1 for this game."
-MSG="1. On a handheld with one screen, press Home first: this screen keeps running in a small window. (Android pauses RetroArch whenever it is not the app in front, so play with RetroArch in front.)
+MSG="1. On a handheld with one screen, press Home first, and leave DroidDeck's small window open: without it DroidDeck pauses and no items arrive. (Or set DroidDeck's Background behavior to Never: Steam tab > Options > Session.) Keep RetroArch in front; Android pauses it otherwise.
 
 2. Open RetroArch, choose Load Content, and pick:
    $SHOWN

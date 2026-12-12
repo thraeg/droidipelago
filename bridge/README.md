@@ -32,6 +32,9 @@ BizHawkClient.py  --TCP 43055-43059, JSON lines-->  ra_bridge.py  --UDP 55355-->
 | `ra_wait.py` | waits for a RetroArch whose log cannot be read (RetroArch for Android); stands in for its "NetCMD" line |
 | `selftest.py` | drives a running bridge like the client does, without Archipelago |
 | `../tools/test-bridge.py` | the bridge against a fake RetroArch (a UDP responder): pairing, resends, timeouts, guards; run by `build.sh` |
+| `dme_shim/`, `dolphin_probe.py` | GameCube: stand-in for `dolphin_memory_engine` over Dolphin's GDB stub, for Dolphin for Android ([../docs/NATIVE-EMULATORS.md](../docs/NATIVE-EMULATORS.md)) |
+| `azahar_probe.py` | 3DS: checks Azahar's scripting RPC (UDP 45987) the way the 3DS clients use it |
+| `test_native_probes.py` | offline tests of the two above against stand-in servers |
 | `../tools/bridge-test-pc.sh` | PC test: RetroArch + bridge + client (or self-test, or probe) on private ports |
 
 ## Protocol mapping

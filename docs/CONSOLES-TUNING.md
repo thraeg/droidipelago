@@ -400,7 +400,8 @@ what to do.
   copies it and makes the token writes in place, with no world code and no reading the disc into memory. It
   prints `emulator: armsx2`, which the launcher keeps with the patched disc. On PC it produced the same disc as
   the one played above (same md5) in 71 s. A `.chd`, or no matching disc, gets a message naming the disc the
-  world's settings describe. The disc goes to `Droidipelago/ps2`, where ARMSX2 can open it; a disc made for an
+  world's settings describe. The disc goes to `Droidipelago/patched_games/ps2` (up to v0.6-test
+  `Droidipelago/ps2`), where ARMSX2 can open it; a disc made for an
   earlier patch file is deleted first (about 4 GB each). A screen says that the copy is being made.
 - **The client.** `CLIENT=component` runs `run_client.py`, which loads the worlds and starts the client
   component that claims the patch file, as Archipelago's launcher does when a patch file is opened. Components
@@ -424,7 +425,7 @@ what to do.
   folder ARMSX2 already scans, could save the player a step. (Added since: see the next point.)
 - **`PS2_FOLDER` (added 7 Dec 2026; the full build passed again with it).** The disc goes to the folder this setting names
   (`settings.conf` or the game's `.conf`; also in the Companion's Settings tab), so it can be one ARMSX2
-  already lists; unset, `Droidipelago/ps2`. Written the way a file manager shows it: a path from the top of
+  already lists; unset, `Droidipelago/patched_games/ps2`. Written the way a file manager shows it: a path from the top of
   internal storage (`ROMs/ps2`, with or without "Internal storage/"), or a full path (`/storage/XXXX-XXXX/...`
   for an SD card). `launch.sh`'s `ps2_folder` tries it as `/storage/emulated/0/...`, `/root/Storage/...` and
   `/sdcard/...`; a folder that is missing or not writable stops with a message and is not created. The old

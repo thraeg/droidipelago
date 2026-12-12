@@ -185,7 +185,7 @@ Atari2600Hawk, two-ROM patching for SMZ3, and bundles the Secret of Evermore and
 Mystic Quest ran from ROMs made on their websites, brought with a game file. Secret of Evermore runs with its own
 client, ap-soeclient, built for Linux in the download. Left: Ocarina of Time, on hold (its logic is a Lua script
 that runs inside BizHawk; DEVELOPMENT.md says why and what would unblock it). The Wind Waker is GameCube, which
-Droidipelago does not support, so it is outside this sweep.
+Droidipelago did not support at the time, so it was outside this sweep.
 
 ## 8. Upstream version tracking
 
@@ -321,9 +321,10 @@ Follow-ups from the core-game sweep (7), for systems and games beyond the core l
   Pick test games from the community game list (the Archipelago community's spreadsheet of unofficial worlds),
   preferring stable worlds with a clear setup guide. Possibly DS as well, though DroidDeck has no way yet to show
   both of its screens.
-- **GameCube and PS2:** measure performance on a handheld for a couple of games each (in RetroArch or a
-  standalone emulator under translation), to decide whether they are worth pursuing in this form. Nothing ships
-  until that verdict.
+- **GameCube and PS2:** played in their Android emulators, Dolphin and ARMSX2, with the Archipelago client in
+  DroidDeck, rather than under translation. GameCube: Metroid Prime is played on the AYN Thor with stock Dolphin
+  (docs/NATIVE-EMULATORS.md). The route is general: Paper Mario: The Thousand-Year Door
+  works too, at about 80% speed until Dolphin's debug connection gets faster. Left is a long session.
 - **Gauntlet Legends:** find RetroArch or Mupen64Plus-Next settings that fix its audio crackle and choppy
   play (it measured 57.7 fps).
 - **SNES games under 60 fps in RetroArch** (Lufia II at 53.5; A Link to the Past, SMZ3, EarthBound, Mystic
