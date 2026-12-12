@@ -50,7 +50,8 @@ def main():
         want = {}
         for line in get(assets["layers.txt"]).decode().splitlines():
             p = line.split()
-            if len(p) == 4 and not line.startswith("#"):
+            # (six fields: an emulator or PC game, which counts only when this handheld has it)
+            if (len(p) == 4 or len(p) == 6 and p[0] in have) and not line.startswith("#"):
                 want[p[0]] = p[1]
         tag = rel.get("tag_name", "?")
         changed = sorted(n for n in want if have.get(n) != want[n])

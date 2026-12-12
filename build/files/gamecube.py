@@ -41,7 +41,8 @@ GC_MAGIC = b"\xc2\x33\x9f\x3d"                                       # at 0x1C o
 
 
 def _sources():
-    """The .py files of each world, as lists of (name, function that reads it): folders, then .apworld files."""
+    """The .py files and guides (docs/*.md) of each world, as lists of (name, function that reads it): folders, then
+    .apworld files."""
     for folder in ("worlds", "custom_worlds"):
         for entry in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
             path = os.path.join(folder, entry)
@@ -51,23 +52,35 @@ def _sources():
                 except (OSError, zipfile.BadZipFile):
                     continue
                 yield [(n, lambda z=z, n=n: z.read(n)) for n in z.namelist()
-                       if n.endswith(".py") or n.endswith("/archipelago.json")]
+                       if n.endswith((".py", "/archipelago.json")) or ("/docs/" in n and n.endswith(".md"))]
             elif os.path.isfile(os.path.join(path, "__init__.py")):
-                yield [(n, lambda p=os.path.join(path, n): open(p, "rb").read())
-                       for n in sorted(os.listdir(path)) if n.endswith(".py")]
+                docs = os.path.join(path, "docs")
+                names = [n for n in sorted(os.listdir(path)) if n.endswith(".py")]
+                names += ["docs/" + n for n in (sorted(os.listdir(docs)) if os.path.isdir(docs) else [])
+                          if n.endswith(".md")]
+                yield [(n, lambda p=os.path.join(path, n): open(p, "rb").read()) for n in names]
 
 
-def _world_text(game):
-    """All the Python code of the installed world for this game that talks to Dolphin, or None."""
+def _world_text(game, guides=False):
+    """All the Python code (or the guides) of the installed world for this game that talks to Dolphin, or None."""
     quoted = [q + game.encode("utf-8") + q for q in (b'"', b"'")]
     for files in _sources():
         try:
-            texts = [read() for _, read in files]
+            texts = [read() for n, read in files if not n.endswith(".md")]
         except Exception:                        # a damaged .apworld: patch_any.py reports it
             continue
         if any(MODULE in t for t in texts) and any(q in t for t in texts for q in quoted):
-            return b"\n".join(texts)
+            return b"\n".join([read() for n, read in files if n.endswith(".md")] if guides else texts)
     return None
+
+
+def core_settings(game):
+    """The on/off settings the world's own setup guide gives for Dolphin's [Core] section, as lines for the game's
+    settings file: the first such block in its guides. Some games need one: The Thousand-Year Door fails at the start
+    with Dolphin's default dual core mode, which is the faster one and right for most games."""
+    block = re.search(rb"^```[^\n]*\n(?:[^`]*\n)?\[Core\][ \r]*\n([^`\[]*)", _world_text(game, guides=True) or b"", re.M)
+    return [f"{k.decode()} = {v.decode()}" for k, v in
+            re.findall(rb"^(\w+)[ \t]*=[ \t]*(True|False)[ \t\r]*$", block[1], re.M)] if block else []
 
 
 def uses_dolphin(game):
@@ -120,7 +133,7 @@ def disc(patch, meta, world, rom_setting, folders, outdir, die):
                 die(f"!! {f} is not a complete GameCube disc. Delete it and start this again, or copy it from your "
                     "computer again if you made it there.")
             print(f"base rom: {f} is there already for this patch file")
-            finish(os.path.join(outdir, f), gid, die, own=True)
+            finish(os.path.join(outdir, f), gid, die, game, own=True)
 
     make = _maker(patch, world)
     if make is None or rom_setting is None:
@@ -166,7 +179,7 @@ def disc(patch, meta, world, rom_setting, folders, outdir, die):
         die(f"!! The disc for {game} could not be made from {os.path.basename(base)}: {str(exc).rstrip('.')[:300]}.{note} You can also make "
             f"it on a computer, as the game's setup guide says, and put it {ready}.")
     shutil.rmtree(work, ignore_errors=True)
-    finish(final, gid, die)
+    finish(final, gid, die, game)
 
 
 def _original(game, rom_type, patch, folders, ready, die):
@@ -293,8 +306,10 @@ def _patch_and_run_game(client, patch):
     return ran[0] if ran else None
 
 
-def finish(path, gid, die, own=False):
+def finish(path, gid, die, game, own=False):
     print(f"game id: {gid or ''}")
+    for line in core_settings(game):             # launch-dolphin.sh puts them in the game's settings file
+        print(f"dolphin core: {line}")
     print(f"own: {1 if own else 0}")             # a disc that was there already: launch.sh never deletes it
     print("emulator: dolphin")
     die(path, 0)

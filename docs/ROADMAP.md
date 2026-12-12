@@ -231,7 +231,9 @@ published (DEVELOPMENT.md, "Layered runtime and updates"). The update notice is 
 on every update); the verdict is in DEVELOPMENT.md. Left: the first layered release gets no small update (nothing
 to compare with), so the small update first appears on the release after it. CI does rebuild unchanged layers to
 the same bytes: `bizhawk`, `retroarch`, `helpers` and `pcgames` kept their ids from `v0.4-test` (or their first
-release) through `v0.6-test`.
+release) through `v0.6-test`. The layers were split further in December 2026, and two smaller
+downloads leave out the PC games or the emulators until a game needs them (docs/SPLIT-DOWNLOADS.md): built and tested
+on PC and on the Thor; the companion app's update screen waits for a release with the parts.
 
 ## 10. In-game quality of life
 
@@ -321,7 +323,8 @@ Follow-ups from the core-game sweep (7), for systems and games beyond the core l
   both of its screens.
 - **GameCube and PS2:** played in their Android emulators, Dolphin and ARMSX2, with the Archipelago client in
   DroidDeck, rather than under translation. GameCube: Metroid Prime is played on the AYN Thor with stock Dolphin
-  (docs/NATIVE-EMULATORS.md). The route is general: left are a second game and a long session.
+  (docs/NATIVE-EMULATORS.md). The route is general: Paper Mario: The Thousand-Year Door
+  works too, at about 80% speed until Dolphin's debug connection gets faster. Left is a long session.
 - **3DS:** A Link Between Worlds has a route through the Azahar app (docs/NATIVE-EMULATORS.md, "What ships for 3DS"),
   played on the AYN Thor at full speed: left are sleep during play, a long game and a second handheld.
 - **Gauntlet Legends:** find RetroArch or Mupen64Plus-Next settings that fix its audio crackle and choppy

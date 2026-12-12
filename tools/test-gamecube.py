@@ -112,7 +112,7 @@ with tempfile.TemporaryDirectory() as top:
 
     def case(label, name, expect, roms=None, out=None, stem="AP_1_P1_Player", code=0):
         """expect: the end of the path, or a part of the message."""
-        global failed
+        global failed, printed
         box = tempfile.mkdtemp(dir=top)
         for folder, files in (("roms", roms or {}), ("gamecube", out or {})):
             os.mkdir(os.path.join(box, folder))
@@ -133,6 +133,7 @@ with tempfile.TemporaryDirectory() as top:
             text, got = "nothing happened", None
         except Done as d:
             text, got = d.args
+        printed = said.getvalue()
         ok = got == code and (text.endswith(expect) if code == 0 else expect in text)
         left = os.path.exists(os.path.join(box, "gamecube", ".making"))
         if ok and code == 0:
@@ -179,6 +180,23 @@ with tempfile.TemporaryDirectory() as top:
          {"AP_1_P1_Player.iso": original}, code=1)
     case("a ready-made disc cut short", "none", "not a complete GameCube disc", None, {"AP_1_P1_Player.iso": b""}, code=1)
     case("a ready-made .gcz", "none", ".gcz format", None, {"AP_1_P1_Player.gcz": b"\x01\xc0\x0b\xb1" + bytes(0x300)}, code=1)
+    # Dolphin settings from a world's guide: the first [Core] block's on/off lines, and nothing else.
+    os.mkdir("worlds/own/docs")
+    with open("worlds/own/docs/setup_en.md", "w") as f:
+        f.write("# Guide\nSet [Core] up, CPUThread = True\n```yaml\na: b\n```\n```ini\n[Video]\nX = True\n[Core]\n"
+                "CPUThread = False\nMMU=True\nName = some text\n[Other]\nY = True\n```\n```ini\n[Core]\nZ = True\n```\n")
+    os.makedirs("custom_worlds")
+    with zipfile.ZipFile("custom_worlds/zipped.apworld", "w") as z:
+        z.writestr("zipped/__init__.py", 'import dolphin_memory_engine\nGAME = "Zipped"\n')
+        z.writestr("zipped/docs/setup_en.md", "```ini\r\n[Core]\r\nCPUThread = False\r\n```\r\n")
+    got = [gamecube.core_settings(g) for g in ("Own", "Zipped", "Proc", "Nothing")]
+    if got != [["CPUThread = False", "MMU = True"], ["CPUThread = False"], [], []]:
+        failed += 1
+        print(f"FAIL  Dolphin settings from the guide: {got}")
+    case("settings from the guide are printed for launch.sh", "own", "AP_1_P1_Player.iso", good)
+    if "dolphin core: CPUThread = False\ndolphin core: MMU = True\n" not in printed:
+        failed += 1
+        print(f"FAIL  Dolphin settings for launch.sh: {printed!r}")
     if not (gamecube.uses_dolphin("Proc") and gamecube.uses_dolphin("Ctx")) or gamecube.uses_dolphin("Nothing"):
         failed += 1
         print("FAIL  uses_dolphin")

@@ -28,7 +28,7 @@ grep '^s9x_config:' "$LOGS/s9x_config.log"
 # made line-buffered (coreutils' stdbuf helper, preloaded), or the line would only reach the log at exit.
 # Nothing connects to the emulator to find out, so it is not disturbed while it loads.
 nwa_port() { grep -a -m1 -o 'NetworkAccess started on port [0-9]*' "$LOGS/snes9x.log" 2>/dev/null | grep -o '[0-9]*$'; }
-S9X_PRELOAD=; [ -f "$SX/lib/libstdbuf.so" ] && S9X_PRELOAD=$SX/lib/libstdbuf.so
+S9X_PRELOAD=; [ -f "$APP/runtime/lib/libstdbuf.so" ] && S9X_PRELOAD=$APP/runtime/lib/libstdbuf.so
 # The network-access server stays on this device (LOOPBACK, from launch.sh: build/loopback.c), on whichever of
 # the ports it ends up taking.
 [ -n "$LOOPBACK" ] && S9X_PRELOAD=${S9X_PRELOAD:+$S9X_PRELOAD:}$LOOPBACK

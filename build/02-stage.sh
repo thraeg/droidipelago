@@ -44,7 +44,9 @@ PY="$S/python/bin/python3"
 # from the checked tarball (01-download.sh). Then every line of Archipelago's requirements.txt must be met.
 "$PY" -m pip install --no-warn-script-location --disable-pip-version-check -q --require-hashes --no-deps \
   -r "$HERE/python-lock.txt"
-"$PY" -m pip install --no-warn-script-location --disable-pip-version-check -q --no-deps --no-build-isolation \
+# KivyMD writes its build date into a file it installs: without a fixed one the whole python layer, and so every
+# update, would be new on every day it is built. (The same time as layers.py gives every file.)
+SOURCE_DATE_EPOCH=1767225600 "$PY" -m pip install --no-warn-script-location --disable-pip-version-check -q --no-deps --no-build-isolation \
   "$B/dl/kivymd.tar.gz"
 "$PY" "$HERE/check_requirements.py" archipelago/requirements.txt
 # Secret of Evermore's and Zillion's randomizers (pinned in 01-download.sh). zilliandomizer's only dependency,

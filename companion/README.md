@@ -24,7 +24,7 @@ decided what to build and tested it on real handhelds.
   release, or made, from `Droidipelago.zip` read in pieces (`RemoteZip.java`, `Release.java`: only the layers the
   folder lacks, carrying on after a stop). `NewGame.java`: the ⊕ tab and a game's steps (also
   the edit button on Games), copying what the player picks into `patches`, `apworlds`, `roms`, `trackers` and
-  `saves`. `Roms.java`: a patch's ROM by the checksum the patch names (`RomMatch.java`). `Catalog.java`: which games
+  `saves`. `Roms.java`: a patch's ROM by the checksum the patch names (`RomMatch.java`), or, when it names none, by its file ending (`result_file_ending`), as the launcher looks for it. `Catalog.java`: which games
   come with Archipelago and run here, and how names are matched. Design and test notes:
   [docs/COMPANION-UX.md](../docs/COMPANION-UX.md).
 - `AppLinks.java`: opening other apps (DroidDeck at a tab, settings section or tile; an app's start screen; a file

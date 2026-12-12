@@ -7,6 +7,7 @@ The Legend of Zelda checksums the file with an old-style iNES header, so a NES 2
 rewritten that way.
 """
 import hashlib
+import re
 
 INES_MAGIC = b"NES\x1a"
 
@@ -38,4 +39,36 @@ def match(data, accepted):
         digest = hashlib.md5(body).hexdigest()
         if digest in accepted:
             return form, body, digest
+    return None
+
+
+# ---- a ROM picked with no checksum to confirm it (patch_any.py): a cheap look at its header instead.
+# The usual file name of a DS ROM, as worlds give it (Dawn of Sorrow's "CASTLEVANIA1_ACVEA4_00.nds"), is the
+# title, the 4-letter game code with the 2-letter maker code, and the version, read from the ROM's header.
+DS_NAME = re.compile(r"_([A-Z0-9]{4})[A-Z0-9]{2}_[0-9]{2}\.nds$", re.IGNORECASE)
+
+
+def crc16(data):
+    """CRC-16 as the DS header uses it (initial 0xFFFF, polynomial 0xA001, reflected)."""
+    crc = 0xFFFF
+    for b in data:
+        crc ^= b
+        for _ in range(8):
+            crc = (crc >> 1) ^ 0xA001 if crc & 1 else crc >> 1
+    return crc
+
+
+def header_problem(data, ending, usual=""):
+    """Why this file cannot be the base ROM, judged by its header, or None if nothing is wrong (or the kind
+    of file is not one whose header this knows). usual is the file name the world expects, if it gives one."""
+    if ending == ".nds":
+        if len(data) < 0x160 or crc16(data[:0x15E]) != int.from_bytes(data[0x15E:0x160], "little"):
+            return "it is not a DS ROM, or it is damaged"
+        want = DS_NAME.search(usual or "")
+        got = data[0x0C:0x10].decode("ascii", "replace")
+        if want and got.upper() != want.group(1).upper():
+            return f"it is another DS game (game code {got}; this game's is {want.group(1).upper()})"
+    elif ending == ".gba":
+        if len(data) < 0xC0 or data[0xB2] != 0x96 or (-(sum(data[0xA0:0xBD]) + 0x19)) & 0xFF != data[0xBD]:
+            return "it is not a GBA ROM, or it is damaged"
     return None

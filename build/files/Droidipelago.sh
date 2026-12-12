@@ -209,6 +209,18 @@ done
 # scripts unpacks a few hundred kilobytes. $RT/.layers/<name> holds the unpacked layer's id, and
 # <name>.roots the folders and files it put in $RT, which are removed before the new one goes in.
 L=$RT/.layers
+# Removes what a layer put in $RT, given the lists (.roots) that name it. A folder that another layer's list names
+# as well stays: when a release moves a folder from one layer to another, the new layer may be unpacked before the
+# old one is cleared away.
+drop_roots() {  # drop_roots <layer name> <roots file>...
+  local own=$1 r f; shift
+  for r in $(cat "$@" 2>/dev/null | sort -u); do
+    for f in "$L"/*.roots; do
+      [ -f "$f" ] && [ "$f" != "$L/$own.roots" ] && grep -qxF "$r" "$f" && continue 2
+    done
+    rm -rf "${RT:?}/$r"
+  done
+}
 unpack_layer() {  # unpack_layer <name> <id> <archive>
   local name=$1 id=$2 file=$3 new=$RT/.new r t0=$SECONDS
   rm -f "$L/$name"; rm -rf "$new"; mkdir -p "$new" || return 1
@@ -223,7 +235,8 @@ unpack_layer() {  # unpack_layer <name> <id> <archive>
   ( cd "$new" && for e in $(ls -A); do
       if [ "$e" = runtime ]; then for r in $(ls -A runtime); do echo "runtime/$r"; done; else echo "$e"; fi
     done ) > "$new.roots"
-  for r in $(cat "$L/$name.roots" "$new.roots" 2>/dev/null | sort -u); do rm -rf "${RT:?}/$r"; done
+  drop_roots "$name" "$L/$name.roots"
+  for r in $(cat "$new.roots"); do rm -rf "${RT:?}/$r"; done
   mkdir -p "$RT/runtime"
   for r in $(cat "$new.roots"); do mv "$new/$r" "$RT/$r" || return 1; done
   mv "$new.roots" "$L/$name.roots"; rm -rf "$new"
@@ -234,9 +247,16 @@ if [ -n "$SRC" ] && [ -f "$SRC/layers.txt" ]; then
   # An older runtime unpacked from one single archive (payload.id) is replaced as a whole.
   [ -f "$RT/.payload.id" ] && { note "replacing the runtime $(cat "$RT/.payload.id") unpacked from a single archive"; rm -rf "$RT"; }
   mkdir -p "$L" || exit 1
-  NEED=; MISSING=; WANTED=; NEED_BYTES=0
-  while read -r name id file size; do
+  NEED=; MISSING=; GONE_PARTS=; CLEAN=; WANTED=; NEED_BYTES=0
+  while read -r name id file size kind _; do
     case "$name" in ""|\#*) continue ;; esac
+    # An optional part (an emulator, a PC game: build/layers.py). Without its archive the folder is complete all
+    # the same: launch.sh fetches it when a game needs it (fetch_part.py). A copy unpacked earlier goes when its
+    # archive has gone: the player removed the part, or it belongs to the version before this one.
+    if [ -n "$kind" ] && [ ! -f "$SRC/$file" ]; then
+      GONE_PARTS="$GONE_PARTS $name"
+      continue
+    fi
     WANTED="$WANTED $name"
     [ "$(cat "$L/$name" 2>/dev/null)" = "$id" ] && continue
     NEED="$NEED $name:$id:$file"
@@ -248,10 +268,10 @@ if [ -n "$SRC" ] && [ -f "$SRC/layers.txt" ]; then
     say "Droidipelago could not finish updating: part of the update is missing (${MISSING# }).${BASE:+ This small update only works on top of Droidipelago $BASE, and that is not the version that was here.} Download the full Droidipelago.zip from the releases page and unzip it over this Droidipelago folder (your ROMs, patch files and settings stay), then start this again."
     exit 3
   fi
-  # Unpacked, a layer takes up to 2.7 times its archive's size (the whole runtime: 280 MB of archives, 745 MB
+  # Unpacked, a layer takes about 3 times its archive's size (the whole runtime: 200 MB of archives, 560 MB
   # unpacked), and the new copy goes in before the old one is removed. Too little space stops here, with a
   # clear message, rather than halfway through unpacking.
-  NEED_MB=$(( (NEED_BYTES * 28 / 10) / 1048576 + 50 ))
+  NEED_MB=$(( (NEED_BYTES * 3) / 1048576 + 50 ))
   if [ -n "$NEED" ] && [ -n "$SC_FREE_KB" ] && [ $((SC_FREE_KB / 1024)) -lt "$NEED_MB" ]; then
     say "This handheld does not have enough free storage space for Droidipelago to unpack its programs: about $NEED_MB MB is needed on internal storage, and $((SC_FREE_KB / 1024)) MB is free. Free some space (delete files or apps you no longer need), then start this again."
     exit 3
@@ -259,15 +279,24 @@ if [ -n "$SRC" ] && [ -f "$SRC/layers.txt" ]; then
   for n in $NEED; do
     IFS=: read -r name id file <<< "$n"
     unpack_layer "$name" "$id" "$file"; rc=$?
+    # An optional part whose archive is damaged stops nothing: it is fetched again when a game needs it.
+    if [ "$rc" = 2 ] && grep -qE "^$name [^ ]+ [^ ]+ [0-9]+ [a-z]+ " "$SRC/layers.txt"; then
+      rm -f "$SRC/$file"; GONE_PARTS="$GONE_PARTS $name"; continue
+    fi
     [ "$rc" = 2 ] && {
       say "Part of Droidipelago's download is damaged ($file in Droidipelago/runtime): it is not the file this version was built with. It was probably cut short while unzipping or copying. Unzip Droidipelago.zip again over this Droidipelago folder (your ROMs, patch files and settings stay), then start this again."
       exit 3
     }
     [ "$rc" = 0 ] || {
       rm -rf "$RT/.new" "$RT/.new.roots"
-      say "Droidipelago could not unpack part of its runtime ($SRC/$file). The file may be incomplete, or the device may be out of storage space (about 800 MB is needed). Unzip Droidipelago.zip again over this Droidipelago folder, then start this again."
+      say "Droidipelago could not unpack part of its runtime ($SRC/$file). The file may be incomplete, or the device may be out of storage space (about 600 MB is needed). Unzip Droidipelago.zip again over this Droidipelago folder, then start this again."
       exit 3
     }
+  done
+  for name in $GONE_PARTS; do
+    [ -f "$L/$name.roots" ] || continue
+    drop_roots "$name" "$L/$name.roots"; rm -f "$L/$name.roots" "$L/$name"
+    note "removed the $name part: its archive is not in this folder"; CLEAN=1
   done
   # A layer a newer runtime no longer has is removed, and so are archives that layers.txt does not name:
   # those an update replaced, and the single archive of a runtime from before the layers.
@@ -275,16 +304,18 @@ if [ -n "$SRC" ] && [ -f "$SRC/layers.txt" ]; then
     [ -f "$f" ] || continue
     name=$(basename "$f" .roots)
     case " $WANTED " in *" $name "*) continue ;; esac
-    for r in $(cat "$f"); do rm -rf "${RT:?}/$r"; done; rm -f "$f" "$L/$name"
+    drop_roots "$name" "$f"; rm -f "$f" "$L/$name"
     note "removed the $name layer, which this version no longer has"
   done
-  if [ -n "$NEED" ]; then
-    for f in "$SRC"/*.tar.gz; do
+  # (Only when something changed: an update the companion app has not finished leaves archives that layers.txt does
+  # not name yet, and it carries on from them.)
+  if [ -n "$NEED$CLEAN" ]; then
+    for f in "$SRC"/*.tar.gz "$SRC"/*.tar.gz.part; do     # (.part: a download that stopped)
       [ -f "$f" ] || continue
-      grep -q " $(basename "$f") " "$SRC/layers.txt" || { note "removed $(basename "$f"), which this version no longer uses"; rm -f "$f"; }
+      grep -q " $(basename "${f%.part}") " "$SRC/layers.txt" || { note "removed $(basename "$f"), which this version no longer uses"; rm -f "$f"; }
     done
     rm -f "$SRC/payload.id"
-    note "runtime up to date${SRC:+ ($(cat "$SRC/release.txt" 2>/dev/null || echo "no release name"))}: $(grep -v '^#' "$SRC/layers.txt" | while read -r n i f z; do printf '%s ' "$n=$i"; done)"
+    note "runtime up to date${SRC:+ ($(cat "$SRC/release.txt" 2>/dev/null || echo "no release name"))}: $(grep -v '^#' "$SRC/layers.txt" | while read -r n i f _; do [ -f "$SRC/$f" ] && printf '%s ' "$n=$i"; done)"
   fi
 elif [ -n "$SRC" ]; then
   # A runtime in one single archive (payload.tar.gz), as in older downloads and per-game folders.
@@ -295,7 +326,7 @@ elif [ -n "$SRC" ]; then
     if untar "$SRC/payload.tar.gz" "$RT.tmp"; then
       echo "$WANT" > "$RT.tmp/.payload.id"; mv "$RT.tmp" "$RT"
     else
-      rm -rf "$RT.tmp"; say "Droidipelago could not unpack its runtime ($SRC/payload.tar.gz). The file may be incomplete, or the device may be out of storage space (about 800 MB is needed). Copy the Droidipelago/runtime folder from the download again."; exit 3
+      rm -rf "$RT.tmp"; say "Droidipelago could not unpack its runtime ($SRC/payload.tar.gz). The file may be incomplete, or the device may be out of storage space (about 600 MB is needed). Copy the Droidipelago/runtime folder from the download again."; exit 3
     fi
   fi
 fi
@@ -305,6 +336,8 @@ if [ ! -f "$RT/launch.sh" ]; then
   exit 3
 fi
 
+# Where launch.sh finds the list of optional parts and puts one it fetches.
+export AP_RUNTIME_SRC=$SRC
 # "ap" in a terminal (DroidDeck's bottom-screen Terminal, for one) opens a console for the running game.
 ln -sf "$RT/ap-console.sh" /usr/local/bin/ap 2>/dev/null
 
@@ -328,8 +361,9 @@ if [ "$SNES" = 1 ]; then
     export AP_SNI_LOG=/tmp/ap-sni-$$.log
     # SNI must not probe the emulator while it is still loading the game (that can crash RetroArch), so it
     # waits here until the launcher creates the "go" file, or two minutes at most. It finds RetroArch on its
-    # command port and snes9x-nwa on its network-access port by itself.
-    export AP_SNI_GO=/tmp/ap-sni-go-$$; rm -f "$AP_SNI_GO"
+    # command port and snes9x-nwa on its network-access port by itself. While the launcher downloads a part the
+    # game needs, which can take longer than that, it keeps the "hold" file there and the two minutes do not run.
+    export AP_SNI_GO=/tmp/ap-sni-go-$$; rm -f "$AP_SNI_GO" "$AP_SNI_GO.hold"
     # The Archipelago client starts the SNI it finds in archipelago/SNI when none answers yet. That is the
     # x86 build: under translation it works for a few minutes and then dies, and while it runs this one
     # refuses to start ("another instance is already running"). An empty folder in place of the link gives
@@ -338,7 +372,9 @@ if [ "$SNES" = 1 ]; then
     rm -f "$RT/archipelago/SNI"; mkdir -p "$RT/archipelago/SNI"
     PLAY_PID=$$                 # becomes the launcher's PID through exec below
     ( cd "$RT/sni" && unset DBUS_SESSION_BUS_ADDRESS
-      n=0; until [ -f "$AP_SNI_GO" ] || [ "$n" -ge 120 ]; do sleep 1; n=$((n + 1)); done
+      n=0; until [ -f "$AP_SNI_GO" ] || [ "$n" -ge 120 ] || ! kill -0 "$PLAY_PID" 2>/dev/null; do
+        sleep 1; n=$((n + 1)); [ -f "$AP_SNI_GO.hold" ] && n=0
+      done
       # Started again if it ever exits while the game is still running. The launcher stops this loop and
       # its child together (pkill -P, then kill).
       while kill -0 "$PLAY_PID" 2>/dev/null; do

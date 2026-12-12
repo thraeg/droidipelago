@@ -25,9 +25,13 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * New versions, asked for by the player only (nothing is checked in the background): this app's own APK, and the
@@ -36,7 +40,9 @@ import java.util.Map;
  *
  * The folder is brought up to date from Droidipelago.zip itself, read in pieces (RemoteZip): only the layer
  * archives the folder lacks are downloaded, so an update costs what changed, a download that stopped carries on
- * where it was, and the same code puts a whole new Droidipelago folder on a handheld that has none.
+ * where it was, and the same code puts a whole new Droidipelago folder on a handheld that has none. The emulators and
+ * PC games are optional parts (Parts): an update brings the ones the folder has, a new folder the ones the player
+ * chooses, and each can be fetched or removed on its own.
  */
 final class Updates {
     static final String REPO = "thraeg/droidipelago";
@@ -126,6 +132,7 @@ final class Updates {
         String error;
         Rel folderRel, apkRel;
         List<String> changed = new ArrayList<>();
+        Set<String> parts = new HashSet<>();   // the optional parts the update brings along
         long changedBytes;
         String folderNow;                  // runtime/release.txt, or null
         boolean noLayers;                  // a folder from before the layers (v0.2-test and earlier)
@@ -168,9 +175,19 @@ final class Updates {
                     k.noLayers = have == null;
                     k.folderNow = rt == null ? null : f.readText(rt, "release.txt");
                     if (k.folderNow != null) k.folderNow = k.folderNow.trim();
-                    Map<String, String[]> want = Release.layers(Net.get(k.folderRel.assets.get(LAYERS), null, 1 << 16));
+                    String text = Net.get(k.folderRel.assets.get(LAYERS), null, 1 << 16);
+                    Map<String, String[]> want = Release.layers(text);
                     k.changed = Release.changed(Release.layers(have), want);
                     k.changedBytes = Release.size(want, k.changed);
+                    // and the emulators and PC games this folder has, where the release has another version of them
+                    Map<String, Parts.Part> opt = Parts.optional(text);
+                    Set<String> files = names(f, rt);
+                    k.parts = partsToKeep(f, have, opt, files);
+                    for (String n : k.parts) {
+                        if (files.contains(opt.get(n).file)) continue;
+                        k.changed.add(n);
+                        k.changedBytes += opt.get(n).size;
+                    }
                 }
                 if (k.apkRel != null) readApk(k);
             } catch (IOException | RuntimeException e) {
@@ -236,7 +253,7 @@ final class Updates {
             if (a.gameRunning()) {
                 s.text(c, "A game is running. Close it in DroidDeck first, then update.", 15, Screens.BAD, false);
             } else {
-                s.button(c, "Update the Droidipelago folder", v -> startJob(f, k.folderRel, false));
+                s.button(c, "Update the Droidipelago folder", v -> startJob(new Job(a, f, k.folderRel, false, k.parts)));
             }
             s.note(c, "A Wi-Fi connection is best. If the download stops, press the button again: it carries on.");
         }
@@ -346,8 +363,9 @@ final class Updates {
         LinearLayout c = s.column();
         s.heading(c, "Download Droidipelago");
         s.note(c, "The app can download Droidipelago from its releases page and set up the Droidipelago folder for you.");
-        s.note(c, "It is a large download (about " + Release.mb(270L << 20) + "): use Wi-Fi if you can. The folder needs that"
-            + " much free space, and the first game you start needs about " + Release.mb(UNPACKED) + " more on internal storage.");
+        s.note(c, "It is a large download (about " + Release.mb(180L << 20) + ", or less without the emulators: you choose"
+            + " after picking the folder). Use Wi-Fi if you can. The folder needs that much free space, and the first game"
+            + " you start needs about " + Release.mb(UNPACKED) + " more on internal storage.");
         s.note(c, "Press the button, then in Android's folder picker open Internal storage (or your SD card), make a new folder"
             + " named Droidipelago with the folder button at the top, open it, and press \"Use this folder\", then \"Allow\".");
         s.button(c, "Choose where to put it", v -> a.pickPlace());
@@ -366,6 +384,8 @@ final class Updates {
             Folder dest = null;
             Rel rel = null;
             long need = 0, free = -1;
+            Map<String, Parts.Part> opt = new HashMap<>();
+            Set<String> here = new HashSet<>();
             boolean already = false;
             try {
                 Folder picked = Folder.take(a, uri, true);
@@ -386,10 +406,17 @@ final class Updates {
                 Long z = rel.sizes.get(ZIP);
                 need = z == null ? 0 : z;
                 free = dest.freeBytes();
+                if (rel.assets.containsKey(LAYERS)) opt = Parts.optional(Net.get(rel.assets.get(LAYERS), null, 1 << 16));
+                if (already) {
+                    String rt = dest.dir("runtime");
+                    here = partsToKeep(dest, rt == null ? null : dest.readText(rt, "layers.txt"), opt, names(dest, rt));
+                }
             } catch (IOException | RuntimeException e) {
                 err = e.getMessage();
             }
             String m = err;
+            Map<String, Parts.Part> parts = opt;
+            Set<String> keep = here;
             Folder d = dest;
             Rel r = rel;
             long nd = need, fr = free;
@@ -406,8 +433,10 @@ final class Updates {
                 s.note(c, "Into: " + d.describe());
                 if (al) s.note(c, "There is a Droidipelago folder here already: only what it lacks is downloaded, and your"
                     + " ROMs, patch files and settings stay.");
-                s.note(c, "Download: up to " + Release.mb(nd) + (fr >= 0 ? ". Free there: " + Release.mb(fr) + "." : "."));
-                if (fr >= 0 && fr < nd + (20L << 20)) {
+                long least = nd - Parts.size(parts, parts.keySet());
+                if (parts.isEmpty()) s.note(c, "Download: up to " + Release.mb(nd) + ".");
+                if (fr >= 0) s.note(c, "Free there: " + Release.mb(fr) + ".");
+                if (fr >= 0 && fr < least + (20L << 20)) {
                     s.text(c, "There is not enough free space there. Make room (or choose an SD card), then try again.", 15, Screens.BAD, false);
                     s.button(c, "Choose another place", v -> a.pickPlace());
                     return;
@@ -417,10 +446,219 @@ final class Updates {
                     s.button(c, "Try again", v -> placePicked(uri));
                     return;
                 }
-                s.button(c, "Download", v -> startJob(d, r, true));
+                if (parts.isEmpty()) {
+                    s.button(c, "Download", v -> startJob(new Job(a, d, r, true, null)));
+                } else {
+                    choice(c, d, r, fr, nd, parts, keep, "Download", "With the emulators for console games. The usual choice.",
+                        Parts.EMULATOR);
+                    choice(c, d, r, fr, nd, parts, keep, "Download without the emulators", "The smallest. The emulator a game"
+                        + " needs is downloaded the first time you start it.");
+                    choice(c, d, r, fr, nd, parts, keep, "Download everything", "With Meritous, VVVVVV and what DOOM and"
+                        + " Aquaria need too, for playing with no internet later on.", Parts.EMULATOR, Parts.GAME);
+                    s.note(c, "Whatever you leave out can be added later: under Settings, or by itself when a game needs it.");
+                }
                 s.button(c, "Cancel", v -> a.showTab(MainActivity.SETTINGS));
             });
         }).start();
+    }
+
+    /** One way to download, with its size; greyed out when the place has no room for it. */
+    private void choice(LinearLayout c, Folder d, Rel r, long free, long all, Map<String, Parts.Part> parts, Set<String> keep,
+                        String label, String what, String... kinds) {
+        Set<String> with = Parts.ofKinds(parts, kinds);
+        with.addAll(keep);
+        Set<String> without = new HashSet<>(parts.keySet());
+        without.removeAll(with);
+        long size = all - Parts.size(parts, without);
+        boolean room = free < 0 || free >= size + (20L << 20);
+        s.button(c, label + " (" + Release.mb(size) + ")", v -> startJob(new Job(a, d, r, true, with))).setEnabled(room);
+        s.note(c, room ? what : what + " There is not enough free space there for it.");
+    }
+
+    // ---------------------------------------------------------------- the optional parts (emulators, PC games)
+
+    /** The names of the files in a folder of the Droidipelago folder ({@code id} may be null). */
+    private static Set<String> names(Folder f, String id) {
+        Set<String> out = new HashSet<>();
+        if (id != null) for (Folder.Entry e : f.list(id)) if (!e.isDir()) out.add(e.name);
+        return out;
+    }
+
+    /** PC games a folder from before the parts may have a game file for (it has no parts.txt): GAME= name, part. */
+    private static final String[][] OLD_PC_GAMES = {{"meritous", "meritous"}, {"doom", "apdoom"}, {"doom2", "apdoom"},
+        {"heretic", "apdoom"}, {"vvvvvv", "v6ap"}, {"v6", "v6ap"}, {"aquaria", "aquaria"}};
+
+    /**
+     * The optional parts an update brings: those the folder has. A folder from before the parts (v0.6 and earlier) had
+     * everything; it gets the emulators, and the PC games it has a game file for.
+     */
+    private static Set<String> partsToKeep(Folder f, String layers, Map<String, Parts.Part> opt, Set<String> files) {
+        Set<String> out = new LinkedHashSet<>();
+        if (Parts.before(layers)) {
+            out.addAll(Parts.ofKinds(opt, Parts.EMULATOR));
+            for (Game g : Game.scan(f)) {
+                for (String[] p : OLD_PC_GAMES) {
+                    if (!p[0].equals(g.pcGame)) continue;
+                    out.add(p[1]);
+                    out.add(Parts.SHARED);
+                }
+            }
+        } else {
+            out.addAll(Parts.inFolder(files));
+        }
+        out.retainAll(opt.keySet());
+        return out;
+    }
+
+    /** What the folder has and lacks, read off the main thread. */
+    static final class PartsHere {
+        String tag = "";                                       // the release the folder is from ("" for a test build)
+        Map<String, Parts.Part> all = new HashMap<>();
+        Parts.Needs needs = new Parts.Needs(null);
+        final Set<String> here = new LinkedHashSet<>();        // parts whose archive is there, in the right version
+
+        long size(Collection<String> names) {
+            return Parts.size(all, names);
+        }
+
+        List<String> missing(Collection<String> names) {
+            List<String> out = new ArrayList<>();
+            for (String n : names) if (all.containsKey(n) && !here.contains(n)) out.add(n);
+            return out;
+        }
+    }
+
+    static PartsHere partsHere(Folder f) throws IOException {
+        PartsHere p = new PartsHere();
+        String rt = f.dir("runtime");
+        if (rt == null) return p;
+        String tag = f.readText(rt, "release.txt");
+        p.tag = tag == null ? "" : tag.trim().split("\\s")[0];
+        p.all = Parts.optional(f.readText(rt, "layers.txt"));
+        p.needs = new Parts.Needs(f.readText(rt, "parts.txt"));
+        Map<String, Long> sizes = new HashMap<>();
+        for (Folder.Entry e : f.list(rt)) sizes.put(e.name, e.size);
+        for (Parts.Part x : p.all.values()) {
+            Long n = sizes.get(x.file);
+            if (n != null && n == x.size) p.here.add(x.name);
+        }
+        return p;
+    }
+
+    /** Settings: every emulator and PC game, with its size and a button to download or remove it. */
+    void showParts() {
+        if (busy()) {
+            showJob();
+            return;
+        }
+        LinearLayout w = s.column();
+        s.heading(w, "Emulators and PC games");
+        s.note(w, "Looking in the Droidipelago folder...");
+        a.setScreen(s.scroll(w));
+        Folder f = a.folder;
+        new Thread(() -> {
+            PartsHere p = null;
+            String err = null;
+            try {
+                p = partsHere(f);
+            } catch (IOException | RuntimeException e) {
+                err = e.getMessage();
+            }
+            PartsHere x = p;
+            String m = err;
+            a.runOnUiThread(() -> {
+                if (w.isAttachedToWindow()) buildParts(f, x, m);      // (else the player has gone elsewhere)
+            });
+        }).start();
+    }
+
+    private void buildParts(Folder f, PartsHere p, String err) {
+        if (a.isFinishing()) return;
+        LinearLayout c = s.column();
+        s.heading(c, "Emulators and PC games");
+        if (p == null) {
+            s.text(c, "Could not read the Droidipelago folder: " + err + ".", 15, Screens.BAD, false);
+        } else if (p.all.isEmpty()) {
+            s.note(c, "The Droidipelago in this folder always has all of them. After an update to a newer version, they can"
+                + " be downloaded and removed one by one here.");
+        } else {
+            s.note(c, "A game only needs its own. One that is missing is downloaded when you start a game that needs it, or"
+                + " here. Removing one keeps your saves; the space is freed the next time you start Droidipelago.");
+            for (Parts.Part x : p.all.values()) {
+                if (x.name.equals(Parts.SHARED)) continue;
+                String title = p.needs.title(x.name);
+                boolean here = p.here.contains(x.name);
+                s.text(c, title.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + title.substring(1) + " (" + Release.mb(x.size) + ")"
+                    + (here ? ": on this handheld" : ": not downloaded"), 17, Screens.TEXT, false).setPadding(0, s.dp(14), 0, 0);
+                if (!p.needs.what(x.name).isEmpty()) s.note(c, "For " + p.needs.what(x.name) + ".");
+                if (here) {
+                    s.button(c, "Remove", v -> removePart(f, p, x.name));
+                } else {
+                    List<String> want = new ArrayList<>();
+                    if (x.kind.equals(Parts.GAME)) want.add(Parts.SHARED);
+                    want.add(x.name);
+                    s.button(c, "Download", v -> fetchParts(f, p, want, this::showParts));
+                }
+            }
+        }
+        s.button(c, "Back", v -> a.showTab(MainActivity.SETTINGS));
+        a.setScreen(s.scroll(c));
+    }
+
+    private void removePart(Folder f, PartsHere p, String name) {
+        if (a.gameRunning()) {
+            s.toast("A game is running. Close it in DroidDeck first.");
+            return;
+        }
+        new android.app.AlertDialog.Builder(a)
+            .setTitle("Remove " + p.needs.title(name) + "?")
+            .setMessage("Your games and saves stay. It is downloaded again when a game needs it.")
+            .setPositiveButton("Remove", (dlg, w) -> new Thread(() -> {
+                String err = null;
+                try {
+                    String rt = f.dir("runtime");
+                    for (String n : Parts.removeWith(name, p.all, p.here)) {
+                        Folder.Entry e = rt == null ? null : f.child(rt, p.all.get(n).file);
+                        if (e != null) f.delete(e);
+                    }
+                } catch (IOException | RuntimeException e) {
+                    err = e.getMessage();
+                }
+                String m = err;
+                a.runOnUiThread(() -> {
+                    if (m != null) s.toast("Could not remove it: " + m);
+                    if (!a.isFinishing()) showParts();
+                });
+            }).start())
+            .setNegativeButton("Keep", null)
+            .show();
+    }
+
+    /** The screen to go back to once a part has been downloaded. */
+    private Runnable afterParts;
+
+    /** Downloads parts for the version the folder has; {@code then} is the screen to go back to. */
+    void fetchParts(Folder f, PartsHere p, Collection<String> names, Runnable then) {
+        if (!p.tag.matches("[\\w.-]+")) {
+            // (a dialog: Android cuts a toast to two lines)
+            new android.app.AlertDialog.Builder(a)
+                .setTitle("It cannot be downloaded here")
+                .setMessage("This Droidipelago is a test build that is not on the releases page. Use the full Droidipelago.zip.")
+                .setPositiveButton("OK", null)
+                .show();
+            return;
+        }
+        Rel r = new Rel();
+        r.tag = p.tag;
+        for (String n : new String[] {ZIP, Signed.FILES, Signed.FILES + Signed.SIG}) {
+            r.assets.put(n, RELEASES_PAGE + "/download/" + p.tag + "/" + n);
+        }
+        Job j = new Job(a, f, r, false, null);
+        j.only = new LinkedHashSet<>();
+        for (String n : p.missing(names)) j.only.add(p.all.get(n).file);
+        j.what = Parts.names(p.needs, p.missing(names));
+        afterParts = then;
+        startJob(j);
     }
 
     // ---------------------------------------------------------------- the download into the folder
@@ -432,15 +670,22 @@ final class Updates {
         final Folder dest;
         final Rel rel;
         final boolean fresh;
+        /** The optional parts to bring along, or null for all; the rest of them stay out. */
+        final Set<String> parts;
+        /** Not null: only these archives of runtime/, nothing else (a part for the version the folder has). */
+        Set<String> only;
+        String what = "";
         volatile boolean running = true, stop;
+        /** The release has no such part: trying again cannot help. */
+        volatile boolean absent;
         volatile long done, total;
         volatile String now = "Reading the release's file list...", error;
 
         /** {@code dest} is opened again through the application, which outlives any one screen. */
-        Job(Context ctx, Folder dest, Rel rel, boolean fresh) {
+        Job(Context ctx, Folder dest, Rel rel, boolean fresh, Set<String> parts) {
             this.app = ctx.getApplicationContext();
             this.dest = new Folder(app, dest.tree, dest.rootId);
-            this.rel = rel; this.fresh = fresh;
+            this.rel = rel; this.fresh = fresh; this.parts = parts;
         }
 
         @Override
@@ -452,6 +697,8 @@ final class Updates {
                     Folder.adoptDownloaded(app, dest);
                     Folder.setPending(app, null);
                 }
+            } catch (java.net.UnknownHostException e) {
+                error = "The handheld is not online. Turn on Wi-Fi first.";
             } catch (IOException | RuntimeException e) {
                 error = e.getMessage() == null ? e.toString() : e.getMessage();
             } finally {
@@ -477,10 +724,23 @@ final class Updates {
             Map<String, String> dirs = new HashMap<>();
             Map<String, Map<String, Folder.Entry>> listing = new HashMap<>();
             dirs.put("", dest.rootId);
-            List<RemoteZip.Entry> plan = Release.plan(z.entries, path -> {
+            List<RemoteZip.Entry> from = z.entries;
+            if (only != null) {
+                from = new ArrayList<>();
+                for (RemoteZip.Entry e : z.entries) {
+                    String r = Release.rel(e.name);
+                    if (r.startsWith("runtime/") && only.contains(r.substring("runtime/".length()))) from.add(e);
+                }
+                if (from.size() != only.size()) {
+                    absent = true;
+                    throw new IOException(what + " is not in the release this Droidipelago is from (" + rel.tag + "). Update Droidipelago,"
+                        + " then try again.");
+                }
+            }
+            List<RemoteZip.Entry> plan = Release.plan(from, path -> {
                 Folder.Entry e = lookup(listing, dirs, path);
                 return e == null || e.isDir() ? -1 : e.size;
-            });
+            }, only != null ? new HashSet<>() : without(z));
             total = Release.bytes(plan);
             long free = dest.freeBytes();
             if (free >= 0 && free < total + (20L << 20)) {
@@ -559,11 +819,26 @@ final class Updates {
                 done = before + e.size;
             }
             // pieces of downloads that stopped and were not carried on (Droidipelago.sh removes only old .tar.gz files)
+            // (the launcher's own downloads use the same names: kept when only a part was asked for)
             String rt = dirs.get("runtime");
-            if (rt != null) {
+            if (rt != null && only == null) {
                 for (Folder.Entry e : dest.list(rt)) if (e.name.endsWith(".part")) dest.delete(e);
             }
             now = null;
+        }
+
+        /** The archives of the optional parts this download leaves out, by the release's own layers.txt. */
+        private Set<String> without(RemoteZip z) throws IOException {
+            Set<String> out = new HashSet<>();
+            if (parts == null) return out;
+            for (RemoteZip.Entry e : z.entries) {
+                if (!Release.rel(e.name).equals("runtime/layers.txt")) continue;
+                try (InputStream in = z.open(e)) {
+                    String text = new String(RemoteZip.readAll(in, 1 << 16), java.nio.charset.StandardCharsets.UTF_8);
+                    for (Parts.Part p : Parts.optional(text).values()) if (!parts.contains(p.name)) out.add(p.file);
+                }
+            }
+            return out;
         }
 
         /** The folder's id for a path (made if missing), remembering ones already found. */
@@ -627,7 +902,7 @@ final class Updates {
         }
     }
 
-    private void startJob(Folder dest, Rel rel, boolean fresh) {
+    private void startJob(Job next) {
         Job j = job;
         if (j != null && j.running) {
             showJob();
@@ -639,8 +914,12 @@ final class Updates {
         }
         // Remembered until the new folder is whole: if Android ends the app meanwhile, the next start offers to
         // carry on into it (Screens.showSetup) instead of asking for a folder again.
-        if (fresh) Folder.setPending(a, dest);
-        job = new Job(a, dest, rel, fresh);
+        if (next.fresh) {
+            Folder.setPending(a, next.dest);
+            a.getSharedPreferences("download", Context.MODE_PRIVATE).edit()
+                .putString("parts", next.parts == null ? null : String.join(" ", next.parts)).apply();
+        }
+        job = next;
         new Thread(job, "droidipelago-download").start();
         showJob();
     }
@@ -671,7 +950,8 @@ final class Updates {
                     s.button(c, "Back", v -> s.showSetup(null));
                     return;
                 }
-                startJob(dest, r, true);
+                String with = a.getSharedPreferences("download", Context.MODE_PRIVATE).getString("parts", null);
+                startJob(new Job(a, dest, r, true, with == null ? null : new HashSet<>(java.util.Arrays.asList(with.split(" ")))));
             });
         }).start();
     }
@@ -688,7 +968,8 @@ final class Updates {
         LinearLayout c = s.column();
         if (j.running) {
             a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            s.heading(c, (j.fresh ? "Downloading Droidipelago " : "Updating to Droidipelago ") + j.rel.tag);
+            s.heading(c, j.only != null ? "Downloading " + j.what
+                : (j.fresh ? "Downloading Droidipelago " : "Updating to Droidipelago ") + j.rel.tag);
             ProgressBar bar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
             bar.setMax(1000);
             c.addView(bar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, s.dp(24)));
@@ -710,16 +991,37 @@ final class Updates {
             return;
         }
         a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (j.error != null && j.absent) {
+            if (job == j) job = null;
+            s.heading(c, "It cannot be downloaded here");
+            s.text(c, j.error, 15, Screens.BAD, false);
+            s.button(c, "Back", v -> a.showTab(MainActivity.SETTINGS));
+            a.setScreen(s.scroll(c));
+            return;
+        }
         if (j.error != null) {
             s.heading(c, j.error.equals("stopped") ? "Download stopped" : "The download did not finish");
             if (!j.error.equals("stopped")) s.text(c, j.error, 15, Screens.BAD, false);
             s.note(c, "What was downloaded is kept. Press the button to carry on" + (j.fresh ? "." : "; the folder still works as it was."));
-            s.button(c, "Carry on", v -> startJob(j.dest, j.rel, j.fresh));
+            s.button(c, "Carry on", v -> {
+                Job n = new Job(a, j.dest, j.rel, j.fresh, j.parts);
+                n.only = j.only;
+                n.what = j.what;
+                startJob(n);
+            });
             s.button(c, "Back", v -> a.showTab(MainActivity.SETTINGS));
             a.setScreen(s.scroll(c));
             return;
         }
         if (job == j) job = null;
+        if (j.only != null) {
+            Runnable then = afterParts;
+            afterParts = null;
+            s.toast(j.what + ": downloaded");
+            if (then != null) then.run();
+            else showParts();
+            return;
+        }
         if (j.fresh) {
             a.folder = Folder.adoptDownloaded(a, j.dest);
             a.updateBar();

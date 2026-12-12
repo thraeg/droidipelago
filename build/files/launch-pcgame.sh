@@ -212,12 +212,12 @@ elif [ "$n" -gt 0 ]; then echo "== the room answered after ${n}s"; fi
 ATTEMPT=0
 while :; do
   ATTEMPT=$((ATTEMPT + 1)); STARTED=$(date +%s)
-  # (Its output line by line, for the log, through coreutils' stdbuf helper, which comes with snes9x-nwa; not
+  # (Its output line by line, for the log, through coreutils' stdbuf helper, in runtime/lib; not
   # for the Steam games, which start through droiddeck-fex, a script for DroidDeck's own native Python.)
   if [ "$PCGAME" = undertale ]; then
     ( "${GAME_CMD[@]}" ) >> "$LOGS/launcher-proton.log" 2>&1 &     # (the game's own output goes to game.log)
   else
-    LD_LIBRARY_PATH="$GAME_LIBS" LD_PRELOAD=${GAME_PRELOAD-$APP/snes9x/lib/libstdbuf.so} _STDBUF_O=L "${GAME_CMD[@]}" > "$LOGS/game.log" 2>&1 &
+    LD_LIBRARY_PATH="$GAME_LIBS" LD_PRELOAD=${GAME_PRELOAD-$APP/runtime/lib/libstdbuf.so} _STDBUF_O=L "${GAME_CMD[@]}" > "$LOGS/game.log" 2>&1 &
   fi
   GPID=$!
   echo "== $GAME_NAME started (attempt $ATTEMPT)"
