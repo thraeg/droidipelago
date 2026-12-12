@@ -44,7 +44,7 @@ maintainer's own discs (6 Dec 2026):
   - ALBW's own client interface, unchanged (with a two-line stand-in for Archipelago's `CommonClient`),
     connected, selected the process and read memory.
 
-**On the AYN Thor (7 Dec 2026), with the store's Dolphin 2609b, unchanged: a GameCube game received an item.**
+**On the AYN Thor (7 Dec 2026), with stock Dolphin 2609b: a GameCube game received an item.**
 
 - **Setup:**
   - Three of Dolphin's settings changed for the test and restored after: `GDBPort = 2345`, RetroAchievements off
@@ -64,7 +64,7 @@ maintainer's own discs (6 Dec 2026):
   - With the stub off and the client still running: 100 % (Max 159-169 %).
   - On menus and the title screen, the stub cut Max from 328-434 % to 129-156 %.
   - So the stock stub is usable but just short of full speed in play.
-- **The patched test APK, same day and same spot** (debug variant, beside the store app, with the same settings;
+- **The patched test APK, same day and same spot** (debug variant, beside the stock app, with the same settings;
   uninstalled after):
   - With the stub connected: 100 % speed, Max 163-187 % in steady play, the same as with the stub off
     (Max 167-185 %). On the title screen Max was about 310 % with the stub connected (stock: 129-156 %).
@@ -83,9 +83,12 @@ maintainer's own discs (6 Dec 2026):
   | Client connected, shim as before | 58.7 | 16, in bursts about 33 s apart | 24/s, median 40 ms |
   | Client stopped (stub closed) | 59.9 | 0 | none |
   | No client, three CPU cores kept busy | 59.9 | 0 | none |
-  | Shim with `TCP_QUICKACK` | 47.6 | 148 | 63/s, median 0.3 ms |
-  | The same, the client's writes dropped | 59.9 | 0 | 63/s, median 0.3 ms |
-  | The same, writes that change nothing skipped (the fix) | 59.9 | 0 (worst frame 17 ms) | 63/s, median 0.3 ms |
+  | Shim with `TCP_QUICKACK` | 47.6 | 148 | median 0.3 ms |
+  | The same, the client's writes dropped | 59.9 | 0 | median 0.3 ms |
+  | The same, writes that change nothing skipped (the fix) | 59.9 | 0 (worst frame 17 ms) | median 0.3 ms |
+
+  (An earlier version of this table gave 63 exchanges a second for the last three rows. The copied logs had been
+  cut off at 256 KB; the stock runs below show about 800 exchanges per pass, a pass every 0.75 s.)
 
   - **Cause:** every `M` (write) packet makes the stub reset the emulated instruction cache
     (`ppc_state.iCache.Reset` in `ProcessCommands`), which throws away all of Dolphin's compiled code. A profile
@@ -94,7 +97,7 @@ maintainer's own discs (6 Dec 2026):
     changed, so each pass cost a hitch. With the slow replies below a pass took about 33 s, hence the spacing.
   - **Slow replies:** the stub sends its `+` and its reply as two small TCP writes. Android held the reply until
     our delayed ACK of the `+`, about 40 ms per exchange. The shim now sets `TCP_QUICKACK`, which brings it to
-    0.3 ms. That made the client's passes, and so the hitches, about 25 times as frequent, until the next fix.
+    0.3 ms. That made the client's passes, and so the hitches, far more frequent, until the next fix.
   - **The fix, in the shim:** `write_bytes()` reads first and sends only the bytes that change. A write that
     changes nothing sends no `M`. In the last run no `M` went out in two minutes of play. An item sent from
     another slot then took four writes and arrived (missiles 005/005) with no hitch at 100 % speed.
@@ -104,6 +107,31 @@ maintainer's own discs (6 Dec 2026):
     minutes were needed, and none failed.
   - Not CPU contention: the client under FEX used about a quarter of one core, and the CPU thread spent a third
     of its time in Dolphin's own frame-pacing sleep outside the bursts.
+- **Stock Dolphin 2609b again, with the fixed shim (Thor, 11 Dec 2026).** Same spot and method. The stub was the
+  release's own, with no patch:
+
+  | Case | VI/s | Slowest frame |
+  |---|---|---|
+  | Shim before the fixes (7 Dec) | 58.1 | 436 ms; 10 frames over 100 ms |
+  | Quick ACKs and no needless writes | 52.5, 52.8, 53.4 (three windows) | 38 ms |
+  | The same, with the block cache | 58.6, 57.8 | 28 ms |
+  | The same, turning and walking about | 59.7 | 31 ms |
+  | Client frozen, still connected (what the stub alone costs) | 59.1 | 22 ms |
+  | Stub off | 59.9 | 39 ms (one frame) |
+
+  - **Why the fixed shim was slower at first:** with quick replies the Metroid Prime client's pass of 793 small
+    reads took a quarter of a second instead of half a minute, and came again every 0.75 s. Half of them were
+    the same one-byte check that the game is there. Every request costs the CPU thread extra `select()` waits.
+  - **The block cache:** a small read fetches the 256-byte block around it, which then answers reads for 16 ms,
+    about one game frame. Any write empties the cache. That left about 50 exchanges a second.
+  - **Result:** 96-100 % speed with no hitches, close to what the stub alone allows. A Missile
+    Expansion sent from another slot arrived (005/005).
+  - **The limit that stays:** the stub's own waiting uses up the headroom (Dolphin's "Max" read 94-98 % with it
+    and 133 % without, at that spot). A heavier scene or a slower handheld will drop below full speed on stock
+    Dolphin where it would not with the stub off. Only the upstream change removes that.
+  - Only this one area of one game was measured.
+- **Late answers after a pause:** a request that timed out while Dolphin was paused left its answer to be taken
+  for the next one's. The shim now counts and skips those (offline test; not tried on the handheld).
 - **Seen in both runs, stock and patched (before the fixes above):**
   - Once per run, the stub answered `E00` to a read inside RAM. The shim reported it as lost, the client
     reconnected within seconds, and play went on. An item that arrived during that gap landed a few seconds late.
@@ -119,15 +147,15 @@ maintainer's own discs (6 Dec 2026):
 | System | What the clients speak | What the Android emulator has | Fork? | Effort | Risk |
 |---|---|---|---|---|---|
 | **3DS** (Azahar) | Citra/Azahar scripting RPC, UDP 45987 | **The same RPC server, built into the Android app**, with a switch in its settings | **No** | Small. The clients run unchanged; only launcher work and player instructions remain. | UDP between apps has not been tried. Each world delivers its patch differently. |
-| **GameCube** (Dolphin) | `dolphin_memory_engine`, which reads another process's memory. That is impossible between Android apps. | A **GDB remote stub, compiled into the Android build**. It is switched on by `GDBPort` in `Dolphin.ini`. It answers memory reads and writes while the game runs (seen on PC). | **Yes, one line, until upstream takes it.** As shipped, the stub slows Dolphin badly (measured on Windows and Linux). `build/patches/dolphin-gdbstub/` holds the fix: with it, Dolphin connected to the shim runs as fast as with the stub off (Linux build). `bridge/dme_shim` replaces the memory module, so the clients stay unchanged. | Medium: a patched Dolphin APK or an upstream pull request, a way for the player to set `GDBPort`, and launcher work. | The patched build is measured on x86-64 Linux and on the Thor, where it holds full speed with short hitches. A fork to keep in step until upstream merges it. |
+| **GameCube** (Dolphin) | `dolphin_memory_engine`, which reads another process's memory. That is impossible between Android apps. | A **GDB remote stub, compiled into the Android build**. It is switched on by `GDBPort` in `Dolphin.ini`. It answers memory reads and writes while the game runs (seen on PC). | **Not to start with.** With the shim's block cache, stock Dolphin holds 96-100 % speed on the Thor at the one spot measured, with no headroom left. On Windows and Linux the stock stub slows Dolphin badly. `build/patches/dolphin-gdbstub/` holds the fix: with it, Dolphin connected to the shim runs as fast as with the stub off (Linux build). `bridge/dme_shim` replaces the memory module, so the clients stay unchanged. | Medium: a way for the player to set `GDBPort`, and launcher work. | The patched build is measured on x86-64 Linux and on the Thor, where it holds full speed. Stock Dolphin has no headroom with the stub on, so heavier scenes or slower handhelds may run below full speed until upstream merges the fix. |
 | **DS** (WatermelonDS) | BizHawk's connector protocol, through BizHawk's melonDS | Nothing. No socket, no scripting. Its melonDS GDB stub is switched off at build time. | Yes, for WatermelonDS | Medium to large: an Android fork kept in step with upstream | High upkeep, for an emulator with a single maintainer |
 | **DS** (RetroArch for Android) | as above | RetroArch's network commands, which `ra_bridge.py` already speaks, with the melonDS DS core | **No** | Small to medium. The bridge must wait for the port without RetroArch's log. | UDP between apps has not been tried. The bridge's probing must never reach a RetroArch that is still loading. |
 
 **Recommended order:**
 
 1. 3DS on Azahar.
-2. GameCube on Dolphin through the GDB stub, once a patched Dolphin exists (upstream pull request
-   [#15106](https://github.com/dolphin-emu/dolphin/pull/15106) is open).
+2. GameCube on Dolphin through the GDB stub. Stock Dolphin will do on a handheld like the Thor; the upstream pull
+   request [#15106](https://github.com/dolphin-emu/dolphin/pull/15106) gives back the headroom.
 3. DS through RetroArch for Android.
 4. A WatermelonDS fork, only if RetroArch's melonDS DS turns out too slow or wrong on the handheld.
 
@@ -330,7 +358,7 @@ small translator.
 - **Build:** Dolphin's Android build is Gradle with CMake, and its CI builds APKs. The fork would be one small
   patch on a release tag, built in a GitHub Action.
 - **Installing it:** a fork must use another application id, say `…dolphinemu.droidipelago`, so it installs
-  next to the store's Dolphin, with its own settings and user folder.
+  next to stock Dolphin, with its own settings and user folder.
 - **Upkeep:** rebase one line per Dolphin release. An upstream pull request makes the fork unnecessary.
 
 **The Droidipelago side, `bridge/dme_shim/dolphin_memory_engine`.** This is a stand-in for the module, written
@@ -394,7 +422,7 @@ rafaelvcaetano/melonDS-android, and its core is `melonDS-android-lib`.
   - **Size.** About 200 lines of C++ in the frontend's emulator loop, plus a settings toggle in Kotlin.
 - **Licence:** GPL-3.0. The source goes with the APK, and the fork stays free.
 - **Build:** Gradle with CMake, with submodules: melonDS-android-lib, oboe, faad2, enet and zstd.
-  Signing and a separate application id let the fork install next to the store build.
+  Signing and a separate application id let the fork install next to the stock build.
 - **Upkeep:** this is the weak point. WatermelonDS is a fork of a fork, maintained by one person, and it
   changes often. Rebasing a frontend patch on every release is ongoing work for us. An upstream pull request to
   melonDS-android is more likely to stick than one to WatermelonDS.
@@ -423,6 +451,12 @@ rafaelvcaetano/melonDS-android, and its core is `melonDS-android-lib`.
 | One screen | Home, so DroidDeck floats in picture-in-picture | same | same |
 | Two screens (Thor) | DroidDeck or the companion on the second screen | same | same |
 
+**DroidDeck must not be paused.** It pauses when another app comes to the front, and the client with it. Every
+start screen and player guide section for a game in another app must say how to prevent that: press Home so
+DroidDeck floats in picture-in-picture and leave that window open, or set its Background behavior to Never once
+(Steam tab > Options > Session). The ARMSX2 and RetroArch app screens say so, and the player guide has a section
+for it ("Keep DroidDeck running behind another app"); the Dolphin and Azahar screens must too.
+
 What the companion could do:
 
 - edit Dolphin's ini through Android's file picker;
@@ -435,13 +469,13 @@ What the companion could do:
 
 | File | What it is | Tested |
 |---|---|---|
-| `dme_shim/dolphin_memory_engine/__init__.py` | stand-in for the memory module, over Dolphin's GDB stub | stand-in stub; desktop Dolphin 2609b with Metroid Prime (Windows) |
+| `dme_shim/dolphin_memory_engine/__init__.py` | stand-in for the memory module, over Dolphin's GDB stub | stand-in stub; Metroid Prime in desktop Dolphin 2609b (Windows), and in stock 2609b on the Thor |
 | `dolphin_probe.py` | hook, game ID, read/write round trip and read-time check | the same |
 | `azahar_probe.py` | Azahar/Citra RPC probe: version negotiation, process list, read and write | stand-in; desktop Azahar 2127.1 with ALBW (Windows) |
 | `test_native_probes.py` | the offline tests with the stand-ins | passes (Python 3.14, Windows) |
-| `../build/patches/dolphin-gdbstub/` | the one-line Dolphin fix for the stub's speed | built into Dolphin 2609b (headless, x86-64 Linux) and as a test APK on the Thor, and measured |
+| `../build/patches/dolphin-gdbstub/` | the small Dolphin fix for the stub's speed | built into Dolphin 2609b (headless, x86-64 Linux) and as a test APK on the Thor, and measured |
 
-Tested: the Metroid Prime client through the shim receiving an item, on PC and on the Thor with the store's Dolphin
+Tested: the Metroid Prime client through the shim receiving an item, on PC and on the Thor with stock Dolphin
 (see Status). Not tested: ALBW's client in a room, and anything 3DS or DS on a handheld.
 
 Nothing here is shipped yet. `05-runtime.sh` does not copy these files.
@@ -452,14 +486,15 @@ Nothing here is shipped yet. `05-runtime.sh` does not copy these files.
    also tests UDP loopback between the apps. Then run the ALBW client into a solo room.
 2. **Dolphin with the patch:**
    - Upstream pull request: [dolphin-emu/dolphin#15106](https://github.com/dolphin-emu/dolphin/pull/15106)
-     (opened 11 Dec 2026). Until it is merged and released, GameCube needs the patched APK.
+     (opened 11 Dec 2026). Review asked for `poll()` in place of `select()`;
+     `build/patches/dolphin-gdbstub/upstream-master.patch` has it. Until it is merged and released, stock Dolphin
+     runs with no headroom (see Status).
    - A test APK is built (7 Dec 2026): Dolphin 2609b's debug variant with only the patch, arm64 only, in 14
      minutes on x86-64 Linux with NDK 30.0.15729638. The debug variant already has its own application id
-     (`org.dolphinemu.dolphinemu.debug`) and installs beside the store app; its native code is still built
+     (`org.dolphinemu.dolphinemu.debug`) and installs beside the stock app; its native code is still built
      RelWithDebInfo. It is for testing only: a release fork still needs its own id and signing key.
 3. **Handheld, Dolphin:** stock and the patched test APK are measured, and the hitches and `E00` answers are
-   found and fixed in the shim (see Status). The fix changes only what the shim sends, so it should help the
-   store build too (not measured there). Possible second upstream change: have `M` drop only the compiled code
+   found and fixed in the shim (see Status). Possible second upstream change: have `M` drop only the compiled code
    for the bytes written, not all of it.
 4. After that: launcher modes for "external emulator" games, and the player guide's setup steps per emulator.
    The import aliasing for TTYD and Pikmin 2 is written and tested offline.

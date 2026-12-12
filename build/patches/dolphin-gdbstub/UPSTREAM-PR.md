@@ -2,15 +2,18 @@
 
 Submitted by the maintainer on 11 Dec 2026 as
 [dolphin-emu/dolphin#15106](https://github.com/dolphin-emu/dolphin/pull/15106). What follows is the draft it
-started from.
+started from, brought up to date with the review.
 
 The change in `upstream-master.patch` is made against Dolphin master (d15875a, 7 Dec 2026). It replaces
 `0001-GDBStub-poll-without-sleeping.patch` for upstream use:
 
 - **The old patch** set the timeout to zero everywhere. That also made the wait loop spin while the debugger
   holds the CPU. It is still the patch built into the test APK.
-- **The new change** zeroes the timeout only when the stub is polled during emulation. The wait while the CPU
-  is held stays as it was.
+- **The new change** does not wait when the stub is polled during emulation. While the CPU is held it waits 1 ms
+  at a time. After review (11 Dec 2026) it uses `poll()` instead of `select()`. Built and measured on Linux; the
+  Windows branch (`WSAPoll`) has not been compiled. While held with a client connected, Dolphin used 8 % of a
+  core before (`select`, 20 us), 4 % with the 1 ms wait, and 101 % with no wait at all. Running speed was the
+  same as with the `select()` version: 306-326 VI/s against 298-327, stub off 319-335.
 
 **Dolphin's rules for this:**
 
@@ -28,7 +31,7 @@ Push a branch and open the pull request with the title and description below.
 
 ---
 
-**Title:** GDBStub: Don't wait in select() while the game is running 🤖
+**Title:** GDBStub: Don't wait for packets while the game is running 🤖
 
 **Description:**
 
@@ -37,8 +40,9 @@ While a GDB client is connected and the game is running, `ProcessCommands(false)
 so each poll can block the CPU thread even when nothing is waiting. It happens about 4,900 times per emulated
 second, and the real cost of each call is far above 20 µs: about 90 µs on Linux and about 1 ms on Windows.
 
-This change polls with a zero timeout in that case. The wait in the loop that runs while the CPU is held for
-the debugger (`ProcessCommands(true)`) is unchanged.
+This change returns at once in that case. The loop that runs while the CPU is held for the debugger
+(`ProcessCommands(true)`) keeps a short wait (now 1 ms), so it does not use a full core. It also replaces
+`select()` with `poll()` (`WSAPoll()` on Windows).
 
 The use case is a tool that reads and writes game memory over the GDB stub while the game is played. Example:
 Archipelago randomizer clients on Android, where `dolphin_memory_engine` cannot attach to another app.
@@ -58,7 +62,7 @@ stock dropped to 34-45 % of its stub-off speed every time; patched stayed within
 
 On an Android handheld (AYN Thor, Vulkan), throttled, in Tallon Overworld's landing site:
 
-- Store build 2609b with the stub connected: 93-95 % speed.
+- Stock build 2609b with the stub connected: 93-95 % speed.
 - 2609b with that earlier form of the fix: 100 %, the same headroom as with the stub off.
 
 Tested:
