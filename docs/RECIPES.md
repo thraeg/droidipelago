@@ -105,6 +105,7 @@ that it joins the room, and that an item arrives.
 | `game.log` has `GLIBC_2.xx not found` | An older build of the game. The recipe cannot change this |
 | `game.log` has `cannot open shared object file` | A library DroidDeck lacks. Some downloads have a build that brings its own |
 | The game starts without the room filled in | Type it in once, find the file where the game saved it, and fill that in under `files:` |
+| The same, but that file is not text | A recipe cannot write it. Tell players to type the room in once, as `checksfinder.yaml` does |
 | A zip's files end up one folder too high or too deep | `into:` and `keep_top_folder:` |
 
 ## 5. Share it
@@ -220,6 +221,9 @@ player wrote it), `{host}`, `{host_as_given}`, `{port}`, `{password}`, `{screen_
 write `{{slot}}`.
 
 ## Games to learn from
+
+[`checksfinder.yaml`](../build/files/recipe-examples/checksfinder.yaml) is a complete recipe for a real free game, in ten lines.
+It was tried on a PC only.
 
 The games Droidipelago ships are recipes too, in [`build/files/recipes`](../build/files/recipes): `hollowknight.yaml` and
 `stardew.yaml` (`steam-linux`), `undertale.yaml` (`steam-windows`), `apquest.yaml` (`archipelago`). They use two things

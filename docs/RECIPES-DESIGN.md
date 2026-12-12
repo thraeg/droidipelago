@@ -103,6 +103,6 @@ What cannot work, and how it is told apart:
 |---|---|
 | Reader and checker (`recipe.py`), carrying a recipe out (`pcgame.py`), the launcher, all eleven games | Built, and tested on PC: `tools/test-recipes.py` and all 51 no-ROM cases |
 | Old launcher against new on made-up files, for every game: commands, environment, libraries, settings files, modded copies | The same, apart from how the APQuest client is called and who may run Hollow Knight's program file (now marked as a program) |
-| A game that is not built in | A made-up one only. In the no-ROM tests it goes from a player's recipe to joining a room. No real one was tried |
+| A game that is not built in | A made-up one, in the no-ROM tests: from a player's recipe to joining a room. A real one, ChecksFinder 2.0.9, by hand on PC (Debian 11 chroot): downloaded by its recipe, checked with `CHECK=1`, started, joined a local room and got an item. Its room has to be typed in, because it keeps it in a binary file |
 | On a handheld | **Not tested**, neither the games that worked before nor a new one |
 | ROM, disc and patch routing | Still `case` branches, with `game_routes.py` checked against them. See REFACTOR-PLAN.md |

@@ -1,0 +1,16 @@
+# A worked example of a free Linux game. Tried on a PC, in the same kind of system as DroidDeck's: it started, joined a
+# room and got an item. Not tried on a handheld yet. To use it, copy this file into Droidipelago/recipes.
+#
+# ChecksFinder: a small puzzle game made for Archipelago, by jonloveslegos and SunCatMC (MIT licence).
+# It keeps its connection in a file only it can write, so the room is typed into the game once: press Play Online, and
+# fill in the console window that opens. It remembers the room after that, but not the password.
+recipe: 1
+name: ChecksFinder
+kind: linux-download
+
+download:
+  url: https://github.com/jonloveslegos/ChecksFinder/releases/download/v2.0.9/ChecksFinder_linux.zip
+  version: 2.0.9
+  sha256: 7ccce7aa629b75b7eda9ff4f7cb104bbc37e5ca33efd11964976069605fdb4ee
+
+program: ChecksFinder.x86_64
