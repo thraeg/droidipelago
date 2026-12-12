@@ -45,13 +45,18 @@ final class Catalog {
         "SMZ3", "Secret of Evermore", "The Legend of Zelda", "Yoshi's Island", "Yu-Gi-Oh! 2006", "Zillion",
     };
 
+    /** Community games played in Azahar, the 3DS emulator app (azahar.py, GAMES; tools/test-game-routes.py checks). */
+    private static final String[] AZAHAR_NAMES = {"A Link Between Worlds"};
+
     /** Why a core game cannot be played with Droidipelago, for the ones a player may well try. */
     private static final Map<String, String> NOT_HERE = new HashMap<>();
-    private static final Set<String> CORE = new HashSet<>(), WORKS = new HashSet<>();
+    private static final Set<String> CORE = new HashSet<>(), WORKS = new HashSet<>(), AZAHAR = new HashSet<>();
 
     static {
         for (String n : CORE_NAMES) CORE.add(key(n));
         for (String n : WORKS_NAMES) WORKS.add(key(n));
+        for (String n : AZAHAR_NAMES) AZAHAR.add(key(n));
+        WORKS.addAll(AZAHAR);
         NOT_HERE.put(key("Ocarina of Time"), "Ocarina of Time does not run with Droidipelago yet: the emulator it needs"
             + " cannot run Nintendo 64 games on these handhelds.");
         NOT_HERE.put(key("The Wind Waker"), "The Wind Waker is a GameCube game, which Droidipelago does not run.");
@@ -67,6 +72,11 @@ final class Catalog {
 
     static boolean isCore(String game) {
         return CORE.contains(key(game));
+    }
+
+    /** Whether the game is played in Azahar: from the player's own 3DS game, and with the saves Azahar keeps. */
+    static boolean inAzahar(String game) {
+        return AZAHAR.contains(key(game));
     }
 
     /** What to tell the player about a game played from a patch file. */

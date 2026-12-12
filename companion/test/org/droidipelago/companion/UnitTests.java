@@ -362,6 +362,8 @@ public class UnitTests {
         check(Catalog.fit("Ocarina of Time") == Catalog.Fit.NOT_HERE && Catalog.whyNot("Ocarina of Time") != null, "fit: not here");
         check(Catalog.fit("Hollow Knight") == Catalog.Fit.CORE_UNTRIED, "fit: core, untried");
         check(Catalog.fit("Pokemon Crystal") == Catalog.Fit.COMMUNITY, "fit: community");
+        check(Catalog.fit("A Link Between Worlds") == Catalog.Fit.WORKS && Catalog.inAzahar("A Link Between Worlds")
+            && !Catalog.inAzahar("A Link to the Past") && !Catalog.isCore("A Link Between Worlds"), "played in Azahar");
         check(Catalog.fit("") == Catalog.Fit.UNKNOWN, "fit: unknown");
         check(Catalog.isCore("super metroid") && !Catalog.isCore("Pokemon Crystal"), "isCore");
         check(Catalog.gameKey("The Minish Cap Randomizer").equals("minishcap"), "gameKey");

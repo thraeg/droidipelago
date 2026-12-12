@@ -188,8 +188,13 @@ final class NewGame {
             });
         });
 
+        boolean azahar = !g.gameFile && Catalog.inAzahar(g.game);
         // ---- which RetroArch (RETROARCH=, docs/RETROARCH-ANDROID.md); not for PC games
-        if (!(g.gameFile && !g.pcGame.isEmpty())) {
+        if (azahar) {
+            s.heading(c, "Emulator");
+            s.note(c, g.game + " is played in Azahar, the 3DS emulator app. Install it first and switch on Enable RPC Server"
+                + " in its settings (Settings > Debug). More in the player guide, README.txt: Nintendo 3DS.");
+        } else if (!(g.gameFile && !g.pcGame.isEmpty())) {
             s.heading(c, "Emulator");
             s.emulatorForm(c, g, d.settings, d.own);
         }
@@ -200,11 +205,12 @@ final class NewGame {
         // ---- the .apworld (patch files only: the games with game files all come with Archipelago)
         if (!g.gameFile) worldStep(section(c, boxes, "world"), g, sum, redraw);
         // ---- the ROM, or the PC game's own data
-        romStep(section(c, boxes, "rom"), g, sum, redraw);
+        if (azahar) n3dsStep(section(c, boxes, "rom"), d, sum, redraw);
+        else romStep(section(c, boxes, "rom"), g, sum, redraw);
         // ---- the tracker
         trackerStep(section(c, boxes, "tracker"), g, d, sum, redraw);
         // ---- a save from elsewhere
-        saveStep(section(c, boxes, "save"), g);
+        if (!azahar) saveStep(section(c, boxes, "save"), g);        // (Azahar keeps a 3DS game's saves)
 
         s.heading(c, "Ready to play?");
         c.addView(summary);
@@ -503,6 +509,36 @@ final class NewGame {
                     + " stays on this handheld.");
                 sum.put("rom", new Line(0, "ROM: missing"));
                 s.button(box, "Choose the ROM file", v -> a.pickFile((ng, uri) -> ng.romPicked(name, uri)));
+            }
+            redraw.run();
+        });
+    }
+
+    /** The player's own 3DS game, which Azahar plays: in Droidipelago/roms, or the folder N3DS_FOLDER names. */
+    private void n3dsStep(LinearLayout box, Data d, Map<String, Line> sum, Runnable redraw) {
+        Game g = d.g;
+        s.heading(box, "The game");
+        TextView wait = s.note(box, "Looking in Droidipelago/roms...");
+        Folder f = a.folder;
+        String elsewhere = setting(d, "N3DS_FOLDER");
+        bg(() -> roms.n3ds(f), (found, err) -> {
+            if (!box.isAttachedToWindow()) return;
+            box.removeView(wait);
+            String kind = "your own copy of the game, as a decrypted .3ds or .cci file";
+            if (!elsewhere.isEmpty()) {
+                s.text(box, "Droidipelago looks for " + kind + ", in " + elsewhere + " (Folder with your 3DS games, in"
+                    + " Settings) when the game starts.", 16, Screens.TEXT, false);
+                sum.put("rom", new Line(-1, "Game: looked for in " + elsewhere + " when it starts"));
+            } else if (found != null && !found.isEmpty()) {
+                s.text(box, "Droidipelago/roms has " + String.join(", ", found) + ". Droidipelago checks when the game starts"
+                    + " whether it is the right one.", 16, Screens.TEXT, false);
+                sum.put("rom", new Line(-1, "Game: checked when it starts"));
+            } else {
+                s.text(box, "Droidipelago/roms has no 3DS game yet.", 16, Screens.BAD, false);
+                s.note(box, "Needed: " + kind + ". If it is in a folder Azahar already lists, leave it there and name that"
+                    + " folder in Settings (Folder with your 3DS games). Or copy it into Droidipelago/roms with a file manager"
+                    + " and choose that folder in Azahar.");
+                sum.put("rom", new Line(0, "Game: missing"));
             }
             redraw.run();
         });

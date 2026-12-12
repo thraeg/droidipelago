@@ -111,11 +111,16 @@ for m, v in gr.WORLD_MODULES.items():
         problems.append(f"launch.sh does not send a game that uses {m} to {v['emulator']} with client {v['client']}")
     if m not in read("gamecube.py"):
         problems.append(f"gamecube.py does not look for {m}")
+with open(os.path.join(os.path.dirname(HERE), "companion", "src", "org", "droidipelago", "companion", "Catalog.java"),
+          encoding="utf-8") as fh:
+    companion = re.search(r"AZAHAR_NAMES = \{(.*?)\}", fh.read(), re.S).group(1)
 for g, v in gr.AZAHAR_GAMES.items():
     if f'= {v["emulator"]} ]' not in launch or f"CLIENT={v['client']}; BRIDGE_CORE=; EMU={v['emulator']};" not in launch:
         problems.append(f"launch.sh does not send {g} to {v['emulator']} with client {v['client']}")
     if f'    "{g}": {{' not in read("azahar.py"):
         problems.append(f"azahar.py does not know {g}")
+    if f'"{g}"' not in companion:
+        problems.append(f"the Companion (Catalog.java, AZAHAR_NAMES) does not know {g} is played in Azahar")
 for e, v in PATCH.items():
     for core, opts in v.get("core_options", {}).items():
         for k, val in opts.items():

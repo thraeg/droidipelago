@@ -646,6 +646,9 @@ What it showed, and what was changed:
 - **DroidDeck's small window covers Azahar's A button.** Dragged partly off the side of the screen it stays there and
   the session keeps running; the guide and the screen say so.
 - Azahar for Android leaves the frame counters in its RPC answer empty, so the speed cannot be read from there.
+- **The companion's 3DS pages** were tried on an Android 16 emulator on a PC: both folder settings are written to
+  `settings.conf` (a path with a space too) and leave it when cleared, and a game's page asks for the player's `.3ds`
+  or `.cci` file. It used to ask for a `.zip`, the ending of the mod the patch makes, and to offer RetroArch.
 
 **Not tested:** a room on archipelago.gg, a game played with the handheld's own buttons (they must be set in Azahar), a
 long game, the handheld sleeping during play, and any other handheld.
