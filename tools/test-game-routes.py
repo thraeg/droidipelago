@@ -112,39 +112,6 @@ for e, v in PATCH.items():
             if f"/{core}" not in retroarch or f'{k} = "{val}"' not in retroarch:
                 problems.append(f"{e}: launch-retroarch.sh does not set {core} option {k} = \"{val}\"")
 
-# ---- PC games (launch.sh's case "$PCGAME" in the game section)
-section = launch.split('if [ -n "$PCGAME" ]; then', 1)[1].split("\nelif ", 1)[0]
-labels = set()
-for m in re.finditer(r"^    ([a-z0-9|]+)\)", section, re.M):
-    labels.update(m.group(1).split("|"))
-expect("GAME= names launch.sh accepts", labels,
-       {n for g, v in gr.PC_GAMES.items() for n in [g, *v.get("aliases", [])]})
-programs = set(re.findall(r'\[ -x "\$APP/([^"]+)" \]', section))
-expect("PC game programs launch.sh looks for", programs, {v["program"] for v in gr.PC_GAMES.values() if "program" in v})
-wads = dict(re.findall(r"(\w+)\) IWADNAME=([\w.]+)", section))
-for g, v in gr.PC_GAMES.items():
-    if v.get("data_file", "").endswith(".WAD") and wads.get(g) != v["data_file"]:
-        problems.append(f"{g}: launch.sh's IWADNAME is {wads.get(g)}, the table says {v['data_file']}")
-for g, v in gr.PC_GAMES.items():
-    if "data_folder" in v and "WANT=${WANT:-%s}" % v["data_folder"] not in section:
-        problems.append(f"{g}: launch.sh does not look for the folder {v['data_folder']}")
-    if v.get("data_file") == "data.zip" and "${WANT:-data.zip}" not in section:
-        problems.append(f"{g}: launch.sh does not look for data.zip")
-    if "in_archipelago" in v and f'$AP/{v["in_archipelago"]}' not in section:
-        problems.append(f"{g}: launch.sh does not check $AP/{v['in_archipelago']}")
-    if "steam_appid" in v and str(v["steam_appid"]) not in launch:
-        problems.append(f"{g}: launch.sh does not use Steam app id {v['steam_appid']}")
-pc_clients = dict(re.findall(r'\[ "\$PCGAME" = (\w+) \] && CLIENT=(\w+)', launch))
-expect("PC games with a client other than the text client (launch.sh)", pc_clients,
-       {g: v["client"] for g, v in gr.PC_GAMES.items() if "client" in v})
-need = {}
-for m in re.finditer(r"^\s*([a-z0-9|*]+)\) SC_NEED=(\d+)", launch, re.M):
-    for n in m.group(1).split("|"):
-        need[n] = int(m.group(2))
-expect("free memory needed by game (launch.sh SC_NEED)", need,
-       {**{n: v["memory_mb"] for g, v in gr.PC_GAMES.items() if "memory_mb" in v
-           for n in [g, *v.get("aliases", [])]}, "*": gr.DEFAULT_MEMORY_MB})
-
 # ---- the table's own answers for a few games, as launch.sh decides them today
 for args, want in [
     (dict(rom="x.sfc", patch="x.apsm"), dict(CLIENT="sni", NEEDS_SNES9X="0")),
@@ -156,9 +123,6 @@ for args, want in [
     (dict(rom="x.gba", patch="x.aptmc"), dict(CLIENT="bizhawk", BIZSYS="GBA")),
     (dict(rom="x.nes", patch="x.aptloz"), dict(CLIENT="bizhawk", CONNECTOR_LUA="connector_tloz.lua")),
     (dict(rom="x.PCE"), dict(UNSUPPORTED="1")),
-    (dict(pcgame="Hollow Knight"), dict(PCGAME="hollowknight", CLIENT="text", MEMORY_MB="2800")),
-    (dict(pcgame="v6"), dict(PCGAME="vvvvvv", MEMORY_MB="1000")),
-    (dict(pcgame="Undertale"), dict(PCGAME="undertale", CLIENT="undertale")),
 ]:
     got = gr.route(**args)
     for k, v in want.items():

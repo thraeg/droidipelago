@@ -1,0 +1,14 @@
+recipe: 1
+name: APQuest
+kind: archipelago                # a small game inside Archipelago itself: nothing to add
+
+start:
+  component: APQuest Client
+  arguments:
+    - --connect
+    - "{address_as_given}"
+    - --name
+    - "{slot}"
+  password_arguments: [--password, "{password}"]
+  environment:
+    KCFG_GRAPHICS_FULLSCREEN: auto

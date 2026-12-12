@@ -28,6 +28,7 @@ import zipfile
 FILES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "files")
 sys.path.insert(0, FILES)
 import ap_tracker  # noqa: E402
+import aputil  # noqa: E402
 import steam_mods  # noqa: E402
 
 passed = failed = 0
@@ -77,7 +78,7 @@ check("manifest: AutoUpdateBehavior added, no branch given", '\t"AutoUpdateBehav
       and "BetaKey" not in out, out)
 for server, want in (("archipelago.gg:12345", ("archipelago.gg", 12345)), ("wss://archipelago.gg:12345", ("archipelago.gg", 12345)),
                      ("localhost", ("localhost", 38281)), ("host:port", ("host:port", 38281))):
-    check(f"split_server {server}", steam_mods.split_server(server) == want, repr(steam_mods.split_server(server)))
+    check(f"split_server {server}", aputil.split_server(server) == want, repr(aputil.split_server(server)))
 
 # ---------------------------------------------------------------- ap_tracker
 m = ap_tracker.parse_manifest(b'\xef\xbb\xbf{\n // a comment\n "name": "x // not a comment", /* block */\n'

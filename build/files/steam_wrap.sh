@@ -1,6 +1,6 @@
 #!/bin/bash
-# A Steam launch option for Windows games that only start from Steam's own client (Wargroove: its exe carries
-# Steam's DRM wrapper, so Droidipelago cannot start it; docs/STEAM-WINDOWS.md, "Route 1"). Set in Steam as
+# A Steam launch option for Windows games that only start from Steam's own client (the steam-starts recipes. Wargroove:
+# its exe carries Steam's DRM wrapper, so Droidipelago cannot start it; docs/STEAM-WINDOWS.md, "Route 1"). Set in Steam as
 #     /root/.local/share/archipelago-android/runtime/steam_wrap.sh wargroove %command%
 # Steam then runs this, natively, with the game's whole command (Proton and the game) after the game's name.
 #
@@ -15,12 +15,12 @@ RT=$(cd "$(dirname "$0")" 2>/dev/null && pwd) || exec "$@"
 BASE=$(dirname "$RT")
 REQ=$BASE/steam/$game.request
 FEXRUN=${AP_TEST_FEXRUN:-/usr/local/bin/droiddeck-fex}      # (AP_TEST_FEXRUN: for a test on a PC only)
-case "$game" in wargroove) ;; *) exec "$@" ;; esac
+case "$game" in ""|*[!a-z0-9_-]*) exec "$@" ;; esac
 [ -f "$REQ" ] && [ -x "$FEXRUN" ] && [ -x "$RT/runtime/python/bin/python3" ] || exec "$@"
 
-SERVER=; SLOT=; PASSWORD=; LOGS=; PFXUSER=; GAMEDIR=; COPYTO=; MADE=0
+CLIENT=$game; SERVER=; SLOT=; PASSWORD=; LOGS=; PFXUSER=; GAMEDIR=; COPYTO=; MADE=0
 while IFS='=' read -r k v; do
-  case "$k" in SERVER) SERVER=$v ;; SLOT) SLOT=$v ;; PASSWORD) PASSWORD=$v ;; LOGS) LOGS=$v ;;
+  case "$k" in CLIENT) CLIENT=$v ;; SERVER) SERVER=$v ;; SLOT) SLOT=$v ;; PASSWORD) PASSWORD=$v ;; LOGS) LOGS=$v ;;
                PFXUSER) PFXUSER=$v ;; GAMEDIR) GAMEDIR=$v ;; COPYTO) COPYTO=$v ;; MADE) MADE=$v ;; esac
 done < "$REQ"
 # One start per request, and not a stale one (made more than ten minutes before the game started).
@@ -39,7 +39,7 @@ ARGS=(--connect "$SERVER" --nogui); [ -n "$PASSWORD" ] && ARGS+=(--password "$PA
   unset IFS; if [ -n "$KEEP" ]; then export LD_PRELOAD=$KEEP; else unset LD_PRELOAD; fi
   AP_SLOT=$SLOT AP_HEADLESS=1 SKIP_REQUIREMENTS_UPDATE=1 PYTHONOPTIMIZE=1 FEX_SILENTLOG=1 \
     exec setsid "$FEXRUN" run --mode on -- "$RT/runtime/python/bin/python3" "$RT/proton_client.py" \
-      "$game" "$PFXUSER" "$GAMEDIR" "${ARGS[@]}" ) <&3 >> "$LOGS/client.log" 2>&1 &
+      "$CLIENT" "$PFXUSER" "$GAMEDIR" "${ARGS[@]}" ) <&3 >> "$LOGS/client.log" 2>&1 &
 CPID=$!
 echo "== client started (pid $CPID)" >> "$LOGS/launcher.log"
 # The launcher's own copying stopped with it: the logs also go to Droidipelago/logs/<game> (COPYTO) every ten

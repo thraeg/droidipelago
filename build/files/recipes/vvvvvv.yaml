@@ -1,0 +1,30 @@
+recipe: 1
+name: VVVVVV
+also: [v6]
+kind: bundled
+parts: [pcgames, v6ap]
+program: v6ap/VVVVVV
+
+# The game's graphics and music. Its fonts and translations come from its source, so they are in the runtime beside it.
+needs:
+  file: data.zip
+  also_look_in: VVVVVV
+  message: >-
+    VVVVVV needs its data file, {wanted}, from your own copy of the game (Steam, GOG or itch.io: it is in the game's
+    folder). Copy it into the Droidipelago/roms folder, or into a folder named VVVVVV inside it.
+
+start:
+  arguments:
+    - -basedir
+    - "{own}/"
+    - -assets
+    - "{needed}"
+    - -langdir
+    - "{program_folder}/lang/"
+    - -fontsdir
+    - "{program_folder}/fonts/"
+    - -v6ap_name
+    - "{slot}"
+    - -v6ap_ip
+    - "{address}"
+  password_arguments: [-v6ap_passwd, "{password}"]

@@ -1,0 +1,33 @@
+recipe: 1
+name: Stardew Valley
+also: [stardewvalley, sdv]
+kind: steam-linux
+memory_mb: 2800                  # (assumed to be close to Hollow Knight's; not measured)
+
+steam:
+  app_id: 413150
+  folder: Stardew Valley
+  program: StardewModdingAPI     # (SMAPI, the mod loader, starts the game)
+
+# The versions and checksums are in community/steam_mods.lock.
+mods:
+  # SMAPI's installer has each system's files in a zip of their own. Unpacking that one and copying the game's deps.json
+  # is what the installer does on Linux.
+  - pinned: SMAPI
+    archive_inside: internal/linux/install.dat
+  - pinned: StardewArchipelago
+    into: Mods
+    keep_top_folder: yes
+
+copy_files:
+  - from: Stardew Valley.deps.json
+    to: StardewModdingAPI.deps.json
+
+keep_files:
+  - Mods/*/config.json           # the mods' settings, which the player may have changed
+
+# StardewArchipelago asks for the room on the new-farm screen and keeps it in the save.
+start:
+  strict_memory: yes             # (a Mono-style game: see hollowknight.yaml)
+  environment:
+    SMAPI_NO_TERMINAL: "true"

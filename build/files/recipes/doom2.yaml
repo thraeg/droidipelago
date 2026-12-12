@@ -1,0 +1,80 @@
+recipe: 1
+name: DOOM II
+kind: bundled
+parts: [pcgames, apdoom]
+program: apdoom/crispy-doom
+
+needs:
+  file: DOOM2.WAD
+  message: >-
+    DOOM II needs its game data file, {wanted}, from your own copy of the game (Steam, GOG or the original disks).
+    Copy it into the Droidipelago/roms folder.
+
+# doom.yaml explains these files and settings; the three games share them.
+files:
+  - link: "{own}/APDOOM.WAD"
+    to: "{program_folder}/APDOOM.WAD"
+  - link: "{own}/APHERETIC.WAD"
+    to: "{program_folder}/APHERETIC.WAD"
+  - write: "{own}/default.cfg"
+    when: missing
+    text: |
+      use_joystick 1
+      use_gamepad 1
+      joystick_guid "00000000000000000000000000000000"
+      joystick_index 0
+      joystick_x_axis 2
+      joystick_y_axis 1
+      joystick_strafe_axis 0
+      joystick_look_axis -1
+      joystick_physical_button15 22
+      joyb_fire 15
+      joyb_use 0
+      joyb_speed 9
+      joyb_strafe -1
+      joyb_menu_activate 6
+      joyb_toggle_automap 4
+      joyb_prevweapon 2
+      joyb_nextweapon 3
+      joyb_useartifact 1
+      joyb_invleft 13
+      joyb_invright 14
+  - write: "{own}/extra.cfg"
+    when: missing
+    text: |
+      use_joystick 1
+      use_gamepad 1
+      joystick_guid "00000000000000000000000000000000"
+      joystick_index 0
+      joystick_x_axis 2
+      joystick_y_axis 1
+      joystick_strafe_axis 0
+      joystick_look_axis -1
+      joystick_physical_button15 22
+      joyb_fire 15
+      joyb_use 0
+      joyb_speed 9
+      joyb_strafe -1
+      joyb_menu_activate 6
+      joyb_toggle_automap 4
+      joyb_prevweapon 2
+      joyb_nextweapon 3
+      joyb_useartifact 1
+      joyb_invleft 13
+      joyb_invright 14
+
+start:
+  arguments:
+    - -iwad
+    - "{needed}"
+    - -config
+    - "{own}/default.cfg"
+    - -extraconfig
+    - "{own}/extra.cfg"
+    - -game
+    - doom2
+    - -apserver
+    - "{address}"         # (it tries wss:// and then ws:// itself)
+    - -applayer
+    - "{slot}"
+  password_arguments: [-password, "{password}"]

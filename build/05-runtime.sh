@@ -190,8 +190,11 @@ cp "$HERE/files/launch-armsx2.sh" "$OUT/launch-armsx2.sh"
 # PS2 games: makes the worlds' PINE client use loopback TCP to reach ARMSX2 (launch.sh, CLIENT=component)
 mkdir -p "$OUT/pine_tcp"; cp "$HERE/files/pine_tcp/sitecustomize.py" "$OUT/pine_tcp/"
 cp "$HERE/files/savesync.sh" "$OUT/savesync.sh"
-cp "$HERE/files/steam_mods.py" "$HERE/files/proton_client.py" "$OUT/"
-cp "$HERE/files/steam_wrap.sh" "$OUT/steam_wrap.sh"     # Wargroove's Steam launch option (docs/STEAM-WINDOWS.md)
+cp "$HERE/files/pcgame.py" "$HERE/files/recipe.py" "$HERE/files/steam_mods.py" "$HERE/files/proton_client.py" "$OUT/"
+# One recipe per PC game (docs/RECIPES.md). A player's own go in Droidipelago/recipes, where README.txt and the
+# examples are.
+rm -rf "$OUT/recipes"; mkdir "$OUT/recipes"; cp "$HERE"/files/recipes/*.yaml "$OUT/recipes/"; chmod 644 "$OUT"/recipes/*
+cp "$HERE/files/steam_wrap.sh" "$OUT/steam_wrap.sh"     # the steam-starts recipes' Steam launch option (docs/STEAM-WINDOWS.md)
 # The community snapshot (community/: tracker pack list, Steam mod pins) is its own layer, versioned apart from
 # the launcher (docs/COMMUNITY-SNAPSHOTS.md). Checked first: well formed, every pin with its sha256.
 "$S/python/bin/python3" "$HERE/../tools/check-community-updates.py" --check
@@ -231,6 +234,8 @@ cp "$B"/payload/layers/* "$R/"
 # Which release this is (CI sets it on a tag): what a player looks at to choose the right small update.
 [ -n "${DROIDIPELAGO_RELEASE:-}" ] && echo "$DROIDIPELAGO_RELEASE" > "$R/release.txt"
 cp "$HERE/files/README-runtime.txt" "$Z/README.txt"
+mkdir -p "$Z/recipes/examples"; cp "$HERE"/files/recipe-examples/*.yaml "$Z/recipes/examples/"
+cp "$HERE/files/recipe-examples/README.txt" "$Z/recipes/README.txt"; chmod 644 "$Z"/recipes/README.txt "$Z"/recipes/examples/*
 
 # Licences: the texts for every part, and LICENSES.txt naming each part, its version and where its source is.
 L=$Z/licenses; mkdir -p "$L/debian"

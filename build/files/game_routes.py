@@ -1,17 +1,18 @@
 """Which client, emulator and core each kind of game uses: one table instead of case branches in several scripts.
 
-NOT USED YET. Today these decisions are `case` branches in launch.sh, launch-retroarch.sh, launch-pcgame.sh and
-Droidipelago.sh, and this file is not in the download (05-runtime.sh copies build/files one by one). It holds
+NOT USED YET. Today these decisions are `case` branches in launch.sh, launch-retroarch.sh and Droidipelago.sh, and this file is not in the download (05-runtime.sh copies build/files one by one). It holds
 the same facts as those branches, and tools/test-game-routes.py (run by build/build.sh) lists every place the
 two disagree (and fails on them with --strict), so the table can replace the branches later without changing
 what any game does. See
 docs/REFACTOR-PLAN.md, step "Game routing table".
 
+PC games are not here: each has a recipe (recipes/, docs/RECIPES.md).
+
 A new game that only needs a row here (a patch file ending with its own client, a ROM ending on a known core)
 should, once the launcher reads this table, need no change to the launcher.
 
 usage:
-    python3 game_routes.py shell [--rom FILE] [--patch FILE] [--pcgame NAME]
+    python3 game_routes.py shell [--rom FILE] [--patch FILE]
         prints shell assignments (BRIDGE_CORE=..., CLIENT=..., ...) for what the table says about that game
     python3 game_routes.py snes-patch-endings
         prints the patch file endings of SNES games (for the native SNI start in Droidipelago.sh)
@@ -86,59 +87,17 @@ PATCH_RESULTS = {
     ".iso": {"emulator": "armsx2", "client": "component"},
 }
 
-# ---- PC games started by a game file's GAME= line (lower case, spaces removed). Keys of an entry:
-#   aliases       other GAME= values that mean this game.
-#   title         the name in messages.
-#   program       the game's program in the runtime (missing: "not in this copy of the runtime").
-#   in_archipelago  a folder inside the runtime's Archipelago that must exist instead (APQuest).
-#   data_file     the file from the player's own copy, looked for in roms (any case); ROM= names another.
-#   data_folder   a folder from the player's own copy, looked for in roms; ROM= names another.
-#   steam         True: the player's own Steam copy in DroidDeck, prepared by steam_mods.py.
-#   windows       True: the Windows build, run by Proton in Steam's prefix (docs/STEAM-WINDOWS.md).
-#   steam_appid   the game's Steam app id, where the launcher needs it.
-#   client        the Archipelago client beside the game, when not the text client ("text").
-#   memory_mb     free memory needed at the start (the start-up check), when not DEFAULT_MEMORY_MB.
-DEFAULT_MEMORY_MB = 1000
-PC_GAMES = {
-    "meritous": {"title": "Meritous", "program": "meritous/meritous"},
-    "doom": {"title": "The Ultimate DOOM", "program": "apdoom/crispy-doom", "data_file": "DOOM.WAD"},
-    "doom2": {"title": "DOOM II", "program": "apdoom/crispy-doom", "data_file": "DOOM2.WAD"},
-    "heretic": {"title": "Heretic", "program": "apdoom/crispy-doom", "data_file": "HERETIC.WAD"},
-    "vvvvvv": {"title": "VVVVVV", "aliases": ["v6"], "program": "v6ap/VVVVVV", "data_file": "data.zip"},
-    "aquaria": {"title": "Aquaria", "program": "aquaria/aquaria_randomizer", "data_folder": "Aquaria"},
-    "hollowknight": {"title": "Hollow Knight", "aliases": ["hk"], "steam": True, "memory_mb": 2800},
-    "stardew": {"title": "Stardew Valley", "aliases": ["stardewvalley", "sdv"], "steam": True, "memory_mb": 2800},
-    "undertale": {"title": "Undertale", "steam": True, "windows": True, "steam_appid": 391540, "client": "undertale"},
-    # Steam starts Wargroove; the runtime's steam_wrap.sh starts its client beside it.
-    "wargroove": {"title": "Wargroove", "steam": True, "windows": True, "steam_appid": 607050,
-                  "program": "steam_wrap.sh"},
-    "apquest": {"title": "APQuest", "in_archipelago": "worlds/apquest/client"},
-}
+DEFAULT_MEMORY_MB = 1000          # free memory needed at the start (the start-up check)
 
 
 def ending(path):
     return os.path.splitext(path or "")[1].lower()
 
 
-def pc_game(name):
-    """(canonical name, entry) for a GAME= value, or (None, None)."""
-    key = (name or "").lower().replace(" ", "")
-    for game, entry in PC_GAMES.items():
-        if key == game or key in entry.get("aliases", ()):
-            return game, entry
-    return None, None
-
-
-def route(rom=None, patch=None, pcgame=None):
+def route(rom=None, patch=None):
     """What the table says about one game, as the launcher's variable names. Mirrors launch.sh's choices of
     BRIDGE_CORE, CLIENT, NEEDS_SNES9X, CONNECTOR_LUA and BIZSYS, without settings.conf overrides."""
     out = {}
-    if pcgame:
-        game, entry = pc_game(pcgame)
-        out.update(PCGAME=game or "", CLIENT=(entry or {}).get("client", "text"), EMU="pcgame")
-        if entry:
-            out["MEMORY_MB"] = str(entry.get("memory_mb", DEFAULT_MEMORY_MB))
-        return out
     r = ROM_ENDINGS.get(ending(rom), {})
     p = PATCH_ENDINGS.get(ending(patch), {})
     if r.get("unsupported"):
@@ -162,7 +121,7 @@ def main(argv):
         return 0
     if argv[:1] == ["shell"]:
         opts = dict(zip(argv[1::2], argv[2::2]))
-        for k, v in route(opts.get("--rom"), opts.get("--patch"), opts.get("--pcgame")).items():
+        for k, v in route(opts.get("--rom"), opts.get("--patch")).items():
             print(f"{k}={shlex.quote(v)}")
         return 0
     print(__doc__.split("usage:", 1)[1].rstrip(), file=sys.stderr)

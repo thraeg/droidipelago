@@ -95,6 +95,8 @@ export_and_check() {
   "$APBUILD/stage/python/bin/python3" "$H/tools/test-bridge.py"
   step "the Python helpers on made-up inputs"
   "$APBUILD/stage/python/bin/python3" "$H/tools/test-helpers.py"
+  step "game recipes: the reader, the shipped ones, and a made-up game"
+  "$APBUILD/stage/python/bin/python3" "$H/tools/test-recipes.py"
   step "check the payload for personal details"
   bash "$H/tools/check-private.sh" "$APBUILD/payload/tree" "$APBUILD/payload/zip"
 }
