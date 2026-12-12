@@ -174,9 +174,15 @@ a data folder of its own (`XDG_DATA_HOME`), a room on the PC, and a server on th
 - A first start of `Droidipelago-minimal.zip`: RetroArch fetched over a slow link in 156 s, and SNI still attached afterwards (its
   two-minute wait held); BizHawk fetched at full speed. Both games joined.
 
+- RetroArch fetched from GitHub itself, by the launcher and by the companion app: its archive is the same one as in v0.6-test, so
+  that release serves as the source (with `runtime/release.txt` saying `v0.6-test`).
+- The companion app (debug build, updated in place): the list under Settings, for this folder and for one from v0.4-test; Remove,
+  Download, a download with Wi-Fi off and then carried on, a part the release lacks, a build with no release name, and
+  "Download now" in a game's steps.
+
 The controller does not press Cancel (like the other questions, it takes touch or Escape). Not tested on a handheld: low storage, a
-first start of the core or full download, the tracker, the companion app's new screens, and a part that really comes from
-a release, since none has the parts yet.
+first start of the core or full download, the tracker, the companion's Stop button during a part's download, and its update
+screen with the three sizes, which needs a release that has them.
 
 **Optional update notice: implemented, off by default.** With `UPDATE_CHECK=1` in `settings.conf`, `launch.sh`
 runs `check_update.py` in the background: it reads GitHub's public release list for the newest release that has a
