@@ -642,7 +642,7 @@ What it showed, and what was changed:
   with no value (`enable_rpc_server = `). Both are understood now.
 - **Android closed Azahar once**, four seconds into the first start after patching, together with some twenty
   background apps (exit reason LOW_MEMORY, on this 8 GB handheld with about 2.5 GB counted as available). Starting the
-  game again worked, and it did not happen with the second seed. The player guide and the screen say so.
+  game again worked, and it did not happen with the second seed. (See 12 Dec below.)
 - **DroidDeck's small window covers Azahar's A button.** Dragged partly off the side of the screen it stays there and
   the session keeps running; the guide and the screen say so.
 - Azahar for Android leaves the frame counters in its RPC answer empty, so the speed cannot be read from there.
@@ -650,13 +650,36 @@ What it showed, and what was changed:
   `settings.conf` (a path with a space too) and leave it when cleared, and a game's page asks for the player's `.3ds`
   or `.cci` file. It used to ask for a `.zip`, the ending of the mod the patch makes, and to offer RetroArch.
 
-**Not tested:** a room on archipelago.gg, a game played with the handheld's own buttons (they must be set in Azahar), a
-long game, the handheld sleeping during play, and any other handheld.
+**Second round on the Thor (12 Dec 2026)**, the same game and a local room, a little over two hours:
+
+- **Android closed DroidDeck's session as the game started**, with 30 to 40 other processes: 5 of 6 starts made within
+  seconds of Droidipelago's own, also after a wait of 30 seconds, but not after 90. Azahar takes about 1 GB within two
+  seconds. Almost 4 GB counted as available, but only some 100 MB was free; the rest was mostly copies of files, which
+  Android could not give up that fast. Dropping our own files from that cache did not help. `make_room()` in
+  `azahar.py` now takes 1.3 GB in small steps and gives it back before the player gets to Azahar: 9 of 9 starts kept
+  the session and closed no app, the last of them a first start with a new mod (runtime `f08810ac124a9e7d`).
+- **The same happens with Dolphin.** Metroid Prime's disc was made with the merged build, Dolphin started it and the
+  client connected, and then the session was closed in the same way. After `make_room()` was run by hand, the second
+  start kept it. `launch-dolphin.sh` does not call it yet.
+- **Sleep.** The handheld was put to sleep during play for 1 and for 10 minutes. Azahar carried on at once, but DroidDeck
+  stays paused in its small window ("Suspended") until it is opened and its play button tapped; nothing arrives before
+  that. Then the room was joined again by itself, the game again when Azahar was back in front, and the item sent in
+  the meantime arrived once. While DroidDeck is in front Azahar does not answer, so the page says that the connection
+  has stopped until the player goes back. The start screen and the guide say what to do.
+- **40 minutes with the game running and the screen on**, Link standing still: 59.8 to 59.9 frames a second in all nine
+  measurements, memory level, battery at 30 C or less, the client connected at each one. Three items were sent in the
+  first ten minutes and arrived; none was sent after that.
+- **The handheld's own buttons:** Settings > Gamepad > Auto-Map Controller sets all of them with one press. Stick, d-pad, A,
+  B, Start and Select were used in the game, as events sent to the controller's device over adb. Azahar keeps the
+  mapping outside `config.ini`.
+
+**Not tested:** a room on archipelago.gg, long active play, the buttons pressed by hand, DroidDeck's Background behavior set to Never, and
+any other handheld.
 
 ## Next steps
 
-1. **3DS:** the route ships and was played on the Thor ("What ships for 3DS"). Left: sleep during play, a long game and
-   a second handheld.
+1. **3DS:** the route ships and was played on the Thor ("What ships for 3DS"). Left: a room on
+   archipelago.gg, long active play and a second handheld.
 2. **Dolphin with the patch:**
    - Upstream pull request: [dolphin-emu/dolphin#15106](https://github.com/dolphin-emu/dolphin/pull/15106)
      (opened 11 Dec 2026). Review asked for `poll()` in place of `select()`;

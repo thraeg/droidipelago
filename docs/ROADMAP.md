@@ -326,7 +326,8 @@ Follow-ups from the core-game sweep (7), for systems and games beyond the core l
   (docs/NATIVE-EMULATORS.md). The route is general: Paper Mario: The Thousand-Year Door
   works too, at about 80% speed until Dolphin's debug connection gets faster. Left is a long session.
 - **3DS:** A Link Between Worlds has a route through the Azahar app (docs/NATIVE-EMULATORS.md, "What ships for 3DS"),
-  played on the AYN Thor at full speed: left are sleep during play, a long game and a second handheld.
+  played on the AYN Thor at full speed, also after sleep: left are a room on archipelago.gg, long active play and a
+  second handheld.
 - **Gauntlet Legends:** find RetroArch or Mupen64Plus-Next settings that fix its audio crackle and choppy
   play (it measured 57.7 fps).
 - **SNES games under 60 fps in RetroArch** (Lufia II at 53.5; A Link to the Past, SMZ3, EarthBound, Mystic
