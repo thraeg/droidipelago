@@ -51,7 +51,6 @@ MANIFEST=companion/AndroidManifest.xml
 if [ -z "${COMPANION_KEYSTORE:-}" ]; then
   MANIFEST=$W/AndroidManifest.xml
   sed -e 's/package="org.droidipelago.companion"/package="org.droidipelago.companion.debug"/' \
-      -e 's/android:name="\.MainActivity"/android:name="org.droidipelago.companion.MainActivity"/' \
       -e 's/android:label="Droidipelago Companion"/android:label="Droidipelago Companion (test)"/' \
       companion/AndroidManifest.xml > "$MANIFEST"
 fi

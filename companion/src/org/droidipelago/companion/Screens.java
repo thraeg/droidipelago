@@ -1098,7 +1098,44 @@ final class Screens {
         note(c, "Ask GitHub whether there is a newer Droidipelago or a newer version of this app, and update them here.");
         button(c, "Check for new versions", v -> a.updates.show());
         note(c, "Each game's room address and password are on its edit screen under Games.");
+        appIconSection(c);
         a.setScreen(scroll(c));
+    }
+
+    /** Which icon this app has in the launcher (kept by Android, not in settings.conf). */
+    private void appIconSection(LinearLayout c) {
+        heading(c, "App icon");
+        RadioGroup rg = new RadioGroup(a);
+        AppIcon now = AppIcon.current(a);
+        for (AppIcon icon : AppIcon.values()) {
+            RadioButton r = radio(rg, icon.label, "");
+            android.graphics.drawable.Drawable d = a.getDrawable(icon.image);
+            d.setBounds(0, 0, dp(48), dp(48));
+            r.setCompoundDrawablesRelative(d, null, null, null);
+            r.setCompoundDrawablePadding(dp(12));
+            if (icon == now) r.setChecked(true);
+            // A tap, not a change of the tick, so that putting the tick back after Cancel does not ask again.
+            r.setOnClickListener(v -> {
+                if (icon != now) confirmIcon(icon, () -> rg.check(rg.getChildAt(now.ordinal()).getId()));
+            });
+        }
+        c.addView(rg);
+        note(c, "Only changes how this app looks in your app list and on your home screen.");
+    }
+
+    /** Asks first: Android closes an app whose launcher entry is switched off, and drops home screen shortcuts to it. */
+    private void confirmIcon(AppIcon icon, Runnable cancelled) {
+        new android.app.AlertDialog.Builder(a)
+            .setTitle("Change the app icon?")
+            .setMessage("This app will close. Open it again from your app list, where the new icon can take a few seconds"
+                + " to appear. If you put this app on your home screen, you will need to add it there again.")
+            .setPositiveButton("Change and close", (d, w) -> {
+                icon.use(a);
+                a.finishAndRemoveTask();
+            })
+            .setNegativeButton("Cancel", (d, w) -> cancelled.run())
+            .setOnCancelListener(d -> cancelled.run())
+            .show();
     }
 
     /**

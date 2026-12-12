@@ -30,6 +30,13 @@ decided what to build and tested it on real handhelds.
 - `AppLinks.java`: opening other apps (DroidDeck at a tab, settings section or tile; an app's start screen; a file
   handed to one app). Settings has "Open DroidDeck's Steam tab" for Background behavior, Help "Open DroidDeck's
   Desktop tab". What DroidDeck accepts from other apps: [docs/DROIDDECK-LINKS.md](../docs/DROIDDECK-LINKS.md).
+- `AppIcon.java`: the app's icon, Islands or Sunset, chosen in Settings. Android takes the icon from the launcher
+  entry, so the manifest has one `activity-alias` per icon and the app switches one on and the other off. It closes
+  itself afterwards: Android closes an app whose entry goes off. The one screen is `CompanionActivity`
+  (`MainActivity` under another name), because the first entry keeps the name `MainActivity` for players' shortcuts.
+  The drawings are `icons/*.svg` (`*-mono.svg`: the one-colour layer for themed icons); the layers in `res/drawable`
+  hold the same paths, so change both. Important shapes stay within 33 units of the middle of the 108-unit square,
+  which every launcher shows. The drawings are Droidipelago's own and use neither Archipelago's logo nor Android's robot.
 - Games writes `GAME=<file name>` to `settings.conf`; a game's room form (on its edit screen) writes `SERVER=`,
   `PASSWORD=` and `ROOM=` to `<game>.conf` (or to the game file); Settings writes the other options. The launcher reads only these plain
   files.
@@ -80,7 +87,8 @@ never go in the repo.
 Copy the APK to the handheld and open it (Android asks to allow installing apps from that source), or with
 adb: `adb install -r dist/DroidipelagoCompanion.apk`. Start it on the bottom screen with the handheld's own
 way of opening an app there; with adb: `adb shell am start --display <id> -n org.droidipelago.companion/.MainActivity` (a test build:
-`org.droidipelago.companion.debug/org.droidipelago.companion.MainActivity`).
+`org.droidipelago.companion.debug/org.droidipelago.companion.MainActivity`). With the Sunset icon chosen, the name is
+`SunsetIcon` instead of `MainActivity`.
 
 DroidDeck draws its own bottom-screen panel over other apps unless its optional "Home button shortcuts"
 accessibility service is on; close the panel with its X to see the app.

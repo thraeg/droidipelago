@@ -22,20 +22,40 @@
 
     <application
         android:label="Droidipelago Companion"
-        android:icon="@drawable/icon"
+        android:icon="@mipmap/icon_islands"
         android:networkSecurityConfig="@xml/network"
         android:allowBackup="false"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity
-            android:name=".MainActivity"
-            android:exported="true"
+            android:name="org.droidipelago.companion.CompanionActivity"
+            android:exported="false"
             android:resizeableActivity="true"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|density|navigation|uiMode|locale|layoutDirection|fontScale">
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|density|navigation|uiMode|locale|layoutDirection|fontScale" />
+        <!-- One launcher entry per icon, one of them on; Settings switches them (AppIcon.java). The first keeps the
+             name the app's only entry had before, so shortcuts to it still work after an update. Never remove or
+             rename an entry: a player who uses it would lose the app from their launcher. Names in full, as below. -->
+        <activity-alias
+            android:name="org.droidipelago.companion.MainActivity"
+            android:targetActivity="org.droidipelago.companion.CompanionActivity"
+            android:icon="@mipmap/icon_islands"
+            android:enabled="true"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+        <activity-alias
+            android:name="org.droidipelago.companion.SunsetIcon"
+            android:targetActivity="org.droidipelago.companion.CompanionActivity"
+            android:icon="@mipmap/icon_sunset"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <!-- Android's installer reports on an update of this app here. Not exported: only this app's own
              PendingIntent reaches it. Named in full so the test build (another package name) finds the class. -->
         <receiver
