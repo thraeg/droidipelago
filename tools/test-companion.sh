@@ -16,7 +16,7 @@ W=dist/companion-tests
 rm -rf "$W"; mkdir -p "$W/classes"
 S=companion/src/org/droidipelago/companion
 "${J}javac" -encoding UTF-8 -d "$W/classes" "$S/RemoteZip.java" "$S/Net.java" "$S/Release.java" "$S/RomMatch.java" \
-  "$S/Catalog.java" "$S/Conf.java" "$S/Arrival.java" "$S/Signed.java" companion/test/org/droidipelago/companion/UnitTests.java
+  "$S/Catalog.java" "$S/Conf.java" "$S/Arrival.java" "$S/Signed.java" "$S/Parts.java" companion/test/org/droidipelago/companion/UnitTests.java
 ARGS=()
 PY=$(command -v python3 || command -v python || true)
 if [ -n "$PY" ]; then
@@ -34,6 +34,11 @@ fi
 # list that does not match), openssl signs it as tools/sign-release.sh does, and Signed.java must accept that
 # signature (and refuse it for a changed list: UnitTests).
 PROPS=()
+if [ -n "$PY" ]; then
+  # runtime/parts.txt as the download has it: which optional parts each game needs (Parts.Needs reads it)
+  "$PY" build/files/game_routes.py parts-file > "$W/parts.txt"
+  PROPS+=(-Dparts.txt="$(cd "$W" && pwd -W 2>/dev/null || pwd)/parts.txt")
+fi
 if [ -n "$PY" ] && command -v openssl >/dev/null 2>&1; then
   "$PY" -I tools/release-files.py "$W/zip64.zip" v9.9-test "$W/files.txt" > /dev/null
   "$PY" -I tools/release-files.py --check "$W/zip64.zip" "$W/files.txt" > /dev/null \
@@ -45,7 +50,7 @@ if [ -n "$PY" ] && command -v openssl >/dev/null 2>&1; then
   openssl dgst -sha256 -sign "$W/key.pem" -out "$W/files.txt.sig" "$W/files.txt"
   KEYB64=$(openssl ec -in "$W/key.pem" -pubout -outform DER 2>/dev/null | base64 | tr -d '\n')
   win() { (cd "$(dirname "$1")" && echo "$(pwd -W 2>/dev/null || pwd)/$(basename "$1")"); }
-  PROPS=(-Dsigned.list="$(win "$W/files.txt")" -Dsigned.sig="$(win "$W/files.txt.sig")" -Dsigned.key="$KEYB64")
+  PROPS+=(-Dsigned.list="$(win "$W/files.txt")" -Dsigned.sig="$(win "$W/files.txt.sig")" -Dsigned.key="$KEYB64")
 else
   echo "test-companion: no openssl or python: the openssl signature check is skipped"
 fi

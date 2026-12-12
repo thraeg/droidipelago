@@ -167,7 +167,7 @@ final class NewGame {
         sum.put("file", new Line(1, (g.gameFile ? "Game file: " : "Patch file: ") + g.file.name));
         fit(c, g, sum);
         // The checklist keeps this order, whichever step finishes looking first.
-        for (String k : new String[] {"room", "world", "rom", "tracker"}) sum.put(k, null);
+        for (String k : new String[] {"room", "parts", "world", "rom", "tracker"}) sum.put(k, null);
 
         // ---- the room
         s.heading(c, "The room");
@@ -193,6 +193,9 @@ final class NewGame {
             s.heading(c, "Emulator");
             s.emulatorForm(c, g, d.settings, d.own);
         }
+
+        // ---- the emulator or PC game itself, when the folder does not have it (the smaller downloads)
+        partsStep(section(c, boxes, "parts"), d, sum, redraw);
 
         // ---- the .apworld (patch files only: the games with game files all come with Archipelago)
         if (!g.gameFile) worldStep(section(c, boxes, "world"), g, sum, redraw);
@@ -304,6 +307,34 @@ final class NewGame {
             : new Line(1, "Room: " + server + (g.slot.isEmpty() ? "" : ", slot " + g.slot)));
     }
 
+    // ---------------------------------------------------------------- the emulator or PC game
+
+    private void partsStep(LinearLayout box, Data d, Map<String, Line> sum, Runnable redraw) {
+        Game g = d.g;
+        Folder f = a.folder;
+        bg(() -> Updates.partsHere(f), (p, err) -> {
+            if (p == null || p.all.isEmpty() || !box.isAttachedToWindow()) return;
+            List<String> need = p.needs.of(g.pcGame, g.gameFile ? "" : Parts.ending(g.file.name),
+                g.gameFile ? Parts.ending(g.rom) : g.romEnding, setting(d, "SNES_EMULATOR"), setting(d, "RETROARCH"));
+            if (need == null) return;                          // not known from the file: the launcher sees to it
+            List<String> missing = p.missing(need);
+            if (missing.isEmpty()) return;
+            String what = Parts.names(p.needs, missing), size = Release.mb(p.size(missing));
+            s.heading(box, "To download");
+            s.text(box, "This game needs " + what + " (" + size + "), which is not on this handheld yet. It is downloaded by"
+                + " itself when you first start the game, or you can do it now.", 16, Screens.TEXT, false);
+            s.button(box, "Download now", v -> a.updates.fetchParts(f, p, missing, () -> showSteps(g.file.name)));
+            sum.put("parts", new Line(-1, what + ": downloaded at the first start (" + size + ")"));
+            redraw.run();
+        });
+    }
+
+    /** A setting as the launcher sees it for this game: its own .conf over settings.conf. */
+    private static String setting(Data d, String key) {
+        String v = nz(d.own.get(key));
+        return v.isEmpty() ? nz(d.settings.get(key)) : v;
+    }
+
     // ---------------------------------------------------------------- the .apworld
 
     private void worldStep(LinearLayout box, Game g, Map<String, Line> sum, Runnable redraw) {
@@ -402,6 +433,7 @@ final class NewGame {
         bg(() -> {
             if (pc != null) return hasInRoms(f, pc[2]) ? pc[2] : null;
             if (g.gameFile) return hasInRoms(f, g.rom) ? g.rom : null;
+            if (g.baseMd5.isEmpty()) return String.join("\n", roms.withEnding(f, g.romEnding));
             return roms.inRoms(f, g);
         }, (found, err) -> {
             if (!box.isAttachedToWindow()) return;
@@ -431,10 +463,36 @@ final class NewGame {
                 }
                 s.button(box, found != null ? "Use another ROM file" : "Choose the ROM file", v -> a.pickFile((ng, uri) -> ng.romPicked(name, uri)));
             } else if (g.baseMd5.isEmpty()) {
-                s.note(box, "This patch file does not say which ROM it needs. Put the game's ROM in Droidipelago/roms:"
-                    + " Droidipelago checks it when the game starts.");
-                sum.put("rom", new Line(-1, "ROM: checked when the game starts"));
-                s.button(box, "Choose the ROM file", v -> a.pickFile((ng, uri) -> ng.romPicked(name, uri)));
+                // No checksum in the patch file: the launcher looks for the one file with the ROM's ending
+                // (patch_any.py), unless the game's world names a checksum, which the app cannot read.
+                String end = g.romEnding;
+                java.util.List<String> alike = found == null || found.isEmpty()
+                    ? java.util.Collections.emptyList() : java.util.Arrays.asList(found.split("\n"));
+                if (end.isEmpty()) {
+                    s.note(box, "This patch file does not say which ROM it needs. Put the game's ROM in Droidipelago/roms:"
+                        + " Droidipelago checks it when the game starts.");
+                    sum.put("rom", new Line(-1, "ROM: checked when the game starts"));
+                } else if (alike.size() == 1) {
+                    s.text(box, "Droidipelago/roms/" + alike.get(0) + " is the only " + end + " file there, so Droidipelago"
+                        + " uses it.", 16, Screens.TEXT, false);
+                    s.note(box, "This patch file does not name its ROM by a checksum: Droidipelago checks it when the game starts.");
+                    sum.put("rom", new Line(1, "ROM: " + alike.get(0)));
+                } else if (alike.isEmpty()) {
+                    s.text(box, "Droidipelago/roms has no " + end + " file yet.", 16, Screens.BAD, false);
+                    s.note(box, "This patch file does not name its ROM by a checksum, so Droidipelago looks for the game's "
+                        + end + " file. Choose your copy of the game (a .zip is fine): the app copies it into"
+                        + " Droidipelago/roms. It stays on this handheld.");
+                    sum.put("rom", new Line(0, "ROM: missing"));
+                } else {
+                    s.text(box, "Droidipelago/roms has " + alike.size() + " " + end + " files: " + String.join(", ", alike)
+                        + ".", 16, Screens.BAD, false);
+                    s.note(box, "This patch file does not name its ROM by a checksum, so Droidipelago may not be able to tell"
+                        + " which file is this game's ROM. If so, it says when the game starts which name to give the ROM;"
+                        + " or move the other " + end + " files out of Droidipelago/roms for now.");
+                    sum.put("rom", new Line(-1, "ROM: " + alike.size() + " " + end + " files, may need sorting out"));
+                }
+                s.button(box, alike.size() == 1 ? "Use another ROM file" : "Choose the ROM file",
+                    v -> a.pickFile((ng, uri) -> ng.romPicked(name, uri)));
             } else if (found != null) {
                 s.text(box, "Droidipelago/roms/" + found + " is the right ROM.", 16, Screens.TEXT, false);
                 sum.put("rom", new Line(1, "ROM: " + found));
@@ -483,6 +541,12 @@ final class NewGame {
                 conf.set("ROM", copied);
                 f.writeText(g.dirId, g.file.name, conf.text());
                 return "Copied into Droidipelago/roms as " + copied + "; the game file now names it.";
+            }
+            String end = g.romEnding;
+            String low = name.toLowerCase(java.util.Locale.ROOT);
+            if (!end.isEmpty() && !low.endsWith(end) && !low.endsWith(".zip")) {
+                return "Copied into Droidipelago/roms as " + copied + ". This game's ROM is usually a " + end
+                    + " file: check that it is the right one.";
             }
             return "Copied into Droidipelago/roms as " + copied + ".";
         });

@@ -336,16 +336,12 @@ done
 
 # ---- the game: either a ready-patched ROM, or an Archipelago patch file to apply to the player's own ROM,
 # or a PC game from the runtime
-ROM=
+ROM=; PCPROG=          # PCPROG: a PC game's program in the runtime, looked for once its part is there (parts, below)
 if [ -n "$PCGAME" ]; then
   case "$PCGAME" in
-    meritous) [ -x "$APP/meritous/meritous" ] || stop_early "$(basename "$GAMEFILE")
-
-Meritous is not in this copy of Droidipelago's runtime. Download Droidipelago again (a newer version) and replace the whole Droidipelago folder, keeping your own patches and roms folders." ;;
+    meritous) PCPROG=meritous/meritous ;;
     doom|doom2|heretic)
-      [ -x "$APP/apdoom/crispy-doom" ] || stop_early "$(basename "$GAMEFILE")
-
-APDOOM (for DOOM, DOOM II and Heretic) is not in this copy of Droidipelago's runtime. Download Droidipelago again (a newer version) and replace the whole Droidipelago folder, keeping your own patches and roms folders."
+      PCPROG=apdoom/crispy-doom
       # The game's own data file (the IWAD) from the player's copy of the game: the name in ROM=, or the
       # usual one. Any upper or lower case.
       case "$PCGAME" in doom) IWADNAME=DOOM.WAD; GTITLE="The Ultimate DOOM" ;; doom2) IWADNAME=DOOM2.WAD; GTITLE="DOOM II" ;; heretic) IWADNAME=HERETIC.WAD; GTITLE="Heretic" ;; esac
@@ -359,9 +355,7 @@ APDOOM (for DOOM, DOOM II and Heretic) is not in this copy of Droidipelago's run
 $GTITLE needs its game data file, $WANT, from your own copy of the game (Steam, GOG or the original disks). Copy it into the Droidipelago/roms folder.$([ "$PCGAME" = doom ] && echo " It must be The Ultimate DOOM: the version with a fourth episode.")" ;;
     vvvvvv|v6)
       PCGAME=vvvvvv
-      [ -x "$APP/v6ap/VVVVVV" ] || stop_early "$(basename "$GAMEFILE")
-
-VVVVVV is not in this copy of Droidipelago's runtime. Download Droidipelago again (a newer version) and replace the whole Droidipelago folder, keeping your own patches and roms folders."
+      PCPROG=v6ap/VVVVVV
       # The game's graphics and music, data.zip, from the player's copy: the name in ROM=, or data.zip in
       # roms/VVVVVV or in roms. Any upper or lower case.
       WANT=$(gf ROM)
@@ -373,9 +367,7 @@ VVVVVV is not in this copy of Droidipelago's runtime. Download Droidipelago agai
 
 VVVVVV needs its data file, ${WANT:-data.zip}, from your own copy of the game (Steam, GOG or itch.io: it is in the game's folder). Copy it into the Droidipelago/roms folder, or into a folder named VVVVVV inside it." ;;
     aquaria)
-      [ -x "$APP/aquaria/aquaria_randomizer" ] || stop_early "$(basename "$GAMEFILE")
-
-Aquaria is not in this copy of Droidipelago's runtime. Download Droidipelago again (a newer version) and replace the whole Droidipelago folder, keeping your own patches and roms folders."
+      PCPROG=aquaria/aquaria_randomizer
       # The game's own folder from the player's copy (with data, gfx, mus, sfx and so on inside): the folder
       # named in ROM=, or one named Aquaria, in roms. Any upper or lower case.
       WANT=$(gf ROM); WANT=${WANT:-Aquaria}
@@ -785,7 +777,7 @@ if [ -z "$EMU" ]; then
     case "${SNES_EMULATOR:-}" in
       snes9x) EMU=snes9x ;;
       retroarch) EMU=retroarch ;;
-      *) if [ "$NEEDS_SNES9X" = 1 ] || { [ "$NEEDS_SNES9X" = 2 ] && [ -x "$APP/snes9x/snes9x-gtk" ]; }; then EMU=snes9x; elif [ -x "$APP/retroarch/usr/bin/retroarch" ]; then EMU=retroarch; fi ;;
+      *) if [ "$NEEDS_SNES9X" != 0 ]; then EMU=snes9x; else EMU=retroarch; fi ;;
     esac
   fi
   [ "$CLIENT" = bizhawk ] && [ -n "$BRIDGE_CORE" ] && EMU=retroarch
@@ -802,6 +794,46 @@ RA_ANDROID=0
 RA_PLAY_FILES=(); [ -n "$SHARED" ] && RA_PLAY_FILES=("$SHARED/play/retroarch-start.txt" "$SHARED/play/retroarch-state.txt")
 [ "$RA_ANDROID" = 1 ] || rm -f "${RA_PLAY_FILES[@]}"
 echo "== ${PCGAME:+game=$PCGAME }rom=$([ -n "$ROM" ] && basename "$ROM") client=$CLIENT emulator=$EMU$([ "$RA_ANDROID" = 1 ] && echo ' (the RetroArch app)')${BRIDGE_CORE:+ core=$BRIDGE_CORE bridge=$BRIDGE}"
+
+# ---- optional parts of the runtime: the emulator or PC game this game needs, if this handheld does not have it yet
+# (the smaller downloads leave them out, and the companion app can remove them; build/layers.py, game_routes.py).
+# It is downloaded here, with its progress and a Cancel button on screen (fetch_part.py). The player's ROM, patch
+# file and room have been checked by now, so nothing is downloaded for a game that could not start anyway.
+PARTS=
+case "$EMU" in
+  bizhawk) PARTS=bizhawk ;;
+  snes9x) PARTS=snes9x ;;
+  retroarch) [ "$RA_ANDROID" = 1 ] || PARTS=retroarch ;;
+  pcgame)
+    case "$PCGAME" in
+      meritous) PARTS="pcgames meritous" ;;
+      doom|doom2|heretic) PARTS="pcgames apdoom" ;;
+      vvvvvv) PARTS="pcgames v6ap" ;;
+      aquaria) PARTS="pcgames aquaria" ;;
+    esac ;;
+esac
+case "$(echo "${PATCH:-}" | tr 'A-Z' 'a-z')" in *.apsoe) PARTS="$PARTS soeclient" ;; esac
+GET_PARTS=
+for p in $PARTS; do       # (no .layers: a runtime from one archive, which has everything or nothing)
+  [ -f "$APP/.layers/$p" ] || { [ ! -d "$APP/.layers" ] && [ -d "$APP/$p" ]; } || GET_PARTS="$GET_PARTS $p"
+done
+if [ -n "$GET_PARTS" ]; then
+  echo "== this game needs parts that are not here yet:$GET_PARTS"
+  drop_start_box
+  [ -n "${AP_SNI_GO:-}" ] && touch "$AP_SNI_GO.hold"
+  PARTS_MSG=$(AP_PARTS_PNG=${AP_SELFTEST:+$LOGS/parts.png} "$PY" "$APP/fetch_part.py" "$APP" "${AP_RUNTIME_SRC:-$SHARED/runtime}" $GET_PARTS 2> "$LOGS/parts.log")
+  rc=$?
+  [ -n "${AP_SNI_GO:-}" ] && rm -f "$AP_SNI_GO.hold"
+  grep '^parts: ' "$LOGS/parts.log" | sed 's/^/== /'
+  if [ "$rc" = 3 ]; then
+    echo "== not started: the player cancelled the download"
+    drop_sni; drop_native; drop_proton; early_logs; exit 0       # (0: DroidDeck goes back quietly)
+  fi
+  [ "$rc" = 0 ] || stop_early "${PARTS_MSG:-This game needs a part that is not here yet, and it could not be downloaded. Start this again; if it happens again, see Droidipelago/logs/$NAME/parts.log.}"
+fi
+[ -z "$PCPROG" ] || [ -x "$APP/$PCPROG" ] || stop_early "$(basename "$GAMEFILE")
+
+This game is not in this copy of Droidipelago's runtime. Download Droidipelago.zip again and unzip it over your Droidipelago folder (your ROMs, patch files and settings stay)."
 
 # x86-64 libraries shipped in the payload come first; the system's C library and GPU drivers are used as-is.
 export LD_LIBRARY_PATH="$BIZ/dll:$BIZ:$APP/runtime/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -1013,7 +1045,7 @@ fi
     if [ -n "$CLIENT_EXE" ]; then
       # (Line by line: written to a file, its output would otherwise reach the log only in large blocks. The
       # helper is coreutils' stdbuf library, which comes with snes9x-nwa.)
-      ( cd "$DATA/soeclient" && LD_PRELOAD=$APP/snes9x/lib/libstdbuf.so _STDBUF_O=L exec "$CLIENT_EXE" ) <&3 >> "$LOGS/client.log" 2>&1 &
+      ( cd "$DATA/soeclient" && LD_PRELOAD=$APP/runtime/lib/libstdbuf.so _STDBUF_O=L exec "$CLIENT_EXE" ) <&3 >> "$LOGS/client.log" 2>&1 &
       CPID=$!
       echo "/connect $SERVER" >&3
       # It asks for the room password, when there is one, after connecting; it reads it as the next line.

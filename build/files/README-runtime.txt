@@ -84,11 +84,13 @@ WHERE YOUR FILES GO
     (see ROOM= under "If something goes wrong").
 
   2. The ROM the patch file asks for
-    The original, unmodified game from your own library. The file name does not matter and a .zip is
-    fine. It must be the exact version the game's setup guide on archipelago.gg asks for (for example
+    The original, unmodified game from your own library. The file name usually does not matter and a
+    .zip is fine. It must be the exact version the game's setup guide on archipelago.gg asks for (for example
     The Minish Cap needs the European version). You can keep ROMs for many games in the folder; the one
     matching the patch file is found by itself, and if none matches, a message on screen names the game
-    and version that is missing.
+    and version that is missing. A few games give no checksum to recognise their ROM by: for those, the
+    ROM is the one file of the game's kind (a .nds file, say) that looks like that game. If there are
+    several, a message on screen gives the file name to rename yours to.
 
   3. Community games only: the .apworld file
     Games on archipelago.gg's supported list need nothing here. A community (unofficial) game needs
@@ -264,11 +266,12 @@ ONE-TIME SETUP (about 20 minutes, mostly waiting)
      Steam again; DroidDeck downloads the part that runs PC programs through it.
   3. Android 14 or newer only: in Android's Settings > System > Developer options, turn on
      "Disable child process restrictions".
-  4. Unzip Droidipelago.zip so the whole "Droidipelago" folder sits on the handheld. The top of
+  4. Unzip the download (Droidipelago-core.zip, or one of the two others: see "Which download"
+     below) so the whole "Droidipelago" folder sits on the handheld. The top of
      internal storage (next to Download, DCIM, Music ...) is the easiest place to find again, but
      anywhere works, Download or an SD card included, as long as the folder stays together.
      To unzip it on the handheld itself, use Android's own Files app:
-       a. Open Files, go to Download and tap Droidipelago.zip. It opens like a folder, with one
+       a. Open Files, go to Download and tap the zip. It opens like a folder, with one
           folder, "Droidipelago", inside.
        b. Press and hold that "Droidipelago" folder, open the three-dot menu (top right) and choose
           "Extract to...".
@@ -288,12 +291,23 @@ ONE-TIME SETUP (about 20 minutes, mostly waiting)
   That is the last time you need the Add screen. For a new game or a new multiworld, just put the new
   patch file in Droidipelago/patches (and the ROM in Droidipelago/roms if it is a different game).
 
+  Which download: all three play the same games.
+      Droidipelago-core.zip     the usual choice: has the emulators for console games
+      Droidipelago-minimal.zip  the smallest: no emulators
+      Droidipelago.zip          everything, with the PC games too (Meritous, VVVVVV, and the programs
+                                for DOOM, Heretic and Aquaria)
+  What yours leaves out is downloaded once, by itself, the first time you start a game that needs it.
+  A screen shows how far it is and has a Cancel button; if it stops half way, starting the game again
+  carries on from there. If the handheld will be offline when you start a new game, take
+  Droidipelago.zip, or download the part ahead of time in the companion app (Settings tab, "Emulators
+  and PC games"; the same screen removes ones you no longer need, and your saves stay).
+
 
 PLAYING
 -------
 
   On DroidDeck's Desktop tab, select the "Droidipelago" tile and press "Open". The very first start
-  unpacks the emulators and takes a minute or two on a black screen; after that a game starts in
+  unpacks the download and takes a minute or two on a black screen; after that a game starts in
   about 30 to 45 seconds. The game opens full screen, already connected to your room. Your save is
   kept between sessions, and a copy of it is kept in Droidipelago/saves (see "Your saves" below).
 
@@ -534,7 +548,8 @@ TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
       first time, it asks for your Droidipelago folder: press "Choose Existing Droidipelago Folder", open
       the Droidipelago folder (the one with Droidipelago.sh in it) in Android's folder picker, press "Use
       this folder", then "Allow". The app can then read and change that folder only. If you do not have
-      the folder yet, press "Automatically Download Latest Droidipelago Release" instead.
+      the folder yet, press "Automatically Download Latest Droidipelago Release" instead,
+      and choose which of the three downloads you want.
     - You can open it before or after starting a game: once a game is running it switches to its
       "Running" tab and shows the game by itself (until then that tab says "No game is running"). You can leave it
       open between games.
@@ -845,15 +860,17 @@ IF SOMETHING GOES WRONG
 
   To update, unzip the new download over your Droidipelago folder and let it replace the files that
   are already there. Your roms, patches, settings and saves are not touched, and the tile uses the new
-  files by itself. Each release page has the whole download and small updates:
-      Droidipelago.zip                        the whole thing; always works.
+  files by itself. Each release page has the three whole downloads and small updates:
+      Droidipelago-core.zip,                  the whole thing; always works. You can switch from one to
+      -minimal.zip or Droidipelago.zip        another: an emulator or PC game of the new version that
+                                              is not in yours is downloaded when you next need it.
       Droidipelago-update-from-<version>.zip  much smaller, but only for when you have exactly that
                                               version. There is one for each of the last few versions.
                                               Yours is written in Droidipelago/runtime/release.txt
                                               (from the version after v0.3-test on).
   If you put the small one on another version, Droidipelago says so on screen and changes nothing:
-  then get Droidipelago.zip. The first start after an update unpacks only the parts that changed (a
-  few seconds) and deletes the old files it no longer needs. Coming from v0.3-test or older, the first
+  then get one of the whole downloads. The first start after an update unpacks only the parts that
+  changed (a few seconds) and deletes the old files it no longer needs. Coming from v0.3-test or older, the first
   update has to be the full Droidipelago.zip.
   To be told when there is a newer version, put the line  UPDATE_CHECK=1  in settings.conf: when a
   game starts, Droidipelago asks GitHub for its newest release and, if yours is older, says so on the

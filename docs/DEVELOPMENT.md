@@ -10,7 +10,8 @@ record below says what was actually run and where; treat anything not listed the
 
 ## How the download is laid out
 
-`Droidipelago.zip` (built by `build/05-runtime.sh`, copied to the git-ignored `dist/` by `tools/export-dist.sh`) is the same for every player and game. It unzips
+`Droidipelago.zip` (built by `build/05-runtime.sh`, copied to the git-ignored `dist/` by `tools/export-dist.sh`) is the same for every player and game; `Droidipelago-core.zip` and
+`Droidipelago-minimal.zip` are the same folder without some layer archives (see Optional parts). It unzips
 to one `Droidipelago` folder, which can go anywhere DroidDeck can see (the top of internal storage is suggested;
 Download and an SD card work too). `launch.sh` takes the player's files from the folder `Droidipelago.sh` is in.
 
@@ -19,7 +20,7 @@ Download and an SD card work too). `launch.sh` takes the player's files from the
 | `runtime/` | the runtime in layers: `layers.txt` and one archive per layer, unpacked on first start and after that only the layers whose id changed (see Layered runtime and updates); `release.txt` names the release |
 | `Droidipelago.sh` | at the top of the folder; the only thing added in DroidDeck (Desktop tab > + > Script). The folder holds no program (ELF) files, so DroidDeck links to it and runs the script in place, natively, instead of copying the folder (DroidDeck's `UserApps.planScript`: any ELF file in the first four levels means a copy). The tile is named after the file, hence the name. The tile stores the folder and the file name, so a newer `Droidipelago.sh` in the same folder is used without adding the tile again |
 | `retroarch/` | optional and manual only: if the player puts their own `retroarch.cfg` here, `ra_import.py` takes an allowlist of look-and-feel settings from it. Nothing is searched for elsewhere |
-| `roms/` | the player's own ROMs (matched by checksum, zips fine) |
+| `roms/` | the player's own ROMs (matched by checksum, from the world or else the patch file; by file ending and header when neither names one; zips fine) |
 | `patches/` | the patch file from the room page; the newest one (by arrival, `patches/.arrived`) is the game that starts |
 | `apworlds/` | `.apworld` files, community games only |
 
@@ -33,20 +34,32 @@ launcher no longer looks for one. Tested on the Thor with The Minish Cap (commun
 
 ## Layered runtime and updates
 
-The runtime is shipped in seven layers, so that an update unpacks (and, with the small update download, carries)
+The runtime is shipped in 16 layers, so that an update unpacks (and, with the small update download, carries)
 only what changed. `build/layers.py` packs them from the runtime tree `05-runtime.sh` builds:
 
 | Layer | What is in it | Size (gzip) |
 |---|---|---|
-| `python` | `runtime/python` and `archipelago` (with `patch_ap.py` applied, pyevermizer and zilliandomizer) | 81 MB |
-| `bizhawk` | `bizhawk`, `runtime/mono` and the x86-64 libraries in `runtime/lib` | 132 MB |
+| `python` | `runtime/python`: Python and its packages, with pyevermizer and zilliandomizer | 45 MB |
+| `archipelago` | `archipelago`, with `patch_ap.py` applied | 17 MB |
+| `libs` | `runtime/lib`: the x86-64 libraries several programs use, and `libstdbuf.so` | 7.5 MB |
+| `sni` | `sni` | 11 MB |
+| `poptracker` | `poptracker`, with its Xvfb | 10 MB |
+| `bizhawk` | `bizhawk` and `runtime/mono` | 63 MB |
 | `retroarch` | `retroarch` with its cores and libraries | 18 MB |
-| `helpers` | `snes9x`, `poptracker`, `sni`, `soeclient` | 39 MB |
-| `pcgames` | `meritous`, `apdoom`, `v6ap`, `aquaria` and their shared `pcgames/lib` (docs/PC-GAMES.md) | 23 MB |
+| `snes9x` | `snes9x` | 13.5 MB |
+| `soeclient` | `soeclient` | 2 MB |
+| `pcgames` | `pcgames/lib`: the libraries two or more of the PC games use (docs/PC-GAMES.md) | 5.5 MB |
+| `meritous`, `apdoom`, `v6ap`, `aquaria` | one PC game each | 2, 3.5, 4 and 6.5 MB |
 | `community` | `community/`: the community snapshot, the PopTracker pack list and the Steam mod pins, with its own version (docs/COMMUNITY-SNAPSHOTS.md) | 0.03 MB |
 | `launcher` | everything else at the top of the tree: `launch.sh`, the Python helpers, `apmenu.lua`, `bridge/` | 0.1 MB |
 
-Each layer is `runtime/<name>-<id>.tar.gz`, listed in `runtime/layers.txt` (`name id file bytes`). The archives
+Up to v0.6 there were seven (`python` held Archipelago too, `bizhawk` held `runtime/lib`, and `helpers` and `pcgames`
+held several programs each); docs/SPLIT-DOWNLOADS.md says why they were split. Two things make the runtime smaller than
+it was then: `05-runtime.sh` leaves out BizHawk's cores that cannot load on these handhelds (its `.wbx` files and the
+PSP core), and strips debug symbols from Python's packages, PopTracker and V6AP.
+
+Each layer is `runtime/<name>-<id>.tar.gz`, listed in `runtime/layers.txt` (`name id file bytes`; two more fields for an
+optional part). The archives
 are reproducible: entries sorted, one fixed file time (2026-01-01), owner root, modes 755 for folders and
 programs and 644 for the rest (so the builder's umask does not matter), no time in the gzip header. The id is the
 start of the archive's sha256, so it changes exactly when a file in the layer changes. The compressed bytes do not
@@ -62,8 +75,12 @@ how a player can tell which version they have.
 On the handheld `Droidipelago.sh` reads `layers.txt` and compares each id with
 `~/.local/share/archipelago-android/runtime/.layers/<name>`. A layer whose id differs is unpacked into
 `runtime/.new`; the folders and files it held before (`.layers/<name>.roots`, with `runtime/` counted one level
-deeper because three layers share it) are removed and the new ones moved in; the id is written last, so a cut-off
-unpack is redone on the next start. Then it removes layers the manifest no longer names, and any `.tar.gz` in the
+deeper because several layers share it) are removed and the new ones moved in; the id is written last, so a cut-off
+unpack is redone on the next start. A folder that another layer's list names as well is never removed: that is what
+lets a release move a folder from one layer to another (`drop_roots`; up to v0.6 the script would have unpacked the
+new layer and then deleted its folder along with the old layer's). The other way round is not safe: an older
+download (v0.6 or before) unzipped over a newer one runs the older script, which deletes folders it has just
+unpacked. Then it removes layers the manifest no longer names, and any `.tar.gz` in the
 folder's `runtime/` that `layers.txt` does not name (archives an update replaced, and the `payload.tar.gz` of a
 download from before the layers). A runtime unpacked from a single `payload.tar.gz` (`.payload.id`, every release
 up to v0.3-test) is replaced as a whole the first time. Each step is logged in the player's
@@ -88,11 +105,11 @@ layered release has nothing to compare with and gets no small update.
 
 What decides the update's size is whether CI rebuilds the unchanged layers to the same bytes. The upstream
 downloads are pinned and identical; the programs built from source (PopTracker, snes9x-nwa, ap-soeclient) are kept
-in an Actions cache keyed on their lock files and build scripts, so a compiler run does not change `helpers`
-between releases. If that cache has expired, `helpers` is rebuilt and goes into the update (39 MB). The PC games
-built from source (Meritous, APDOOM, V6AP, the Aquaria randomizer) have a cache of their own the same way, for
-`pcgames`. The `python`
-layer comes from pinned wheels with `__pycache__` removed; two builds from the same staging gave the same ids,
+in an Actions cache keyed on their lock files and build scripts, so a compiler run does not change their layers
+between releases. If that cache has expired, they are rebuilt and go into the update. The PC games
+built from source (Meritous, APDOOM, V6AP, the Aquaria randomizer) have a cache of their own the same way. The `python`
+layer comes from pinned wheels with `__pycache__` removed, and KivyMD, which writes its build date into a file, is
+built with a fixed one (`SOURCE_DATE_EPOCH` in `02-stage.sh`; before that, this layer was new in every release); two builds from the same staging gave the same ids,
 but two CI runs from nothing have not been compared yet (the first layered release will show it).
 
 Tested 3 Dec 2026: two `--chroot` builds from the same staging gave identical ids for all five layers; a build that
@@ -106,6 +123,66 @@ replaced archive, and the same game started and joined; so did Super Metroid (Re
 `helpers`; RetroArch's first start crashed during audio setup before loading anything, the known cold-start case
 the launcher restarts it for). A manifest naming a missing layer showed the "only works on top of ..." message
 full screen through the old runtime's message screen.
+
+### Optional parts
+
+A folder may lack an emulator or a PC game until a game needs it. `OPTIONAL` in `build/layers.py` marks those layers:
+`emulator` (`bizhawk`, `retroarch`, `snes9x`, `soeclient`) or `game` (`pcgames`, `meritous`, `apdoom`, `v6ap`,
+`aquaria`). In `layers.txt` their lines have two more fields, the kind and the archive's whole sha256. Programs from before
+this (released companions, `check_update.py`) skip lines that do not have four fields, so they neither miss these
+layers nor offer them.
+
+| Download | Without | `layers.py` |
+|---|---|---|
+| `Droidipelago-core.zip` (listed first) | the PC games | `core` |
+| `Droidipelago-minimal.zip` | the PC games and the emulators | `minimal` |
+| `Droidipelago.zip` | nothing | |
+| `Droidipelago-update-from-<tag>.zip` | unchanged layers, and always the PC games | `update` |
+
+All of them carry the same `layers.txt`. The parts are not files of their own on the release page: the layer archives
+are stored uncompressed in `Droidipelago.zip`, so one is read out of it with HTTP range requests. **A release's
+`Droidipelago.zip` must stay up for as long as people use that version.**
+
+- **Which game needs what** is in `game_routes.py` (`PARTS`, `EMULATOR_PARTS`, `parts`). `launch.sh` works it out itself
+  (`PARTS=`) after it has settled on an emulator; `tools/test-game-routes.py` compares the two. The companion reads
+  `runtime/parts.txt`, which `game_routes.py parts-file` writes at build time.
+- **At game start** `launch.sh` runs `fetch_part.py` for a part that is not unpacked, after the ROM, patch file and room
+  have been checked. It downloads to `<archive>.part` (kept when it stops, and carried on from), checks the sha256,
+  renames it, and unpacks it as `unpack_layer` would. The release is the one in `release.txt`; a build without
+  one (CI, local) has nowhere to fetch from and says so. Exit codes: 0 there, 3 cancelled, 1 with the player's message.
+  The native SNI's two-minute wait does not run meanwhile (`$AP_SNI_GO.hold`).
+- **At every start** `Droidipelago.sh` unpacks the optional archives the folder has, and deletes the unpacked copy of one whose
+  archive is gone. So removing a part is deleting its archive, and an old version's part never runs after an
+  update. A damaged optional archive is deleted and fetched again when needed; a damaged required one still stops.
+- **The companion** (`Parts.java`, `Updates.java`) offers the three downloads for a new folder, shows a missing part in "Add a
+  game", and lists, downloads and removes parts under Settings. An update brings the parts the folder has. Coming from
+  v0.6 or earlier, where everyone had everything, it brings the emulators and the PC games there is a game file for.
+
+The `part-` cases and `minimal-download` in `tools/test-norom.sh` cover the launcher's side against a server on
+127.0.0.1.
+
+Tested on the AYN Thor on 11 and 12 December 2026 (DroidDeck 0.8.0, build `3e6874f`), in a copy of a v0.6-test install with
+a data folder of its own (`XDG_DATA_HOME`), a room on the PC, and a server on the PC in place of the release page:
+
+- `Droidipelago-core.zip` unzipped over v0.6-test: all layers regrouped in about 7 s, the old archives gone, and every save,
+  setting and ROM as before. Castlevania: Circle of the Moon and Mega Man 3 (BizHawk), Super Metroid (RetroArch) and
+  Kirby's Dream Land 3 (snes9x-nwa) started and joined.
+- Meritous fetched at its start, with the connection cut half way; removed by deleting its archives, and fetched again; cancelled
+  by touch, after which DroidDeck went back quietly; the handheld asleep during the download, which then finished.
+- From GitHub itself, Wi-Fi on: the v0.6-test zip's index was read, and the message said the part is not in that release. Wi-Fi off:
+  the "not online" message after about 30 s.
+- A first start of `Droidipelago-minimal.zip`: RetroArch fetched over a slow link in 156 s, and SNI still attached afterwards (its
+  two-minute wait held); BizHawk fetched at full speed. Both games joined.
+
+- RetroArch fetched from GitHub itself, by the launcher and by the companion app: its archive is the same one as in v0.6-test, so
+  that release serves as the source (with `runtime/release.txt` saying `v0.6-test`).
+- The companion app (debug build, updated in place): the list under Settings, for this folder and for one from v0.4-test; Remove,
+  Download, a download with Wi-Fi off and then carried on, a part the release lacks, a build with no release name, and
+  "Download now" in a game's steps.
+
+The controller does not press Cancel (like the other questions, it takes touch or Escape). Not tested on a handheld: low storage, a
+first start of the core or full download, the tracker, the companion's Stop button during a part's download, and its update
+screen with the three sizes, which needs a release that has them.
 
 **Optional update notice: implemented, off by default.** With `UPDATE_CHECK=1` in `settings.conf`, `launch.sh`
 runs `check_update.py` in the background: it reads GitHub's public release list for the newest release that has a
@@ -604,7 +681,7 @@ What the launcher does for it:
 - GTK and SDL link the Wayland client libraries even when running on X11, so those are bundled; of X11 only
   libX11 and libxcb are left to the system.
 - Snes9x's output is buffered, so its log would only fill in when it exits. coreutils' stdbuf helper
-  (`snes9x/lib/libstdbuf.so`) is preloaded to make it line-buffered; SNI's start is gated on the
+  (`runtime/lib/libstdbuf.so`) is preloaded to make it line-buffered; SNI's start is gated on the
   "NetworkAccess started on port N" line (nothing connects to the emulator while it loads), and the log shows
   the controller Snes9x opened ("Joystick 1, ...").
 - Snes9x does its whole shutdown inside its SIGTERM handler, which is not signal-safe and hung in about one

@@ -124,8 +124,22 @@ for m in re.finditer(r"^    ([a-z0-9|]+)\)", section, re.M):
     labels.update(m.group(1).split("|"))
 expect("GAME= names launch.sh accepts", labels,
        {n for g, v in gr.PC_GAMES.items() for n in [g, *v.get("aliases", [])]})
-programs = set(re.findall(r'\[ -x "\$APP/([^"]+)" \]', section))
+programs = set(re.findall(r'\[ -x "\$APP/([^"]+)" \]', section)) | set(re.findall(r"\bPCPROG=([\w/-]+)", section))
 expect("PC game programs launch.sh looks for", programs, {v["program"] for v in gr.PC_GAMES.values() if "program" in v})
+# ---- the optional parts each game needs (launch.sh's PARTS=, runtime/parts.txt for the companion)
+block = launch.split("\nPARTS=\n", 1)[1].split("\nGET_PARTS=", 1)[0]
+parts = {}
+for m in re.finditer(r'(?:^|in )\s*([a-z0-9|*.]+)\) (?:\[[^\]]*\] \|\| )?PARTS=("[^"]*"|\w+)', block, re.M):
+    for n in m.group(1).split("|"):
+        parts[n] = m.group(2).strip('"').replace("$PARTS ", "").split()
+expect("optional parts by emulator, PC game and patch ending (launch.sh PARTS)", parts,
+       {**{e: v for e, v in gr.EMULATOR_PARTS.items() if v}, **{g: v["parts"] for g, v in gr.PC_GAMES.items() if "parts" in v},
+        **{"*" + e: [v["client_exe"].split("/")[0]] for e, v in PATCH.items() if "client_exe" in v}})
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "build"))
+import layers                              # noqa: E402
+expect("optional layers (build/layers.py OPTIONAL) and parts with a name (game_routes.py PARTS)", set(layers.OPTIONAL), set(gr.PARTS))
+expect("parts that games use", {p for v in parts.values() for p in v}, set(gr.PARTS))
+
 wads = dict(re.findall(r"(\w+)\) IWADNAME=([\w.]+)", section))
 for g, v in gr.PC_GAMES.items():
     if v.get("data_file", "").endswith(".WAD") and wads.get(g) != v["data_file"]:
