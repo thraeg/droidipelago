@@ -107,7 +107,7 @@ three-check sweep above:
 | Game | System | Why |
 |---|---|---|
 | Ocarina of Time | N64 | on hold: its Archipelago connection is a script written for BizHawk's N64 emulator, which cannot run on these handhelds. The reasons and the ways it could be done are in [DEVELOPMENT.md](DEVELOPMENT.md#core-games-on-a-handheld). |
-| The Wind Waker | GameCube | GameCube is not supported (no GameCube emulator in the download) |
+| The Wind Waker | GameCube | not tried yet: it can be started, in the Dolphin app, with its disc made on a computer (player guide, "GameCube"), but nobody has played it that way. |
 
 ## Community games
 

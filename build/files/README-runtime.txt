@@ -39,7 +39,8 @@ WHAT THIS IS
   Should work, untried:   Game Gear.
   Experimental:           Genesis / Mega Drive, Nintendo DS (wired up, not yet tried with a real
                           multiworld on a handheld; DS may be slow). PlayStation 2: Ratchet & Clank 2,
-                          played in the ARMSX2 app (see "PlayStation 2" below).
+                          played in the ARMSX2 app (see "PlayStation 2" below). GameCube: Metroid
+                          Prime, played in the Dolphin app (see "GameCube games" below).
   PC games:               Meritous, which comes with Droidipelago (no ROM needed; see "Meritous"
                           below), and APQuest, which is part of Archipelago itself; DOOM, DOOM II,
                           Heretic, VVVVVV and Aquaria, with your own game data (see below).
@@ -376,18 +377,17 @@ PLAYSTATION 2: RATCHET & CLANK 2 IN ARMSX2 (EXPERIMENTAL)
     - In ARMSX2's settings, turn PINE on (port 28011). This is how the client talks to the game.
     - In ARMSX2's achievements settings, turn RetroAchievements Hardcore mode off (or sign out of
       RetroAchievements). Hardcore mode turns PINE off as soon as a game starts.
-    - Choose where the game disc goes. Normally that is the Droidipelago/ps2 folder, which you then
-      add to ARMSX2's game folders. If ARMSX2 already lists a folder of yours (for your other PS2
-      games), you can have the disc put there instead: put a line in Droidipelago/settings.conf
-      with that folder's place from the top of internal storage, for example
+    - Choose where the game disc goes. Normally that is the Droidipelago/patched_games/ps2 folder,
+      which you then add to ARMSX2's game folders. If ARMSX2 already lists a folder of yours
+      (for your other PS2 games), you can have the disc put there instead: put a line in
+      Droidipelago/settings.conf with that folder's place from the top of internal storage, for example
           PS2_FOLDER=ROMs/ps2
       or its full path for a folder on an SD card, for example  PS2_FOLDER=/storage/XXXX-XXXX/ROMs/ps2 .
       The companion app's Settings tab has this setting too. If you change it later, the next start
       makes the disc again in the new folder and deletes the old one (close the game in ARMSX2
       first, or the old disc keeps its space until you do).
-    - Optional: in DroidDeck's settings, set Background behavior to Never. Then DroidDeck keeps
-      running behind ARMSX2 without the small window described below. This setting also applies to
-      Steam games started from DroidDeck.
+    - Decide how DroidDeck keeps running behind ARMSX2: in a small window each time, or always
+      (see "Keep DroidDeck running behind another app" below).
 
   Each time:
     1. Open the Droidipelago tile as usual. The first start with a new patch file copies the disc
@@ -395,12 +395,86 @@ PLAYSTATION 2: RATCHET & CLANK 2 IN ARMSX2 (EXPERIMENTAL)
        made for an earlier patch file is deleted then, since each one takes about 4 GB (your own
        discs are never touched).
     2. A screen then tells you the disc's name. Press Home: DroidDeck shrinks to a small window and
-       keeps running. (With Background behavior set to Never, you can skip this step.)
+       keeps running; leave it open. (With Background behavior set to Never, you can skip this step.)
     3. Open ARMSX2 and start that disc from its game list. Items and checks go through while you play.
     4. To stop, close the game in ARMSX2, go back to DroidDeck and tap the Droidipelago screen.
 
   Your saves are ARMSX2's memory cards, as with any PS2 game in ARMSX2; Droidipelago/saves does not
   hold them.
+
+
+GAMECUBE GAMES IN DOLPHIN (EXPERIMENTAL)
+----------------------------------------
+
+  GameCube games run in Dolphin, the Android GameCube emulator. Install it from Google Play or from
+  Dolphin's own download page. Droidipelago runs the Archipelago client, which talks to Dolphin while
+  you play. Metroid Prime and Paper Mario: The Thousand-Year Door are the ones played so far.
+
+  Any GameCube game whose Archipelago client talks to Dolphin can be started this way. You need its patch
+  file in Droidipelago/patches and, if it is a community game, its .apworld in Droidipelago/apworlds.
+  The game disc for your room goes in the Droidipelago/patched_games/gamecube folder. That folder is for
+  patched discs only: an original, unchanged disc belongs in Droidipelago/roms. There are two ways to
+  get the room's disc:
+
+    - Droidipelago makes it, if the game's .apworld has its own disc patcher (Metroid Prime's does). Put
+      your own copy of the original disc in Droidipelago/roms, as a plain .iso file. If yours is an .rvz
+      or another compressed file, Dolphin can convert it: hold your finger on the game, tap Convert
+      File, and choose the format ISO. If Droidipelago cannot make the disc for a game, it says so.
+    - You make it on a computer, as the game's setup guide says, and copy it into
+      Droidipelago/patched_games/gamecube (make the folder if it is not there yet). Give it the same
+      name as the patch file: for  AP_12345_P1_YourName.apmp1  the disc must be called
+      AP_12345_P1_YourName.iso (or .rvz, which is smaller). The original disc is not needed on the
+      handheld then, but the patch file still is. Droidipelago never changes or deletes this disc. The
+      Wind Waker can only be played this way: its discs are made by a separate computer program.
+
+  Once for each game, before you first play it:
+    - Start the Droidipelago tile with the patch file in place. It puts a small settings file in
+      Droidipelago/patched_games/gamecube, GM8E01.ini for Metroid Prime, say. The screen that then
+      opens tells you its name.
+    - Open Dolphin at least once, then copy that file into Dolphin's GameSettings folder. Use the
+      handheld's own Files app: open its menu, choose Dolphin Emulator from the list of places, and
+      paste the file into GameSettings there. Most other file managers cannot open that folder.
+      This file lets Droidipelago reach that one game, and turns RetroAchievements Hardcore mode off
+      for it (Hardcore would block the connection). If the game's setup guide asks for special Dolphin
+      settings, such as dual core off, they are in the file too. Your other games are not changed.
+    - Add the Droidipelago/patched_games/gamecube folder to Dolphin's game list, with the Add Games button. If
+      DroidDeck's small window covers the button, drag the window to another corner. If Dolphin
+      already lists a folder of yours, you can keep the room's discs there instead: put a line in
+      Droidipelago/settings.conf with that folder's place, for example
+          GC_FOLDER=ROMs/gc
+      or its full path for a folder on an SD card, for example  GC_FOLDER=/storage/XXXX-XXXX/ROMs/gc .
+      The companion app's Settings tab has this setting too.
+    - Decide how DroidDeck keeps running behind Dolphin: in a small window each time, or always
+      (see "Keep DroidDeck running behind another app" below).
+
+  Paper Mario: The Thousand-Year Door runs slower than normal while Droidipelago is connected: about
+  four fifths of full speed on an AYN Thor. Walking about is much slower still if the room was made
+  with the game's "multiplayer" option on, which shows other players in your game. If you can, set
+      multiplayer: false
+  in your YAML file before the room is made.
+
+  Each time:
+    1. Open the Droidipelago tile as usual. With a new patch file it makes the disc first, if
+       it has to, which takes a minute or more and about 1.4 GB. Discs from earlier rooms stay in
+       Droidipelago/patched_games/gamecube: delete them there once you are done with those rooms. Dolphin lists them
+       all under the same title, so it is best to keep only the one you are playing.
+    2. A screen then tells you the disc's name. Press Home: DroidDeck shrinks to a small window and
+       keeps running; leave it open. (With Background behavior set to Never, you can skip this step.)
+    3. Open Dolphin and start the game. Dolphin lists it by its title (Metroid Prime), not by the
+       disc's file name. The screen stays black until Droidipelago connects, up to a minute. Then
+       play: items and checks go through while you do.
+    4. To stop, close the game in Dolphin, go back to DroidDeck and tap the Droidipelago screen.
+
+  If the screen stays black, DroidDeck is probably paused: go back to it, press Home so that it shrinks to
+  its small window, and open Dolphin again. The game starts once Droidipelago connects.
+  If items stop arriving, do the same. If that does not help, save in the game, close it in Dolphin and
+  start it again: Droidipelago can connect only when the game starts.
+  To play your own copy of the same game without Droidipelago, delete the settings file from Dolphin's
+  GameSettings folder; with the file there, the game waits for Droidipelago at a black screen.
+
+  Your saves are Dolphin's memory cards, as with any GameCube game in Dolphin; Droidipelago/saves does
+  not hold them. All rooms' discs of one game use the same memory card, so saves from an earlier room
+  show up in the game's menu too: start a new room in an empty slot, and do not continue an old one there.
 
 
 YOUR SAVES
@@ -665,7 +739,9 @@ EXPERIMENTAL: PLAY IN THE RETROARCH APP INSTEAD
     - DS: melonDS DS uses the BIOS files in RetroArch's system/melonDS DS folder, as usual.
   Each time:
     1. Start Droidipelago's tile as usual. Its screen says what to do next.
-    2. On a handheld with one screen, press Home: Droidipelago keeps running in a small window.
+    2. On a handheld with one screen, press Home: DroidDeck keeps running in a small window; leave it
+       open. (Or set Background behavior to Never once, and skip this step: see "Keep DroidDeck
+       running behind another app" below.)
     3. Open RetroArch, Load Content, and pick the game in  Droidipelago/play/  (a game from your roms
        folder is picked there instead). The companion app's Games tab has a "Start in RetroArch"
        button that does this for you.
@@ -694,6 +770,28 @@ EXPERIMENTAL: PLAY IN THE RETROARCH APP INSTEAD
     - When the screen turns off, everything stops, and after the screen comes back on Droidipelago
       stays paused: open DroidDeck once (tap its small window, or open the app) and it connects to
       the room again by itself. Then go back to RetroArch.
+
+
+KEEP DROIDDECK RUNNING BEHIND ANOTHER APP
+-----------------------------------------
+
+  For games played in another app (ARMSX2, Dolphin or the RetroArch app), DroidDeck still runs the part that
+  is connected to the room. Normally DroidDeck pauses when another app comes to the front. While it is
+  paused, no items arrive and your checks are not sent. Use one of these two ways to keep it running:
+
+    - The small window, each time: once Droidipelago's screen says what to do next, press Home.
+      DroidDeck shrinks to a small window on top of the other app. Drag it to a corner where it does
+      not cover anything you need, and leave it open until you stop playing. Take care not to drop it
+      on the X that appears while you drag: that closes the window and pauses DroidDeck.
+    - Always, set once: set DroidDeck's "Background behavior" to "Never". Use the one on DroidDeck's
+      Steam tab, not the Desktop tab: press Options under Play Steam (or swipe up), choose Session,
+      then Background behavior. DroidDeck then keeps running behind any app, with no small window. It
+      also keeps running with the screen off, which uses battery, and the setting applies to Steam
+      games too. Stop Droidipelago when you are done playing.
+
+  If items stop arriving, open DroidDeck once so it carries on, then go back to your game one of these
+  two ways. If DroidDeck opens on its front page instead of Droidipelago's screen, pull down Android's
+  notifications and tap DroidDeck's ("Steam is running").
 
 
 IF SOMETHING GOES WRONG
@@ -733,6 +831,7 @@ IF SOMETHING GOES WRONG
       FEX_LOG=1               keep the x86 translation's own notes in the logs, for looking into a
                               crash (the logs get much longer)
       PS2_FOLDER=ROMs/ps2     where to put the PS2 game disc Droidipelago makes (see "PlayStation 2")
+      GC_FOLDER=ROMs/gc       where to put the GameCube game disc Droidipelago makes (see "GameCube games")
       RETROARCH=android       play the games that run in RetroArch in the RetroArch app instead
                               (experimental; see "Play in the RetroArch app instead")
 
