@@ -257,7 +257,7 @@ grep -v '^#' "$HERE/cores.lock" | while IFS='|' read -r z want rest; do
   [ "$(sha256sum "$B/dl/$z" | cut -d' ' -f1)" = "$(echo $want)" ] || { echo "STOP: $z differs from cores.lock"; exit 1; }
 done
 cp "$HERE/files/Droidipelago.sh" "$Z/Droidipelago.sh"
-echo "Put your own game ROM here: the one your patch file is for. File names do not matter and .zip files are fine. See README.txt in the Droidipelago folder." > "$Z/roms/PUT YOUR GAME ROMS HERE.txt"
+echo "Put your own game ROM here: the one your patch file is for. File names usually do not matter and .zip files are fine. See README.txt in the Droidipelago folder." > "$Z/roms/PUT YOUR GAME ROMS HERE.txt"
 echo "Put the patch file from your Archipelago room page (P3_YourName_....ap...) in this folder. The newest one decides which game starts, and so which ROM must be in the roms folder. See README.txt in the Droidipelago folder." > "$Z/patches/PUT YOUR PATCH FILE HERE.txt"
 echo "Only for community (unofficial) games: put the game's .apworld file in this folder. See README.txt in the Droidipelago folder." > "$Z/apworlds/ONLY FOR COMMUNITY GAMES - APWORLD FILES GO HERE.txt"
 echo "Optional, for a tracker on the companion page: put the PopTracker pack for your game here (the .zip from the pack's download page, as it is). See README.txt in the Droidipelago folder." > "$Z/trackers/OPTIONAL - POPTRACKER PACKS GO HERE.txt"
