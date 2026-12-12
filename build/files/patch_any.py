@@ -9,6 +9,9 @@ which checksums are acceptable, so this works for core and community (custom_wor
 
 When folders are given, the right base ROM is found by checksum, so file names do not matter. ROMs inside
 .zip files are found too. This is what lets a player keep their own ROMs in one folder on the handheld.
+The checksums come from the world's ROM setting or, when it lists none, from the patch file (base_checksum).
+When neither names one, the base ROM is the only file with the right ending (".nds"), or the one under the file
+name the setting expects.
 """
 import hashlib
 import json
@@ -249,6 +252,7 @@ def md5_of(data):
 
 
 unreadable = []
+guessed = []                                 # base ROMs picked with no checksum to confirm them
 unpackable = []                              # zips packed with a method this Python cannot unpack (zstd, ...)
 
 
@@ -276,13 +280,59 @@ def candidates():
                 yield os.path.basename(f), (lambda f=f: open(f, "rb").read()), os.path.basename(f)
 
 
+def keep(found, label, name, rom_type, tag):
+    """Write the chosen ROM where the patcher will read it, and return that path."""
+    form, body, digest = found
+    rom = os.path.join(work, "base" + tag + (os.path.splitext(name)[1] or ".rom"))
+    # Some randomizers look the base ROM up by its usual file name next to the path they are given
+    # (Zillion's wants "Zillion (UE) [!].sms"), so it is written under the name the setting expects.
+    usual = os.path.basename(getattr(rom_type, "copy_to", None) or "")
+    if usual:
+        os.makedirs(os.path.join(work, "base" + tag), exist_ok=True)
+        rom = os.path.join(work, "base" + tag, usual)
+    with open(rom, "wb") as fh:
+        fh.write(body)
+    print(f"base rom: {label} ({form})  md5 {digest}")
+    return rom
+
+
+def checksums(rom_type):
+    """The md5s the base ROM may have, lower case. Most worlds list them in the setting's md5s; some community
+    worlds put one in md5 instead (Castlevania: Dawn of Sorrow), and some list none at all. Then the patch file
+    itself may say: a procedure patch records its base ROM's md5 as base_checksum in archipelago.json."""
+    out = [m for m in getattr(rom_type, "md5s", None) or []]
+    one = getattr(rom_type, "md5", None)
+    out += [one] if isinstance(one, (str, bytes)) else list(one or [])
+    if not out and len(targets) == 1 and meta.get("base_checksum"):
+        out.append(meta["base_checksum"])
+    return list(dict.fromkeys(m.hex() if isinstance(m, bytes) else str(m).lower() for m in out))
+
+
+def rom_ending(rom_type):
+    """The file ending the base ROM has (".nds"), from the file name the setting expects or, failing that, the
+    ending the patched ROM gets. Used only when no checksum is known at all."""
+    for name in (getattr(rom_type, "copy_to", None) or "", meta.get("result_file_ending") if len(targets) == 1 else ""):
+        ext = os.path.splitext(name or "")[1].lower()
+        if ext:
+            return ext
+    return ""
+
+
 def find_rom(rom_type, tag):
-    accepted = [str(m).lower() for m in getattr(rom_type, "md5s", [])]
-    wanted = getattr(rom_type, "description", None) or getattr(rom_type, "copy_to", None) or f"{game} base ROM"
+    accepted = checksums(rom_type)
+    ending = "" if accepted else rom_ending(rom_type)
+    usual = os.path.basename(getattr(rom_type, "copy_to", None) or "")
+    wanted = getattr(rom_type, "description", None) or usual or f"{game} base ROM"
     rom = None
     seen = 0
+    alike = []                                   # no checksum known: files with the base ROM's ending
+    single = not accepted and len(sources) == 1 and os.path.isfile(sources[0])
     for label, load, name in candidates():
         seen += 1
+        if not accepted and not single:
+            if ending and name.lower().endswith(ending):
+                alike.append((label, load, name))
+            continue
         try:
             data = load()
         except NotImplementedError as exc:       # e.g. "That compression method is not supported" (zstd zips)
@@ -292,22 +342,55 @@ def find_rom(rom_type, tag):
         except Exception as exc:                 # unreadable or password-protected file: not the ROM
             print(f"skipped {label}: {exc}")
             continue
-        found = rom_match.match(data, accepted) if accepted else None
-        if found is None and not accepted and len(sources) == 1 and os.path.isfile(sources[0]):
-            found = ("as is", data, md5_of(data))
+        found = rom_match.match(data, accepted) if accepted else ("as is", data, md5_of(data))
         if found:
-            form, body, digest = found
-            rom = os.path.join(work, "base" + tag + (os.path.splitext(name)[1] or ".rom"))
-            # Some randomizers look the base ROM up by its usual file name next to the path they are given
-            # (Zillion's wants "Zillion (UE) [!].sms"), so it is written under the name the setting expects.
-            usual = os.path.basename(getattr(rom_type, "copy_to", None) or "")
-            if usual:
-                os.makedirs(os.path.join(work, "base" + tag), exist_ok=True)
-                rom = os.path.join(work, "base" + tag, usual)
-            with open(rom, "wb") as fh:
-                fh.write(body)
-            print(f"base rom: {label} ({form})  md5 {digest}")
+            rom = keep(found, label, name, rom_type, tag)
             break
+    if alike:
+        # Neither the world nor the patch file names a checksum, so the ROM is the one file of the right kind
+        # whose header looks right (rom_match.header_problem: a DS ROM's own CRC and the game code in the usual
+        # file name). With several, the one under the file name the setting expects wins; otherwise it cannot
+        # be told.
+        fit, unfit = [], []
+        for label, load, name in alike:
+            try:
+                data = load()
+            except Exception as exc:
+                print(f"skipped {label}: {exc}")
+                if isinstance(exc, NotImplementedError):
+                    unpackable.append(label.split(":", 1)[0])
+                continue
+            why = rom_match.header_problem(data, ending, usual)
+            if why:
+                print(f"not the base rom: {label}: {why}")
+                unfit.append((label, why))
+            else:
+                fit.append((label, load, name))
+            del data
+        pick = fit if len(fit) == 1 else [c for c in fit if usual and os.path.basename(c[2]).lower() == usual.lower()]
+        if len(fit) > 1 and len(pick) != 1:
+            shutil.rmtree(work, ignore_errors=True)
+            names = ", ".join(c[0] for c in fit)
+            print(f"no checksum known for {game}; {len(fit)} {ending} files: {names}")
+            die(f"!! There are {len(fit)} {ending} files in Droidipelago/roms ({names}), and {game} gives no "
+                f"checksum to tell which one is its ROM ({wanted}). "
+                + (f"Rename the {game} ROM to {usual}, or move the others out of Droidipelago/roms for now, "
+                   if usual else "Move the others out of Droidipelago/roms for now, ")
+                + f"leaving only the {game} ROM. Then start this again.")
+        if not fit and unfit:
+            shutil.rmtree(work, ignore_errors=True)
+            die(f"!! ROM not found for {game}. Needed in Droidipelago/roms: {wanted}. {game} gives no checksum, so "
+                f"its ROM is found by its kind ({ending} file) and its header, and none of the {ending} files there "
+                "will do: " + "; ".join(f"{label}: {why}" for label, why in unfit) + ". It has to be the exact "
+                "version named in the game's setup guide on archipelago.gg. Put it in Droidipelago/roms, then "
+                "start this again.")
+        if pick:
+            label, load, name = pick[0]
+            why = (f"it is the only {ending} file that looks like this game's ROM" if len(fit) == 1
+                   else f"it has the name {usual}")
+            guessed.append((label, why))
+            data = load()
+            rom = keep((f"{why}; no checksum known", data, md5_of(data)), label, name, rom_type, tag)
     if rom is None:
         shutil.rmtree(work, ignore_errors=True)
         where = ", ".join(sources)
@@ -321,7 +404,8 @@ def find_rom(rom_type, tag):
                        "method this cannot read. Unzip it on a computer and put the ROM file itself in Droidipelago/roms.")
         die(f"!! ROM not found for {game}. Needed in Droidipelago/roms: {wanted}. {looked} It has to be the exact "
             "version named in the game's setup guide on archipelago.gg: another region or revision, a modified or "
-            f"a damaged file will not do. (Its md5 checksum is {' or '.join(accepted) or 'not known'}.)")
+            f"a damaged file will not do. (" + (f"Its md5 checksum is {' or '.join(accepted)}.)" if accepted else
+            f"The game gives no checksum for it; it is a {ending or 'ROM'} file.)"))
     return rom
 
 
@@ -356,6 +440,13 @@ try:
 except Exception as exc:
     if "too new" in str(exc):
         newer_needed(f"This patch file was made by a newer Archipelago than this Droidipelago can read ({exc}).")
+    if guessed:
+        import traceback
+        traceback.print_exc()
+        label, why = guessed[0]
+        die(f"!! The patch could not be applied to {label}. {game} gives no checksum to check its ROM by, and that "
+            f"file was used because {why}: it is probably not the right game or version. Use the exact version "
+            "named in the game's setup guide on archipelago.gg, then start this again.")
     raise
 final = os.path.join(outdir, os.path.basename(result))
 shutil.move(result, final)

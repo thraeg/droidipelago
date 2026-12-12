@@ -69,7 +69,7 @@ and please report what you find.
    | Folder | What goes in it |
    |---|---|
    | `Droidipelago/patches/` | The patch file from your room page ("Download Patch File" next to your name). Keep its name. For a PC game, its game file instead (see `README.txt`). |
-   | `Droidipelago/roms/` | Your own ROM for that game. Any file name; a zip is fine. For a PC game, its data file or folder. |
+   | `Droidipelago/roms/` | Your own ROM for that game. Any file name (a few games ask for a set one, and say so on screen); a zip is fine. For a PC game, its data file or folder. |
    | `Droidipelago/apworlds/` | Only for community games: that game's `.apworld` file. |
 
 6. **Add the launcher to DroidDeck:** on the Desktop tab press "+", keep "Script" selected, press "Choose file",

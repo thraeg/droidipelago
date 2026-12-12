@@ -83,11 +83,13 @@ WHERE YOUR FILES GO
     (see ROOM= under "If something goes wrong").
 
   2. The ROM the patch file asks for
-    The original, unmodified game from your own library. The file name does not matter and a .zip is
-    fine. It must be the exact version the game's setup guide on archipelago.gg asks for (for example
+    The original, unmodified game from your own library. The file name usually does not matter and a
+    .zip is fine. It must be the exact version the game's setup guide on archipelago.gg asks for (for example
     The Minish Cap needs the European version). You can keep ROMs for many games in the folder; the one
     matching the patch file is found by itself, and if none matches, a message on screen names the game
-    and version that is missing.
+    and version that is missing. A few games give no checksum to recognise their ROM by: for those, the
+    ROM is the one file of the game's kind (a .nds file, say) that looks like that game. If there are
+    several, a message on screen gives the file name to rename yours to.
 
   3. Community games only: the .apworld file
     Games on archipelago.gg's supported list need nothing here. A community (unofficial) game needs

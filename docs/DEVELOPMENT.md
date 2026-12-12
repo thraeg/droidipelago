@@ -19,7 +19,7 @@ Download and an SD card work too). `launch.sh` takes the player's files from the
 | `runtime/` | the runtime in layers: `layers.txt` and one archive per layer, unpacked on first start and after that only the layers whose id changed (see Layered runtime and updates); `release.txt` names the release |
 | `Droidipelago.sh` | at the top of the folder; the only thing added in DroidDeck (Desktop tab > + > Script). The folder holds no program (ELF) files, so DroidDeck links to it and runs the script in place, natively, instead of copying the folder (DroidDeck's `UserApps.planScript`: any ELF file in the first four levels means a copy). The tile is named after the file, hence the name. The tile stores the folder and the file name, so a newer `Droidipelago.sh` in the same folder is used without adding the tile again |
 | `retroarch/` | optional and manual only: if the player puts their own `retroarch.cfg` here, `ra_import.py` takes an allowlist of look-and-feel settings from it. Nothing is searched for elsewhere |
-| `roms/` | the player's own ROMs (matched by checksum, zips fine) |
+| `roms/` | the player's own ROMs (matched by checksum, from the world or else the patch file; by file ending and header when neither names one; zips fine) |
 | `patches/` | the patch file from the room page; the newest one (by arrival, `patches/.arrived`) is the game that starts |
 | `apworlds/` | `.apworld` files, community games only |
 

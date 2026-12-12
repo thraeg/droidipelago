@@ -32,6 +32,7 @@ final class Game {
     String pcGame = "";           // a game file's GAME= value ("doom"), for a PC game
     int player;                   // the slot's number in the room, when the patch file says
     java.util.Set<String> baseMd5 = new java.util.LinkedHashSet<>();   // the base ROM's md5, when the patch file says
+    String romEnding = "";                   // the patched ROM's file ending (".nds"), which is the base ROM's too
 
     private Game(Folder.Entry file, String dirId, boolean gameFile) {
         this.file = file; this.dirId = dirId; this.gameFile = gameFile;
@@ -130,6 +131,7 @@ final class Game {
                 server = j.optString("server", "");
                 player = j.optInt("player", 0);
                 baseMd5 = RomMatch.accepted(j.opt("base_checksum"));
+                romEnding = RomMatch.ending(j.optString("result_file_ending", ""));
                 break;
             }
         } catch (IOException | RuntimeException | org.json.JSONException e) {

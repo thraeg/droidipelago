@@ -246,6 +246,17 @@ public class UnitTests {
         check(RomMatch.accepted("[\"" + md5(gba, 0) + "\", \"" + md5(nes, 0) + "\"]").size() == 2, "base_checksum list");
         check(RomMatch.accepted(null).isEmpty(), "no base_checksum");
         check(RomMatch.matches(RomMatch.digests(new ByteArrayInputStream(nes)), RomMatch.accepted(md5(nes, 16))), "match");
+        // a patch that names no checksum: the ROM's ending, and the files in a zip
+        check(RomMatch.ending(".NDS").equals(".nds"), "result_file_ending lower-cased");
+        check(RomMatch.ending("").isEmpty() && RomMatch.ending(null).isEmpty(), "no result_file_ending");
+        check(RomMatch.ending("nds").isEmpty() && RomMatch.ending("../x.nds").isEmpty(), "not an ending");
+        java.io.ByteArrayOutputStream zb = new java.io.ByteArrayOutputStream();
+        try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(zb)) {
+            z.putNextEntry(new java.util.zip.ZipEntry("one.nds")); z.write(gba); z.closeEntry();
+            z.putNextEntry(new java.util.zip.ZipEntry("sub/")); z.closeEntry();
+            z.putNextEntry(new java.util.zip.ZipEntry("readme.txt")); z.write(1); z.closeEntry();
+        }
+        check(RomMatch.zipMembers(new ByteArrayInputStream(zb.toByteArray())).equals(Arrays.asList("one.nds", "readme.txt")), "zip members");
     }
 
     // ---------------------------------------------------------------- the real release, over the network
