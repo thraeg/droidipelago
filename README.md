@@ -27,7 +27,7 @@ Each of the 26 games listed in [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) ha
 and connected to a real room on an AYN Thor, and was sent an item there. Other games on the same systems
 usually work the same way.
 
-Some PC games come with Droidipelago too: Meritous, APQuest, DOOM, DOOM II, Heretic, VVVVVV and Aquaria. You add
+Some PC games work with Droidipelago too: Meritous, APQuest, DOOM, DOOM II, Heretic, VVVVVV and Aquaria. You add
 your own copy of the game's data (none for Meritous and APQuest) and a small text file instead of a patch file; the PC games
 section of [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) says what goes where, and `README.txt` in the
 download has the details. Hollow Knight and Stardew Valley can be played from your own copy in DroidDeck's
@@ -52,11 +52,14 @@ and please report what you find.
    again.
 3. **Android 14 or newer only:** in Android's Settings > System > Developer options, turn on "Disable child
    process restrictions".
-4. **Download `Droidipelago.zip`** from the [releases page](../../releases) and unzip it on the handheld. The
+4. **Download `Droidipelago-core.zip`** from the [releases page](../../releases) and unzip it on the handheld. (There
+   are two others, which play the same games: `Droidipelago-minimal.zip` is smaller and has no emulators, and
+   `Droidipelago.zip` also has the PC games. Whatever yours leaves out is downloaded once, by itself, the first time
+   you start a game that needs it.) The
    top of internal storage (next to Download and DCIM) is the easiest place to find again, but anywhere works,
    Download or an SD card included, as long as the `Droidipelago` folder stays together. Android's own Files
    app does this:
-   1. Open Files, go to Download and tap `Droidipelago.zip`. It opens like a folder, with one folder,
+   1. Open Files, go to Download and tap the zip. It opens like a folder, with one folder,
       `Droidipelago`, inside.
    2. Press and hold that `Droidipelago` folder, then open the ⋮ menu (top right) and choose **Extract to…**.
    3. It offers Downloads first; pressing **Extract** there is fine. For the top of internal storage, first
@@ -77,7 +80,7 @@ and please report what you find.
 
 ## Playing
 
-Open the Droidipelago tile on DroidDeck's Desktop tab. The first start unpacks the emulators and takes a minute
+Open the Droidipelago tile on DroidDeck's Desktop tab. The first start unpacks the download and takes a minute
 or two on a black screen; after that a game starts in under a minute, full screen and already connected to your
 room.
 
@@ -125,8 +128,8 @@ Read `Droidipelago/logs/<game>/launcher.log` first, and include it if you
 ## Updating
 
 Unzip the new download over your `Droidipelago` folder and let it replace the files already there (your ROMs,
-patches, settings and saves stay); the tile uses them by itself. Each release has the full `Droidipelago.zip` and
-much smaller `Droidipelago-update-from-<version>.zip` files, one for each of the last few versions, each for players
+patches, settings and saves stay); the tile uses them by itself. Each release has the three downloads above, any
+of which works whichever one you had, and much smaller `Droidipelago-update-from-<version>.zip` files, one for each of the last few versions, each for players
 who have exactly that version (yours is in
 `Droidipelago/runtime/release.txt`, from the version after v0.3-test on). If the small one does not fit your
 version, Droidipelago says so and changes nothing. After an update only the parts that changed are unpacked.

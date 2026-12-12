@@ -12,7 +12,8 @@
 #             the container; it builds and checks, the tests are started from outside).
 #   --no-test skip tools/test-norom.sh.   --ref  also compare the file list with an earlier zip.
 #
-# Output in DIST (default dist/): Droidipelago.zip, payload.id (one id for the whole runtime), layers.txt (the
+# Output in DIST (default dist/): Droidipelago.zip, the same without the PC games (Droidipelago-core.zip) and without
+# the emulators too (Droidipelago-minimal.zip), payload.id (one id for the whole runtime), layers.txt (the
 # runtime's layers and their ids, build/layers.py), unzipped/Droidipelago,
 # pinned-cores/pinned-retroarch-cores.tar.gz, poptracker-sources/, snes9x-sources/, meritous-sources/,
 # apdoom-sources/, v6ap-sources/ and aquaria-sources/ (the source of the parts built here, which go with each
@@ -82,6 +83,11 @@ export_and_check() {
   python3 "$H/tools/test-game-routes.py" --strict
   step "check the zip"
   python3 "$H/tools/check-zip.py" "$DIST/Droidipelago.zip" ${REF:+"$REF"}
+  step "the smaller downloads (without the PC games, and without the emulators too)"
+  for w in core minimal; do
+    python3 "$HERE/layers.py" $w "$DIST/Droidipelago.zip" "$DIST/Droidipelago-$w.zip"
+    python3 "$H/tools/check-zip.py" --$w "$DIST/Droidipelago-$w.zip"
+  done
   step "ROM matching (no ROM needed)"
   python3 "$H/tools/test-rom-match.py"
   step "save copying (no ROM needed)"

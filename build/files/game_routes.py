@@ -15,6 +15,8 @@ usage:
         prints shell assignments (BRIDGE_CORE=..., CLIENT=..., ...) for what the table says about that game
     python3 game_routes.py snes-patch-endings
         prints the patch file endings of SNES games (for the native SNI start in Droidipelago.sh)
+    python3 game_routes.py parts-file
+        prints runtime/parts.txt: the optional parts each game needs (05-runtime.sh puts it in the download)
 """
 import os
 import shlex
@@ -54,8 +56,8 @@ ROM_ENDINGS = {
 #                 RetroArch's memory themselves (they start once RetroArch has loaded the game).
 #   bridge_core   the RetroArch core, overriding the ROM ending's (Zillion: a Master System game in Genesis
 #                 Plus GX).
-#   snes_emulator "snes9x": the game's guide rules out RetroArch. "prefer-snes9x": snes9x-nwa when the runtime
-#                 has it, else RetroArch.
+#   snes_emulator "snes9x": the game's guide rules out RetroArch. "prefer-snes9x": snes9x-nwa, which runs
+#                 it faster, though RetroArch can play it too.
 #   client_exe    a client program (not a Python script) in the runtime, talking to SNI.
 #   client_cmd    the client's command line after python3, for games in BizHawk with a client of their own.
 #   connector     their BizHawk connector script (in archipelago/data/lua).
@@ -89,7 +91,8 @@ PATCH_RESULTS = {
 # ---- PC games started by a game file's GAME= line (lower case, spaces removed). Keys of an entry:
 #   aliases       other GAME= values that mean this game.
 #   title         the name in messages.
-#   program       the game's program in the runtime (missing: "not in this copy of the runtime").
+#   program       the game's program in the runtime (launch.sh's PCPROG).
+#   parts         the optional parts of the runtime it needs (PARTS below).
 #   in_archipelago  a folder inside the runtime's Archipelago that must exist instead (APQuest).
 #   data_file     the file from the player's own copy, looked for in roms (any case); ROM= names another.
 #   data_folder   a folder from the player's own copy, looked for in roms; ROM= names another.
@@ -100,12 +103,17 @@ PATCH_RESULTS = {
 #   memory_mb     free memory needed at the start (the start-up check), when not DEFAULT_MEMORY_MB.
 DEFAULT_MEMORY_MB = 1000
 PC_GAMES = {
-    "meritous": {"title": "Meritous", "program": "meritous/meritous"},
-    "doom": {"title": "The Ultimate DOOM", "program": "apdoom/crispy-doom", "data_file": "DOOM.WAD"},
-    "doom2": {"title": "DOOM II", "program": "apdoom/crispy-doom", "data_file": "DOOM2.WAD"},
-    "heretic": {"title": "Heretic", "program": "apdoom/crispy-doom", "data_file": "HERETIC.WAD"},
-    "vvvvvv": {"title": "VVVVVV", "aliases": ["v6"], "program": "v6ap/VVVVVV", "data_file": "data.zip"},
-    "aquaria": {"title": "Aquaria", "program": "aquaria/aquaria_randomizer", "data_folder": "Aquaria"},
+    "meritous": {"title": "Meritous", "program": "meritous/meritous", "parts": ["pcgames", "meritous"]},
+    "doom": {"title": "The Ultimate DOOM", "program": "apdoom/crispy-doom", "data_file": "DOOM.WAD",
+             "parts": ["pcgames", "apdoom"]},
+    "doom2": {"title": "DOOM II", "program": "apdoom/crispy-doom", "data_file": "DOOM2.WAD",
+              "parts": ["pcgames", "apdoom"]},
+    "heretic": {"title": "Heretic", "program": "apdoom/crispy-doom", "data_file": "HERETIC.WAD",
+                "parts": ["pcgames", "apdoom"]},
+    "vvvvvv": {"title": "VVVVVV", "aliases": ["v6"], "program": "v6ap/VVVVVV", "data_file": "data.zip",
+               "parts": ["pcgames", "v6ap"]},
+    "aquaria": {"title": "Aquaria", "program": "aquaria/aquaria_randomizer", "data_folder": "Aquaria",
+                "parts": ["pcgames", "aquaria"]},
     "hollowknight": {"title": "Hollow Knight", "aliases": ["hk"], "steam": True, "memory_mb": 2800},
     "stardew": {"title": "Stardew Valley", "aliases": ["stardewvalley", "sdv"], "steam": True, "memory_mb": 2800},
     "undertale": {"title": "Undertale", "steam": True, "windows": True, "steam_appid": 391540, "client": "undertale"},
@@ -114,6 +122,45 @@ PC_GAMES = {
                   "program": "steam_wrap.sh"},
     "apquest": {"title": "APQuest", "in_archipelago": "worlds/apquest/client"},
 }
+
+
+# ---- the parts of the runtime a game needs that are optional (not in the small download; build/layers.py marks
+# them). Which emulator plays a game is decided above and in launch.sh; this is what each needs.
+PARTS = {                                           # part: (its name, what it is for), as players read them
+    "bizhawk": ("BizHawk", "Game Boy Advance, Game Boy, NES and Atari 2600 games"),
+    "retroarch": ("RetroArch", "SNES, Nintendo 64, PlayStation, Genesis and DS games"),
+    "snes9x": ("Snes9x", "some SNES games"),
+    "soeclient": ("the Secret of Evermore client", ""),
+    "pcgames": ("shared files of the PC games", "Meritous, DOOM, VVVVVV and Aquaria"),
+    "meritous": ("Meritous", ""),
+    "apdoom": ("APDOOM", "DOOM, DOOM II and Heretic"),
+    "v6ap": ("VVVVVV", ""),
+    "aquaria": ("the Aquaria randomizer", ""),
+}
+EMULATOR_PARTS = {"bizhawk": ["bizhawk"], "retroarch": ["retroarch"], "snes9x": ["snes9x"], "armsx2": []}
+
+
+def parts_file():
+    """The text of runtime/parts.txt, for the companion app (Parts.java) and fetch_part.py's screen."""
+    out = ["# Which optional parts each game needs, written by build/files/game_routes.py.",
+           "#   part <part> <name> | <what it is for>",
+           "#   emulator <emulator> [parts]",
+           "#   rom <ending> <emulator>, patch <ending> <emulator> [more parts], result <what a patch makes> <emulator>",
+           "#   game <GAME= name> [parts]",
+           "# The emulators snes and prefer-snes9x are RetroArch and Snes9x unless SNES_EMULATOR= names the other."]
+    out += [f"part {p} {name} | {what}".rstrip() for p, (name, what) in PARTS.items()]
+    out += [" ".join(["emulator", e, *parts]) for e, parts in EMULATOR_PARTS.items()]
+    for e, v in ROM_ENDINGS.items():
+        if not v.get("unsupported"):
+            out.append(f"rom {e} " + ("snes" if v.get("client") == "sni" else "retroarch" if "bridge_core" in v else "bizhawk"))
+    for e, v in PATCH_ENDINGS.items():
+        emu = (v.get("snes_emulator", "snes") if v.get("snes") else
+               "retroarch" if v.get("client") in ("zillion", "gl") else "bizhawk")
+        out.append(" ".join(["patch", e, emu] + ([v["client_exe"].split("/")[0]] if "client_exe" in v else [])))
+    out += [f"result {e} {v['emulator']}" for e, v in PATCH_RESULTS.items()]
+    for g, v in PC_GAMES.items():
+        out += [" ".join(["game", n, *v.get("parts", [])]) for n in [g, *v.get("aliases", [])]]
+    return "\n".join(out) + "\n"
 
 
 def ending(path):
@@ -159,6 +206,9 @@ def route(rom=None, patch=None, pcgame=None):
 def main(argv):
     if argv[:1] == ["snes-patch-endings"]:
         print(" ".join(e for e, v in PATCH_ENDINGS.items() if v.get("snes")))
+        return 0
+    if argv[:1] == ["parts-file"]:
+        sys.stdout.write(parts_file())
         return 0
     if argv[:1] == ["shell"]:
         opts = dict(zip(argv[1::2], argv[2::2]))

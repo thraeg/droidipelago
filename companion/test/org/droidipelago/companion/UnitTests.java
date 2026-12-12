@@ -41,6 +41,7 @@ public class UnitTests {
         resume(dir);
         for (String a : args) if (!a.startsWith("--")) zip64(a);
         plan();
+        parts();
         romMatch();
         catalog();
         conf();
@@ -204,6 +205,58 @@ public class UnitTests {
             "Droidipelago.sh", "runtime/layers.txt")), "plan order " + names);
         check("0123456789abcdef".equals(Release.layerId("python-0123456789abcdef.tar.gz")), "layer id");
         check(Release.layerId("payload.tar.gz") == null, "not a layer");
+    }
+
+    // ---------------------------------------------------------------- Parts
+
+    static void parts() throws IOException {
+        String sha = new String(new char[64]).replace('\0', 'a');
+        String layers = "# comment\npython aaaaaaaaaaaaaaaa python-aaaaaaaaaaaaaaaa.tar.gz 100\n"
+            + "bizhawk bbbbbbbbbbbbbbbb bizhawk-bbbbbbbbbbbbbbbb.tar.gz 60 emulator " + sha + "\n"
+            + "pcgames cccccccccccccccc pcgames-cccccccccccccccc.tar.gz 5 game " + sha + "\n"
+            + "apdoom dddddddddddddddd apdoom-dddddddddddddddd.tar.gz 3 game " + sha + "\n"
+            + "meritous eeeeeeeeeeeeeeee meritous-eeeeeeeeeeeeeeee.tar.gz 2 game " + sha + "\n";
+        // an older app reads only the four-field lines: the parts are then neither "changed" nor missing
+        check(Release.layers(layers).keySet().equals(Set.of("python")), "optional layers are not among the plain ones");
+        Map<String, Parts.Part> p = Parts.optional(layers);
+        check(new ArrayList<>(p.keySet()).equals(Arrays.asList("bizhawk", "pcgames", "apdoom", "meritous")), "optional parts " + p.keySet());
+        check(Parts.ofKinds(p, Parts.EMULATOR).equals(Set.of("bizhawk")), "emulators");
+        check(Parts.size(p, p.keySet()) == 70, "size of all parts");
+        check(Parts.before("python a b 1\n") && !Parts.before(layers) && !Parts.before(null), "a folder from before the parts");
+        check(Parts.inFolder(Arrays.asList("bizhawk-0123456789abcdef.tar.gz", "layers.txt", "payload.tar.gz")).equals(Set.of("bizhawk")), "parts in a folder");
+        check(Parts.removeWith("apdoom", p, Set.of("pcgames", "apdoom", "meritous")).equals(Arrays.asList("apdoom")), "shared files stay");
+        check(Parts.removeWith("apdoom", p, Set.of("pcgames", "apdoom", "bizhawk")).equals(Arrays.asList("apdoom", "pcgames")), "shared files go with the last PC game");
+
+        List<RemoteZip.Entry> es = new ArrayList<>();
+        es.add(entry("Droidipelago/runtime/layers.txt", 400));
+        es.add(entry("Droidipelago/runtime/bizhawk-bbbbbbbbbbbbbbbb.tar.gz", 60 << 20));
+        es.add(entry("Droidipelago/runtime/python-aaaaaaaaaaaaaaaa.tar.gz", 40 << 20));
+        List<String> names = new ArrayList<>();
+        for (RemoteZip.Entry e : Release.plan(es, path -> -1L, Set.of("bizhawk-bbbbbbbbbbbbbbbb.tar.gz"))) names.add(Release.rel(e.name));
+        check(names.equals(Arrays.asList("runtime/python-aaaaaaaaaaaaaaaa.tar.gz", "runtime/layers.txt")), "a plan without a part " + names);
+
+        // the table the download ships (written by game_routes.py; tools/test-companion.sh passes it)
+        String file = System.getProperty("parts.txt");
+        if (file == null) return;
+        Parts.Needs n = new Parts.Needs(new String(java.nio.file.Files.readAllBytes(new File(file).toPath()), StandardCharsets.UTF_8));
+        String[][] want = {   // GAME=, patch ending, ROM ending, SNES_EMULATOR, RETROARCH, the parts
+            {"", ".apemerald", ".gba", "", "", "bizhawk"}, {"", ".aptloz", "", "", "", "bizhawk"},
+            {"", ".apsm", ".sfc", "", "", "retroarch"}, {"", ".apsm", ".sfc", "snes9x", "", "snes9x"},
+            {"", ".apsm", ".sfc", "", "android", ""}, {"", ".apkdl3", "", "", "", "snes9x"},
+            {"", ".aplttp", "", "retroarch", "", "retroarch"}, {"", ".aplttp", "", "", "android", "snes9x"},
+            {"", ".apsoe", "", "", "", "retroarch soeclient"}, {"", ".apzl", "", "", "", "retroarch"},
+            {"", ".apsomething", ".iso", "", "", ""}, {"", "", ".chd", "", "", "retroarch"},
+            {"", ".apgl", ".z64", "", "", "retroarch"}, {"doom", "", "", "", "", "pcgames apdoom"},
+            {"vvvvvv", "", "", "", "", "pcgames v6ap"}, {"hollowknight", "", "", "", "", ""},
+            {"", ".apunknown", "", "", "", null},
+        };
+        for (String[] w : want) {
+            List<String> got = n.of(w[0], w[1], w[2], w[3], w[4]);
+            check(w[5] == null ? got == null : got != null && String.join(" ", got).equals(w[5]), "parts for " + Arrays.toString(w) + ": " + got);
+        }
+        check(Parts.names(n, Arrays.asList("pcgames", "apdoom")).equals("APDOOM"), "name of a PC game's parts");
+        check(Parts.names(n, Arrays.asList("retroarch", "soeclient")).equals("RetroArch and the Secret of Evermore client"), "two parts by name");
+        check(n.what("bizhawk").startsWith("Game Boy Advance"), "what BizHawk is for");
     }
 
     // ---------------------------------------------------------------- RomMatch

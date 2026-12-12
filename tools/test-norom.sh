@@ -15,7 +15,10 @@
 # see it (/root/Storage/Droidipelago, linked from /opt/droiddeck-apps/test/files) and starts Droidipelago.sh
 # the way DroidDeck does. Each case must stop with exit code 2 (0 when a question is answered no), show the
 # expected message (and save its picture), and copy the logs to the player's folder. folder-elsewhere first
-# moves the folder somewhere else. layer-damaged, update-one-layer and update-wrong-base change the layer archives;
+# moves the folder somewhere else. layer-damaged, update-one-layer and update-wrong-base change the layer archives,
+# update-regrouped-layers the unpacked runtime's records; bizhawk-homemade-roms runs BizHawk on ROMs made here;
+# the part- cases download Meritous from a made-up release page on 127.0.0.1, and minimal-download starts from nothing without
+# the optional parts;
 # emulator-ports-loopback starts the runtime's RetroArch with no game to see where its command port listens;
 # apquest-happy-path is the happy path, APQuest joining a solo room this script generates and hosts on 127.0.0.1
 # (no network beyond this system).
@@ -449,6 +452,87 @@ EOF
   record update-one-layer "an update that changes one layer" "$WHY"
 fi
 
+# From the seven layers of v0.5 and v0.6 to today's: the folders are the same, in other layers (helpers became sni,
+# poptracker, snes9x and soeclient; runtime/lib left bizhawk; archipelago left python). Clearing away the old layers
+# must not take a folder the new ones have just put there. The runtime is real, its layer records are made to look
+# like the old ones.
+if want_own update-regrouped-layers; then
+  echo; echo "######## update-regrouped-layers. from the layers of v0.6 to today's"
+  rm -rf "$S"/patches/* "$S/logs"; WHY=; LR=$D/runtime/.layers; rm -rf "$LR"; mkdir -p "$LR"
+  old_layer() { local n=$1; shift; echo 1111111111111111 > "$LR/$n"; printf '%s\n' "$@" > "$LR/$n.roots"; }
+  old_layer python runtime/python archipelago
+  old_layer bizhawk bizhawk runtime/mono runtime/lib
+  old_layer retroarch retroarch
+  old_layer helpers snes9x poptracker sni soeclient
+  old_layer pcgames meritous apdoom v6ap aquaria pcgames
+  old_layer community community
+  ( cd "$D/runtime" && ls -A | grep -vxE 'runtime|archipelago|bizhawk|retroarch|snes9x|poptracker|sni|soeclient|meritous|apdoom|v6ap|aquaria|pcgames|community|\.layers' ) > "$LR/launcher.roots"
+  echo 1111111111111111 > "$LR/launcher"
+  echo old > "$D/runtime/gone-since-v0.6.txt"; echo gone-since-v0.6.txt >> "$LR/launcher.roots"
+  start_dd 400
+  [ "$RC" = 2 ] || WHY="$WHY exit code $RC, expected 2 (nothing added);"
+  while read -r name id _; do
+    case "$name" in ""|\#*) continue ;; esac
+    [ "$(cat "$LR/$name" 2>/dev/null)" = "$id" ] || WHY="$WHY $name is not recorded as unpacked;"
+    for r in $(cat "$LR/$name.roots" 2>/dev/null); do [ -e "$D/runtime/$r" ] || WHY="$WHY $r is gone;"; done
+  done < "$S/runtime/layers.txt"
+  [ -e "$LR/helpers" ] || [ -e "$LR/helpers.roots" ] && WHY="$WHY the old helpers layer is still recorded;"
+  [ -e "$D/runtime/gone-since-v0.6.txt" ] && WHY="$WHY an old file was not removed;"
+  for f in sni/sni-arm64 runtime/lib/libstdbuf.so runtime/mono/bin/mono archipelago/CommonClient.py poptracker/poptracker; do
+    [ -e "$D/runtime/$f" ] || WHY="$WHY no $f;"
+  done
+  record update-regrouped-layers "from the layers of v0.6 to today's" "$WHY"
+fi
+
+# BizHawk starts games of each system that is played in it without the cores the download leaves out
+# (build/05-runtime.sh). The ROMs are made here: a few bytes of program each, no game.
+if want_own bizhawk-homemade-roms; then
+  echo; echo "######## bizhawk-homemade-roms. BizHawk runs home-made ROMs of each system"
+  WHY=; BT=$W/bizhawk; mkdir -p "$BT"; RT=$D/runtime; BV=$(cat "$RT/bizhawk/.version" 2>/dev/null)
+  "$PY" - "$BT" <<'EOF'
+import struct, sys
+d = sys.argv[1] + "/t."
+def save(ext, data):
+    open(d + ext, "wb").write(bytes(data))
+# NES: SEI; loop: INC $10; JMP loop
+prg = bytearray(b"\xea" * 16384); prg[0:6] = b"\x78\xe6\x10\x4c\x01\x80"; prg[0x3ffa:] = struct.pack("<3H", 0x8000, 0x8000, 0x8000)
+save("nes", b"NES\x1a\x01\x01\0\0" + bytes(8) + bytes(prg) + bytes(8192))
+# Game Boy and Color: 0x100 jumps to 0x150, which loops (the logo is left blank)
+for ext, colour in (("gb", 0), ("gbc", 0x80)):
+    g = bytearray(32768); g[0x100:0x104] = b"\x00\xc3\x50\x01"; g[0x150:0x153] = b"\x3c\x18\xfd"; g[0x143] = colour
+    x = 0
+    for b in g[0x134:0x14d]:
+        x = (x - b - 1) & 255
+    g[0x14d] = x; save(ext, g)
+# Game Boy Advance: a branch over the header, then a loop
+a = bytearray(0x10000); a[0:4] = struct.pack("<I", 0xea00002e); a[0xb2] = 0x96; a[0xc0:0xc8] = struct.pack("<2I", 0xe2800001, 0xeafffffd)
+save("gba", a)
+# Atari 2600: one 262-line frame, over and over (the core turns a ROM down that makes no picture)
+c = bytes.fromhex("78d8a2ff9a"); frame = 0xf000 + len(c)
+c += bytes.fromhex("a9028500850285028502a9008500a2008502cad0fb850285028502") + b"\x4c" + struct.pack("<H", frame)
+b = bytearray(b"\xea" * 4096); b[:len(c)] = c; b[0xffa:] = struct.pack("<3H", 0xf000, 0xf000, 0xf000)
+save("a26", b)
+EOF
+  cat > "$BT/t.lua" <<EOF
+for n = 1, 300 do emu.frameadvance() end
+local f = io.open("$BT/result", "w"); f:write(emu.getsystemid() .. " " .. emu.framecount()); f:close()
+client.exit()
+EOF
+  # (ALSOFT_DRIVERS=null: without a sound device, as here, BizHawk stops at a message about it.)
+  for e in nes gb gbc gba a26; do
+    rm -f "$BT/result"
+    # (With another version, or none, in LastWrittenFrom, BizHawk asks a question first and waits.)
+    echo '{"LastWrittenFrom":"'"$BV"'","LastWrittenFromDetailed":"Version '"$BV"'","SkipSuperuserPrivsCheck":true,"PreferredCores":{"A26":"Atari2600Hawk"}}' > "$BT/config.json"
+    ( cd "$RT/bizhawk" && env -i DISPLAY="${DISPLAY:-}" HOME=/root PATH=/usr/bin:/bin LIBGL_ALWAYS_SOFTWARE=1 MONO_CRASH_NOFILE=1 ALSOFT_DRIVERS=null \
+        LD_LIBRARY_PATH="$RT/bizhawk/dll:$RT/bizhawk:$RT/runtime/lib" MONO_CFG_DIR="$RT/runtime/mono/etc" MONO_GAC_PREFIX="$RT/runtime/mono" \
+        timeout 90 "$RT/runtime/mono/bin/mono" EmuHawk.exe --config="$BT/config.json" --lua="$BT/t.lua" "$BT/t.$e" > "$BT/$e.log" 2>&1 )
+    R=$(cat "$BT/result" 2>/dev/null); echo "  .$e: ${R:-no result: $(grep -iE 'exception|error|not found' "$BT/$e.log" | head -1 | cut -c1-200)}"
+    case "$R" in *" "[1-9]*) ;; *) WHY="$WHY .$e did not run;" ;; esac
+  done
+  if [ -n "$WHY" ] && [ "${REQUIRE_DISPLAY:-0}" != 1 ]; then echo "  (no display here: not counted)"; WHY=; fi
+  record bizhawk-homemade-roms "BizHawk runs home-made ROMs of each system" "$WHY"
+fi
+
 # A small update zip unzipped over the wrong version: a layer it needs is not there. Nothing is replaced, and the
 # message says which version the update was for.
 if want_own update-wrong-base; then
@@ -467,6 +551,194 @@ if want_own update-wrong-base; then
   [ -x "$PY" ] || WHY="$WHY the runtime's Python is gone;"
   cp "$W/layers.good" "$S/runtime/layers.txt"; rm -f "$S/runtime/update-base.txt"
   record update-wrong-base "an update over the wrong version" "$WHY"
+fi
+
+# ---- optional parts (build/layers.py OPTIONAL): an emulator or PC game that is not in this folder is downloaded when a
+# game needs it (fetch_part.py), here from a made-up release page: a server on 127.0.0.1 with the archives of
+# Meritous in a Droidipelago.zip. /cut.zip stops in the middle once, /slow.zip takes its time, /bad.zip is damaged.
+parts_server() {
+  mkdir -p "$W/web"
+  # (a copy of Python: the launcher's start-up check stops programs running out of the runtime as leftovers)
+  cp "$PY" "$W/web/python3"
+  PYTHONHOME=${PY%/bin/*} LD_LIBRARY_PATH=${PY%/bin/*}/lib "$W/web/python3" - "$W/web" "$PARTSTORE"/pcgames-*.tar.gz "$PARTSTORE"/meritous-*.tar.gz > "$W/web/log.txt" 2>&1 <<'EOF' &
+import http.server, os, sys, time, zipfile
+web, archives = sys.argv[1], sys.argv[2:]
+path = os.path.join(web, "good.zip")
+with zipfile.ZipFile(path, "w") as z:
+    for a in archives:
+        z.write(a, "Droidipelago/runtime/" + os.path.basename(a))
+good = open(path, "rb").read()
+bad = bytearray(good)
+with zipfile.ZipFile(path) as z:
+    for i in z.infolist():
+        bad[i.header_offset + i.file_size // 2] ^= 255
+cut = []
+class H(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    def do_GET(self):
+        data = bytes(bad) if self.path == "/bad.zip" else good
+        first, last = self.headers["Range"].split("=")[1].split("-")
+        body = data[int(first):int(last) + 1]
+        self.send_response(206)
+        self.send_header("Content-Range", f"bytes {first}-{last}/{len(data)}")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        print(self.path, first, last, flush=True)
+        if self.path == "/cut.zip" and len(body) > 1 << 20 and not cut:
+            cut.append(1)
+            self.wfile.write(body[:len(body) // 2]); self.wfile.flush()
+            self.connection.close(); self.close_connection = True
+            return
+        for k in range(0, len(body), 1 << 15):
+            self.wfile.write(body[k:k + (1 << 15)])
+            if self.path == "/slow.zip" and len(body) > 1 << 20:
+                time.sleep(0.2)
+    def log_message(self, *a):
+        pass
+s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)          # (any free port: another test may run on this PC)
+with open(os.path.join(web, "port.new"), "w") as f:
+    f.write(str(s.server_port))
+os.rename(os.path.join(web, "port.new"), os.path.join(web, "port"))
+s.serve_forever()
+EOF
+  PARTS_SRV=$!
+  for _ in $(seq 50); do [ -s "$W/web/port" ] && { WEB=http://127.0.0.1:$(cat "$W/web/port"); return 0; }; sleep 0.2; done
+  echo "  (the made-up release page did not start)"; return 1
+}
+PARTSTORE=$W/parts; PARTS_SRV=; WEB=
+if want part-no-release || want part-offline || want_own part-removed || want_own part-fetched || want_own part-cancelled || want_own part-damaged; then
+  # Meritous's archives leave the folder; release.txt too, if this build has one.
+  mkdir -p "$PARTSTORE"; mv "$S"/runtime/meritous-*.tar.gz "$S"/runtime/pcgames-*.tar.gz "$PARTSTORE/"
+  [ -f "$S/runtime/release.txt" ] && mv "$S/runtime/release.txt" "$PARTSTORE/release.txt"
+  parts_server
+fi
+# put_away: the state the cases below start from, Meritous neither in the folder nor unpacked
+put_away() {
+  rm -f "$S"/runtime/meritous-*.tar.gz* "$S"/runtime/pcgames-*.tar.gz*
+  rm -rf "$D"/runtime/meritous "$D"/runtime/pcgames "$D"/runtime/.layers/{meritous,pcgames}{,.roots}
+}
+has_meritous() { [ -x "$D/runtime/meritous/meritous" ] && [ -d "$D/runtime/pcgames/lib" ] && [ -f "$D/runtime/.layers/meritous" ] && [ -f "$D/runtime/.layers/pcgames" ]; }
+printf 'SLOT=Player\nSERVER=127.0.0.1:9\nGAME=meritous\n' > "$W/E meritous here.txt"
+
+# The player removed a part in the companion app: its archive is gone, so the unpacked copy goes too, and only it.
+if want_own part-removed; then
+  echo; echo "######## part-removed. a removed part's unpacked copy goes at the next start"
+  rm -rf "$S"/patches/* "$S/logs"; WHY=
+  has_meritous || WHY="$WHY Meritous was not there to begin with;"
+  start_dd 120
+  [ "$RC" = 2 ] || WHY="$WHY exit code $RC, expected 2 (nothing added);"
+  for p in meritous pcgames .layers/meritous .layers/pcgames .layers/meritous.roots; do [ -e "$D/runtime/$p" ] && WHY="$WHY $p is still there;"; done
+  for p in apdoom/crispy-doom bizhawk/EmuHawk.exe snes9x retroarch; do [ -e "$D/runtime/$p" ] || WHY="$WHY $p is gone too;"; done
+  grep -q 'removed the meritous part' "$S/logs/runtime-updates.txt" 2>/dev/null || WHY="$WHY runtime-updates.txt does not say so;"
+  record part-removed "a removed part's unpacked copy goes at the next start" "$WHY"
+fi
+
+parts_log() { grep -q '== parts: ' "$1" || echo " launcher.log has nothing about the parts;"; }
+POSTCHECK=parts_log
+if want part-no-release; then put_away; fi
+run part-no-release "missing part, and a build that is not on the releases page" "This copy of Droidipelago is a test build" - - - "$W/E meritous here.txt"
+if want part-offline; then put_away; fi
+TESTENV=(AP_PARTS_URL=http://127.0.0.1:9/Droidipelago.zip)
+run part-offline "missing part, no internet" "the handheld is not online" - - - "$W/E meritous here.txt"
+TESTENV=(); POSTCHECK=
+
+# The whole way: Meritous is started, its two archives are fetched (the connection stops once half way and the download
+# carries on), unpacked and recorded, and the game starts. No room answers; the game is stopped after a while.
+if want_own part-fetched; then
+  echo; echo "######## part-fetched. a missing part is downloaded and the game starts"
+  put_away; rm -rf "$S"/patches/* "$S/logs"; WHY=; : > "$W/web/log.txt"
+  cp "$W/E meritous here.txt" "$S/patches/"
+  ( for _ in $(seq 100); do
+      for q in /proc/[0-9]*; do [ "$(readlink "$q/exe" 2>/dev/null)" = "$D/runtime/meritous/meritous" ] && { echo yes > "$W/meritous-ran"; sleep 3; kill "${q#/proc/}"; exit; }; done
+      sleep 1
+    done ) & WATCH=$!
+  env -i DISPLAY="${DISPLAY:-}" HOME=/root PATH=/usr/bin:/bin TERM=xterm AP_SELFTEST=300 AP_PARTS_URL=$WEB/cut.zip \
+    bash -c 'cd -P '"$APPDIR"' && timeout 110 bash ./Droidipelago.sh' > "$W/out.txt" 2>&1
+  RC=$?; kill "$WATCH" 2>/dev/null
+  LOG=$(ls -t "$D"/*/logs/launcher.log 2>/dev/null | head -1)
+  echo "launcher exit=$RC"; grep 'parts' "$LOG" | cut -c1-200; sed 's/^/  asked for: /' "$W/web/log.txt"
+  has_meritous || WHY="$WHY the parts are not in the runtime;"
+  ls "$S"/runtime/*.part >/dev/null 2>&1 && WHY="$WHY a .part file was left;"
+  for n in pcgames meritous; do
+    read -r _ _ f _ _ sha < <(grep "^$n " "$S/runtime/layers.txt")
+    [ "$(sha256sum "$S/runtime/$f" 2>/dev/null | cut -d' ' -f1)" = "$sha" ] || WHY="$WHY $f is not in the folder, or not whole;"
+  done
+  grep -q 'the connection ended early' "$LOG" || WHY="$WHY the connection was not cut;"
+  [ -f "$W/meritous-ran" ] || WHY="$WHY Meritous did not start;"
+  PNG=$(dirname "$LOG")/parts.png; [ -f "$PNG" ] && [ -n "$PICS" ] && cp "$PNG" "$PICS/part-fetched.png"
+  [ -f "$PNG" ] || WHY="$WHY no screen picture;"
+  # The next start finds them in place and unpacks nothing.
+  rm -rf "$S"/patches/* "$S/logs"; start_dd 120
+  has_meritous || WHY="$WHY the parts are gone after another start;"
+  grep -q 'unpacked ' "$S/logs/runtime-updates.txt" 2>/dev/null && WHY="$WHY something was unpacked again at the next start;"
+  record part-fetched "a missing part is downloaded and the game starts" "$WHY"
+fi
+
+fetch_meritous() { env -i DISPLAY="${DISPLAY:-}" HOME=/root PATH=/usr/bin:/bin AP_SELFTEST=300 AP_PARTS_URL="$1" "$PY" "$D/runtime/fetch_part.py" "$D/runtime" "$S/runtime" pcgames meritous; }
+# Escape on the download's screen stops it; what was downloaded stays, and the next try carries on from there.
+if want_own part-cancelled; then
+  echo; echo "######## part-cancelled. the player cancels a download; the next one carries on"
+  put_away; WHY=
+  if [ "${REQUIRE_DISPLAY:-0}" != 1 ]; then echo "  (no display here: not tested)"; else
+    fetch_meritous $WEB/slow.zip > "$W/cancel.out" 2> "$W/cancel.log" & P=$!
+    sleep 7
+    "$PY" - <<'EOF'
+import ctypes
+x = ctypes.CDLL("libX11.so.6"); V, U, I = ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int
+x.XOpenDisplay.restype = V; x.XDefaultRootWindow.restype = U; x.XDefaultRootWindow.argtypes = [V]
+d = x.XOpenDisplay(None); root = x.XDefaultRootWindow(d)
+r, p, kids, n = U(), U(), ctypes.POINTER(U)(), ctypes.c_uint()
+x.XQueryTree.argtypes = [V, U] + [V] * 4
+x.XQueryTree(d, root, ctypes.byref(r), ctypes.byref(p), ctypes.byref(kids), ctypes.byref(n))
+x.XKeysymToKeycode.argtypes = [V, U]; x.XKeysymToKeycode.restype = ctypes.c_ubyte
+class Key(ctypes.Structure):
+    _fields_ = [("type", I), ("serial", U), ("send", I), ("display", V), ("window", U), ("root", U), ("sub", U), ("time", U),
+                ("x", I), ("y", I), ("xr", I), ("yr", I), ("state", ctypes.c_uint), ("code", ctypes.c_uint), ("same", I), ("pad", ctypes.c_long * 24)]
+x.XSendEvent.argtypes = [V, U, I, ctypes.c_long, V]
+for w in kids[:n.value]:
+    x.XSendEvent(d, w, 1, 1, ctypes.byref(Key(type=2, display=d, window=w, root=root, code=x.XKeysymToKeycode(d, 0xff1b), same=1)))
+x.XSync.argtypes = [V, I]; x.XSync(d, 0)
+EOF
+    wait "$P"; RC=$?; cat "$W/cancel.log" | cut -c1-160
+    [ "$RC" = 3 ] || WHY="$WHY exit code $RC, expected 3;"
+    [ -d "$D/runtime/meritous" ] && WHY="$WHY Meritous was unpacked all the same;"
+    ls "$S"/runtime/*.part >/dev/null 2>&1 || WHY="$WHY nothing was kept to carry on from;"
+    fetch_meritous $WEB/good.zip > "$W/again.out" 2> "$W/again.log"; RC=$?
+    [ "$RC" = 0 ] && has_meritous || WHY="$WHY the second try failed ($RC);"
+    grep -q 'carrying on from' "$W/again.log" || WHY="$WHY the second try started from nothing;"
+  fi
+  record part-cancelled "the player cancels a download; the next one carries on" "$WHY"
+fi
+
+if want_own part-damaged; then
+  echo; echo "######## part-damaged. a download that does not match its checksum"
+  put_away; WHY=
+  fetch_meritous $WEB/bad.zip > "$W/bad.out" 2> "$W/bad.log"; RC=$?; cat "$W/bad.out"
+  [ "$RC" = 1 ] || WHY="$WHY exit code $RC, expected 1;"
+  grep -q 'What was downloaded is damaged' "$W/bad.out" || WHY="$WHY no message about it;"
+  ls "$S"/runtime/pcgames-* >/dev/null 2>&1 && WHY="$WHY the damaged copy was kept;"
+  [ -d "$D/runtime/pcgames" ] && WHY="$WHY the damaged copy was unpacked;"
+  record part-damaged "a download that does not match its checksum" "$WHY"
+fi
+if [ -n "$PARTS_SRV" ]; then
+  kill "$PARTS_SRV" 2>/dev/null; wait "$PARTS_SRV" 2>/dev/null
+  mv "$PARTSTORE"/release.txt "$S/runtime/" 2>/dev/null; cp "$PARTSTORE"/*.tar.gz "$S/runtime/"
+fi
+
+# A new handheld with the minimal download: no optional part is unpacked, and nothing is said to be missing. The folder
+# and the runtime stay that way for APQuest below, which must do without any of them.
+if want_own minimal-download; then
+  echo; echo "######## minimal-download. a first start without the optional parts"
+  rm -rf "$S"/patches/* "$S/logs"; WHY=; OPT=$(awk '!/^#/ && NF == 6 {print $1}' "$S/runtime/layers.txt")
+  for n in $OPT; do rm -f "$S/runtime/$n"-*.tar.gz; done
+  rm -rf "$D/runtime"; start_dd 300
+  [ "$RC" = 2 ] || WHY="$WHY exit code $RC, expected 2 (nothing added);"
+  [ -n "$OPT" ] || WHY="$WHY layers.txt has no optional parts;"
+  for n in $OPT; do [ -e "$D/runtime/$n" ] && WHY="$WHY $n is there;"; done
+  for n in $(awk '!/^#/ && NF == 4 {print $1}' "$S/runtime/layers.txt"); do [ -f "$D/runtime/.layers/$n" ] || WHY="$WHY $n was not unpacked;"; done
+  grep -q 'No Archipelago patch file was found' "$W/out.txt" || WHY="$WHY the launcher did not get to the usual message;"
+  du -sm "$D/runtime" | sed 's/\t.*/ MB unpacked/'
+  record minimal-download "a first start without the optional parts" "$WHY"
 fi
 
 # The happy path: APQuest (a game inside Archipelago, no game data needed) joins a solo multiworld hosted here.

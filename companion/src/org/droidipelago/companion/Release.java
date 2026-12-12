@@ -80,11 +80,17 @@ final class Release {
      * still holds a whole working version.
      */
     static List<RemoteZip.Entry> plan(List<RemoteZip.Entry> entries, ToLongFunction<String> existing) {
+        return plan(entries, existing, java.util.Collections.emptySet());
+    }
+
+    /** The same without some archives of runtime/ (file names): the optional parts this folder is to do without. */
+    static List<RemoteZip.Entry> plan(List<RemoteZip.Entry> entries, ToLongFunction<String> existing, java.util.Set<String> without) {
         List<RemoteZip.Entry> big = new ArrayList<>(), small = new ArrayList<>(), last = new ArrayList<>();
         for (RemoteZip.Entry e : entries) {
             if (e.isDir()) continue;
             String r = rel(e.name);
             if (r.isEmpty() || r.contains("..") || r.startsWith("/")) continue;
+            if (r.startsWith("runtime/") && without.contains(r.substring("runtime/".length()))) continue;
             if (big(r, e.size)) {
                 if (existing.applyAsLong(r) != e.size) big.add(e);
             } else if (commitsLast(r)) {

@@ -6,7 +6,8 @@ rules. `README.md` is for players only: keep it about getting set up, and put de
 
 ## What this is
 
-One download, `Droidipelago.zip`, that lets a player run Archipelago multiworld games on an Android handheld
+One download, `Droidipelago.zip` (and two smaller ones without the PC games or the emulators, which are fetched when a
+game needs them), that lets a player run Archipelago multiworld games on an Android handheld
 inside DroidDeck's x86-64 Linux environment. The player adds their own ROM and the patch file from their room;
 `Droidipelago.sh` does the rest. It is an unofficial fan project: every public-facing document (README, player guide,
 release notes, `LICENSES.txt`) must say it is not affiliated with or endorsed by Archipelago or DroidDeck.
@@ -21,7 +22,7 @@ to build and tested it on real handhelds. Keep both statements when editing thos
 | `build/build.sh` | The one command: builds the download, checks it and runs the no-ROM tests, in Docker (`build/Dockerfile`) or in WSL chroots. CI (`.github/workflows/build.yml`) runs the same command, then `tools/test-make-updates.sh` (the release's update downloads) on its zip, and `tools/test-companion.sh` beside it. |
 | `build/01..05-*.sh` | The build steps `build.sh` runs. `01-download.sh` holds the pinned versions and checksums, `04b-poptracker.sh` builds PopTracker and its SDL and copies in Debian's Xvfb for it to draw into (sources pinned in `build/poptracker.lock`; skipped when already built from them), `04c`, `04d`, `04e`, `04f`, `04g` and `04h` build snes9x-nwa, Secret of Evermore's client, Meritous, APDOOM, V6AP (VVVVVV) and the Aquaria randomizer the same way (`snes9x.lock`, `soeclient.lock`, `meritous.lock`, `apdoom.lock`, `v6ap.lock`, `aquaria.lock`; Meritous's and APDOOM's patches in `build/patches/meritous-ap/` and `build/patches/apdoom/`; `lib-source.sh` holds the shared fetch, CMake and library-bundling helpers), `05-runtime.sh` produces the download (libraries that two PC games carry go into `pcgames/lib` once; a new PC game joins its `PCGAMES` list and looks there; it also compiles `build/loopback.c`, the preload that keeps RetroArch's and snes9x-nwa's control ports on 127.0.0.1). `donor-setup.sh` and `clean-setup.sh` set up the two Debian 11 systems. |
 | `build/09-test-generic.sh` | The end-to-end chroot test runner, with a patch file and ROM of your own. (The older per-game folders, `06`-`08`, are retired.) |
-| `build/files/` | Everything that ships: `Droidipelago.sh` (entry point, runs natively on ARM), `launch.sh` with `launch-retroarch.sh` (and `launch-retroarch-android.sh`, for games played in the RetroArch app with `RETROARCH=android`), `launch-snes9x.sh`, `launch-pcgame.sh` and `launch-armsx2.sh` (PS2 games, played in the ARMSX2 app; `pine_tcp/sitecustomize.py` lets their client reach it) (run under x86 translation), helpers (`patch_any.py`, `run_client.py` (starts the client a world registers for a patch file), `wake_room.py`, `msgbox.py`, `ap_status.py`, `ap_panel.py`, `ap_tracker.py`, `steam_mods.py`, `apmenu.lua`, `hidewin.py`, `ra_import.py`, `savesync.sh`: keeps `Droidipelago/saves` in step with the emulators' saves; `aputil.py` holds what the Python helpers share: the certificate context, log tailing, the stop check; standard library only and Python 3.8+, since `ap_status.py` and `ap_panel.py` may run on the handheld's own Python), `patch_ap.py` (patches applied to Archipelago at build time), `README-runtime.txt` (the player guide, shipped as `README.txt`). |
+| `build/files/` | Everything that ships: `Droidipelago.sh` (entry point, runs natively on ARM), `launch.sh` with `launch-retroarch.sh` (and `launch-retroarch-android.sh`, for games played in the RetroArch app with `RETROARCH=android`), `launch-snes9x.sh`, `launch-pcgame.sh` and `launch-armsx2.sh` (PS2 games, played in the ARMSX2 app; `pine_tcp/sitecustomize.py` lets their client reach it) (run under x86 translation), helpers (`patch_any.py`, `run_client.py` (starts the client a world registers for a patch file), `wake_room.py`, `msgbox.py`, `ap_status.py`, `ap_panel.py`, `ap_tracker.py`, `steam_mods.py`, `apmenu.lua`, `hidewin.py`, `ra_import.py`, `fetch_part.py` (downloads an emulator or PC game this handheld lacks), `savesync.sh`: keeps `Droidipelago/saves` in step with the emulators' saves; `aputil.py` holds what the Python helpers share: the certificate context, log tailing, the stop check; standard library only and Python 3.8+, since `ap_status.py` and `ap_panel.py` may run on the handheld's own Python), `patch_ap.py` (patches applied to Archipelago at build time), `README-runtime.txt` (the player guide, shipped as `README.txt`). |
 | `build/files/licenses/`, `build/files/mknotices.py`, `build/cores.lock` | Licence texts, the generator for `LICENSES.txt`, and the pinned RetroArch cores. |
 | `community/` | The community snapshot, versioned apart from the rest (`snapshot.json`): `tracker_packs.json` (PopTracker packs a handheld may download) and `steam_mods.lock` (the Steam games' mods), every file pinned by tag and sha256. Ships as its own runtime layer. `tools/check-community-updates.py` proposes bumps; docs/COMMUNITY-SNAPSHOTS.md is the procedure. |
 | `bridge/` | `ra_bridge.py` + `systems.py`, and `ra_wait.py` (waits for the RetroArch app, then marks the game ready): `ra_bridge.py` speaks BizHawk's connector protocol to the Archipelago client and RetroArch's network commands to the emulator. Has its own README. |
@@ -44,7 +45,7 @@ bash build/build.sh --ref <earlier Droidipelago.zip>       # also compare the fi
 
 `build.sh` runs `01-download.sh`, `02-stage.sh`, `04b-poptracker.sh`, `04c-snes9x.sh`, `04d-soeclient.sh`, `04e-meritous.sh`, `04f-apdoom.sh`, `04g-v6ap.sh`, `04h-aquaria.sh` and `05-runtime.sh` (and `04-chroot.sh` on the WSL path), then
 `tools/test-game-routes.py --strict` (the routing table agrees with the launcher), `tools/check-zip.py` (layout, no ELF files outside the layer archives), `tools/test-rom-match.py` (ROM checksums and headers), `tools/test-savesync.sh` (save copying, made-up files), `tools/test-readconf.sh` (reading `settings.conf` as data), `tools/test-arrival.sh` (which game is the newest: by arrival, `patches/.arrived`), `tools/test-bridge.py` (the bridge against a fake RetroArch), `tools/test-helpers.py` (`steam_mods`, `ap_tracker`, `ap_panel` and `ap_status` on made-up inputs), `tools/check-private.sh` (tracked files and
-payload) and `tools/test-norom.sh` (37 named cases in a clean Debian 11 system with a virtual display: failures that need no ROM, the start-up check, the RetroArch app route, the emulators' control ports kept on this device, a damaged layer archive, a `settings.conf` bash would run, layer updates, and APQuest joining a room hosted in the test: the one case where a game starts). Output: `dist/Droidipelago.zip`, `dist/payload.id`, `dist/layers.txt`, `dist/unzipped/`,
+payload) and `tools/test-norom.sh` (46 named cases in a clean Debian 11 system with a virtual display: failures that need no ROM, the start-up check, the RetroArch app route, the emulators' control ports kept on this device, a damaged layer archive, a `settings.conf` bash would run, layer updates, optional parts fetched from a server in the test, BizHawk on home-made ROMs, and APQuest joining a room hosted in the test). Output: `dist/Droidipelago.zip`, `dist/Droidipelago-core.zip`, `dist/Droidipelago-minimal.zip`, `dist/payload.id`, `dist/layers.txt`, `dist/unzipped/`,
 `dist/pinned-cores/pinned-retroarch-cores.tar.gz`, `dist/poptracker-sources/` (the GPL source of the PopTracker
 build), `dist/snes9x-sources/` (the snes9x-nwa source it was built from), `dist/meritous-sources/` (Meritous's source and Droidipelago's patches), `dist/apdoom-sources/` (APDOOM's source), `dist/v6ap-sources/` and `dist/aquaria-sources/` (V6AP's and the Aquaria randomizer's), `dist/messages-norom/`. The steps still run one by one
 (`sudo bash build/05-runtime.sh` after a launcher change, then `tools/export-dist.sh`).
@@ -130,10 +131,14 @@ true; they are different claims.
   also unmounts WSL's `/dev/pts` and friends, after which no `wsl.exe` command runs until `wsl --shutdown`.
   Run `mount --make-rslave <chroot>/dev` first, or leave the mounts alone. Never `rm -rf` a chroot with its
   mounts still in place.
-- `05-runtime.sh` deletes and rebuilds `~/apbuild/payload` every time. The runtime ships as seven layers
+- `05-runtime.sh` deletes and rebuilds `~/apbuild/payload` every time. The runtime ships as 16 layers
   (`build/layers.py`; DEVELOPMENT.md, "Layered runtime and updates"): a layer's id changes only when one of its
   files does, and a handheld unpacks only the layers whose id changed. A new top-level folder under `runtime/`
-  must be given a layer in `layers.py`, or the build stops.
+  must be given a layer in `layers.py`, or the build stops. Emulators and PC games are optional layers (`OPTIONAL` there;
+  DEVELOPMENT.md, "Optional parts"): a new one needs a name in `PARTS` in `game_routes.py` and a place in `launch.sh`'s
+  `PARTS=`, and nothing else may use its files without asking for it there.
+- The smaller downloads and the launcher read parts out of a release's `Droidipelago.zip`. Never remove or replace that
+  file on a release people still use.
 
 ## Releasing
 
@@ -141,7 +146,8 @@ true; they are different claims.
    write `docs/release-notes/<tag>.md`: what changed, what was tested and on what.
 2. Commit and push, then push a new tag starting with `v` on that commit (`-` in it, as in `v0.2-test`, marks a
    pre-release).
-3. The workflow builds from the tag, runs the checks and tests, and publishes the release with `Droidipelago.zip`,
+3. The workflow builds from the tag, runs the checks and tests, and publishes the release with `Droidipelago-core.zip`,
+   `Droidipelago-minimal.zip`, `Droidipelago.zip`,
    `layers.txt`, `SHA256SUMS` (every asset's checksum), small `Droidipelago-update-from-<earlier tag>.zip` files (only the layers that changed since each of the three
    newest earlier releases with a `layers.txt`; `tools/make-updates.sh`), `pinned-retroarch-cores.tar.gz` and one
    `Droidipelago-sources-<tag>.tar` holding the PopTracker, SDL, snes9x-nwa, Meritous, APDOOM, V6AP and Aquaria
