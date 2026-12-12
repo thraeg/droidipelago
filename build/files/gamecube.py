@@ -130,7 +130,7 @@ def disc(patch, meta, world, rom_setting, folders, outdir, die):
     import Utils
     Utils.deprecate = lambda message, *_a, **_k: print(f"outdated call: {message}")
     group, field, rom_type = rom_setting
-    base = _original(game, rom_type, patch, folders, ready, die)
+    base, note = _original(game, rom_type, patch, folders, ready, die)
     setattr(group, field, rom_type(base))
     need = os.path.getsize(base) + (64 << 20)
     free = shutil.disk_usage(outdir).free
@@ -163,17 +163,27 @@ def disc(patch, meta, world, rom_setting, folders, outdir, die):
     except BaseException as exc:                 # (a patcher's own errors need not be Exceptions)
         traceback.print_exc(file=sys.stdout)
         shutil.rmtree(work, ignore_errors=True)
-        die(f"!! The disc for {game} could not be made from {os.path.basename(base)}: {str(exc).rstrip('.')[:300]}. You can also make "
+        die(f"!! The disc for {game} could not be made from {os.path.basename(base)}: {str(exc).rstrip('.')[:300]}.{note} You can also make "
             f"it on a computer, as the game's setup guide says, and put it {ready}.")
     shutil.rmtree(work, ignore_errors=True)
     finish(final, gid, die)
 
 
 def _original(game, rom_type, patch, folders, ready, die):
-    """The player's original disc: by checksum when the world gives one, else by the game id its code names."""
+    """The player's original disc: one whose game id the world's code names. Returns (path, a note for the message when
+    the world then refuses it).
+
+    Two kinds of checksum can be there. Archipelago itself refuses a file that is not in the setting's md5s. The hash
+    of a patch class is only for the world's own use, and can be out of date: Paper Mario: The Thousand-Year Door
+    lists one that a clean US disc does not have, takes European and Japanese discs too, and checks the program on the
+    disc instead. So that one only picks between discs, and the world has the last word."""
     from worlds.Files import AutoPatchRegister
-    sums = [getattr(AutoPatchRegister.get_handler(patch), "hash", None), *getattr(rom_type, "md5s", [])]
-    sums = [f"{h:032x}" if isinstance(h, int) else h.hex() if isinstance(h, bytes) else str(h).lower() for h in sums if h]
+
+    def texts(sums):
+        return [f"{h:032x}" if isinstance(h, int) else h.hex() if isinstance(h, bytes) else str(h).lower()
+                for h in sums if h]
+    strict = texts(getattr(rom_type, "md5s", []))
+    sums = strict or texts([getattr(AutoPatchRegister.get_handler(patch), "hash", None)])
     ids = {i.decode() for i in re.findall(rb"""["'](G[A-Z0-9]{2}[A-Z][A-Z0-9]{2})["']""", _world_text(game) or b"")}
     discs = []
     for folder in folders:
@@ -184,7 +194,7 @@ def _original(game, rom_type, patch, folders, ready, die):
                 if kind:
                     discs.append((path, gid, kind))
                     print(f"disc: {f}  {gid or '?'}  {kind}", flush=True)
-    why = ""
+    why, usable = "", []
     for path, gid, kind in discs:
         name = os.path.basename(path)
         if ids and gid and gid not in ids:
@@ -194,24 +204,34 @@ def _original(game, rom_type, patch, folders, ready, die):
         elif kind != "iso":
             why += (f" {name} is compressed. You can convert it on this handheld: in Dolphin, hold your finger on the game, "
                     "tap Convert File, choose the format ISO, and save it in Droidipelago/roms.")
-        elif sums:
+        else:
+            usable.append((path, gid))
+    chosen, note = None, ""
+    if sums and (strict or not ids or len(usable) > 1):              # (reading a whole disc takes a while)
+        for path, gid in usable:
             h = hashlib.md5()
             with open(path, "rb") as fh:
                 for block in iter(lambda: fh.read(8 << 20), b""):
                     h.update(block)
+            print(f"md5 {h.hexdigest()}  {os.path.basename(path)}", flush=True)
             if h.hexdigest() in sums:
-                print(f"base rom: {name} (disc {gid})  md5 {h.hexdigest()}", flush=True)
-                return path
-            print(f"skipped {name}: md5 {h.hexdigest()}")
-            why += f" {name} is not the exact version needed: another region or revision, or a changed disc."
-        elif ids:
-            print(f"base rom: {name} (disc {gid})", flush=True)
-            return path
+                chosen = path, gid
+                break
+            if strict or not ids:
+                why += (f" {os.path.basename(path)} is not the exact version needed: another region or revision, or a "
+                        "changed disc.")
+    if chosen is None and usable and ids and not strict:
+        chosen = usable[0]
+        if len(usable) > 1:
+            note = " There are several discs of this game in Droidipelago/roms: try with only the right one there."
+    if chosen:
+        print(f"base rom: {os.path.basename(chosen[0])} (disc {chosen[1]})", flush=True)
+        return chosen[0], note
     wanted = getattr(rom_type, "description", None)
     wanted = f" ({wanted})" if wanted and wanted != "a file" else ""
     die(f"!! Disc not found for {game}. Needed in Droidipelago/roms: your own copy of the original GameCube disc{wanted}, as "
-        f"a plain .iso file.{why}{f' (Its md5 checksum is {sums[0]}.)' if sums else ''} If you already made this room's disc "
-        f"on a computer, put it {ready}.")
+        f"a plain .iso file.{why}{f' (Its md5 checksum is {sums[0]}.)' if strict else ''} If you already made this room's "
+        f"disc on a computer, put it {ready}.")
 
 
 def _maker(patch, world):

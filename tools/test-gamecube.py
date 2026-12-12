@@ -46,7 +46,7 @@ def copy(target):
 '''
 WORLDS = {
     # Archipelago's own kind of patch class: patch(target)
-    "proc": ('from worlds.Files import APAutoPatchInterface\nimport dolphin_memory_engine\n' + COPY +
+    "proc": ('from worlds.Files import APAutoPatchInterface\nimport dolphin_memory_engine\nIDS = ["GAAE01", "GAAP01"]\n' + COPY +
              'class P(APAutoPatchInterface):\n    game = "Proc"\n    patch_file_ending = ".approc"\n'
              '    result_file_ending = ".iso"\n    hash = HASH\n    def patch(self, target): copy(target)\n', None),
     # A registered class of the world's own: patch(patch file), returns the disc's path
@@ -163,7 +163,12 @@ with tempfile.TemporaryDirectory() as top:
     case("the right disc among others, by game id", "client", "AP_1_P1_Player.iso", {"a.iso": disc(b"GZZE01"), **good})
     case("no disc", "client", "Needed in Droidipelago/roms", code=1)
     case("a compressed original", "client", "Convert File", {"a.rvz": rvz}, code=1)
-    case("another revision", "proc", "not the exact version", {"a.iso": disc(b"GAAE01", b"x")}, code=1)
+    other = {"a.iso": disc(b"GAAE01", b"x")}
+    case("a disc whose checksum differs from the patch class's: the world decides", "proc", "AP_1_P1_Player.iso", other)
+    case("another revision, for a world that names no game id", "own", "not the exact version", other, code=1)
+    Disc.md5s = ["0" * 32]
+    case("another revision, with a checksum in the settings", "proc", "not the exact version", other, code=1)
+    Disc.md5s = []
     case("a world that cannot make its disc", "none", "made on a computer first", good, code=1)
     case("a ready-made disc", "none", "AP_1_P1_Player.iso", out={"AP_1_P1_Player.iso": original})
     case("a ready-made .rvz, for a world that makes its own", "client", "AP_1_P1_Player.RVZ", good,

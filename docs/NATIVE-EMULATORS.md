@@ -496,8 +496,10 @@ The launcher route for games whose client uses `dolphin_memory_engine`, on stock
   - A `patch_and_run_game` function in the client, which writes the disc beside the patch file and starts it:
     Metroid Prime and Battle for Bikini Bottom. `gamecube.py` calls it with `run_game` replaced.
 
-  The original is found by md5 when the world gives one, else by the game ids its code names. It has to be a plain
-  `.iso`, so for a compressed one the message says how to convert it in Dolphin.
+  The original is found by the game ids the world's code names. An md5 in the world's settings (`md5s`) has to match, as
+  Archipelago itself demands. The `hash` of a patch class only picks between several discs: The Thousand-Year Door's is
+  not that of a clean US disc, and the world checks the disc's program itself. The disc has to be a plain `.iso`, so for
+  a compressed one the message says how to convert it in Dolphin.
 - **A disc made on a computer** works for every game. It goes in the same folder as the ones made here, under the
   patch file's name, as `.iso` or `.rvz`, and is used as it is. It is the only way for The Wind Waker (a separate
   program makes its discs) and for a world with neither mechanism, such as Pikmin 2.
@@ -512,6 +514,14 @@ The launcher route for games whose client uses `dolphin_memory_engine`, on stock
   cannot.
 - **The client** is the world's own, started as before with `dme_shim/` on `PYTHONPATH`. The shim writes "up" or
   "down" to the file `DROIDIPELAGO_DOLPHIN_STATE` names, from which the companion page gets its messages.
+- **Staying in the room** (`stay_in_room()` in `run_client.py`). Many of these clients leave the room whenever they do
+  not find the game. Called while the room connection is being made, Archipelago's `disconnect()` waits for that
+  connection to end, which it does not: The Thousand-Year Door's client looked for the game once and never again, and
+  Dolphin would have stayed at its black screen. Read in the source, The Wind Waker, Battle for Bikini Bottom, Melee and
+  Mario Party 7 do the same. While the game cannot be reached, `disconnect()` now does nothing, except for `/connect` and
+  `/disconnect`. Tested on PC with the real clients: The Thousand-Year Door's found a fake Dolphin that appeared 30
+  seconds late, and again after it had gone and come back, without leaving the room; The Wind Waker's keeps looking;
+  Metroid Prime's, which never leaves the room, works as before.
 
 Played from start to finish on the Thor (11 Dec 2026), with stock Dolphin 2609b, Metroid Prime and a local
 room: the disc was made there, the settings file copied with the Files app and the folder added in Dolphin.
