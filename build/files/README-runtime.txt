@@ -847,6 +847,12 @@ IF SOMETHING GOES WRONG
       RETROARCH=android       play the games that run in RetroArch in the RetroArch app instead
                               (experimental; see "Play in the RetroArch app instead")
 
+  If DroidDeck or a game keeps closing by itself, Android may be short of memory. Close other apps and
+  open the Droidipelago tile again. On AYN handhelds, some players use AynRamScript
+  (https://github.com/asa07-salihg/AynRamScript), which frees memory while you play. It is a separate
+  project that we have not tested, and it runs with full (root) access to your device, so read its
+  instructions first.
+
   Before each start, Droidipelago looks at what else is running on the handheld:
     - Its own programs left running by an earlier start (for example a game DroidDeck kept in the
       background) are closed, so they do not hold memory or get in the new game's way. Only
