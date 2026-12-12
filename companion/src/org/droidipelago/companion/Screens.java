@@ -1087,6 +1087,9 @@ final class Screens {
         heading(c, "Droidipelago folder");
         note(c, a.folder.describe());
         button(c, "Choose another folder", v -> a.pickFolder());
+        heading(c, "Emulators and PC games");
+        note(c, "See which ones this handheld has, download the ones you want, or remove one to free space.");
+        button(c, "Emulators and PC games", v -> a.updates.showParts());
         heading(c, "New versions");
         note(c, "Ask GitHub whether there is a newer Droidipelago or a newer version of this app, and update them here.");
         button(c, "Check for new versions", v -> a.updates.show());

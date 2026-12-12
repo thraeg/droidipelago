@@ -204,7 +204,7 @@ cp "$HERE/files/wake_room.py" "$HERE/files/aputil.py" "$OUT/"     # aputil.py: w
 cp "$HERE/files/ap_status.py" "$OUT/ap_status.py"
 cp "$HERE/files/ap_panel.py" "$OUT/ap_panel.py"
 cp "$HERE/files/ap_tracker.py" "$OUT/"
-cp "$HERE/files/msgbox.py" "$HERE/files/check_update.py" "$OUT/"
+cp "$HERE/files/msgbox.py" "$HERE/files/check_update.py" "$HERE/files/fetch_part.py" "$OUT/"
 mkdir -p "$OUT/bridge" && cp "$HERE/../bridge/ra_bridge.py" "$HERE/../bridge/ra_wait.py" "$HERE/../bridge/systems.py" "$OUT/bridge/"
 # The same file modes whatever the checkout gave (git stores these as 644; a Windows drive shows 755).
 chmod 644 "$OUT"/*.py "$OUT"/*.lua "$OUT"/bridge/*.py; chmod 755 "$OUT"/*.sh
@@ -228,6 +228,8 @@ sha256sum "$B/payload/layers/layers.txt" | cut -c1-16 > "$B/payload/payload.id"
 Z=$B/payload/zip/Droidipelago; R=$Z/runtime; rm -rf "$B/payload/zip"
 mkdir -p "$R" "$Z/roms" "$Z/patches" "$Z/apworlds" "$Z/retroarch" "$Z/trackers" "$Z/saves"
 cp "$B"/payload/layers/* "$R/"
+# Which optional layers each game needs: for the companion app, and for the names on fetch_part.py's screen.
+PYTHONDONTWRITEBYTECODE=1 python3 "$HERE/files/game_routes.py" parts-file > "$R/parts.txt"
 # Which release this is (CI sets it on a tag): what a player looks at to choose the right small update.
 [ -n "${DROIDIPELAGO_RELEASE:-}" ] && echo "$DROIDIPELAGO_RELEASE" > "$R/release.txt"
 cp "$HERE/files/README-runtime.txt" "$Z/README.txt"

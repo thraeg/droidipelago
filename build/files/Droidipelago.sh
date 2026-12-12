@@ -247,9 +247,16 @@ if [ -n "$SRC" ] && [ -f "$SRC/layers.txt" ]; then
   # An older runtime unpacked from one single archive (payload.id) is replaced as a whole.
   [ -f "$RT/.payload.id" ] && { note "replacing the runtime $(cat "$RT/.payload.id") unpacked from a single archive"; rm -rf "$RT"; }
   mkdir -p "$L" || exit 1
-  NEED=; MISSING=; WANTED=; NEED_BYTES=0
-  while read -r name id file size; do
+  NEED=; MISSING=; GONE_PARTS=; CLEAN=; WANTED=; NEED_BYTES=0
+  while read -r name id file size kind _; do
     case "$name" in ""|\#*) continue ;; esac
+    # An optional part (an emulator, a PC game: build/layers.py). Without its archive the folder is complete all
+    # the same: launch.sh fetches it when a game needs it (fetch_part.py). A copy unpacked earlier goes when its
+    # archive has gone: the player removed the part, or it belongs to the version before this one.
+    if [ -n "$kind" ] && [ ! -f "$SRC/$file" ]; then
+      GONE_PARTS="$GONE_PARTS $name"
+      continue
+    fi
     WANTED="$WANTED $name"
     [ "$(cat "$L/$name" 2>/dev/null)" = "$id" ] && continue
     NEED="$NEED $name:$id:$file"
@@ -272,6 +279,10 @@ if [ -n "$SRC" ] && [ -f "$SRC/layers.txt" ]; then
   for n in $NEED; do
     IFS=: read -r name id file <<< "$n"
     unpack_layer "$name" "$id" "$file"; rc=$?
+    # An optional part whose archive is damaged stops nothing: it is fetched again when a game needs it.
+    if [ "$rc" = 2 ] && grep -qE "^$name [^ ]+ [^ ]+ [0-9]+ [a-z]+ " "$SRC/layers.txt"; then
+      rm -f "$SRC/$file"; GONE_PARTS="$GONE_PARTS $name"; continue
+    fi
     [ "$rc" = 2 ] && {
       say "Part of Droidipelago's download is damaged ($file in Droidipelago/runtime): it is not the file this version was built with. It was probably cut short while unzipping or copying. Unzip Droidipelago.zip again over this Droidipelago folder (your ROMs, patch files and settings stay), then start this again."
       exit 3
@@ -282,6 +293,11 @@ if [ -n "$SRC" ] && [ -f "$SRC/layers.txt" ]; then
       exit 3
     }
   done
+  for name in $GONE_PARTS; do
+    [ -f "$L/$name.roots" ] || continue
+    drop_roots "$name" "$L/$name.roots"; rm -f "$L/$name.roots" "$L/$name"
+    note "removed the $name part: its archive is not in this folder"; CLEAN=1
+  done
   # A layer a newer runtime no longer has is removed, and so are archives that layers.txt does not name:
   # those an update replaced, and the single archive of a runtime from before the layers.
   for f in "$L"/*.roots; do
@@ -291,10 +307,12 @@ if [ -n "$SRC" ] && [ -f "$SRC/layers.txt" ]; then
     drop_roots "$name" "$f"; rm -f "$f" "$L/$name"
     note "removed the $name layer, which this version no longer has"
   done
-  if [ -n "$NEED" ]; then
-    for f in "$SRC"/*.tar.gz; do
+  # (Only when something changed: an update the companion app has not finished leaves archives that layers.txt does
+  # not name yet, and it carries on from them.)
+  if [ -n "$NEED$CLEAN" ]; then
+    for f in "$SRC"/*.tar.gz "$SRC"/*.tar.gz.part; do     # (.part: a download that stopped)
       [ -f "$f" ] || continue
-      grep -q " $(basename "$f") " "$SRC/layers.txt" || { note "removed $(basename "$f"), which this version no longer uses"; rm -f "$f"; }
+      grep -q " $(basename "${f%.part}") " "$SRC/layers.txt" || { note "removed $(basename "$f"), which this version no longer uses"; rm -f "$f"; }
     done
     rm -f "$SRC/payload.id"
     note "runtime up to date${SRC:+ ($(cat "$SRC/release.txt" 2>/dev/null || echo "no release name"))}: $(grep -v '^#' "$SRC/layers.txt" | while read -r n i f z; do printf '%s ' "$n=$i"; done)"
@@ -318,6 +336,8 @@ if [ ! -f "$RT/launch.sh" ]; then
   exit 3
 fi
 
+# Where launch.sh finds the list of optional parts and puts one it fetches.
+export AP_RUNTIME_SRC=$SRC
 # "ap" in a terminal (DroidDeck's bottom-screen Terminal, for one) opens a console for the running game.
 ln -sf "$RT/ap-console.sh" /usr/local/bin/ap 2>/dev/null
 
@@ -341,8 +361,9 @@ if [ "$SNES" = 1 ]; then
     export AP_SNI_LOG=/tmp/ap-sni-$$.log
     # SNI must not probe the emulator while it is still loading the game (that can crash RetroArch), so it
     # waits here until the launcher creates the "go" file, or two minutes at most. It finds RetroArch on its
-    # command port and snes9x-nwa on its network-access port by itself.
-    export AP_SNI_GO=/tmp/ap-sni-go-$$; rm -f "$AP_SNI_GO"
+    # command port and snes9x-nwa on its network-access port by itself. While the launcher downloads a part the
+    # game needs, which can take longer than that, it keeps the "hold" file there and the two minutes do not run.
+    export AP_SNI_GO=/tmp/ap-sni-go-$$; rm -f "$AP_SNI_GO" "$AP_SNI_GO.hold"
     # The Archipelago client starts the SNI it finds in archipelago/SNI when none answers yet. That is the
     # x86 build: under translation it works for a few minutes and then dies, and while it runs this one
     # refuses to start ("another instance is already running"). An empty folder in place of the link gives
@@ -351,7 +372,9 @@ if [ "$SNES" = 1 ]; then
     rm -f "$RT/archipelago/SNI"; mkdir -p "$RT/archipelago/SNI"
     PLAY_PID=$$                 # becomes the launcher's PID through exec below
     ( cd "$RT/sni" && unset DBUS_SESSION_BUS_ADDRESS
-      n=0; until [ -f "$AP_SNI_GO" ] || [ "$n" -ge 120 ]; do sleep 1; n=$((n + 1)); done
+      n=0; until [ -f "$AP_SNI_GO" ] || [ "$n" -ge 120 ] || ! kill -0 "$PLAY_PID" 2>/dev/null; do
+        sleep 1; n=$((n + 1)); [ -f "$AP_SNI_GO.hold" ] && n=0
+      done
       # Started again if it ever exits while the game is still running. The launcher stops this loop and
       # its child together (pkill -P, then kill).
       while kill -0 "$PLAY_PID" 2>/dev/null; do

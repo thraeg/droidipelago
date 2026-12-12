@@ -231,7 +231,9 @@ published (DEVELOPMENT.md, "Layered runtime and updates"). The update notice is 
 on every update); the verdict is in DEVELOPMENT.md. Left: the first layered release gets no small update (nothing
 to compare with), so the small update first appears on the release after it. CI does rebuild unchanged layers to
 the same bytes: `bizhawk`, `retroarch`, `helpers` and `pcgames` kept their ids from `v0.4-test` (or their first
-release) through `v0.6-test`. The layers were split further in December 2026 (docs/SPLIT-DOWNLOADS.md).
+release) through `v0.6-test`. The layers were split further in December 2026, and two smaller
+downloads leave out the PC games or the emulators until a game needs them (docs/SPLIT-DOWNLOADS.md): built and tested
+on PC, not yet on a handheld.
 
 ## 10. In-game quality of life
 

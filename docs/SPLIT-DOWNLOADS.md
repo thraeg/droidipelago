@@ -1,6 +1,16 @@
 # Smaller downloads: separating what only some games need
 
-Status: a design, nothing built. Measured on 11 December 2026 from the published `v0.6-test` release; the code was
+Status: built in December 2026, tested on PC, not yet on a handheld. How it works now is in DEVELOPMENT.md ("Layered
+runtime and updates", "Optional parts"); this is the design it came from, with these decisions made since:
+
+- **Three downloads, not two.** `Droidipelago-core.zip`, listed first: everything but the PC games. `Droidipelago-minimal.zip`:
+  without the emulators too (the "small download" below). `Droidipelago.zip`: everything, as before.
+- **The launcher downloads a missing part by itself** when a game needs it, with the progress and a Cancel button on screen.
+- **The source archive stays one file.**
+- A part's line in `layers.txt` says `emulator` or `game` where the text below says `optional`, and the small update
+  carries changed emulators as well.
+
+Measured on 11 December 2026 from the published `v0.6-test` release; the code was
 read at `main` after PR #26. Sizes are in MB of 1,048,576 bytes, as GitHub and the companion show them.
 
 ## Summary

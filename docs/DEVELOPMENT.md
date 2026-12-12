@@ -10,7 +10,8 @@ record below says what was actually run and where; treat anything not listed the
 
 ## How the download is laid out
 
-`Droidipelago.zip` (built by `build/05-runtime.sh`, copied to the git-ignored `dist/` by `tools/export-dist.sh`) is the same for every player and game. It unzips
+`Droidipelago.zip` (built by `build/05-runtime.sh`, copied to the git-ignored `dist/` by `tools/export-dist.sh`) is the same for every player and game; `Droidipelago-core.zip` and
+`Droidipelago-minimal.zip` are the same folder without some layer archives (see Optional parts). It unzips
 to one `Droidipelago` folder, which can go anywhere DroidDeck can see (the top of internal storage is suggested;
 Download and an SD card work too). `launch.sh` takes the player's files from the folder `Droidipelago.sh` is in.
 
@@ -57,7 +58,8 @@ held several programs each); docs/SPLIT-DOWNLOADS.md says why they were split. T
 it was then: `05-runtime.sh` leaves out BizHawk's cores that cannot load on these handhelds (its `.wbx` files and the
 PSP core), and strips debug symbols from Python's packages, PopTracker and V6AP.
 
-Each layer is `runtime/<name>-<id>.tar.gz`, listed in `runtime/layers.txt` (`name id file bytes`). The archives
+Each layer is `runtime/<name>-<id>.tar.gz`, listed in `runtime/layers.txt` (`name id file bytes`; two more fields for an
+optional part). The archives
 are reproducible: entries sorted, one fixed file time (2026-01-01), owner root, modes 755 for folders and
 programs and 644 for the rest (so the builder's umask does not matter), no time in the gzip header. The id is the
 start of the archive's sha256, so it changes exactly when a file in the layer changes. The compressed bytes do not
@@ -121,6 +123,43 @@ replaced archive, and the same game started and joined; so did Super Metroid (Re
 `helpers`; RetroArch's first start crashed during audio setup before loading anything, the known cold-start case
 the launcher restarts it for). A manifest naming a missing layer showed the "only works on top of ..." message
 full screen through the old runtime's message screen.
+
+### Optional parts
+
+A folder may lack an emulator or a PC game until a game needs it. `OPTIONAL` in `build/layers.py` marks those layers:
+`emulator` (`bizhawk`, `retroarch`, `snes9x`, `soeclient`) or `game` (`pcgames`, `meritous`, `apdoom`, `v6ap`,
+`aquaria`). In `layers.txt` their lines have two more fields, the kind and the archive's whole sha256. Programs from before
+this (released companions, `check_update.py`) skip lines that do not have four fields, so they neither miss these
+layers nor offer them.
+
+| Download | Without | `layers.py` |
+|---|---|---|
+| `Droidipelago-core.zip` (listed first) | the PC games | `core` |
+| `Droidipelago-minimal.zip` | the PC games and the emulators | `minimal` |
+| `Droidipelago.zip` | nothing | |
+| `Droidipelago-update-from-<tag>.zip` | unchanged layers, and always the PC games | `update` |
+
+All of them carry the same `layers.txt`. The parts are not files of their own on the release page: the layer archives
+are stored uncompressed in `Droidipelago.zip`, so one is read out of it with HTTP range requests. **A release's
+`Droidipelago.zip` must stay up for as long as people use that version.**
+
+- **Which game needs what** is in `game_routes.py` (`PARTS`, `EMULATOR_PARTS`, `parts`). `launch.sh` works it out itself
+  (`PARTS=`) after it has settled on an emulator; `tools/test-game-routes.py` compares the two. The companion reads
+  `runtime/parts.txt`, which `game_routes.py parts-file` writes at build time.
+- **At game start** `launch.sh` runs `fetch_part.py` for a part that is not unpacked, after the ROM, patch file and room
+  have been checked. It downloads to `<archive>.part` (kept when it stops, and carried on from), checks the sha256,
+  renames it, and unpacks it as `unpack_layer` would. The release is the one in `release.txt`; a build without
+  one (CI, local) has nowhere to fetch from and says so. Exit codes: 0 there, 3 cancelled, 1 with the player's message.
+  The native SNI's two-minute wait does not run meanwhile (`$AP_SNI_GO.hold`).
+- **At every start** `Droidipelago.sh` unpacks the optional archives the folder has, and deletes the unpacked copy of one whose
+  archive is gone. So removing a part is deleting its archive, and an old version's part never runs after an
+  update. A damaged optional archive is deleted and fetched again when needed; a damaged required one still stops.
+- **The companion** (`Parts.java`, `Updates.java`) offers the three downloads for a new folder, shows a missing part in "Add a
+  game", and lists, downloads and removes parts under Settings. An update brings the parts the folder has. Coming from
+  v0.6 or earlier, where everyone had everything, it brings the emulators and the PC games there is a game file for.
+
+The `part-` cases and `minimal-download` in `tools/test-norom.sh` cover the launcher's side against a server on
+127.0.0.1. Nothing here has been tested on a handheld yet.
 
 **Optional update notice: implemented, off by default.** With `UPDATE_CHECK=1` in `settings.conf`, `launch.sh`
 runs `check_update.py` in the background: it reads GitHub's public release list for the newest release that has a
