@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "dme_shim"))
@@ -36,6 +37,8 @@ class FakeDolphin(threading.Thread):
         self.mem[0:6] = b"GM8E01"
         self.running = False
         self.translation_off = 0                 # next N RAM requests get E00, as during an exception handler
+        self.paused = threading.Event()          # set while the emulation is paused: requests wait
+        self.reads = 0                           # `m` packets answered
         self.writes = []                         # (address, length) of every M that changed memory
         self.srv = socket.socket()
         self.srv.bind(("127.0.0.1", 0))
@@ -67,7 +70,10 @@ class FakeDolphin(threading.Thread):
                 if not self.running:
                     raise AssertionError("memory request before continue: real Dolphin would answer, "
                                          "but the shim must let the game run first")
+                while self.paused.is_set():
+                    time.sleep(0.01)
                 if body[:1] == b"m":
+                    self.reads += 1
                     a, n = (int(x, 16) for x in body[1:].split(b","))
                     if not 0x80000000 <= a < 0x81800000 or self.translation_off:
                         self.translation_off = max(0, self.translation_off - 1)
@@ -185,6 +191,36 @@ def test_dolphin():
     dme.write_bytes(0x80004000, b"\0\0\x07\0\x09\0")
     assert fake.writes == [(0x80004002, 3)], fake.writes
     assert dme.read_bytes(0x80004000, 6) == b"\0\0\x07\0\x09\0"
+    # Small reads come from a block read at most CACHE_MS ago; a write empties the cache.
+    dme.CACHE_MS = 60000
+    dme._stub.blocks.clear()
+    fake.reads = 0
+    assert [dme.read_byte(0x80000000) for _ in range(50)] == [ord("G")] * 50
+    assert dme.read_bytes(0x80000001, 5) == b"M8E01" and fake.reads == 1, fake.reads
+    assert dme.read_bytes(0x800040FE, 4) == bytes(4) and fake.reads == 3, fake.reads    # two blocks
+    assert dme.read_bytes(0x817FFFFC, 4) == bytes(4)                    # the last block of MEM1
+    fake.mem[0x4000] = 5                         # the game changed it since: the comparison must not use the cache
+    dme.write_byte(0x80004000, 0)
+    assert fake.mem[0x4000] == 0
+    dme.write_byte(0x80004001, 9)
+    assert dme.read_bytes(0x80004000, 2) == b"\0\x09"
+    dme.CACHE_MS = 16
+    fake.mem[0x4001] = 10
+    time.sleep(0.05)
+    assert dme.read_byte(0x80004001) == 10
+    # Paused longer than the timeout: the reads fail, and their late answers are not taken for later ones.
+    dme.TIMEOUT = 0.2
+    dme._stub.sock.settimeout(0.2)
+    fake.paused.set()
+    for address in (0x80000000, 0x80004000):
+        try:
+            dme.read_bytes(address, 2)
+            raise AssertionError("a read should time out while paused")
+        except RuntimeError:
+            pass
+    fake.paused.clear()
+    time.sleep(0.05)
+    assert dme.read_bytes(0x80004000, 2) == b"\0\x0a" and dme.read_bytes(0x80000000, 6) == b"GM8E01"
     dme.un_hook()
     dme.hook()                                   # same connection kept: Dolphin takes no second one
     assert dme.is_hooked() and dme.read_byte(0x80000000) == ord("G")

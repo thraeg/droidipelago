@@ -20,7 +20,8 @@ What the stub does that the clients do not expect, and what this module does abo
   until the game is booted again. So the connection is kept for the life of the process, and un_hook() only
   marks the module unhooked.
 - It answers only while the game runs: with the emulation paused from Dolphin's menu, requests wait until
-  it resumes (timeout below, then RuntimeError like a failed read in the real module).
+  it resumes (timeout below, then RuntimeError like a failed read in the real module). The answers still
+  come after it resumes; they are counted and skipped, so they are not taken for answers to later requests.
 - RetroAchievements Hardcore mode stops Dolphin from starting the stub.
 - A read of more than 4998 bytes overruns the stub's reply buffer, so reads go in chunks of 2048.
 - The stub checks an address with the game's own address translation at that moment. When its poll lands
@@ -34,6 +35,11 @@ What the stub does that the clients do not expect, and what this module does abo
   Android handheld). The clients write the same values back every cycle (Metroid Prime: three writes about
   once a second), so write_bytes() reads first and sends only the bytes that change; a write that changes
   nothing sends no `M`.
+- Each request costs the CPU thread time, most of all in a Dolphin whose stub waits in select() (stock builds up
+  to 2609b at least). The clients make many tiny reads in a row (Metroid Prime: about 800 per pass, half of them
+  the same one-byte "is the game still there" check). So a small read fetches the whole 256-byte block around
+  it, and the block answers further reads for CACHE_MS, about one game frame. Any write empties the cache, and
+  the comparison before a write always reads afresh. DROIDIPELAGO_DOLPHIN_CACHE_MS=0 turns this off.
 - DROIDIPELAGO_DOLPHIN_GDB_LOG=<file> appends one line per exchange with the stub (for finding stalls):
   monotonic time, packets, bytes asked for, milliseconds, retries, the first packet's head.
 """
@@ -57,6 +63,8 @@ READ_CHUNK = 2048       # bytes per `m` packet (the stub's reply buffer holds 49
 WRITE_CHUNK = 2048      # bytes per `M` packet (its command buffer holds 10000 characters)
 TIMEOUT = float(os.environ.get("DROIDIPELAGO_DOLPHIN_GDB_TIMEOUT", "2.0"))
 RETRIES = 20            # E00 for a valid address: send again, 1 ms apart (the stub polls every ~0.2 ms)
+BLOCK = 256             # small reads fetch the aligned block(s) of this size around them
+CACHE_MS = float(os.environ.get("DROIDIPELAGO_DOLPHIN_CACHE_MS", "16"))  # how long a block may answer reads
 _LOG = os.environ.get("DROIDIPELAGO_DOLPHIN_GDB_LOG")
 _QUICKACK = getattr(socket, "TCP_QUICKACK", None)
 
@@ -82,6 +90,10 @@ class GdbStubError(RuntimeError):
     pass
 
 
+class _Unreadable(RuntimeError):
+    """The stub answered, but not with the memory asked for (E00)."""
+
+
 class _Stub:
     """One connection to Dolphin's GDB stub. Packets are `$body#cs`; the stub acks ours with `+`."""
 
@@ -90,6 +102,8 @@ class _Stub:
         self.buf = b""
         self.lock = threading.Lock()
         self.status = DolphinStatus.unHooked
+        self.blocks: dict[int, tuple[float, bytes]] = {}    # address -> (when it was asked for, its bytes)
+        self.owed = 0               # answers still to come for requests that timed out
         self.lost = False           # the connection broke: Dolphin will not take another until a new boot
 
     def connect(self):
@@ -98,6 +112,8 @@ class _Stub:
         s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         s.settimeout(TIMEOUT)
         self.sock, self.buf, self.lost = s, b"", False
+        self.blocks.clear()
+        self.owed = 0
         # Dolphin is holding the CPU for the debugger that just attached. `c` lets the game run; the stub
         # sends no reply to it (it would send a stop packet only if the CPU stopped again).
         self._send(b"c")
@@ -150,9 +166,9 @@ class _Stub:
         with self.lock:
             if self.sock is None:
                 raise GdbStubError("not hooked")
+            out: list[bytes] = []
             try:
                 self.sock.sendall(b"".join(b"$" + b + b"#" + _checksum(b) for b in bodies))
-                out = []
                 while len(out) < len(bodies):
                     body = self._recv_packet()
                     if body[:1] in (b"T", b"S") and len(body) >= 3 and body[1:3] != b"":
@@ -161,10 +177,15 @@ class _Stub:
                         if all(c in b"0123456789abcdefABCDEF:;" for c in body[1:]):
                             self._send(b"c")
                             continue
+                    if self.owed:
+                        self.owed -= 1      # the late answer to a request that timed out
+                        continue
                     out.append(body)
                 return out
             except (OSError, TimeoutError, GdbStubError) as e:
-                if not isinstance(e, TimeoutError):
+                if isinstance(e, TimeoutError):
+                    self.owed += len(bodies) - len(out)
+                else:
                     self.lost = True
                     self.status = DolphinStatus.unHooked
                     self.close()
@@ -232,6 +253,26 @@ def _exchange(packets: list[bytes], ok, addresses: list[int], size: int) -> list
 
 
 def read_bytes(console_address: int, size: int) -> bytes:
+    """Read memory; a small read may be answered from a block read up to CACHE_MS ago."""
+    assert_hooked()
+    if CACHE_MS <= 0 or not 0 < size <= BLOCK or not _valid(console_address) or not _valid(console_address + size - 1):
+        return _read_fresh(console_address, size)
+    first = console_address - console_address % BLOCK
+    data = b""
+    for block in range(first, console_address + size, BLOCK):
+        now = time.monotonic()
+        when, content = _stub.blocks.get(block, (0.0, b""))
+        if not content or now - when > CACHE_MS / 1000:
+            try:
+                content = _read_fresh(block, BLOCK)
+            except _Unreadable:
+                return _read_fresh(console_address, size)   # perhaps only the rest of the block is unreadable
+            _stub.blocks[block] = (now, content)
+        data += content
+    return data[console_address - first:console_address - first + size]
+
+
+def _read_fresh(console_address: int, size: int) -> bytes:
     assert_hooked()
     spans = [(console_address + o, min(READ_CHUNK, size - o)) for o in range(0, size, READ_CHUNK)]
     # Errors are "E" and two digits; data is upper-case hex and may itself start with "E".
@@ -240,7 +281,7 @@ def read_bytes(console_address: int, size: int) -> bytes:
     out = bytearray()
     for (a, n), r in zip(spans, replies):
         if len(r) != 2 * n:
-            raise RuntimeError(f"Could not read memory at {a}: GDB stub answered {r[:8]!r}")
+            raise _Unreadable(f"Could not read memory at {a}: GDB stub answered {r[:8]!r}")
         out += bytes.fromhex(r.decode("ascii"))
     return bytes(out)
 
@@ -250,18 +291,17 @@ def write_bytes(console_address: int, memory: bytes):
     memory = bytes(memory)
     if not memory:
         return
-    try:
-        current = read_bytes(console_address, len(memory))
-    except RuntimeError:
-        current = None                           # could not compare: write it all
-    if current is not None:
-        diff = [i for i in range(len(memory)) if memory[i] != current[i]]
-        if not diff:
-            return                               # already there: no `M`, no recompile in Dolphin
-        console_address, memory = console_address + diff[0], memory[diff[0]:diff[-1] + 1]
+    current = _read_fresh(console_address, len(memory))     # (if this fails, the write would fail too)
+    diff = [i for i in range(len(memory)) if memory[i] != current[i]]
+    if not diff:
+        return                                   # already there: no `M`, no recompile in Dolphin
+    console_address, memory = console_address + diff[0], memory[diff[0]:diff[-1] + 1]
     spans = [(console_address + o, memory[o:o + WRITE_CHUNK]) for o in range(0, len(memory), WRITE_CHUNK)]
-    replies = _exchange([b"M%x,%x:%s" % (a, len(d), d.hex().encode()) for a, d in spans],
-                        lambda i, r: r == b"OK", [a for a, _ in spans], len(memory))
+    try:
+        replies = _exchange([b"M%x,%x:%s" % (a, len(d), d.hex().encode()) for a, d in spans],
+                            lambda i, r: r == b"OK", [a for a, _ in spans], len(memory))
+    finally:
+        _stub.blocks.clear()
     for (a, _), r in zip(spans, replies):
         if r != b"OK":
             raise RuntimeError(f"Could not write memory at {a}: GDB stub answered {r[:8]!r}")
