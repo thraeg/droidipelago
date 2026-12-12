@@ -37,8 +37,8 @@ These cannot work with a recipe today:
 ## 2. Write the recipe
 
 Copy the example for your kind from [`build/files/recipe-examples`](../build/files/recipe-examples) (they are also in
-`Droidipelago/recipes/examples`), and name it after the game: `mygame.yaml` is started with `GAME=mygame`. Capitals
-and spaces do not matter.
+`Droidipelago/recipes/examples`), and name it after the game: `mygame.yaml` is started with `GAME=mygame`. Only
+letters (a to z), digits, `-` and `_` count; capitals, spaces and other signs do not matter.
 
 The examples explain each line. The [list of fields](#all-fields) is below. Three things trip people up:
 

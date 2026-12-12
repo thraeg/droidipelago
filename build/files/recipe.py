@@ -647,8 +647,9 @@ def _check_client(c):
 # ---------------------------------------------------------------- finding recipes
 
 def game_id(name):
-    """A GAME= value, or a recipe's file name without its ending, as the name Droidipelago goes by."""
-    return re.sub(r"\s+", "", name).lower()
+    """A GAME= value, or a recipe's file name without its ending, as the name Droidipelago goes by: small letters,
+    digits, - and _ only. It names folders and is part of Steam's launch option (a command line), so nothing else may be in it."""
+    return re.sub(r"[^a-z0-9_-]", "", name.lower())
 
 
 def recipe_files(folder):
@@ -661,7 +662,9 @@ def recipe_files(folder):
     for n in names:
         end = next((e for e in ENDINGS if n.lower().endswith(e)), None)
         if end and not n.startswith(".") and os.path.isfile(os.path.join(folder, n)):
-            out.setdefault(game_id(n[:-len(end)]), os.path.join(folder, n))
+            gid = game_id(n[:-len(end)])
+            if gid:
+                out.setdefault(gid, os.path.join(folder, n))
     return out
 
 

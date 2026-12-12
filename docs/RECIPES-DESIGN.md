@@ -60,7 +60,8 @@ pattern in code, not to add a way around it.
 Someone may send a player a recipe. So:
 
 - **No commands.** No field holds shell, Python or a regular expression. Programs are started with a list of arguments,
-  never through a shell, so a slot name like `$(reboot)` is just a name.
+  never through a shell, so a slot name like `$(reboot)` is just a name. The recipe's own file name, which becomes part of
+  Steam's launch option for a `steam-starts` game, is reduced to letters, digits, `-` and `_`.
 - **Writing is fenced.** Steps under `files:` write only to the game's own folder, Droidipelago's copy of the game, its
   Windows user folder, Unity's settings folder, or a dot folder of the game's own in the home folder (not `.ssh`,
   `.config`, `.steam` and others). Paths with `..`, a drive letter or a leading `/` are refused. Before writing,

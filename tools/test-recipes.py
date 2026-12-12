@@ -269,6 +269,12 @@ start:
 """
 own("My Game.yaml", RECIPE)
 check("find: a recipe whose file name has a space and capitals", run("find", "mygame").get("ID") == "mygame")
+own("a;$(id)`x` b|c.yaml", RECIPE)
+check("a recipe's file name cannot carry a command into Steam's launch option", run("find", "a;$(id)`x` b|c").get("ID") == "aidxbc")
+os.remove(os.path.join(SHARED, "recipes", "a;$(id)`x` b|c.yaml"))
+own("...yaml", RECIPE)
+own("!.yaml", RECIPE)
+check("a recipe without a letter in its name is not one", "" not in recipe.recipe_files(os.path.join(SHARED, "recipes")))
 evil = "$(touch " + MARK + ")`id`;'\""
 a = run("prepare", "mygame")
 check("a player's recipe asks first", a.get("ASK_ID") == "recipe" and "example.com" in a["ASK"] and "anything a program" in a["ASK"], a)
