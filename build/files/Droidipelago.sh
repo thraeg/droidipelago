@@ -6,11 +6,9 @@
 # folder, so updating this file updates the tile. The game comes from the newest Archipelago patch file in the
 # folder's patches/, applied to the player's own ROM from its roms/. The emulators and Archipelago client come
 # from its runtime/, unpacked on first use.
-# (A folder built for one game with 06-package.sh instead carries its patch file or ROM in game/.)
 #
 # On an ARM handheld DroidDeck runs this script natively when the folder holds no x86-only programs (the
-# Droidipelago folder holds none; a per-game folder carries an ARM helper next to the x86 one for the same
-# effect). It starts the one helper that must be native (SNI, for SNES games) and then runs the real
+# Droidipelago folder holds none outside the layer archives). It starts the one helper that must be native (SNI, for SNES games) and then runs the real
 # launcher under x86 translation.
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 cd "$HERE" || exit 1
@@ -20,7 +18,6 @@ cd "$HERE" || exit 1
 export PYTHONOPTIMIZE=1
 RT=${XDG_DATA_HOME:-$HOME/.local/share}/archipelago-android/runtime
 ARCH=$(uname -m)
-BB=$HERE/busybox; [ "$ARCH" = aarch64 ] && BB=$HERE/busybox-arm64      # only in per-game folders
 
 # Problems this early may come before the runtime is unpacked. They are logged, and shown on screen with the
 # runtime's own message screen when an earlier runtime is still unpacked, or else with a dialog program if
@@ -47,8 +44,8 @@ note() {
   mkdir "$HERE/logs" 2>/dev/null; echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$HERE/logs/runtime-updates.txt" 2>/dev/null
   return 0
 }
-untar() {  # untar <archive> <folder>: the system's tar, else the busybox a per-game folder carries
-  tar xzf "$1" -C "$2" 2>/dev/null || { chmod +x "$BB" 2>/dev/null; "$BB" tar xzf "$1" -C "$2"; }
+untar() {  # untar <archive> <folder>
+  tar xzf "$1" -C "$2" 2>/dev/null
 }
 
 # ---- start-up check, before anything is unpacked or started (docs/DEVELOPMENT.md, "Start-up check")
@@ -215,6 +212,12 @@ L=$RT/.layers
 unpack_layer() {  # unpack_layer <name> <id> <archive>
   local name=$1 id=$2 file=$3 new=$RT/.new r t0=$SECONDS
   rm -f "$L/$name"; rm -rf "$new"; mkdir -p "$new" || return 1
+  # The id is the start of the archive's sha256 (build/layers.py), so a copy that was cut short or damaged on
+  # the way (an unzip app, a card) is caught here, before anything is replaced. Without sha256sum: not checked.
+  if command -v sha256sum >/dev/null 2>&1; then
+    local sum; sum=$(sha256sum "$SRC/$file" 2>/dev/null | cut -c1-${#id})
+    [ "$sum" = "$id" ] || { note "$file is damaged: its checksum starts ${sum:-(unreadable)}, not $id"; rm -rf "$new"; return 2; }
+  fi
   untar "$SRC/$file" "$new" || { rm -rf "$new"; return 1; }
   # What this layer holds at the top of $RT; runtime/ is shared by several layers, so its subfolders count.
   ( cd "$new" && for e in $(ls -A); do
@@ -255,7 +258,12 @@ if [ -n "$SRC" ] && [ -f "$SRC/layers.txt" ]; then
   fi
   for n in $NEED; do
     IFS=: read -r name id file <<< "$n"
-    unpack_layer "$name" "$id" "$file" || {
+    unpack_layer "$name" "$id" "$file"; rc=$?
+    [ "$rc" = 2 ] && {
+      say "Part of Droidipelago's download is damaged ($file in Droidipelago/runtime): it is not the file this version was built with. It was probably cut short while unzipping or copying. Unzip Droidipelago.zip again over this Droidipelago folder (your ROMs, patch files and settings stay), then start this again."
+      exit 3
+    }
+    [ "$rc" = 0 ] || {
       rm -rf "$RT/.new" "$RT/.new.roots"
       say "Droidipelago could not unpack part of its runtime ($SRC/$file). The file may be incomplete, or the device may be out of storage space (about 800 MB is needed). Unzip Droidipelago.zip again over this Droidipelago folder, then start this again."
       exit 3
@@ -306,17 +314,15 @@ fi
 
 # ---- ARM handheld
 FEXRUN=/usr/local/bin/droiddeck-fex
-[ -x "$FEXRUN" ] || { echo "!! this needs DroidDeck's x86 translation (droiddeck-fex not found)"; exit 3; }
+[ -x "$FEXRUN" ] || {
+  say "DroidDeck's part for running PC programs (its x86 translation, FEX) is not installed yet, so Droidipelago cannot start. In DroidDeck, press Play and sign in to Steam once, wait until its downloads have finished, then exit back to DroidDeck and start this again. (droiddeck-fex was not found.)"
+  exit 3
+}
 
 # SNES games talk to the emulator through SNI. Its x86 build crashes under translation, so the ARM build
 # is started here, natively, and the launcher is told not to start its own.
-SNES=0
-for f in "$HERE"/game/*; do
-  case "$(echo "$f" | tr 'A-Z' 'a-z')" in *.sfc|*.smc|*.apsm|*.aplttp|*.apsmz3|*.apkdl3|*.apyi|*.apsoe) SNES=1 ;; esac
-done
-grep -qs '^CLIENT=sni' "$HERE/ap.conf" && SNES=1
-# A generic folder (no game/ inside) learns the game only in the launcher, which stops SNI if it is not needed.
-[ -d "$HERE/game" ] || SNES=1
+# The game is known only in the launcher, which stops SNI if it is not needed.
+SNES=1
 if [ "$SNES" = 1 ]; then
   if [ -x "$RT/sni/sni-arm64" ]; then
     export AP_SNI_LOG=/tmp/ap-sni-$$.log

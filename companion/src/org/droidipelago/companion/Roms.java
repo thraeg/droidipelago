@@ -100,15 +100,13 @@ final class Roms {
     /** Copies a picked file into Droidipelago/roms, under {@code name} or, if that is taken, "name (2)" and so on. */
     static String copyIn(MainActivity a, Folder f, Uri uri, String name, boolean replace) throws IOException {
         String dir = f.mkdir(f.rootId, "roms");
+        if (f.isSame(uri, dir, name)) return name;           // picked from roms itself: it is already there
         String n = name;
         int dot = name.lastIndexOf('.');
         for (int i = 2; !replace && f.child(dir, n) != null; i++) {
             n = dot < 0 ? name + " (" + i + ")" : name.substring(0, dot) + " (" + i + ")" + name.substring(dot);
         }
-        try (InputStream in = a.getContentResolver().openInputStream(uri)) {
-            if (in == null) throw new IOException("the file could not be opened");
-            f.write(dir, n, in, new byte[1 << 16], null);
-        }
+        f.copyIn(uri, dir, n);
         return n;
     }
 }

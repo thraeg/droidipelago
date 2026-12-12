@@ -142,7 +142,6 @@ public class MainActivity extends Activity {
         updates = new Updates(this, screens);
         roms = new Roms(this);
         newGame = new NewGame(this, screens, roms);
-        updates.register();
         web = new WebView(this);
         web.setBackgroundColor(Color.rgb(0x10, 0x14, 0x18));
         WebSettings s = web.getSettings();
@@ -209,6 +208,8 @@ public class MainActivity extends Activity {
         setContentView(root);
         // With no game running, start where there is something to do.
         showTab(folder == null ? SETTINGS : PLAY);
+        // A download started before Android re-created this screen is still running: show it again.
+        if (Updates.busy()) updates.showJob();
         find();
     }
 
@@ -487,7 +488,7 @@ public class MainActivity extends Activity {
         probe.shutdownNow();
         screens.shutdown();
         web.destroy();
-        updates.unregister();
+        updates.detach();
         super.onDestroy();
     }
 

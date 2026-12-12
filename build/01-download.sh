@@ -12,7 +12,6 @@ AP_VER=0.6.8
 SNI_VER=v0.0.103
 RA_VER=1.22.2
 PBS_REL=20261124; PBS_PY=3.12.16          # python-build-standalone release and the CPython it carries
-BUSYBOX_DEB=busybox-static_1.38.0-3+b2_arm64.deb
 
 # fetch <file> <sha256> <url> [fallback url]
 fetch() {
@@ -44,18 +43,18 @@ PYEVERMIZER_WHL=pyevermizer-0.50.1-cp312-cp312-manylinux_2_5_x86_64.manylinux1_x
 ZILLIANDOMIZER_COMMIT=96d9a20f8278cee64bb4db859fbd874e0f332d36
 fetch "$PYEVERMIZER_WHL" 569b98352fc6e1fae85a8c2ee3f2e61276762bc158ac5b7e07a476ee0f9e2617   "https://files.pythonhosted.org/packages/38/97/09ead143c1da930a6aa2d7d718d22dd66a17fbed9fc7ed85a3f7c645f0ae/$PYEVERMIZER_WHL"
 fetch zilliandomizer.zip 622fd834fede48198b38eb5d01585f68fdf96967e5152e986db4dc42864b5e93   "https://github.com/beauxq/zilliandomizer/archive/$ZILLIANDOMIZER_COMMIT.zip"
+# KivyMD, which Archipelago's requirements.txt takes from git at this commit: as a checked tarball instead, since
+# pip installs nothing from git with --require-hashes (02-stage.sh).
+KIVYMD_COMMIT=5ff9d0de78260383fae0737716879781257155a8
+fetch kivymd.tar.gz c4149f0bcfe07c4871b684d30d3cd0051e1495f65de734ea83f56e6878e18cc1   "https://codeload.github.com/kivymd/KivyMD/tar.gz/$KIVYMD_COMMIT"
 
 # SNI (for SNES games): the manylinux build needs only the C library.
 fetch sni.tar.xz 9554bb60ab2d0c370d770d1db2ffa4fa517c4ec72ece15b563172f9dabd76514 \
   "https://github.com/alttpo/sni/releases/download/$SNI_VER/sni-$SNI_VER-manylinux_2_28-amd64.tar.xz"
 
-# ARM builds of the two helpers that run natively on a handheld: SNI and a static busybox. Debian drops old
-# package versions from its pool, so snapshot.debian.org (by the file's sha1) is the fallback.
+# The ARM build of SNI, which runs natively on a handheld.
 fetch sni-arm64.tar.xz 6f3f7bc09f1db8dbdbb0b6febc26f5d3f3ab2a1201e9457650b754f54e748caf \
   "https://github.com/alttpo/sni/releases/download/$SNI_VER/sni-$SNI_VER-linux-arm64-notray.tar.xz"
-fetch busybox-arm64.deb 1b094307f3d13b2b15841cf42ba2c8610e8f9b7fa1fbe141f762442e609bc89e \
-  "https://deb.debian.org/debian/pool/main/b/busybox/${BUSYBOX_DEB/+/%2B}" \
-  "https://snapshot.debian.org/file/c99d4c901afdd11d2e87927bf48250dcb7bf54fc"
 
 # RetroArch (for SNES games and the bridge).
 fetch retroarch-x64.7z 7d62da9a21397d6e1b9490785cedbeafd262781b50115076736fbe8a77ef30e9 \

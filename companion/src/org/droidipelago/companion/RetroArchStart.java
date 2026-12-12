@@ -78,7 +78,7 @@ final class RetroArchStart {
     private static Map<String, String> readPlay(Folder f, String name) {
         Folder.Entry play = f.child(f.rootId, "play");
         if (play == null || !play.isDir()) return null;
-        String text = f.readText(play.id, name);
+        String text = f.readTextOrNull(play.id, name);
         if (text == null) return null;
         Map<String, String> m = new HashMap<>();
         for (String line : text.split("\n")) {

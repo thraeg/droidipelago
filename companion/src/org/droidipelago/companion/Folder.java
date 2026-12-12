@@ -25,7 +25,7 @@ import java.util.List;
  * permission is needed, and it works wherever the folder is: internal storage, Download or an SD card.
  */
 final class Folder {
-    static final String PREFS = "folder", KEY = "tree", DOC = "doc";
+    static final String PREFS = "folder", KEY = "tree", DOC = "doc", PENDING = "pending", PENDING_DOC = "pendingDoc";
 
     /** One file or folder in it. */
     static final class Entry {
@@ -86,6 +86,28 @@ final class Folder {
         }
     }
 
+    /** Remembers the folder a first download is going into (null: none), until it is whole. */
+    static void setPending(Context ctx, Folder f) {
+        SharedPreferences.Editor e = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
+        if (f == null) e.remove(PENDING).remove(PENDING_DOC);
+        else e.putString(PENDING, f.tree.toString()).putString(PENDING_DOC, f.rootId);
+        e.apply();
+    }
+
+    /** A first download that did not finish, if the app can still reach its folder; else null. */
+    static Folder pending(Context ctx) {
+        SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String s = prefs.getString(PENDING, null);
+        if (s == null) return null;
+        Uri uri = Uri.parse(s);
+        for (UriPermission p : ctx.getContentResolver().getPersistedUriPermissions()) {
+            if (p.getUri().equals(uri) && p.isReadPermission() && p.isWritePermission()) {
+                return new Folder(ctx, uri, prefs.getString(PENDING_DOC, null));
+            }
+        }
+        return null;
+    }
+
     /** Makes a folder the app downloaded Droidipelago into the one it works with. */
     static Folder adoptDownloaded(Context ctx, Folder f) {
         SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -112,9 +134,13 @@ final class Folder {
         return f;
     }
 
+    /**
+     * A Droidipelago folder, or one the app's own download got part of the way into: Droidipelago.sh is written
+     * last, so a download that stopped leaves runtime/ without it, and the app can still update that folder.
+     */
     boolean looksRight() {
         try {
-            return child(rootId, "Droidipelago.sh") != null
+            return child(rootId, "Droidipelago.sh") != null || child(rootId, "runtime") != null
                 || (child(rootId, "patches") != null && child(rootId, "roms") != null);
         } catch (RuntimeException e) {
             return false;
@@ -164,17 +190,30 @@ final class Folder {
         return cr.openInputStream(uri(e));
     }
 
-    /** A text file's content, or null if there is no such file. */
-    String readText(String dirId, String name) {
+    /**
+     * A text file's content, or null if there is no such file. A file that is there but cannot be read is an
+     * error, not "no file": a settings file read as empty would be written back with only the changed line in it.
+     */
+    String readText(String dirId, String name) throws IOException {
         Entry e = child(dirId, name);
         if (e == null) return null;
         try (InputStream in = open(e)) {
+            if (in == null) throw new IOException(name + " could not be opened");
             ByteArrayOutputStream b = new ByteArrayOutputStream();
             byte[] buf = new byte[8192];
             int n;
             while ((n = in.read(buf)) > 0 && b.size() < 1 << 20) b.write(buf, 0, n);
             return b.toString(StandardCharsets.UTF_8.name());
         } catch (IOException ex) {
+            throw new IOException(name + " could not be read: " + ex.getMessage(), ex);
+        }
+    }
+
+    /** readText for a file only shown, never written back: unreadable counts as missing. */
+    String readTextOrNull(String dirId, String name) {
+        try {
+            return readText(dirId, name);
+        } catch (IOException | RuntimeException ex) {
             return null;
         }
     }
@@ -257,14 +296,88 @@ final class Folder {
         }
     }
 
+    /**
+     * Writes a whole file from a stream: first as {@code name}.part, then put in place of {@code name}. A copy that
+     * fails half way, or whose source is the very file it replaces, never leaves {@code name} cut short; a .part
+     * left behind is removed. (Droidipelago's save copying and Catalog.batterySave skip .part files.)
+     */
+    void writeWhole(String dirId, String name, InputStream in, byte[] buf) throws IOException {
+        String part = name + ".part";
+        writePart(dirId, part, in, buf);
+        replace(dirId, part, name);
+    }
+
+    /** Writes {@code part} from a stream; if that fails, removes what was written and rethrows. */
+    void writePart(String dirId, String part, InputStream in, byte[] buf) throws IOException {
+        try {
+            write(dirId, part, in, buf, null);
+        } catch (IOException | RuntimeException ex) {
+            try {
+                Entry p = child(dirId, part);
+                if (p != null) delete(p);
+            } catch (IOException | RuntimeException ignored) {
+                // the copy's own error is the one to report
+            }
+            throw ex;
+        }
+    }
+
+    /** Whether a picked document is the file {@code name} in {@code dirId} itself (picked from this very folder). */
+    boolean isSame(Uri picked, String dirId, String name) {
+        try {
+            Entry e = child(dirId, name);
+            return e != null && tree.getAuthority().equals(picked.getAuthority())
+                && e.id.equals(DocumentsContract.getDocumentId(picked));
+        } catch (RuntimeException ex) {
+            return false;
+        }
+    }
+
+    /**
+     * Copies a picked document into {@code dirId} as {@code name} (writeWhole). Returns false, and copies nothing,
+     * when the picked document already is that file.
+     */
+    boolean copyIn(Uri picked, String dirId, String name) throws IOException {
+        if (isSame(picked, dirId, name)) return false;
+        try (InputStream in = cr.openInputStream(picked)) {
+            if (in == null) throw new IOException("the file could not be opened");
+            writeWhole(dirId, name, in, new byte[1 << 16]);
+        }
+        return true;
+    }
+
     /** Renames {@code from} to {@code to} in {@code dirId}, replacing a file of that name. */
     void replace(String dirId, String from, String to) throws IOException {
         Entry src = child(dirId, from);
         if (src == null) throw new IOException(from + " is gone");
+        // The file being replaced is moved aside first and deleted only once the new one has its name, so a
+        // rename that fails leaves the old file where it was. (".part": skipped by the launcher's save copying.)
         Entry old = child(dirId, to);
-        if (old != null) DocumentsContract.deleteDocument(cr, uri(old));
-        Uri u = DocumentsContract.renameDocument(cr, uri(src), to);
-        if (u == null) throw new IOException("could not rename " + from);
+        String aside = to + ".old.part";
+        if (old != null) {
+            Entry stale = child(dirId, aside);
+            if (stale != null) delete(stale);
+            if (DocumentsContract.renameDocument(cr, uri(old), aside) == null) throw new IOException("could not move " + to + " aside");
+        }
+        Uri u;
+        try {
+            u = DocumentsContract.renameDocument(cr, uri(src), to);
+        } catch (FileNotFoundException | RuntimeException ex) {
+            u = null;
+        }
+        if (u == null) {
+            Entry back = old == null ? null : child(dirId, aside);
+            if (back != null) DocumentsContract.renameDocument(cr, uri(back), to);
+            throw new IOException("could not rename " + from + " to " + to);
+        }
+        if (old != null) {
+            try {
+                Entry gone = child(dirId, aside);
+                if (gone != null) delete(gone);
+            } catch (IOException | RuntimeException ignored) {
+                // a leftover .old.part harms nothing and goes the next time
+            }
+        }
     }
 
     void delete(Entry e) throws IOException {

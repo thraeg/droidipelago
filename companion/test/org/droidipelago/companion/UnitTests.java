@@ -22,7 +22,8 @@ import java.util.zip.ZipOutputStream;
 
 /**
  * Tests of the companion's parts that need no Android: reading a zip in pieces, planning an update, and ROM
- * checksums. Run by tools/test-companion.sh on a PC. Arguments: [zip64 test file] [--net].
+ * checksums, plus rules about the app's manifest and sources that keep it safe. Run by tools/test-companion.sh on
+ * a PC, from the repository's top folder. Arguments: [zip64 test file] [--net].
  */
 public class UnitTests {
     static int failed, passed;
@@ -42,6 +43,11 @@ public class UnitTests {
         plan();
         romMatch();
         catalog();
+        conf();
+        trackerPacks(dir);
+        manifest();
+        arrival();
+        signed();
         if (Arrays.asList(args).contains("--net")) net();
         System.out.println(passed + " passed, " + failed + " failed");
         System.exit(failed == 0 ? 0 : 1);
@@ -245,9 +251,23 @@ public class UnitTests {
     // ---------------------------------------------------------------- the real release, over the network
 
     static void net() throws Exception {
-        String base = "https://github.com/" + Updates_REPO + "/releases/download/v0.4-test/";
+        // The newest release with layers.txt, as the app's update check picks it (the test releases are
+        // pre-releases, which GitHub's "latest" link skips).
+        String json = Net.get("https://api.github.com/repos/" + Updates_REPO + "/releases?per_page=15",
+            "application/vnd.github+json", 4 << 20);
+        java.util.regex.Matcher tags = java.util.regex.Pattern.compile("\"tag_name\"\\s*:\\s*\"([^\"]+)\"").matcher(json);
+        String base = null, layersTxt = null;
+        while (layersTxt == null && tags.find()) {
+            base = "https://github.com/" + Updates_REPO + "/releases/download/" + tags.group(1) + "/";
+            try {
+                layersTxt = Net.get(base + "layers.txt", null, 1 << 16);
+            } catch (java.io.IOException e) {
+                if (!e.getMessage().startsWith("HTTP 404")) throw e;  // a release from before the layers
+            }
+        }
+        check(layersTxt != null, "a release with layers.txt");
+        System.out.println("net: " + base);
         RemoteZip z = RemoteZip.read(new RemoteZip.Http(base + "Droidipelago.zip"));
-        String layersTxt = Net.get(base + "layers.txt", null, 1 << 16);
         Map<String, String[]> want = Release.layers(layersTxt);
         check(want.size() >= 5, "release layers " + want.size());
         RemoteZip.Entry inZip = null, launcher = null;
@@ -296,5 +316,186 @@ public class UnitTests {
         check("Game.AutoSaveRAM.SaveRAM".equals(Catalog.batterySave(Arrays.asList("Game.AutoSaveRAM.SaveRAM"))), "batterySave: auto only");
         check("game.srm".equals(Catalog.batterySave(Arrays.asList("game.srm", "game.srm.bak", ".hidden"))), "batterySave: srm");
         check(Catalog.batterySave(Arrays.asList("a.bak", "b.tmp")) == null, "batterySave: none");
+    }
+
+    // ---------------------------------------------------------------- Conf (the player's settings files)
+
+    static void conf() {
+        String[] values = {"plain", "a b", "it's", "pa$$word", "back\\slash", "x;y&z", "`cmd`", "\"q\"", "trail ", "#hash"};
+        for (String v : values) {
+            Conf c = new Conf("", false);
+            c.set("PASSWORD", v);
+            check(v.equals(new Conf(c.text(), false).get("PASSWORD")), "bash round trip " + v + " -> " + c.text().trim());
+            Conf r = new Conf("", true);
+            r.set("PASSWORD", v);
+            check(v.equals(new Conf(r.text(), true).get("PASSWORD")), "raw round trip " + v);
+        }
+        check("a\\b".equals(Conf.unquote("\"a\\b\"")), "in double quotes a backslash before a letter is kept");
+        check("a\"b$".equals(Conf.unquote("\"a\\\"b\\$\"")), "in double quotes \\\" and \\$ are escapes");
+        check("ab".equals(Conf.unquote("a\\b")), "a backslash outside quotes");
+        check("x".equals(Conf.unquote("x # comment")), "a trailing comment");
+        Conf c = new Conf("# my settings\r\nSERVER=a:1\nSERVER=b:2\nexport NOTIFY_ITEMS=0\n", false);
+        check("b:2".equals(c.get("SERVER")), "bash: the last line wins");
+        check("0".equals(c.get("NOTIFY_ITEMS")), "an export line is read");
+        c.set("SERVER", "c:3");
+        check(c.text().equals("# my settings\nSERVER=c:3\nexport NOTIFY_ITEMS=0\n"), "set keeps comments and replaces the line used: " + c.text());
+        c.set("SERVER", "");
+        check(c.get("SERVER") == null && c.text().startsWith("# my settings\n"), "an empty value removes the key");
+        Conf r = new Conf("SLOT=One\nSLOT=Two\n", true);
+        check("One".equals(r.get("SLOT")), "raw: the first line wins");
+        r.set("SLOT", "Three");
+        check(r.text().equals("SLOT=Three\n"), "raw set: " + r.text());
+    }
+
+    // ---------------------------------------------------------------- tracker pack downloads (as ap_tracker.py)
+
+    static void trackerPacks(File dir) throws IOException {
+        check("pinned".equals(Net.downloadMode(null)) && "pinned".equals(Net.downloadMode("1")), "TRACKER_DOWNLOAD unset or 1: pinned");
+        check("never".equals(Net.downloadMode("0")) && "never".equals(Net.downloadMode(" Off ")), "TRACKER_DOWNLOAD=0 or off: never");
+        check("latest".equals(Net.downloadMode("Latest")), "TRACKER_DOWNLOAD=latest");
+        String commit = "0123456789abcdef0123456789abcdef01234567";
+        check("https://github.com/someone/pack/releases/download/v1.0/pack.zip".equals(Net.packUrl("someone/pack", "v1.0", "pack.zip", "")),
+            "a release file of the pack's repository");
+        check(("https://github.com/someone/pack/archive/" + commit + ".zip").equals(Net.packUrl("someone/pack", "v1.0", "source", commit)),
+            "a source pack: the archive of its commit");
+        check("https://github.com/someone/pack/releases/download/a%2Fb/My%20pack%2B1.zip".equals(Net.packUrl("someone/pack", "a/b", "My pack+1.zip", "")),
+            "a tag and a file name are percent-encoded");
+        check(Net.packUrl("someone/pack", "v1.0", "source", "main") == null, "a source pack without a full commit is refused");
+        check(Net.packUrl("../x/y", "v1", "p.zip", "") == null && Net.packUrl(null, "v1", "p.zip", "") == null, "not a repository name");
+        check(Net.packUrl("someone/pack", "", "p.zip", "") == null && Net.packUrl("someone/pack", "v1", "", "") == null, "nothing pinned");
+        File f = new File(dir, "abc.bin");
+        try (FileOutputStream o = new FileOutputStream(f)) {
+            o.write("abc".getBytes(StandardCharsets.UTF_8));
+        }
+        check("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad".equals(Net.sha256(f)), "sha256 of abc");
+    }
+
+    // ---------------------------------------------------------------- the manifest and the sources
+
+    static String read(String path) throws IOException {
+        return new String(java.nio.file.Files.readAllBytes(new File(path).toPath()), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Rules that keep the app robust and closed to other apps. The installer's report goes to a receiver no other
+     * app can send to, on every Android version (a receiver registered at run time is exported below Android 13);
+     * changing the theme, language or text size does not re-create the screen; and the folder download is not
+     * owned by one screen.
+     */
+    static void manifest() throws IOException {
+        String m = read("companion/AndroidManifest.xml");
+        java.util.regex.Matcher r = java.util.regex.Pattern.compile("<receiver[^>]*>").matcher(m);
+        int receivers = 0;
+        while (r.find()) {
+            receivers++;
+            check(r.group().contains("android:exported=\"false\""), "receiver not exported: " + r.group());
+        }
+        check(receivers == 1 && m.contains("org.droidipelago.companion.InstallStatus"), "InstallStatus is the one receiver");
+        java.util.regex.Matcher cc = java.util.regex.Pattern.compile("android:configChanges=\"([^\"]*)\"").matcher(m);
+        check(cc.find(), "configChanges");
+        List<String> kept = Arrays.asList(cc.group(1).split("\\|"));
+        for (String k : new String[] {"orientation", "screenSize", "uiMode", "locale", "fontScale", "density"}) {
+            check(kept.contains(k), "configChanges has " + k);
+        }
+        File src = new File("companion/src/org/droidipelago/companion");
+        for (File f : src.listFiles()) {
+            String t = read(f.getPath());
+            check(!t.contains("registerReceiver("), f.getName() + ": no receiver registered at run time");
+        }
+        String u = read("companion/src/org/droidipelago/companion/Updates.java");
+        check(u.contains("static volatile Job job") && u.contains("static final class Job"), "the download belongs to the process");
+        check(u.contains("isSystemActivity(ctx, confirm)"), "only the system installer's screen is opened");
+        check(u.contains("id != installSession"), "reports about other install sessions are ignored");
+    }
+
+    // ---------------------------------------------------------------- the newest game (Arrival)
+
+    static List<String> L(String... a) { return Arrays.asList(a); }
+
+    /** The same cases as tools/test-arrival.sh, which runs the launcher's own copy of the rule. */
+    static void arrival() {
+        List<String> t1 = L("patches/Ann - x.txt", "patches/AP_2.apsmz3", "patches/AP_1.apsm");
+        check(Arrival.order(t1, null).equals(t1), "no record: file time");
+        String r1 = Arrival.record(t1, null, null);
+        check(r1.equals("patches/AP_1.apsm\npatches/AP_2.apsmz3\npatches/Ann - x.txt\n"), "first record, oldest first: " + r1);
+        // an old-dated copy arrives: it is listed last by file time, but comes first
+        List<String> t2 = L("patches/Ann - x.txt", "patches/AP_2.apsmz3", "patches/AP_1.apsm", "patches/AP_3.apsoe");
+        check(Arrival.order(t2, r1).equals(L("patches/AP_3.apsoe", "patches/Ann - x.txt", "patches/AP_2.apsmz3", "patches/AP_1.apsm")),
+            "an old-dated file that arrived last: " + Arrival.order(t2, r1));
+        String r2 = Arrival.record(t2, r1, null);
+        check(r2.endsWith("patches/Ann - x.txt\npatches/AP_3.apsoe\n"), "it goes last in the record");
+        // a touched recorded file does not move
+        List<String> t3 = L("patches/AP_1.apsm", "patches/Ann - x.txt", "patches/AP_2.apsmz3", "patches/AP_3.apsoe");
+        check(Arrival.order(t3, r2).get(0).equals("patches/AP_3.apsoe"), "a newer file time changes nothing");
+        // the app adds a file: it is last, after files not yet recorded (by file time)
+        List<String> t4 = L("patches/NEW.apz5", "AP_5.apl2ac", "patches/AP_1.apsm", "patches/Ann - x.txt", "patches/AP_2.apsmz3", "patches/AP_3.apsoe");
+        String r4 = Arrival.record(t4, r2, "patches/NEW.apz5");
+        check(r4.endsWith("patches/AP_3.apsoe\nAP_5.apl2ac\npatches/NEW.apz5\n"), "added by the app: last of all: " + r4);
+        check(Arrival.order(t4, r4).get(0).equals("patches/NEW.apz5"), "added by the app: newest");
+        // CR, doubled, empty and unknown lines; deleted files leave
+        String messy = "patches/AP_2.apsmz3\r\npatches/gone.apsm\r\n\r\npatches/AP_1.apsm\r\npatches/AP_2.apsmz3\r\n";
+        List<String> t5 = L("patches/Ann - x.txt", "patches/AP_2.apsmz3", "patches/AP_1.apsm", "patches/AP_3.apsoe");
+        check(Arrival.order(t5, messy).equals(L("patches/Ann - x.txt", "patches/AP_3.apsoe", "patches/AP_1.apsm", "patches/AP_2.apsmz3")),
+            "messy record: " + Arrival.order(t5, messy));
+        check(Arrival.record(t5, messy, null).equals("patches/AP_2.apsmz3\npatches/AP_1.apsm\npatches/AP_3.apsoe\npatches/Ann - x.txt\n"),
+            "messy record tidied: " + Arrival.record(t5, messy, null));
+        check(Arrival.order(L(), "patches/x.apsm\n").isEmpty(), "no games");
+        // a file added again under a name already recorded counts as new
+        check(Arrival.record(t5, r1, "patches/AP_1.apsm").endsWith("patches/AP_1.apsm\n"), "re-added: last");
+    }
+
+    // ---------------------------------------------------------------- the release's signed file list (Signed)
+
+    static byte[] utf8(String s) { return s.getBytes(StandardCharsets.UTF_8); }
+
+    static void signed() throws Exception {
+        java.security.KeyPairGenerator g = java.security.KeyPairGenerator.getInstance("EC");
+        g.initialize(new java.security.spec.ECGenParameterSpec("secp256r1"));
+        java.security.KeyPair kp = g.generateKeyPair(), other = g.generateKeyPair();
+        String key = java.util.Base64.getEncoder().encodeToString(kp.getPublic().getEncoded());
+        String sha = "ab".repeat(32);
+        byte[] list = utf8("# Droidipelago v1.0: every file\n# tag v1.0\n" + sha + " 12 Droidipelago/runtime/a b.txt\n"
+            + "cd".repeat(32) + " 0 Droidipelago/empty.txt\n");
+        java.security.Signature s = java.security.Signature.getInstance("SHA256withECDSA");
+        s.initSign(kp.getPrivate());
+        s.update(list);
+        byte[] sig = s.sign();
+        check(Signed.verify(list, sig, key), "signed list accepted");
+        byte[] changed = list.clone();
+        changed[changed.length - 2] ^= 1;
+        check(!Signed.verify(changed, sig, key), "a changed list is refused");
+        s.initSign(other.getPrivate());
+        s.update(list);
+        check(!Signed.verify(list, s.sign(), key), "another key's signature is refused");
+        check(!Signed.verify(list, new byte[0], key), "an empty signature is refused");
+        check(!Signed.verify(list, sig, "not base64!"), "a broken key is refused, not thrown");
+        Signed.Manifest m = Signed.parse(list);
+        check(m.tag.equals("v1.0"), "tag");
+        check(sha.equals(m.sha.get("Droidipelago/runtime/a b.txt")) && m.size.get("Droidipelago/runtime/a b.txt") == 12, "a path with a space");
+        check(m.size.get("Droidipelago/empty.txt") == 0, "an empty file");
+        for (String bad : new String[] {"# tag v1\nxyz 1 a\n", "# tag v1\n" + sha + " -1 a\n", "# tag v1\n" + sha + " 1\n",
+                                        sha + " 1 a\n", "# tag v1\n", "# tag v1\n" + sha.toUpperCase() + " 1 a\n"}) {
+            boolean threw = false;
+            try {
+                Signed.parse(utf8(bad));
+            } catch (IOException e) {
+                threw = true;
+            }
+            check(threw, "a malformed list is refused: " + bad.replace("\n", "|"));
+        }
+        // what tools/release-files.py writes and openssl signs (tools/test-companion.sh), as the maintainer's would be
+        String lp = System.getProperty("signed.list");
+        if (lp != null) {
+            byte[] l = java.nio.file.Files.readAllBytes(new File(lp).toPath());
+            byte[] g2 = java.nio.file.Files.readAllBytes(new File(System.getProperty("signed.sig")).toPath());
+            String k = System.getProperty("signed.key");
+            check(Signed.verify(l, g2, k), "openssl's signature of release-files.py's list is accepted");
+            byte[] l2 = l.clone();
+            l2[l2.length - 3] ^= 1;
+            check(!Signed.verify(l2, g2, k), "openssl's signature of a changed list is refused");
+            Signed.Manifest pm = Signed.parse(l);
+            check(pm.tag.equals("v9.9-test") && pm.sha.size() == 2, "release-files.py's list reads: " + pm.sha.keySet());
+            check(pm.size.get("Droidipelago/README.txt") == 6, "release-files.py's sizes");
+        }
     }
 }

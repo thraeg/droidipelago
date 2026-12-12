@@ -7,9 +7,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * A KEY=value file as the launcher reads it: settings.conf and a game's .conf file (read by bash, so values
- * may be quoted), or a game file in patches/ (read line by line with sed, so values are taken as they are:
- * "raw"). Changing a value keeps every other line, comments included, so a player's own edits survive.
+ * A KEY=value file as the launcher reads it: settings.conf and a game's .conf file (read by readconf.sh, whose
+ * quoting rules are those of unquote below), or a game file in patches/ (read line by line with sed, so values
+ * are taken as they are: "raw"). Changing a value keeps every other line, comments included, so a player's own edits survive.
  */
 final class Conf {
     private static final Pattern LINE = Pattern.compile("^\\s*(?:export\\s+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$");
@@ -89,7 +89,8 @@ final class Conf {
             } else if (c == '"') {
                 i++;
                 while (i < n && v.charAt(i) != '"') {
-                    if (v.charAt(i) == '\\' && i + 1 < n) i++;
+                    // As in bash: inside "...", a backslash escapes only $ ` " and \ (it is kept before anything else).
+                    if (v.charAt(i) == '\\' && i + 1 < n && "$`\"\\".indexOf(v.charAt(i + 1)) >= 0) i++;
                     out.append(v.charAt(i++));
                 }
                 i++;

@@ -30,7 +30,8 @@ usually work the same way.
 Some PC games come with Droidipelago too: Meritous, APQuest, DOOM, DOOM II, Heretic, VVVVVV and Aquaria. You add
 your own copy of the game's data (none for Meritous and APQuest) and a small text file instead of a patch file; the PC games
 section of [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) says what goes where, and `README.txt` in the
-download has the details.
+download has the details. Hollow Knight and Stardew Valley can be played from your own copy in DroidDeck's
+Steam: Droidipelago adds the Archipelago mods to a copy of the game of its own.
 
 Tested on an AYN Thor and an Odin 2 Portal, both on Android 13. These are early test builds: expect rough edges,
 and please report what you find.
@@ -80,8 +81,9 @@ Open the Droidipelago tile on DroidDeck's Desktop tab. The first start unpacks t
 or two on a black screen; after that a game starts in under a minute, full screen and already connected to your
 room.
 
-- **The newest patch file decides what starts.** To play another game or a new multiworld, drop its patch file
-  into `patches` (and its ROM into `roms`). Nothing needs adding in DroidDeck again. To go back to an older one,
+- **The newest patch file decides what starts**: the one put in the folder last, whatever date it carries. A
+  short screen at the start says which game and which folder it is. To play another game or a new multiworld,
+  drop its patch file into `patches` (and its ROM into `roms`). Nothing needs adding in DroidDeck again. To go back to an older one,
   choose it in the companion app (below) or name it with `GAME=` in `settings.conf`.
 - **Click the right stick** for the menu (save and load states, quit, connection status) and **the left stick**
   to pause.
@@ -123,8 +125,9 @@ Read `Droidipelago/logs/<game>/launcher.log` first, and include it if you
 ## Updating
 
 Unzip the new download over your `Droidipelago` folder and let it replace the files already there (your ROMs,
-patches, settings and saves stay); the tile uses them by itself. Each release has the full `Droidipelago.zip` and a
-much smaller `Droidipelago-update-from-<version>.zip` for players who have exactly that version (yours is in
+patches, settings and saves stay); the tile uses them by itself. Each release has the full `Droidipelago.zip` and
+much smaller `Droidipelago-update-from-<version>.zip` files, one for each of the last few versions, each for players
+who have exactly that version (yours is in
 `Droidipelago/runtime/release.txt`, from the version after v0.3-test on). If the small one does not fit your
 version, Droidipelago says so and changes nothing. After an update only the parts that changed are unpacked.
 `UPDATE_CHECK=1` in `settings.conf` makes it say when a newer release is out (off by default; nothing about you is
@@ -137,7 +140,8 @@ up to v0.2-test) needs adding again once: remove it from the Desktop tab, delete
 Droidipelago's own scripts are under the [MIT licence](LICENSE). The download also passes on other projects'
 work, each under its own licence: [Archipelago](https://github.com/ArchipelagoMW/Archipelago),
 [BizHawk](https://github.com/TASEmulators/BizHawk), [RetroArch](https://github.com/libretro/RetroArch) and its
-cores, [SNI](https://github.com/alttpo/sni), Python and Mono. `LICENSES.txt` in the download lists every part
+cores, [SNI](https://github.com/alttpo/sni), [PopTracker](https://github.com/black-sliver/PopTracker),
+snes9x-nwa, the PC games' open-source ports, Python and Mono. `LICENSES.txt` in the download lists every part
 and where its source is. Some of those parts may only be shared non-commercially, so the download is free and
 must stay free.
 

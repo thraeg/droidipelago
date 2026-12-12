@@ -68,7 +68,7 @@ def gh(path):
     return json.loads(get("https://api.github.com/" + path, "application/vnd.github+json"))
 
 
-def fetch_sum(url, limit=300 << 20):
+def fetch_sum(url, limit=600 << 20):
     """sha256 and size of the file at url, kept in CACHE by the address so a second run asks nothing."""
     os.makedirs(CACHE, exist_ok=True)
     key = os.path.join(CACHE, hashlib.sha256(url.encode()).hexdigest()[:24])
@@ -321,7 +321,9 @@ def pack_state(entry):
         if not uid:
             return entry, f"NOT A PACK {new['tag']}: no manifest.json with a package_uid in the download", None
         if entry.get("uid") and uid != entry["uid"]:
-            state += f" [its package_uid is now {uid}, the list says {entry['uid']}: check before taking it]"
+            # ap_tracker.py refuses a download with another uid, so this pin would never install: a person decides.
+            return entry, f"{state} [held: its package_uid is now {uid}, the list says {entry['uid']}]", None
+        new["uid"] = uid
     return entry, state, new
 
 
@@ -340,7 +342,7 @@ def packs():
             new = found.get(id(entry))
             if new and "sha256" in new:
                 entry.pop("commit", None)
-                entry.update({k: new[k] for k in ("tag", "asset", "commit", "sha256", "published") if k in new})
+                entry.update({k: new[k] for k in ("uid", "tag", "asset", "commit", "sha256", "published") if k in new})
                 changed = True
         if changed:
             save(PACKS, data)

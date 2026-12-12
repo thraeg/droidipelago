@@ -21,7 +21,6 @@ fi
 
 rm -rf sni && mkdir -p sni && tar xf "$B/dl/sni.tar.xz" --strip-components=1 -C sni
 tar xf "$B/dl/sni-arm64.tar.xz" --strip-components=1 -C sni --wildcards '*/sni' --transform 's|/sni$|/sni-arm64|'
-rm -rf bb-arm && mkdir bb-arm && ( cd bb-arm && ar x "$B/dl/busybox-arm64.deb" && tar xf data.tar.* ./bin/busybox 2>/dev/null || tar xf data.tar.* ./usr/bin/busybox ) && cp bb-arm/bin/busybox busybox-arm64 2>/dev/null || cp bb-arm/usr/bin/busybox busybox-arm64; rm -rf bb-arm
 
 # RetroArch: unpack the AppImage (needs 7z: sudo apt install p7zip-full) and keep the program, its
 # libraries, controller profiles and the SNES core.
@@ -39,16 +38,21 @@ for z in "$B"/dl/core-*.zip; do
 done
 
 PY="$S/python/bin/python3"
-# Exact versions from python-constraints.txt. pkg_resources (dropped from setuptools 81) is still imported by
-# some worlds, Pokemon Emerald among them, hence the setuptools line.
-"$PY" -m pip install --no-warn-script-location --disable-pip-version-check -q -c "$HERE/python-constraints.txt" \
-  -r archipelago/requirements.txt "setuptools<81"
+# Exact versions and the sha256 of their files (python-lock.txt, written by tools/lock-python.py from
+# python-constraints.txt): pip refuses any file whose hash is not listed. setuptools stays below 81 because some
+# worlds, Pokemon Emerald among them, still import pkg_resources. KivyMD, which Archipelago takes from git, comes
+# from the checked tarball (01-download.sh). Then every line of Archipelago's requirements.txt must be met.
+"$PY" -m pip install --no-warn-script-location --disable-pip-version-check -q --require-hashes --no-deps \
+  -r "$HERE/python-lock.txt"
+"$PY" -m pip install --no-warn-script-location --disable-pip-version-check -q --no-deps --no-build-isolation \
+  "$B/dl/kivymd.tar.gz"
+"$PY" "$HERE/check_requirements.py" archipelago/requirements.txt
 # Secret of Evermore's and Zillion's randomizers (pinned in 01-download.sh). zilliandomizer's only dependency,
 # typing-extensions, is already installed above; --no-build-isolation builds it with that setuptools.
 "$PY" -m pip install --no-warn-script-location --disable-pip-version-check -q --no-deps --no-build-isolation   "$B"/dl/pyevermizer-*.whl "$B/dl/zilliandomizer.zip"
 # Installed from local files, pip notes where they came from (direct_url.json): a build folder path, which
 # must not ship (tools/check-private.sh). Archipelago does not read it.
-for d in "$("$PY" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"/{pyevermizer,zilliandomizer}-*.dist-info; do
+for d in "$("$PY" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"/{kivymd,pyevermizer,zilliandomizer}-*.dist-info; do
   rm -f "$d/direct_url.json"; sed -i '/^[^,]*direct_url\.json,/d' "$d/RECORD"
 done
 "$PY" -c "import pyevermizer, zilliandomizer; print('randomizers: pyevermizer', pyevermizer.__version__ if hasattr(pyevermizer, '__version__') else '', 'zilliandomizer ok')"

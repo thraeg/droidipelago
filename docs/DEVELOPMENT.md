@@ -20,15 +20,16 @@ Download and an SD card work too). `launch.sh` takes the player's files from the
 | `Droidipelago.sh` | at the top of the folder; the only thing added in DroidDeck (Desktop tab > + > Script). The folder holds no program (ELF) files, so DroidDeck links to it and runs the script in place, natively, instead of copying the folder (DroidDeck's `UserApps.planScript`: any ELF file in the first four levels means a copy). The tile is named after the file, hence the name. The tile stores the folder and the file name, so a newer `Droidipelago.sh` in the same folder is used without adding the tile again |
 | `retroarch/` | optional and manual only: if the player puts their own `retroarch.cfg` here, `ra_import.py` takes an allowlist of look-and-feel settings from it. Nothing is searched for elsewhere |
 | `roms/` | the player's own ROMs (matched by checksum, zips fine) |
-| `patches/` | the patch file from the room page; the newest one is the game that starts |
+| `patches/` | the patch file from the room page; the newest one (by arrival, `patches/.arrived`) is the game that starts |
 | `apworlds/` | `.apworld` files, community games only |
 
 A launcher folder with no `game/` inside takes the newest patch in `Droidipelago/patches`, names the save/log
 folder after it, reads the room address from it, and stops with an on-screen message when the patch, the ROM or
 the world file is missing. `Droidipelago/settings.conf` (SERVER=, PASSWORD=) overrides the address.
 `build/09-test-generic.sh <patch> <rom> [frames] [apworld ...]` tests this in the clean chroot. The player guide
-is `build/files/README-runtime.txt` (shipped as `Droidipelago/README.txt`). Per-game folders from
-`06-package.sh` still work. Tested on the Thor with The Minish Cap (community world `tmc.apworld`).
+is `build/files/README-runtime.txt` (shipped as `Droidipelago/README.txt`). The older per-game folders
+(`06-package.sh`, a folder per game with its patch or ROM in `game/`) were retired in December 2026; the
+launcher no longer looks for one. Tested on the Thor with The Minish Cap (community world `tmc.apworld`).
 
 ## Layered runtime and updates
 
@@ -46,8 +47,13 @@ only what changed. `build/layers.py` packs them from the runtime tree `05-runtim
 | `launcher` | everything else at the top of the tree: `launch.sh`, the Python helpers, `apmenu.lua`, `bridge/` | 0.1 MB |
 
 Each layer is `runtime/<name>-<id>.tar.gz`, listed in `runtime/layers.txt` (`name id file bytes`). The archives
-are reproducible: entries sorted, one fixed file time (2026-01-01), owner root, no time in the gzip header. The id
-is the start of the archive's sha256, so it changes exactly when a file in the layer changes. A new top-level
+are reproducible: entries sorted, one fixed file time (2026-01-01), owner root, modes 755 for folders and
+programs and 644 for the rest (so the builder's umask does not matter), no time in the gzip header. The id is the
+start of the archive's sha256, so it changes exactly when a file in the layer changes. The compressed bytes do not
+depend on the zlib either: the same tree packed with zlib 1.2.11 (Debian 11, the build container), 1.3 (a WSL
+Ubuntu) and 1.4 (the staged Python) gave the same ids, the ones `v0.6-test` published. The id stays the archive's
+sha256 rather than the uncompressed tar's, because `Droidipelago.sh` and every released companion check the
+archive against it. A new top-level
 folder under `runtime/` that no layer names stops the build (`LAYERS` in `layers.py`); any other new top-level
 file or folder goes into `launcher`. `dist/payload.id` is now the start of the sha256 of `layers.txt`: one id
 for the whole runtime, used in the release notes. On a tag, CI writes the tag to `runtime/release.txt`, which is
@@ -71,9 +77,12 @@ so it reaches the screen on handhelds without zenity; the old dialog fallback st
 
 **The small update.** `build/layers.py update <full zip> <earlier layers.txt> <earlier tag> <out zip>` writes the
 same `Droidipelago` folder as the full zip minus the layer archives the earlier release already had, plus
-`runtime/update-base.txt` naming that release. The release job does this against the newest earlier release that
-has a `layers.txt` asset, checks it with `tools/check-zip.py --update`, and attaches it as
-`Droidipelago-update-from-<earlier tag>.zip` when it is under three quarters of the full zip. Each release also
+`runtime/update-base.txt` naming that release. The release job (`tools/make-updates.sh`) does this against each of
+the three newest earlier releases that have a `layers.txt` asset (older ones and those from before the layers are
+skipped), checks each with `tools/check-zip.py --update`, and attaches it as
+`Droidipelago-update-from-<earlier tag>.zip` when it is under three quarters of the full zip; once one is not, the
+older ones are not tried. The release notes list each. `tools/test-make-updates.sh` checks this in CI against the
+build and made-up earlier releases (a stand-in for `gh`). Each release also
 gets its `layers.txt` as an asset, for the next one to compare with and for the update check below. The first
 layered release has nothing to compare with and gets no small update.
 
@@ -120,6 +129,34 @@ without "Add > Script". Worth revisiting if DroidDeck learns to install a zip or
 or as a tiny aarch64 "installer" AppImage whose `AppRun` downloads the changed layers itself (that would also
 need the layer download and checksum checks this project does not have yet).
 
+## Signed releases
+
+The checksums inside a release (the layer ids, the zip's CRCs, `SHA256SUMS`) show that a download is whole, not
+who made it: whoever can change a release's files can change its checksums with them. The companion app's update
+is protected by Android (a new version must be signed with the installed app's key); the folder, whose scripts
+DroidDeck runs, needs a signature of its own:
+
+- The release job publishes `Droidipelago-files.txt` (`tools/release-files.py`): `# tag <tag>`, then one
+  `sha256 size path` line for every file in `Droidipelago.zip`.
+- The maintainer signs it, and `SHA256SUMS`, on their own computer with the project's release key
+  (`tools/sign-release.sh <tag> <key.pem>`: ECDSA P-256 with SHA-256 through openssl; it checks the list and the
+  sums against the zip first and uploads `Droidipelago-files.txt.sig` and `SHA256SUMS.sig`). The key is never
+  on GitHub, in a secret or in a workflow, so a release changed there, even by a workflow someone pushed, is not
+  signed by it. Make it once with `tools/sign-release.sh --new-key <file outside the repo>` and keep a backup.
+- The companion carries the key's public half (`RELEASE_KEY` in `Updates.java`, base64 of the DER key that
+  `--new-key` prints). With it set, the folder download (`Signed.java`) refuses a release with no signed list, a
+  signature from another key, a list for another tag, a zip with a file not in the list or of another size, and a
+  file whose sha256 differs (each file is written as `.part` and takes its real name only once it matches).
+  `RELEASE_KEY` is empty until the maintainer makes the key; until then the app checks each file against its own
+  zip, as before.
+- Anyone can check a manual download: `openssl dgst -sha256 -verify release-key.pem -signature SHA256SUMS.sig
+  SHA256SUMS`, then `sha256sum -c SHA256SUMS` (with the public key published once the key exists).
+- `tools/test-companion.sh` checks the whole chain on a PC: `release-files.py` writes and `--check`s a list,
+  openssl signs it, `Signed.java` accepts that signature and refuses a changed list or another key.
+
+`Droidipelago.sh` itself cannot check a signature (it runs on Android's own shell, with no openssl): a zip unzipped
+by hand is as trustworthy as where it came from.
+
 ## Licences of what the download passes on
 
 The download redistributes other projects' builds, so it carries their licences and says where the source is:
@@ -135,7 +172,6 @@ The download redistributes other projects' builds, so it carries their licences 
   nightly". `01-download.sh` and `05-runtime.sh` stop if a core zip differs. The buildbot does not keep old
   builds, so the pinned zips are attached to each release (`tools/pack-cores.sh`).
 
-Not covered: the per-game folders made by `06-package.sh` contain busybox (GPL-2.0) and have no licence files.
 BizHawk's own licence file says its mix of core licences is unresolved; we pass on its official release
 unchanged. Droidipelago's own work (the launcher, the bridge, the build and test scripts) is under the MIT licence, see
 `LICENSE`; that licence does not extend to the software the download passes on. This is a good-faith reading,
@@ -144,7 +180,11 @@ not legal advice.
 ## Failure messages
 
 `launch.sh` stops with `stop_early`, which shows the text full screen through `build/files/msgbox.py` (Pillow
-plus plain Xlib, so nothing has to be installed on the device; the Thor's Linux has no zenity). Before 28 Nov
+plus plain Xlib, so nothing has to be installed on the device; the Thor's Linux has no zenity). Its time limit
+counts only time on screen: each loop step adds at most half a second, because DroidDeck stops the session while
+the screen is off and every clock, `time.monotonic` included, keeps running meanwhile. An emulator or PC game
+that ends on a signal other than SIGINT or SIGTERM (`emu_ended`) leaves a message that `cleanup` shows after
+the saves are copied out, so a crash mid-game does not end in a black screen. Before 28 Nov
 2026 the only path was zenity, so on the Thor a failure showed nothing but DroidDeck's "The session ended".
 Until December 2026 `tools/test-failures.sh` ran sixteen cases in the clean chroot (nothing added; missing,
 wrong-version, damaged ROM; damaged ROM zip; cut-short, garbage and empty patch file; missing and damaged
@@ -263,12 +303,21 @@ What `build.sh` does:
    layer archive it names, and no ELF file outside those archives; with `--ref <zip>` the file list, archives
    compared by layer name, and `Droidipelago.sh`/`README.txt` against an earlier build), `tools/check-private.sh` (see below), and `tools/test-norom.sh`.
 5. `tools/test-norom.sh` runs the unpacked download in a clean Debian 11 system (`clean-setup.sh`: the `clean`
-   image, or the `$APCHROOT/clean` chroot) through the cases that need no ROM or room (26 today): nothing added,
+   image, or the `$APCHROOT/clean` chroot) through the cases that need no ROM or room of anyone's (34 today): nothing added,
    a made-up core-game patch with no ROM, a community patch with no apworld, garbage and empty patch files, a
    damaged apworld, a disc patch whose client has no PINE, a patch file in a newer format and an apworld that
    needs a newer Archipelago (`patch-too-new`, `apworld-too-new`), the game-file cases (PC and Steam games
    included), `GAME=` in `settings.conf` choosing an older patch file and naming one that is gone
-   (`settings-game-picks-older`, `settings-game-file-gone`), the start-up check, and the folder moved elsewhere.
+   (`settings-game-picks-older`, `settings-game-file-gone`), a `settings.conf` with lines bash would run
+   (`settings-lines-not-run`: read as data by `readconf.sh`, nothing runs, the log notes the lines it could not
+   use), `SERVER=local` with nothing to host (`server-local-nothing-to-host`), the start-up check, the folder
+   moved elsewhere, a damaged layer archive (`layer-damaged`: `Droidipelago.sh`'s own message, exit code 3), an
+   update that changes one layer (`update-one-layer`: only that layer unpacked, the archive it replaces removed),
+   an update zip over the wrong version (`update-wrong-base`: "part of the update is missing", naming the version
+   it was for, nothing replaced), and the happy path (`apquest-happy-path`: a solo APQuest multiworld generated
+   and hosted in the test, the game file `GAME=apquest`; passes when the text client and APQuest's own client
+   have joined, the companion page answers and the game ends with no message once it is closed). A case that
+   starts `Droidipelago.sh` itself is registered by its `if want_own <name>; then` line.
    Each case has a descriptive name, used to choose it, in the results and for its picture
    (`dist/messages-norom/<name>.png`); a name used twice stops the script before anything runs. Each must stop
    with exit code 2 (0 where the player is asked and says no), the expected text, a screen picture and logs
@@ -314,28 +363,19 @@ sudo bash build/04c-snes9x.sh             # snes9x-nwa, compiled from a pinned c
 sudo bash build/05-runtime.sh             # the download: runtime layers + Droidipelago.zip
 sudo bash tools/export-dist.sh            # copy it to dist/
 
-# Older per-game packaging, still working. Solo test seed from a yaml:
-bash build/03-seed.sh Test.yaml "Castlevania - Circle of the Moon (USA).gba"
-bash build/03b-patch.sh ~/apbuild/seed/out/*.apcvcotm ~/apbuild/seed/base.gba
-sudo bash build/06-package.sh AP-CotM-Test ~/apbuild/seed/out/*.gba local ~/apbuild/seed/out/*.archipelago
-
-# Group game: take the player's patch file from the host, then
-# (optional) bash build/03b-patch.sh Player.apcvcotm base.gba   -> ready-patched ROM to ship instead
-sudo bash build/06-package.sh AP-CotM-Player Player.apcvcotm auto      # ROM-free: the handheld patches the player's own ROM
-
-sudo bash build/07-test.sh AP-CotM-Test   # one package, end to end, in a clean Debian 11 chroot
-sudo bash build/08-test-split.sh          # first game unpacks the runtime, second game reuses it
+# Test seeds and patching, for the manual tests:
+bash build/03-seed.sh Test.yaml "Castlevania - Circle of the Moon (USA).gba"    # a solo seed from one yaml
+bash build/03b-patch.sh ~/apbuild/seed/out/*.apcvcotm ~/apbuild/seed/base.gba   # a patched ROM, on the PC
+bash build/03c-generate-room.sh <folder of yamls>                                # a multiworld to upload
 ```
 
-Output: `~/apbuild/payload/Droidipelago.zip` (copy it to `dist/` with `tools/export-dist.sh`), and for the
-older per-game packaging `~/apbuild/package/<name>.zip`.
-`FULL=1` on `06-package.sh` embeds the runtime in the game folder (one 214 MB all-in-one folder).
+Output: `~/apbuild/payload/Droidipelago.zip` (copy it to `dist/` with `tools/export-dist.sh`).
 
 `03b-patch.sh` works for any game's patch file, core or community, and checks the base ROM's checksum first.
 `03c-generate-room.sh <folder of yamls>` generates a multiworld for upload when the website cannot (community
 games). Community games: put the `.apworld` in `~/apbuild/stage/archipelago/custom_worlds/` for generation and
-patching, and pass `APWORLDS="path/to/x.apworld"` to `06-package.sh` so the game folder carries it to the device.
-Games with no patch file (unpatched ROM) need `SLOT=<player name>` on `06-package.sh`.
+patching. `SERVER=local` in a game's settings hosts the room on the handheld itself, from a `.archipelago`
+multiworld put in `Droidipelago/patches` (for testing; a real room is on archipelago.gg or another computer).
 
 ## Moving to new upstream versions
 
@@ -626,6 +666,13 @@ game (Roast chicken, Forest of Silence) went out to the room as a check. 55-60 f
 
 Games without a patch file get a "game file" instead: a `.txt` in `Droidipelago/patches` with `SLOT=`,
 `SERVER=`, `ROM=` and optionally `ROOM=`. The newest of all patch files and game files is what starts.
+"Newest" is by arrival, not file time (`arrival_order` in `launch.sh`, `Arrival.java` in the companion, tested by
+`tools/test-arrival.sh` and the companion's unit tests): `patches/.arrived` lists the names a start has seen, oldest
+first, and a file not in it is newer than all of them (among themselves, by file time; with no record that is the
+old order). The companion appends a file it adds. A copy that keeps its original date (`adb push`) therefore
+still starts. At each start a "Starting <game> as <slot>" screen names the file, its folder and why it was
+picked, for six seconds in the background (`show_start`; `START_SCREEN=0` turns it off), and the log has the
+same line.
 
 ## Not tested
 
@@ -636,7 +683,8 @@ Games without a patch file get a "game file" instead: a `.txt` in `Droidipelago/
 - Handhelds other than the two above, and Android 14 or newer.
 - Waking a room that archipelago.gg had really paused, end to end.
 - The very first launch on the Thor hung for 14 minutes before BizHawk's input setup. The launcher now restarts
-  BizHawk if the connector has not loaded within 75 seconds; the restart has been seen to recover a stall once.
+  BizHawk if the connector has not loaded within 45 seconds (`START_TIMEOUT=`); the restart has been seen to
+  recover a stall once.
 
 ## Things the launcher works around
 
@@ -659,6 +707,20 @@ Games without a patch file get a "game file" instead: a `.txt` in `Droidipelago/
   during long transfers.
 - RetroArch 1.22.2 crashes if sent the `GET_STATUS` network command (on PC too). Nothing in the pipeline sends
   it; do not use it when probing.
+- RetroArch (its network command port, UDP 55355) and snes9x-nwa (its network-access server, TCP 48879 and up,
+  IPv6 with IPv4) listen on every network and have no setting for the address, and DroidDeck's session shares
+  Android's network, so on a handheld anyone on the same Wi-Fi could send the game memory writes or `QUIT` (seen
+  on PC: RetroArch answered `VERSION` on the machine's network address). `build/loopback.c`, built by
+  `05-runtime.sh` into the launcher layer (`preload/droidipelago-loopback.so`), is preloaded into those two only
+  (`LOOPBACK` in `launch.sh`, ports in `DROIDIPELAGO_LOOPBACK_PORTS`): a bind to the any-address on one of their
+  ports becomes a bind to 127.0.0.1 (`::ffff:127.0.0.1` for IPv6, so SNI's IPv4 connections still arrive). The
+  launcher logs where each port ended up (`port_where`, from `/proc/net`, which Android may not let it read).
+  No-ROM case `emulator-ports-loopback` checks both (snes9x-nwa's bind made the way its source makes it: Snes9x
+  does not reach its server in the test system). Everything else Droidipelago opens binds 127.0.0.1 itself:
+  SNI, MultiServer, the companion page and the bridge. The RetroArch app (`RETROARCH=android`) cannot be
+  covered; the player guide says so. Room passwords stay on the client's and PopTracker's command lines: in a
+  DroidDeck session every process runs as the same user, which can read the others' environment and files as
+  well, so moving them would hide nothing.
 - RetroArch can crash if SNI probes it while it is still loading the game (seen on cold starts on the Thor), so
   SNI is held back until RetroArch's command port is up, and RetroArch is restarted if it dies in its first minute.
 - Archipelago opens a "locate this file" chooser whenever a path setting's default is missing (SNI, any game's
@@ -710,7 +772,9 @@ Games without a patch file get a "game file" instead: a `.txt` in `Droidipelago/
   connector and client use `127.0.0.1` on both sides.
 - BizHawk sometimes stalls at startup under translation, before its input setup, using no CPU. Seen twice on the
   Thor (the very first launch, and once on 27 Nov). The launcher restarts it if the connector script has not
-  loaded within 75 seconds; the restart has been seen to recover it.
+  loaded within 45 seconds (`START_TIMEOUT=`), up to five tries (`START_ATTEMPTS=`); the restart has been seen
+  to recover it. The last try gets five minutes (`START_LAST_TIMEOUT=`) and then stops with a message, rather
+  than leaving a black screen.
 
 ## Controls and menus on the handheld
 

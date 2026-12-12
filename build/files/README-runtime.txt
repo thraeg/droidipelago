@@ -64,7 +64,10 @@ WHERE YOUR FILES GO
                                  (see "Your saves" below)
 
   1. The patch file: the source of truth
-    The newest patch file in Droidipelago/patches is the game that starts. The patch file says which
+    The newest patch file in Droidipelago/patches is the game that starts: the one put there last,
+    whatever date the file itself carries (Droidipelago notes when each file first appears, in
+    patches/.arrived; leave that file alone). For a few seconds at the start, a screen says which game,
+    which player and which folder it is. The patch file says which
     game it is, which player you are and which room to join, and therefore which ROM (and, for a
     community game, which .apworld) has to be present. To play a different game or a new multiworld,
     put its patch file in the folder; older ones can stay.
@@ -101,7 +104,7 @@ WHERE YOUR FILES GO
         ROOM=https://archipelago.gg/room/xxxxxxxx
     SLOT is your player name in the room, SERVER the address shown on the room page, ROOM the room
     page itself (optional; it lets a paused room be woken). This file then plays the part of the patch
-    file: the newest of all patch files and such text files is what starts.
+    file: the newest of all patch files and such text files (the one put there last) is what starts.
 
   Meritous: a PC game that comes with Droidipelago
     Meritous needs no ROM: the game itself is part of Droidipelago. Its room page offers no patch
@@ -296,8 +299,10 @@ PLAYING
   If something is missing or damaged (no patch file, a patch file or .apworld that did not download
   completely, no matching ROM, the wrong version of the ROM, no .apworld), the game does not start
   and a full-screen message says what is wrong and what to add. It stays for 90 seconds or until you
-  tap the screen; after it, DroidDeck shows its own "The session ended" screen, which is expected.
-  The same text is kept in Droidipelago/logs/<game>/launcher.log.
+  tap the screen (time with the screen off does not count); after it, DroidDeck shows its own "The
+  session ended" screen, which is expected. The same text is kept in Droidipelago/logs/<game>/launcher.log.
+  If the emulator or game crashes while you play, a message says so once your saves are copied to
+  Droidipelago/saves; start the game again to carry on.
 
   The same two buttons work in every game:
       click the right stick (R3)   open or close the menu
@@ -308,6 +313,8 @@ PLAYING
       Resume game, Pause emulation, Save state, Load state, Reboot core, Quit game, connection status.
       Move with the D-pad, choose with A, go back with B. On Save state and Load state, press left or
       right to pick one of nine slots.
+  BizHawk's own menu bar (at the top of the window) is not on a button. To put it on one, add a line
+  such as  BIZ_MENU_KEYS="X1 RightTrigger"  to the game's .conf file (Droidipelago/<patch name>.conf).
 
   Kirby's Dream Land 3 and Yoshi's Island run in a different emulator (Snes9x), and so do Lufia II,
   A Link to the Past, EarthBound and SMZ3, which run faster in it. Their menu is different: clicking the right stick (R3) leaves full screen and shows a menu bar at the top, which
@@ -406,7 +413,8 @@ YOUR SAVES
   To move a game to another handheld, quit the game on both, then copy the game's folder from
   Droidipelago/saves on the first handheld into Droidipelago/saves on the second (replace the files
   there). The patch file, ROM and any .apworld must be in that handheld's Droidipelago folder too, and
-  the patch file must be the newest one there. Start the game and you continue where you left off.
+  the patch file must be the newest one there (put there last, or chosen under Games in the companion
+  app). Start the game and you continue where you left off.
 
   To bring in a save from elsewhere (a PC emulator, say), quit the game, then put the file in the game's
   folder with the same name as the save file already there (start the game once first if the folder is
@@ -435,7 +443,8 @@ TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
   hints, chat, whether you are connected, and buttons for !hint, !status, /missing, /received and !help,
   plus a box for typing a hint request or a chat message. "More" opens a list of the other commands,
   each with a line saying what it does; one that needs a name (like !hint_location) or cannot be
-  undone (!release, !collect) is put in the box instead, so you finish it or confirm it with Send. "Room page" opens your room's page in
+  undone (!release, !collect) is put in the box instead, so you finish it or confirm it with Send.
+  !release and !collect need Send twice: the first only asks. "Room page" opens your room's page in
   your browser. With a PopTracker pack for your game, it also shows that tracker (see below).
 
   Install it once:
@@ -517,7 +526,10 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
       downloads that game's pack from its author's GitHub page into  Droidipelago/trackers  (the
       handheld needs internet; some packs are large, so the first time takes a little longer before
       the tracker appears). Packs are made by their own authors and are not part of
-      Droidipelago. To never download, put  TRACKER_DOWNLOAD=0  in settings.conf.
+      Droidipelago. It downloads the exact version that was checked when this Droidipelago was
+      made, so a pack can be a little older than its newest release. To never download, put
+      TRACKER_DOWNLOAD=0  in settings.conf; for each pack's newest release instead, put
+      TRACKER_DOWNLOAD=latest .
     - Or get it yourself: your game's setup guide links it (look for "PopTracker" or "tracker"). On the
       pack's download page take the .zip of the newest release; if the release offers no .zip of its
       own, take "Source code (zip)". Put the .zip in  Droidipelago/trackers  as it is; do not unpack it.
@@ -561,10 +573,13 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
                               open the Tracker tab (it takes some seconds then), to leave the game
                               its memory until you want the tracker
       TRACKER_DOWNLOAD=0      never download packs; use only the ones you put in Droidipelago/trackers
+      TRACKER_DOWNLOAD=latest download each pack's newest release, not the version that was checked
       TRACKER_PACK=file.zip   use this pack (a file name in Droidipelago/trackers)
       TRACKER_VARIANT=name    pick one of the pack's variants (the names are in the pack's
                               manifest.json); normally the one with Archipelago auto-tracking is used
       TRACKER_SIZE=1280x760   the tracker's own window size, if a pack looks cramped or cut off
+      TRACKER_IDLE=300        pause the tracker after 300 seconds (or any number) without anyone
+                              looking at it, to save battery; it joins the room again when you look
 
   The tracker runs on the handheld next to the game, which costs a little battery. Only games that run
   already in Droidipelago can use it: a pack does not make a game playable.
@@ -654,6 +669,11 @@ EXPERIMENTAL: PLAY IN THE RETROARCH APP INSTEAD
     - Your saves stay in RetroArch's own folders. Droidipelago/saves does not follow games played this
       way, and a game started the usual way does not see them.
     - Gauntlet Legends, once: in RetroArch's Quick Menu > Core Options, set Count Per Op to 1.
+    - While Network Commands is on, RetroArch takes commands (quit, load a game, change the game's
+      memory) from any device on the same Wi-Fi, not only from Droidipelago. Droidipelago cannot
+      change that inside the RetroArch app. Play this way on a Wi-Fi you trust, and switch Network
+      Commands off again (Settings > Network) when you are not using it. Games that run in
+      Droidipelago's own RetroArch and snes9x-nwa are kept to the handheld by Droidipelago.
     - If RetroArch is already open with another game, close that game first (Quick Menu > Close
       Content): sent a different game, RetroArch quits without saving.
     - When the screen turns off, everything stops, and after the screen comes back on Droidipelago
@@ -678,7 +698,13 @@ IF SOMETHING GOES WRONG
   P3_YourName_xxxxxxxx.aptmc that is  Droidipelago/P3_YourName_xxxxxxxx.conf . The companion app writes
   that file for you when you change a game's room under Games.
 
+  In settings.conf and these .conf files, a value with a space, a quote or a backslash in it goes in
+  single quotes:   PASSWORD='my pass'   (a ' inside it is written  '\''  ; the companion app does
+  this for you). Without quotes the value ends at the first space; launcher.log then says so.
+  A line that is not  NAME=value  is skipped and noted in launcher.log too.
+
   More settings for settings.conf, each on its own line (the companion app's Settings tab has them all):
+      START_SCREEN=0          no "Starting ..." screen (the game, your slot and the folder) at the start
       WAKE_ROOM=0             never open the room's page to wake a paused room
       SNES_EMULATOR=snes9x    play SNES games in Snes9x instead of RetroArch (Final Fantasy Mystic
                               Quest runs faster that way: put it in that game's own .conf file)
@@ -720,10 +746,11 @@ IF SOMETHING GOES WRONG
 
   To update, unzip the new download over your Droidipelago folder and let it replace the files that
   are already there. Your roms, patches, settings and saves are not touched, and the tile uses the new
-  files by itself. Each release page has two downloads:
+  files by itself. Each release page has the whole download and small updates:
       Droidipelago.zip                        the whole thing; always works.
       Droidipelago-update-from-<version>.zip  much smaller, but only for when you have exactly that
-                                              version. Yours is written in Droidipelago/runtime/release.txt
+                                              version. There is one for each of the last few versions.
+                                              Yours is written in Droidipelago/runtime/release.txt
                                               (from the version after v0.3-test on).
   If you put the small one on another version, Droidipelago says so on screen and changes nothing:
   then get Droidipelago.zip. The first start after an update unpacks only the parts that changed (a

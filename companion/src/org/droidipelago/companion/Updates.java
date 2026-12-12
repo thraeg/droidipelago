@@ -1,10 +1,8 @@
 package org.droidipelago.companion;
 
 import android.app.PendingIntent;
-import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
@@ -48,6 +46,13 @@ final class Updates {
     static final String INSTALLED = "org.droidipelago.companion.INSTALLED";
     /** Space the runtime takes once unpacked, on internal storage, at the first start (Droidipelago.sh). */
     static final long UNPACKED = 600L << 20;
+    /**
+     * The public half of the project's release key (base64 of its DER form; tools/sign-release.sh --new-key prints
+     * it), or empty. When set, the folder download takes only releases whose file list the key signed
+     * (Signed), and only files with the checksum that list gives: a release changed by anyone without the key is
+     * refused. Empty: as before, each file is checked against the zip it came from.
+     */
+    static final String RELEASE_KEY = "";
 
     static final class Rel {
         String tag = "";
@@ -57,10 +62,23 @@ final class Updates {
 
     private final MainActivity a;
     private final Screens s;
-    private Job job;                       // the folder download, while it runs
+    /**
+     * The folder download. It belongs to the app's process, not to this screen: Android re-creates the screen when
+     * the player leaves and comes back, turns the handheld or changes its theme, and the download carries on through
+     * that. The screen showing it now is the one told when it ends ({@link Job#listener}).
+     */
+    private static volatile Job job;
 
     Updates(MainActivity a, Screens s) {
         this.a = a; this.s = s;
+        Job.listener = () -> {
+            if (!a.isFinishing() && !a.isDestroyed()) showJob();
+        };
+    }
+
+    /** The screen is going away: it is no longer the one told when the download ends. */
+    void detach() {
+        Job.listener = null;
     }
 
     // ---------------------------------------------------------------- the release list
@@ -250,44 +268,54 @@ final class Updates {
                     while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
                     session.fsync(out);
                 }
-                Intent done = new Intent(INSTALLED).setPackage(a.getPackageName());
+                // To InstallStatus by its class name: a receiver no other app can reach (not exported), on every
+                // Android version.
+                Intent done = new Intent(INSTALLED).setClass(a, InstallStatus.class);
                 int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
                 session.commit(PendingIntent.getBroadcast(a, id, done, flags).getIntentSender());
+                installSession = id;
             }
         } catch (IOException | RuntimeException e) {
             s.toast("Could not start the update: " + e.getMessage());
         }
     }
 
-    /** Android's installer reports back here: it needs the player's yes, or it is done. */
-    final BroadcastReceiver installed = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context ctx, Intent i) {
-            int status = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
-            if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-                Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
-                if (confirm != null) a.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            } else if (status != PackageInstaller.STATUS_SUCCESS) {
-                String msg = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
-                s.toast(status == PackageInstaller.STATUS_FAILURE_ABORTED ? "The update was cancelled."
-                    : status == PackageInstaller.STATUS_FAILURE_CONFLICT || status == PackageInstaller.STATUS_FAILURE_INCOMPATIBLE
-                        ? "Android refused the update: the new version is signed differently. Install it from the releases page."
-                        : "The update did not install" + (msg != null ? ": " + msg : "."));
-            }
-        }
-    };
+    /** The install session this app started last, or -1: a report about any other is not acted on. */
+    static volatile int installSession = -1;
 
-    void register() {
-        IntentFilter f = new IntentFilter(INSTALLED);
-        if (Build.VERSION.SDK_INT >= 33) a.registerReceiver(installed, f, Context.RECEIVER_NOT_EXPORTED);
-        else a.registerReceiver(installed, f);
+    /**
+     * Android's installer reports back (through InstallStatus): it needs the player's yes, or it is done. Only the
+     * installer's own confirmation screen is ever opened from here.
+     */
+    static void onInstallStatus(Context ctx, Intent i) {
+        int id = i.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1);
+        if (id < 0 || id != installSession) return;
+        int status = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
+            if (confirm != null && isSystemActivity(ctx, confirm)) {
+                ctx.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            }
+            return;
+        }
+        installSession = -1;
+        if (status != PackageInstaller.STATUS_SUCCESS) {
+            String msg = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+            android.widget.Toast.makeText(ctx, status == PackageInstaller.STATUS_FAILURE_ABORTED ? "The update was cancelled."
+                : status == PackageInstaller.STATUS_FAILURE_CONFLICT || status == PackageInstaller.STATUS_FAILURE_INCOMPATIBLE
+                    ? "Android refused the update: the new version is signed differently. Install it from the releases page."
+                    : "The update did not install" + (msg != null ? ": " + msg : "."), android.widget.Toast.LENGTH_LONG).show();
+        }
     }
 
-    void unregister() {
+    /** Whether an intent opens a screen of a system app (Android's package installer), and nothing else. */
+    static boolean isSystemActivity(Context ctx, Intent intent) {
         try {
-            a.unregisterReceiver(installed);
+            android.content.pm.ResolveInfo r = ctx.getPackageManager().resolveActivity(intent, 0);
+            return r != null && r.activityInfo != null
+                && (r.activityInfo.applicationInfo.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0;
         } catch (RuntimeException e) {
-            // not registered
+            return false;
         }
     }
 
@@ -384,6 +412,11 @@ final class Updates {
                     s.button(c, "Choose another place", v -> a.pickPlace());
                     return;
                 }
+                if (a.gameRunning()) {
+                    s.text(c, "A game is running. Close it in DroidDeck first, then come back here.", 15, Screens.BAD, false);
+                    s.button(c, "Try again", v -> placePicked(uri));
+                    return;
+                }
                 s.button(c, "Download", v -> startJob(d, r, true));
                 s.button(c, "Cancel", v -> a.showTab(MainActivity.SETTINGS));
             });
@@ -392,7 +425,10 @@ final class Updates {
 
     // ---------------------------------------------------------------- the download into the folder
 
-    final class Job implements Runnable {
+    static final class Job implements Runnable {
+        /** Told (on the main thread) when the download ends: the screen showing the app now, or null. */
+        static volatile Runnable listener;
+        final Context app;
         final Folder dest;
         final Rel rel;
         final boolean fresh;
@@ -400,22 +436,44 @@ final class Updates {
         volatile long done, total;
         volatile String now = "Reading the release's file list...", error;
 
-        Job(Folder dest, Rel rel, boolean fresh) { this.dest = dest; this.rel = rel; this.fresh = fresh; }
+        /** {@code dest} is opened again through the application, which outlives any one screen. */
+        Job(Context ctx, Folder dest, Rel rel, boolean fresh) {
+            this.app = ctx.getApplicationContext();
+            this.dest = new Folder(app, dest.tree, dest.rootId);
+            this.rel = rel; this.fresh = fresh;
+        }
 
         @Override
         public void run() {
             try {
                 work();
+                // A new folder becomes the app's folder as soon as it is whole, even if no screen is open to see it.
+                if (fresh) {
+                    Folder.adoptDownloaded(app, dest);
+                    Folder.setPending(app, null);
+                }
             } catch (IOException | RuntimeException e) {
                 error = e.getMessage() == null ? e.toString() : e.getMessage();
             } finally {
                 running = false;
-                a.runOnUiThread(Updates.this::showJob);
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                    Runnable l = listener;
+                    if (l != null) l.run();
+                });
             }
         }
 
         private void work() throws IOException {
+            Signed.Manifest signed = signedFiles(rel);
             RemoteZip z = RemoteZip.read(new RemoteZip.Http(rel.assets.get(ZIP)));
+            if (signed != null) {
+                // every file of the zip must be in the signed list, with the size it gives
+                for (RemoteZip.Entry e : z.entries) {
+                    if (e.name.endsWith("/")) continue;
+                    Long sz = signed.size.get(e.name);
+                    if (sz == null || sz != e.size) throw new IOException(e.name + " is not in the release's signed file list");
+                }
+            }
             Map<String, String> dirs = new HashMap<>();
             Map<String, Map<String, Folder.Entry>> listing = new HashMap<>();
             dirs.put("", dest.rootId);
@@ -437,7 +495,8 @@ final class Updates {
                 String name = rel.substring(slash + 1);
                 now = name;
                 String id = Release.layerId(name);
-                MessageDigest sha = id != null ? sha256() : null;
+                String want = signed == null ? null : signed.sha.get(e.name);
+                MessageDigest sha = id != null || want != null ? sha256() : null;
                 long before = done;
                 // a big stored file that stopped half way carries on from its last byte: its .part is read back
                 // for the checksums, then only the rest is fetched
@@ -472,11 +531,17 @@ final class Updates {
                             return r;
                         }
                     };
-                    if (Release.big(rel, e.size)) {
-                        // a big file is written under another name and renamed when whole and checked
+                    if (Release.big(rel, e.size) || want != null) {
+                        // written under another name and renamed when whole and checked: a big file always, and
+                        // every file of a signed release (one that does not match never takes the real name)
                         dest.write(dir, name + ".part", counted, buf, null, have > 0);
-                        if (sha != null && !RomMatch.hex(sha.digest()).startsWith(id)) {
+                        String got = sha == null ? null : RomMatch.hex(sha.digest());
+                        if (id != null && !got.startsWith(id)) {
                             throw new IOException(name + ": the downloaded copy is damaged (checksum)");
+                        }
+                        if (want != null && !got.equals(want)) {
+                            throw new IOException(name + ": the downloaded copy is damaged, or is not the file the release's"
+                                + " signed list names (checksum)");
                         }
                         dest.replace(dir, name + ".part", name);
                     } else {
@@ -485,7 +550,7 @@ final class Updates {
                 } catch (IOException ex) {
                     done = before;
                     // a damaged piece is not carried on next time: start that file again
-                    if (big && ex.getMessage() != null && ex.getMessage().contains("damaged")) {
+                    if ((big || want != null) && ex.getMessage() != null && ex.getMessage().contains("damaged")) {
                         Folder.Entry bad = dest.child(dir, name + ".part");
                         if (bad != null) dest.delete(bad);
                     }
@@ -533,6 +598,27 @@ final class Updates {
         }
     }
 
+    /**
+     * With RELEASE_KEY set: the release's file list, after checking that the key signed it and that it is this
+     * release's; a release without one is refused. Without a key: null (nothing to check against).
+     */
+    static Signed.Manifest signedFiles(Rel rel) throws IOException {
+        if (RELEASE_KEY.isEmpty()) return null;
+        String list = rel.assets.get(Signed.FILES), sig = rel.assets.get(Signed.FILES + Signed.SIG);
+        if (list == null || sig == null) {
+            throw new IOException("release " + rel.tag + " is not signed yet. Try again later, or download it from the releases page");
+        }
+        java.io.ByteArrayOutputStream a = new java.io.ByteArrayOutputStream(), b = new java.io.ByteArrayOutputStream();
+        Net.download(list, a, 4L << 20);
+        Net.download(sig, b, 4096);
+        if (!Signed.verify(a.toByteArray(), b.toByteArray(), RELEASE_KEY)) {
+            throw new IOException("release " + rel.tag + " is not signed with Droidipelago's release key, so it was not used");
+        }
+        Signed.Manifest m = Signed.parse(a.toByteArray());
+        if (!m.tag.equals(rel.tag)) throw new IOException("release " + rel.tag + " carries the signed file list of " + m.tag);
+        return m;
+    }
+
     private static MessageDigest sha256() {
         try {
             return MessageDigest.getInstance("SHA-256");
@@ -542,18 +628,57 @@ final class Updates {
     }
 
     private void startJob(Folder dest, Rel rel, boolean fresh) {
-        if (job != null && job.running) {
+        Job j = job;
+        if (j != null && j.running) {
             showJob();
             return;
         }
-        job = new Job(dest, rel, fresh);
-        a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (a.gameRunning()) {
+            s.toast("A game is running. Close it in DroidDeck first.");
+            return;
+        }
+        // Remembered until the new folder is whole: if Android ends the app meanwhile, the next start offers to
+        // carry on into it (Screens.showSetup) instead of asking for a folder again.
+        if (fresh) Folder.setPending(a, dest);
+        job = new Job(a, dest, rel, fresh);
         new Thread(job, "droidipelago-download").start();
         showJob();
     }
 
-    boolean busy() {
-        return job != null && job.running;
+    /** A first download that stopped (the app was closed): carries on into the same folder, from the newest release. */
+    void resume(Folder dest) {
+        LinearLayout c = s.column();
+        s.heading(c, "Download Droidipelago");
+        TextView st = s.note(c, "Asking GitHub...");
+        a.setScreen(s.scroll(c));
+        new Thread(() -> {
+            String err = null;
+            Rel rel = null;
+            try {
+                rel = newest(releases(), ZIP);
+                if (rel == null) throw new IOException("no release has Droidipelago.zip yet");
+            } catch (IOException | RuntimeException e) {
+                err = e.getMessage();
+            }
+            String m = err;
+            Rel r = rel;
+            a.runOnUiThread(() -> {
+                if (a.isFinishing()) return;
+                if (m != null) {
+                    st.setText("Could not ask GitHub: " + m + ". Is the handheld online?");
+                    st.setTextColor(Screens.BAD);
+                    s.button(c, "Try again", v -> resume(dest));
+                    s.button(c, "Back", v -> s.showSetup(null));
+                    return;
+                }
+                startJob(dest, r, true);
+            });
+        }).start();
+    }
+
+    static boolean busy() {
+        Job j = job;
+        return j != null && j.running;
     }
 
     /** The download's progress, updated twice a second while it is shown. */
@@ -562,12 +687,14 @@ final class Updates {
         if (j == null || a.isFinishing()) return;
         LinearLayout c = s.column();
         if (j.running) {
+            a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             s.heading(c, (j.fresh ? "Downloading Droidipelago " : "Updating to Droidipelago ") + j.rel.tag);
             ProgressBar bar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
             bar.setMax(1000);
             c.addView(bar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, s.dp(24)));
             TextView t = s.note(c, "");
-            s.note(c, "Keep this app open until it is done. If it stops, press the same button again: it carries on.");
+            s.note(c, "It carries on if you switch to another app. If Android closes this app, open it again: it offers to"
+                + " carry on where it stopped.");
             s.button(c, "Stop", v -> j.stop = true);
             Runnable tick = new Runnable() {
                 @Override public void run() {
@@ -592,7 +719,7 @@ final class Updates {
             a.setScreen(s.scroll(c));
             return;
         }
-        job = null;
+        if (job == j) job = null;
         if (j.fresh) {
             a.folder = Folder.adoptDownloaded(a, j.dest);
             a.updateBar();

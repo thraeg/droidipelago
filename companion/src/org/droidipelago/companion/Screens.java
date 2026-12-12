@@ -160,8 +160,9 @@ final class Screens {
         return e;
     }
 
+    /** Safe from any thread: a toast made off the main thread would throw instead of showing. */
     void toast(String s) {
-        Toast.makeText(a, s, Toast.LENGTH_SHORT).show();
+        a.runOnUiThread(() -> Toast.makeText(a, s, Toast.LENGTH_SHORT).show());
     }
 
     private void runningNote(LinearLayout p) {
@@ -201,23 +202,41 @@ final class Screens {
         });
     }
 
-    private Conf settings(Folder f) {
+    private Conf settings(Folder f) throws IOException {
         return new Conf(f.readText(f.rootId, SETTINGS), false);
     }
 
-    /** Changes one line of settings.conf, re-reading it first so a hand edit made meanwhile is kept. */
-    boolean saveSetting(String key, String value) {
-        Folder f = a.folder;
-        if (f == null) return false;
+    /**
+     * Runs folder work off the main thread (a folder on an SD card can take seconds to answer), one piece at a time
+     * and in the order asked, so two quick changes to the same file never overwrite each other.
+     */
+    void background(Runnable work) {
         try {
-            Conf c = settings(f);
-            c.set(key, value);
-            f.writeText(f.rootId, SETTINGS, c.text());
-            return true;
-        } catch (IOException | RuntimeException e) {
-            toast("Could not save settings.conf: " + e.getMessage());
-            return false;
+            io.execute(work);
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            // the app is closing
         }
+    }
+
+    /** Changes one line of settings.conf, re-reading it first so a hand edit made meanwhile is kept. */
+    static void writeSetting(Folder f, String key, String value) throws IOException {
+        Conf c = new Conf(f.readText(f.rootId, SETTINGS), false);
+        c.set(key, value);
+        f.writeText(f.rootId, SETTINGS, c.text());
+    }
+
+    /** writeSetting off the main thread; {@code saved} (may be null) runs on the main thread once it is written. */
+    void saveSetting(String key, String value, Runnable saved) {
+        Folder f = a.folder;
+        if (f == null) return;
+        background(() -> {
+            try {
+                writeSetting(f, key, value);
+                if (saved != null) a.runOnUiThread(saved);
+            } catch (IOException | RuntimeException e) {
+                toast("Could not save settings.conf: " + e.getMessage());
+            }
+        });
     }
 
     // ---------------------------------------------------------------- no folder yet
@@ -231,13 +250,20 @@ final class Screens {
         c.setPadding(dp(24), dp(16), dp(24), dp(16));
         text(c, "Choose or Create Your Droidipelago Folder", 22, TEXT, true);
         if (problem != null) text(c, problem, 17, BAD, false);
+        Folder pending = Updates.busy() ? null : Folder.pending(a);
         TextView t = text(c, "Droidipelago needs a folder to store its components, as well as the patches and other files"
             + " you add to it.", 18, TEXT, false);
         t.setPadding(0, dp(12), 0, dp(12));
         for (int i = 0; i < c.getChildCount(); i++) ((TextView) c.getChildAt(i)).setGravity(android.view.Gravity.CENTER);
-        for (Button b : new Button[] {
-            button(c, "Choose Existing Droidipelago Folder", v -> a.pickFolder()),
-            button(c, "Automatically Download Latest Droidipelago Release", v -> a.updates.showFirstRun())}) {
+        List<Button> buttons = new ArrayList<>();
+        if (pending != null) {
+            text(c, "The download into " + pending.describe() + " did not finish. What it got is kept.", 17, TEXT, false)
+                .setGravity(android.view.Gravity.CENTER);
+            buttons.add(button(c, "Carry On With the Download", v -> a.updates.resume(pending)));
+        }
+        buttons.add(button(c, "Choose Existing Droidipelago Folder", v -> a.pickFolder()));
+        buttons.add(button(c, "Automatically Download Latest Droidipelago Release", v -> a.updates.showFirstRun()));
+        for (Button b : buttons) {
             b.setTextSize(17);
             LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) b.getLayoutParams();
             lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
@@ -359,9 +385,8 @@ final class Screens {
                 me.setOnCheckedChangeListener((CompoundButton b, boolean on) -> {
                     if (!on) return;
                     for (RadioButton r : radios) if (r != me) r.setChecked(false);
-                    if (saveSetting("GAME", g == null ? null : g.file.name)) {
-                        toast(g == null ? "The newest file plays next" : g.title() + " plays next");
-                    }
+                    saveSetting("GAME", g == null ? null : g.file.name,
+                        () -> toast(g == null ? "The newest file plays next" : g.title() + " plays next"));
                 });
             }
         }
@@ -428,13 +453,19 @@ final class Screens {
                     } catch (IOException | RuntimeException e) {
                         err = e.getMessage();
                     }
+                    if (err == null && g.file.name.equals(chosen)) {
+                        try {
+                            writeSetting(f, "GAME", null);
+                        } catch (IOException | RuntimeException e) {
+                            toast("Could not save settings.conf: " + e.getMessage());
+                        }
+                    }
                     String e = err;
                     a.runOnUiThread(() -> {
                         if (e != null) {
                             toast("Could not delete it: " + e);
                             return;
                         }
-                        if (g.file.name.equals(chosen)) saveSetting("GAME", null);
                         toast("Deleted " + g.title());
                         if (a.folder == f) showPlay();
                     });
@@ -608,19 +639,34 @@ final class Screens {
             conf.set("PASSWORD", pass.getText().toString());
             String name = (s + " - " + what).replaceAll("[\\\\/:*?\"<>|]", "_") + ".txt";
             Folder f = a.folder;
-            try {
-                String dir = f.mkdir(f.rootId, "patches");
-                if (f.child(dir, name) != null) {
-                    err.setText("There is already a game file named " + name + ".");
-                    return;
+            String text = conf.text();
+            v.setEnabled(false);
+            background(() -> {
+                String problem = null;
+                try {
+                    String dir = f.mkdir(f.rootId, "patches");
+                    if (f.child(dir, name) != null) {
+                        problem = "There is already a game file named " + name + ".";
+                    } else {
+                        f.writeText(dir, name, text);
+                        Game.arrived(f, name);
+                        writeSetting(f, "GAME", name);
+                    }
+                } catch (IOException | RuntimeException e) {
+                    problem = "Could not write the game file: " + e.getMessage();
                 }
-                f.writeText(dir, name, conf.text());
-                saveSetting("GAME", name);
-                toast("Made " + name + "; it plays next");
-                done.accept(name);
-            } catch (IOException | RuntimeException e) {
-                err.setText("Could not write the game file: " + e.getMessage());
-            }
+                String p = problem;
+                a.runOnUiThread(() -> {
+                    v.setEnabled(true);
+                    if (a.isFinishing() || !v.isAttachedToWindow()) return;
+                    if (p != null) {
+                        err.setText(p);
+                        return;
+                    }
+                    toast("Made " + name + "; it plays next");
+                    done.accept(name);
+                });
+            });
         });
         button(c, "Back", v -> a.newGame.showStart());
         a.setScreen(scroll(c));
@@ -650,14 +696,16 @@ final class Screens {
         rg.setOnCheckedChangeListener((group, id) -> {
             String v = id == app.getId() ? "android" : id == inside.getId() ? "droidipelago" : null;
             Folder f = a.folder;
-            try {
-                Conf conf = new Conf(f.readText(f.rootId, g.confName()), false);
-                conf.set("RETROARCH", v);
-                f.writeText(f.rootId, g.confName(), conf.text());
-                toast("Saved in " + g.confName());
-            } catch (IOException | RuntimeException e) {
-                toast("Could not save: " + e.getMessage());
-            }
+            background(() -> {  // folder access stays off the main thread
+                try {
+                    Conf conf = new Conf(f.readText(f.rootId, g.confName()), false);
+                    conf.set("RETROARCH", v);
+                    f.writeText(f.rootId, g.confName(), conf.text());
+                    toast("Saved in " + g.confName());
+                } catch (IOException | RuntimeException e) {
+                    toast("Could not save: " + e.getMessage());
+                }
+            });
         });
     }
 
@@ -698,34 +746,49 @@ final class Screens {
         final EditText slotField = slot;
         button(c, "Save", v -> {
             Folder f = a.folder;
-            try {
-                if (g.gameFile) {
-                    // A game file holds its own room; the launcher reads its lines as they are.
-                    Conf conf = new Conf(f.readText(g.dirId, g.file.name), true);
-                    String s = slotField.getText().toString().trim();
-                    if (s.isEmpty() || srv.getText().toString().trim().isEmpty()) {
-                        err.setText("A game file needs the slot name and the room address.");
+            // The fields are read here, on the main thread; the files are read and written in the background.
+            String sl = slotField == null ? null : slotField.getText().toString().trim();
+            String sv = srv.getText().toString().trim(), pwd = pw.getText().toString(), rp = rm.getText().toString().trim();
+            if (g.gameFile && (sl.isEmpty() || sv.isEmpty())) {
+                err.setText("A game file needs the slot name and the room address.");
+                return;
+            }
+            v.setEnabled(false);
+            background(() -> {
+                String problem = null;
+                try {
+                    if (g.gameFile) {
+                        // A game file holds its own room; the launcher reads its lines as they are.
+                        Conf conf = new Conf(f.readText(g.dirId, g.file.name), true);
+                        conf.set("SLOT", sl);
+                        conf.set("SERVER", sv);
+                        conf.set("PASSWORD", pwd);
+                        conf.set("ROOM", rp);
+                        f.writeText(g.dirId, g.file.name, conf.text());
+                    } else {
+                        // A patch file's settings go in <game>.conf next to settings.conf, read after it.
+                        Conf conf = new Conf(f.readText(f.rootId, g.confName()), false);
+                        conf.set("SERVER", sv);
+                        conf.set("PASSWORD", pwd);
+                        conf.set("ROOM", rp);
+                        f.writeText(f.rootId, g.confName(), conf.text());
+                    }
+                } catch (IOException | RuntimeException e) {
+                    problem = "Could not save: " + e.getMessage();
+                }
+                String p = problem;
+                a.runOnUiThread(() -> {
+                    v.setEnabled(true);
+                    if (a.isFinishing() || !v.isAttachedToWindow()) {
+                        if (p != null) toast(p);
                         return;
                     }
-                    conf.set("SLOT", s);
-                    conf.set("SERVER", srv.getText().toString().trim());
-                    conf.set("PASSWORD", pw.getText().toString());
-                    conf.set("ROOM", rm.getText().toString().trim());
-                    f.writeText(g.dirId, g.file.name, conf.text());
-                } else {
-                    // A patch file's settings go in <game>.conf next to settings.conf, read after it.
-                    Conf conf = new Conf(f.readText(f.rootId, g.confName()), false);
-                    conf.set("SERVER", srv.getText().toString().trim());
-                    conf.set("PASSWORD", pw.getText().toString());
-                    conf.set("ROOM", rm.getText().toString().trim());
-                    f.writeText(f.rootId, g.confName(), conf.text());
-                }
-                err.setText("");
-                toast("Saved");
-                if (saved != null) saved.run();
-            } catch (IOException | RuntimeException e) {
-                err.setText("Could not save: " + e.getMessage());
-            }
+                    err.setText(p == null ? "" : p);
+                    if (p != null) return;
+                    toast("Saved");
+                    if (saved != null) saved.run();
+                });
+            });
         });
         note(c, g.gameFile ? "Saved in " + g.file.name + "." : "Saved in " + g.confName() + " in the Droidipelago folder, for this game only.");
 
@@ -880,6 +943,9 @@ final class Screens {
     static final Opt[] OPTS = {
         sw("NOTIFY_ITEMS", "1", "Item messages on the game screen",
             "Games that run in RetroArch show a short message for every item you send, find or receive."),
+        sw("START_SCREEN", "1", "Say which game is starting",
+            "For a few seconds at each start, a screen names the game, your slot, the file and the Droidipelago folder it"
+                + " is in. Off: straight to the black screen while the game loads."),
         sw("WAKE_ROOM", "1", "Wake a paused room",
             "archipelago.gg pauses a room nobody has used for two hours. Droidipelago opens the room's page to start it again."),
         new Opt("SNES_EMULATOR", "", "Emulator for SNES games",
@@ -901,8 +967,9 @@ final class Screens {
         sw("TRACKER", "1", "Map and item tracker (PopTracker)",
             "The Running tab's Tracker view, when there is a PopTracker pack for your game."),
         sw("TRACKER_DOWNLOAD", "1", "Download tracker packs",
-            "The first time you play a game, fetch its PopTracker pack from its author's page. Off: only the packs you put in"
-                + " Droidipelago/trackers."),
+            "The first time you play a game, fetch its PopTracker pack from its author's page: the version"
+                + " Droidipelago's list has checked (TRACKER_DOWNLOAD=latest in settings.conf: the newest instead). Off: only"
+                + " the packs you put in Droidipelago/trackers."),
         new Opt("TRACKER_PACK", "", "Tracker pack",
             "Automatic uses the pack made for your game (the newest, if there are several).", null, true),
         new Opt("TRACKER_VARIANT", "", "Tracker variant",
@@ -959,7 +1026,7 @@ final class Screens {
                 s.setChecked("1".equals(cur));
                 s.setOnCheckedChangeListener((b, on) -> {
                     String v = on ? "1" : "0";
-                    if (saveSetting(o.key, v.equals(o.def) ? null : v)) toast(o.label + (on ? ": on" : ": off"));
+                    saveSetting(o.key, v.equals(o.def) ? null : v, () -> toast(o.label + (on ? ": on" : ": off")));
                 });
                 c.addView(s, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                 note(c, o.help);
@@ -969,10 +1036,21 @@ final class Screens {
                 Runnable save = () -> {
                     String v = e.getText().toString().trim();
                     if (v.equals(last[0])) return;
-                    if (saveSetting(o.key, v.isEmpty() ? null : v)) {
-                        last[0] = v;
-                        toast(o.label + " saved");
-                    }
+                    // Counted as saved at once, so Done and the focus moving away do not both save it; put back
+                    // if the write fails.
+                    String before = last[0];
+                    last[0] = v;
+                    Folder f = a.folder;
+                    if (f == null) return;
+                    background(() -> {
+                        try {
+                            writeSetting(f, o.key, v.isEmpty() ? null : v);
+                            toast(o.label + " saved");
+                        } catch (IOException | RuntimeException ex) {
+                            toast("Could not save settings.conf: " + ex.getMessage());
+                            a.runOnUiThread(() -> { if (v.equals(last[0])) last[0] = before; });
+                        }
+                    });
                 };
                 e.setOnEditorActionListener((tv, id, ev) -> { save.run(); return false; });
                 e.setOnFocusChangeListener((v, has) -> { if (!has) save.run(); });
@@ -998,7 +1076,7 @@ final class Screens {
                     rg.addView(r);
                     if (pair[0].equals(cur)) r.setChecked(true);
                     r.setOnCheckedChangeListener((b, on) -> {
-                        if (on && saveSetting(o.key, pair[0].isEmpty() ? null : pair[0])) toast(o.label + ": " + pair[1]);
+                        if (on) saveSetting(o.key, pair[0].isEmpty() ? null : pair[0], () -> toast(o.label + ": " + pair[1]));
                     });
                 }
                 c.addView(rg);

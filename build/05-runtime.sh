@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run as root. Builds the game-independent runtime payload once:
 #   BizHawk + Archipelago + relocatable Python + Mono + the x86-64 libraries they need.
-# Output: ~/apbuild/payload/{layers/,payload.id,Droidipelago.zip,busybox,tree/}: the runtime tree, packed into
+# Output: ~/apbuild/payload/{layers/,payload.id,Droidipelago.zip,tree/}: the runtime tree, packed into
 # one archive per layer by build/layers.py (layers/layers.txt names them; payload.id is the start of that
 # file's sha256, one id for the whole runtime).
 set -euo pipefail
@@ -41,6 +41,15 @@ while read -r lib; do
   case "$base" in libc.so*|libm.so*|libdl.*|libpthread.*|librt.*|libstdc++*|libgcc_s*|ld-linux*) continue ;; esac
   [ -e "$OUT/retroarch/usr/lib/$base" ] || { cp -L "$C$lib" "$OUT/retroarch/usr/lib/$base"; echo "$lib" >> "$DEBLIBS"; }
 done
+
+echo "== loopback preload"
+# RetroArch and snes9x-nwa open their control ports on every network; build/loopback.c keeps them on this device.
+# In the launcher layer (preload/), which both launchers reach. Built at the same fixed path every time, so the
+# same source gives the same bytes and the layer id holds.
+inroot sh -c 'command -v gcc >/dev/null' || inroot bash -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gcc libc6-dev >/dev/null 2>&1'
+mkdir -p "$C/tmp/loopback" "$OUT/preload" && cp "$HERE/loopback.c" "$C/tmp/loopback/loopback.c"
+inroot gcc -O2 -s -shared -fPIC -Wall -Werror -o /tmp/loopback/droidipelago-loopback.so /tmp/loopback/loopback.c -ldl
+cp "$C/tmp/loopback/droidipelago-loopback.so" "$OUT/preload/" && rm -rf "$C/tmp/loopback"
 
 echo "== Python"
 cp -a "$S/python" "$OUT/runtime/python"
@@ -150,7 +159,7 @@ done
 echo "shared: $(ls "$OUT/pcgames/lib" | wc -l) libraries, $(du -sh "$OUT/pcgames" | cut -f1)"
 for g in "${PCGAMES[@]}"; do echo "  $g keeps $(ls "$OUT/$g/lib" | wc -l): $(ls "$OUT/$g/lib" | tr '\n' ' ')"; done
 
-cp "$HERE/files/launch.sh" "$OUT/launch.sh"
+cp "$HERE/files/launch.sh" "$HERE/files/readconf.sh" "$OUT/"
 cp "$HERE/files/hidewin.py" "$OUT/hidewin.py"
 cp "$HERE/files/apmenu.lua" "$OUT/apmenu.lua"
 cp "$HERE/files/ap-console.sh" "$OUT/ap-console.sh"; chmod +x "$OUT/ap-console.sh"
@@ -172,7 +181,7 @@ cp "$HERE/../community/snapshot.json" "$HERE/../community/steam_mods.lock" "$HER
 chmod 644 "$OUT"/community/*
 cp "$HERE/files/s9x_config.py" "$OUT/s9x_config.py"
 cp "$HERE/files/ra_import.py" "$OUT/ra_import.py"
-cp "$HERE/files/wake_room.py" "$OUT/wake_room.py"
+cp "$HERE/files/wake_room.py" "$HERE/files/aputil.py" "$OUT/"     # aputil.py: what the Python helpers share
 cp "$HERE/files/ap_status.py" "$OUT/ap_status.py"
 cp "$HERE/files/ap_panel.py" "$OUT/ap_panel.py"
 cp "$HERE/files/ap_tracker.py" "$OUT/"
@@ -182,12 +191,6 @@ mkdir -p "$OUT/bridge" && cp "$HERE/../bridge/ra_bridge.py" "$HERE/../bridge/ra_
 chmod 644 "$OUT"/*.py "$OUT"/*.lua "$OUT"/bridge/*.py; chmod 755 "$OUT"/*.sh
 "$S/python/bin/python3" "$HERE/files/patch_ap.py" "$OUT/archipelago"
 ln -sfn ../sni "$OUT/archipelago/SNI"       # where the SNES client looks for SNI by default
-
-echo "== static unpacker"
-[ -x "$C/bin/busybox" ] && inroot busybox 2>/dev/null | grep -q . || inroot bash -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y -qq busybox-static >/dev/null 2>&1'
-cp -L "$C/bin/busybox" "$B/payload/busybox"
-cp "$S/busybox-arm64" "$B/payload/busybox-arm64"
-file "$B/payload/busybox" | cut -c1-120
 
 echo "== payload"
 # Nothing about the build machine goes into the download: no user name in the archive, no build paths.
@@ -230,7 +233,8 @@ sort -u "$DEBLIBS" | while read -r f; do
   inroot dpkg -S "$f" 2>/dev/null || inroot dpkg -S "*/$(basename "$f")" 2>/dev/null | head -1 || echo "licences: no Debian package found for $f" >&2
 done | cut -d: -f1 | tr ',' '\n' | tr -d ' ' | sort -u | while read -r p; do
   [ -n "$p" ] || continue
-  inroot dpkg-query -W -f='${Package} ${Version}\n' "$p" >> "$B/payload/debian-packages.txt"
+  # the package and version, and the source package it was built from (LICENSES.txt links to that source)
+  inroot dpkg-query -W -f='${Package} ${Version} ${source:Package} ${source:Version}\n' "$p" >> "$B/payload/debian-packages.txt"
   cp "$C/usr/share/doc/$p/copyright" "$L/debian/$p.txt"
 done
 "$S/python/bin/python3" -c '

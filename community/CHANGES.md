@@ -3,6 +3,17 @@
 One entry per snapshot, newest first: what moved, what was checked and on what (docs/COMMUNITY-SNAPSHOTS.md,
 "Updating a snapshot"). The release notes of the Droidipelago release that ships a snapshot name it.
 
+## 2026.12.11
+
+- PopTracker packs: Devil May Cry 3 0.4.0, Pokemon Crystal 12.2.0 and Toy Story 2 4.0.2 (each released on
+  2026-12-06, after the first snapshot was taken). Slay The Princess V1.0.0 is pinned now that a pack may be up to
+  600 MB. 229 of 242 packs are pinned.
+- `package_uid`: filled in for the six entries that had none, and Content Warning's corrected to
+  `content_warning_ap`. The handheld now refuses a download whose `package_uid` is not the listed one.
+- A pack that is not pinned is no longer downloaded unchecked, only with `TRACKER_DOWNLOAD=latest`.
+- Checked on PC: these pins were downloaded and opened; `tools/check-community-updates.py --check`. Not tested on
+  a handheld.
+
 ## 2026.12.06
 
 First snapshot, split out of `build/files/` (where `tracker_packs.json` and `steam_mods.lock` were) into

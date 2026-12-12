@@ -31,6 +31,7 @@ BizHawkClient.py  --TCP 43055-43059, JSON lines-->  ra_bridge.py  --UDP 55355-->
 | `ra_probe.py` | finds which addresses a running core answers for; also sends raw commands (`--ask`) |
 | `ra_wait.py` | waits for a RetroArch whose log cannot be read (RetroArch for Android); stands in for its "NetCMD" line |
 | `selftest.py` | drives a running bridge like the client does, without Archipelago |
+| `../tools/test-bridge.py` | the bridge against a fake RetroArch (a UDP responder): pairing, resends, timeouts, guards; run by `build.sh` |
 | `../tools/bridge-test-pc.sh` | PC test: RetroArch + bridge + client (or self-test, or probe) on private ports |
 
 ## Protocol mapping
@@ -243,7 +244,7 @@ python3 bridge/ra_wait.py --system N64 --once          # exits 0 once a game ans
 Android core names too (`*_libretro_android.so`). Details and the source findings behind this:
 `docs/RETROARCH-ANDROID.md`.
 
-## Changes needed elsewhere to ship this (not made)
+## Changes that were needed elsewhere to ship this (since made: the cores are in `build/cores.lock`)
 
 `build/01-download.sh`
 - Download the extra cores next to bsnes-mercury, same URL pattern:

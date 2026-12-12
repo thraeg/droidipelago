@@ -1,5 +1,5 @@
 {
- "about": "PopTracker packs known to auto-track a game from an Archipelago room, by the game's Archipelago name. ap_tracker.py downloads the first one for a game the player has no pack for (TRACKER_DOWNLOAD=0: never). Sources: the official setup guides (Archipelago 0.6.8, docs/CATALOG.md), the Archipelago wiki's category 'Implementations with PopTracker', PopTracker's own pack list and the community spreadsheet of Archipelago games (docs.google.com/spreadsheets/d/1iuzDTOAvdoNe8Ne8i461qGNucg5OuEoF-Ikqs8aUQZw). Collected 2026-12-01. No pack is included in Droidipelago; this only says where each one is published.",
+ "about": "PopTracker packs known to auto-track a game from an Archipelago room, by the game's Archipelago name. ap_tracker.py downloads the first one for a game the player has no pack for (TRACKER_DOWNLOAD=0: never): the pinned file (tag, asset, sha256; asset 'source' is GitHub's archive of commit), or with TRACKER_DOWNLOAD=latest the repository's newest release; either must have the listed uid. A pack with no sha256 has no checked version. Sources: the official setup guides (Archipelago 0.6.8, docs/CATALOG.md), the Archipelago wiki's category 'Implementations with PopTracker', PopTracker's own pack list and the community spreadsheet of Archipelago games (docs.google.com/spreadsheets/d/1iuzDTOAvdoNe8Ne8i461qGNucg5OuEoF-Ikqs8aUQZw). Collected 2026-12-01. No pack is included in Droidipelago; this only says where each one is published.",
  "packs": [
   {
    "game": "A Hat in Time",
@@ -235,7 +235,8 @@
    "core": false,
    "tag": "v0.5.0.1",
    "sha256": "87e93d75542c396f011c410c5a6e77465b3f6dd67af5ef56027094ce8cb2a50b",
-   "published": "2025-03-30"
+   "published": "2025-03-30",
+   "uid": "Bomberman 64"
   },
   {
    "game": "Bomberman Quest",
@@ -245,7 +246,8 @@
    "core": false,
    "tag": "V0.2",
    "sha256": "f90060bd5510695874155f7d5f123210ca1930b7b1ce91d5597b5a3975769be8",
-   "published": "2025-10-08"
+   "published": "2025-10-08",
+   "uid": "Bomberman Quest"
   },
   {
    "game": "Bomberman The Second Attack",
@@ -490,7 +492,7 @@
    "game": "Content Warning",
    "repo": "Jakeodude/cw-poptracker",
    "asset": "content_warning_poptracker.zip",
-   "uid": "starfox_dino_ap",
+   "uid": "content_warning_ap",
    "source": "sheet",
    "core": false,
    "tag": "v1.0.2",
@@ -583,9 +585,9 @@
    "source": "wiki",
    "license": "MIT",
    "core": false,
-   "tag": "0.3.2",
-   "sha256": "1d0dbc286c06cff4655afede9f97145c27b96c945791fb29e5744b4bff8bacd6",
-   "published": "2026-05-10"
+   "tag": "0.4.0",
+   "sha256": "4ffa56faacd23f441e704236b6cab2eb9b65bf3cf76d4bf1586447e5a0689339",
+   "published": "2026-12-06"
   },
   {
    "game": "Dicey Dungeons",
@@ -1145,7 +1147,8 @@
    "core": false,
    "tag": "v1.1",
    "sha256": "b7e71d95ade3d381d7372068cfbd93fac98656a3737d3edb34e4578509dde70e",
-   "published": "2025-12-31"
+   "published": "2025-12-31",
+   "uid": "Kirby and the Crystal Shards"
   },
   {
    "game": "Kirby Air Ride",
@@ -1275,7 +1278,8 @@
    "core": false,
    "tag": "v1.1.1",
    "sha256": "86b778b8e66b9b772f1c2dc0a8aaec8f2e5d49627797ff42954032eb505014c7",
-   "published": "2026-12-05"
+   "published": "2026-12-05",
+   "uid": "mgtt_ap_accomplishment_tracker"
   },
   {
    "game": "Mario Kart 64",
@@ -1642,11 +1646,11 @@
    "source": "wiki+sheet",
    "license": "MIT",
    "core": false,
-   "tag": "12.1.9",
+   "tag": "12.2.0",
    "asset": "source",
-   "commit": "79021be9ab9ece14f741e2cc37e42ea5a4ef7291",
-   "sha256": "43779d124e1572d5ea05719f04b4ef8f3a65e88aedf065f5212d043d8f3933ba",
-   "published": "2026-11-19"
+   "sha256": "ab997489c2fed5ae1195986091f6fe3061732e275cd401bd2ca2de07797c5008",
+   "published": "2026-12-06",
+   "commit": "ef19f34ff4fd853f7866491dda00088c9563b2a7"
   },
   {
    "game": "Pokemon Emerald",
@@ -2040,7 +2044,10 @@
    "uid": "slay_the_princess",
    "source": "sheet",
    "license": "MIT",
-   "core": false
+   "core": false,
+   "tag": "V1.0.0",
+   "sha256": "3b57bc5d45ced04c54b3068acb60cd020f28801560aac3f521ff46b37dde16c9",
+   "published": "2026-10-18"
   },
   {
    "game": "Sly 2: Band of Thieves",
@@ -2142,7 +2149,8 @@
    "core": false,
    "tag": "sonic_1-v0.1.1",
    "sha256": "35c87e0def118e351a8e1684719308a50d442aa5cbf739440057009c09fbbe12",
-   "published": "2025-08-07"
+   "published": "2025-08-07",
+   "uid": "ap_sonic1"
   },
   {
    "game": "Soul Blazer",
@@ -2266,7 +2274,8 @@
    "core": true,
    "tag": "1.5.1",
    "sha256": "12e9ef00c94f1059fabf8b31cf152fe37535c479b663fbbdc70a823d9efa6852",
-   "published": "2026-01-30"
+   "published": "2026-01-30",
+   "uid": "pharware-sm64-pack"
   },
   {
    "game": "Super Mario 64",
@@ -2557,13 +2566,13 @@
   {
    "game": "Toy Story 2",
    "repo": "imklubb/Toy-Story-2-Poptracker",
-   "asset": "toystory2_ap_4.0.1.zip",
+   "asset": "toystory2_ap_4.0.2.zip",
    "uid": "toystory2_ap",
    "source": "wiki",
    "core": false,
-   "tag": "4.0.1",
-   "sha256": "393692d2e7ec8b0e8a781fc577477c37b44bece5b03e8b7a77b9bbcdba3fb43e",
-   "published": "2026-12-05"
+   "tag": "4.0.2",
+   "sha256": "026318f2917c06709fe8b6f16ab3a28e9d73f690ccfd63669e4d11e9c2753408",
+   "published": "2026-12-06"
   },
   {
    "game": "Transformers (2004)",

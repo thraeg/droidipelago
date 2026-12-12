@@ -1,19 +1,15 @@
 #!/bin/bash
 # Starts the Archipelago client, then BizHawk with the ROM and the connector script already loaded.
-# Closing BizHawk stops everything. Called by Droidipelago.sh with the package folder as $1.
-PKG=${1:?package folder}
+# Closing BizHawk stops everything. Called by Droidipelago.sh with the player's Droidipelago folder as $1.
+PKG=${1:?Droidipelago folder}
 APP=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+# Settings files are read as KEY=value data (read_conf), never run: a password with a space or a $ in it stays as
+# written, and a mistake in one line is noted in the log instead of stopping the start where no one can see it.
+. "$APP/readconf.sh"
 # The player's folder (patches, roms, settings, logs) is the one Droidipelago.sh is in, wherever the player
-# put it: the top of internal storage, Download, an SD card. Only an older per-game folder (with game/ inside,
-# from 06-package.sh) keeps its settings and logs in Droidipelago at the top of internal storage.
-SHARED=
-if [ ! -d "$PKG/game" ]; then
-  SHARED=$PKG
-else
-  for d in /root/Storage /storage/emulated/0 /sdcard "$HOME/Storage"; do
-    if [ -d "$d" ] && [ -w "$d" ]; then SHARED=$d/Droidipelago; break; fi
-  done
-fi
+# put it: the top of internal storage, Download, an SD card. (SHARED and PKG are the same folder: SHARED dates
+# from the retired per-game folders, which kept settings elsewhere.)
+SHARED=$PKG
 
 # ---- which game: a patch file (or ROM) inside the game folder, or else the newest Archipelago patch file
 # the player put in Droidipelago/patches. The second form needs nothing built per player.
@@ -24,12 +20,49 @@ is_patch() { grep -E '\.ap[a-z0-9]+$' | grep -Ev '\.(apsave|apworld|apk)$'; }
 # starts one of the PC games built into the runtime (launch-pcgame.sh), which join the room themselves.
 is_gamefile() { case "$1" in *.txt) grep -q '^SLOT=' "$1" 2>/dev/null ;; *) return 1 ;; esac; }
 gf() { sed -n "s/^$1=//p" "$GAMEFILE" | tr -d '\r' | head -1; }
-PATCH=$(ls "$PKG"/game/* 2>/dev/null | is_patch | head -1)
-FROM_SHARED=0; GAMEFILE=; CHOSEN=; CHOSEN_GONE=
-if [ -z "$PATCH" ] && [ ! -d "$PKG/game" ] && [ -n "$SHARED" ]; then
+# The same test as is_patch for one path, with no programs started (arrival_order runs it on every file).
+is_patch_name() { [[ $1 =~ \.ap[a-z0-9]+$ ]] && ! [[ $1 =~ \.(apsave|apworld|apk)$ ]]; }
+# The patch files and game files in Droidipelago (patches/, or the top of the folder), the one that arrived last
+# first. "Arrived" is when a start first saw the file, kept in patches/.arrived (one name per line, from the top
+# of the Droidipelago folder, oldest first), not the file's own time: a patch file copied with its original date,
+# or downloaded long after the room was made, still counts as the newest. Files not yet in the record are newer
+# than every recorded one, and among themselves go by file time (the only sign there is), so with no record (the
+# first start, or a folder from an older Droidipelago) the order is the file-time order it always was. The
+# companion app keeps the same record when it adds a file (Arrival.java).
+arrival_order() {
+  local rec="$SHARED/patches/.arrived" f n i old= new=
+  local -a now=() fresh=() kept=()
+  local -A here=() known=()
+  while IFS= read -r f; do
+    if ! is_patch_name "$f"; then
+      case "$f" in "$SHARED"/patches/*) is_gamefile "$f" || continue ;; *) continue ;; esac
+    fi
+    n=${f#"$SHARED"/}; here[$n]=1; now+=("$n")
+  done < <(ls -td "$SHARED"/patches/* "$SHARED"/* 2>/dev/null)
+  if [ -f "$rec" ]; then
+    old=$(cat "$rec")
+    while IFS= read -r n; do
+      n=${n%$'\r'}
+      [ -n "$n" ] && [ -n "${here[$n]:-}" ] && [ -z "${known[$n]:-}" ] || continue
+      known[$n]=1; kept+=("$n")
+    done <<< "$old"
+  fi
+  for n in "${now[@]}"; do [ -n "${known[$n]:-}" ] || fresh+=("$n"); done
+  for n in "${fresh[@]}"; do printf '%s\n' "$SHARED/$n"; done
+  for ((i = ${#kept[@]} - 1; i >= 0; i--)); do printf '%s\n' "$SHARED/${kept[i]}"; done
+  # The record from now on: what is still there, oldest first, then the files seen for the first time.
+  for n in "${kept[@]}"; do new+=$n$'\n'; done
+  for ((i = ${#fresh[@]} - 1; i >= 0; i--)); do new+=${fresh[i]}$'\n'; done
+  if [ -d "$SHARED/patches" ] && [ "$new" != "${old:+$old$'\n'}" ]; then
+    { printf '%s' "$new" > "$rec.part" && mv -f "$rec.part" "$rec"; } 2>/dev/null || rm -f "$rec.part" 2>/dev/null
+  fi
+  return 0
+}
+PATCH=; FROM_SHARED=0; GAMEFILE=; CHOSEN=; CHOSEN_GONE=; PICKED=
+if [ -n "$SHARED" ]; then
   # GAME=<file name> in settings.conf (written by the companion app, or by hand) picks a patch file or game file
   # in Droidipelago/patches instead of the newest. If that file is gone, the newest one starts after all.
-  CHOSEN=$( [ -f "$SHARED/settings.conf" ] && . "$SHARED/settings.conf" > /dev/null 2>&1; printf '%s' "${GAME:-}" )
+  CHOSEN=$( GAME=; [ -f "$SHARED/settings.conf" ] && read_conf "$SHARED/settings.conf" GAME; printf '%s' "$GAME" )
   CHOSEN=${CHOSEN##*/}
   if [ -n "$CHOSEN" ]; then
     for f in "$SHARED/patches/$CHOSEN" "$SHARED/$CHOSEN"; do
@@ -39,24 +72,26 @@ if [ -z "$PATCH" ] && [ ! -d "$PKG/game" ] && [ -n "$SHARED" ]; then
     done
     [ -n "$PATCH$GAMEFILE" ] || CHOSEN_GONE=$CHOSEN
   fi
-  [ -z "$PATCH$GAMEFILE" ] && while IFS= read -r f; do
-    if echo "$f" | is_patch > /dev/null; then PATCH=$f; break; fi
-    case "$f" in "$SHARED"/patches/*) is_gamefile "$f" && { GAMEFILE=$f; break; } ;; esac
-  done < <(ls -td "$SHARED"/patches/* "$SHARED"/* 2>/dev/null)
+  # Always run, so the record of arrivals stays up to date while GAME= picks the game.
+  ORDER=$(arrival_order)
+  if [ -n "$PATCH$GAMEFILE" ]; then
+    PICKED="chosen in the companion app or settings.conf (GAME=)"
+  elif [ -n "$ORDER" ]; then
+    f=${ORDER%%$'\n'*}
+    if is_patch_name "$f"; then PATCH=$f; else GAMEFILE=$f; fi
+    PICKED="the file that arrived last in the Droidipelago folder"
+  fi
   [ -n "$PATCH$GAMEFILE" ] && FROM_SHARED=1
 fi
-if [ -f "$PKG/name" ]; then NAME=$(cat "$PKG/name")
-elif [ "$FROM_SHARED" = 1 ]; then NAME=$(basename "${PATCH:-$GAMEFILE}" | sed 's/\.[^.]*$//' | tr -c 'A-Za-z0-9._\n-' '_')
-elif [ -d "$PKG/game" ]; then NAME=$(basename "$PKG")
+if [ "$FROM_SHARED" = 1 ]; then NAME=$(basename "${PATCH:-$GAMEFILE}" | sed 's/\.[^.]*$//' | tr -c 'A-Za-z0-9._\n-' '_')
 else NAME=setup
 fi
 
-# ---- settings: ap.conf in the game folder, optionally overridden from shared storage without rebuilding
+# ---- settings: settings.conf, then the game's own <name>.conf, then a game file's lines
 SERVER=local; PASSWORD=; SLOT=; CLIENT=; EMU=; GUI=0; FULLSCREEN=1; ROOM=
 [ "$FROM_SHARED" = 1 ] && SERVER=auto
-[ -f "$PKG/ap.conf" ] && . "$PKG/ap.conf"
-[ -n "$SHARED" ] && [ -f "$SHARED/settings.conf" ] && . "$SHARED/settings.conf"
-[ -n "$SHARED" ] && [ -f "$SHARED/$NAME.conf" ] && . "$SHARED/$NAME.conf"
+[ -n "$SHARED" ] && [ -f "$SHARED/settings.conf" ] && read_conf "$SHARED/settings.conf"
+[ -n "$SHARED" ] && [ -f "$SHARED/$NAME.conf" ] && read_conf "$SHARED/$NAME.conf"
 if [ -n "$GAMEFILE" ]; then
   SLOT=$(gf SLOT); v=$(gf SERVER); [ -n "$v" ] && SERVER=$v
   v=$(gf PASSWORD); [ -n "$v" ] && PASSWORD=$v
@@ -83,6 +118,7 @@ if [ -n "$SHARED" ]; then
   rm -f "$SHARED/logs/$NAME"/*.log "$SHARED/logs/$NAME"/*.png "$SHARED/logs/$NAME/previous"/* 2>/dev/null
   cp "$LOGS"/previous/*.log "$SHARED/logs/$NAME/previous/" 2>/dev/null
 fi
+[ -n "$CONF_NOTES" ] && printf '%s' "$CONF_NOTES" | sed 's/^/== settings: /'
 if [ -n "$CHOSEN_GONE" ]; then echo "!! GAME=$CHOSEN_GONE in settings.conf: that file is not in Droidipelago/patches; playing the newest one instead"
 elif [ -n "$CHOSEN" ]; then echo "== playing $CHOSEN, chosen with GAME= in settings.conf"; fi
 
@@ -97,6 +133,7 @@ AP=$APP/archipelago
 # Show a problem on screen as well as in the log (the handheld has no terminal to read).
 notify() {
   echo "!! $*"
+  drop_start_box
   # The runtime's own full-screen message needs nothing installed; a tap, a key or 90 seconds closes it.
   # MSG_TITLE replaces the heading ("Droidipelago could not start the game") for a message that is not a failure
   local t=(); [ -n "${MSG_TITLE:-}" ] && t=(--title "$MSG_TITLE")
@@ -105,6 +142,49 @@ notify() {
   if command -v zenity >/dev/null 2>&1; then zenity --error --width=700 --title="Droidipelago" --text="$*" 2>/dev/null
   elif command -v xmessage >/dev/null 2>&1; then xmessage -center "$*" 2>/dev/null; fi
   return 0
+}
+# The "Starting ..." screen (show_start), closed early when another message or question needs the screen.
+START_BOX=
+drop_start_box() { [ -n "$START_BOX" ] && kill "$START_BOX" 2>/dev/null; START_BOX=; return 0; }
+# A place in the handheld's storage the way a file manager shows it.
+pretty_place() {
+  case "$1" in
+    /storage/emulated/0|/root/Storage|/sdcard) echo "Internal storage" ;;
+    /storage/emulated/0/*) echo "Internal storage/${1#/storage/emulated/0/}" ;;
+    /root/Storage/*) echo "Internal storage/${1#/root/Storage/}" ;;
+    /sdcard/*) echo "Internal storage/${1#/sdcard/}" ;;
+    /storage/*/*) local v=${1#/storage/}; echo "SD card ${v%%/*}/${v#*/}" ;;
+    *) echo "$1" ;;
+  esac
+}
+# What is starting, and from where, on screen for a few seconds while the game is made ready (patching, the
+# client, the emulator): with several patch files, or several Droidipelago folders, the player sees which one
+# this is before the black screen. In the background, so it adds no time; the game's name and slot come from the
+# patch file's archipelago.json. The log gets the same line.
+show_start() {
+  local file=${PATCH:-$GAMEFILE} game= slot= place why=$PICKED
+  [ -n "$file" ] || return 0
+  [ -n "$why" ] || why="the patch file in this game's own folder"
+  place=$(pretty_place "$(dirname "$file")")
+  if [ -n "$GAMEFILE" ]; then
+    game=$(gf GAME); [ -n "$game" ] || game=$(gf ROM); slot=$SLOT
+  fi
+  echo "== starting $(basename "$file") from $place ($why)"
+  [ -z "${AP_SELFTEST:-}" ] || return 0
+  [ "${START_SCREEN:-1}" = 0 ] && return 0
+  (
+    if [ -n "$PATCH" ]; then
+      IFS=$'\t' read -r game slot < <("$PY" -c 'import json, sys, zipfile
+j = json.loads(zipfile.ZipFile(sys.argv[1]).read("archipelago.json"))
+print(str(j.get("game") or "") + "\t" + str(j.get("player_name") or ""))' "$PATCH" 2>/dev/null)
+    fi
+    exec "$PY" "$APP/msgbox.py" --seconds 6 --title "Starting ${game:-your game}${slot:+ as $slot}" "File: $(basename "$file")
+In: $place
+Picked because it is $why.
+
+To play another game, choose it under Games in the companion app, or put its name in settings.conf as GAME=<file name>." > /dev/null 2>&1
+  ) &
+  START_BOX=$!
 }
 # The native SNI helper that Droidipelago.sh keeps waiting is only wanted for SNES games.
 drop_sni() { [ -n "${AP_SNI_PID:-}" ] && { pkill -P "$AP_SNI_PID" 2>/dev/null; kill "$AP_SNI_PID" 2>/dev/null; }; AP_SNI_PID=; }
@@ -119,8 +199,24 @@ early_logs() {
   cp "$LOGS"/*.log "$SHARED/logs/$NAME/" 2>/dev/null; return 0
 }
 stop_early() { drop_sni; drop_native; drop_proton; early_logs; notify "$@"; early_logs; exit 2; }
+# An emulator or game that ends on a signal (a crash, or Android stopping it for memory) leaves a message that
+# cleanup shows once everything is shut down and the saves are copied out, instead of a black screen.
+# SIGINT and SIGTERM (130, 143) are someone stopping it on purpose, the session closing or the companion's Quit.
+emu_ended() {  # emu_ended <what> <exit code> <its log file>
+  local rc=$2 why="it crashed"
+  [ "$rc" -ge 128 ] || return 0
+  case $rc in 130|143) return 0 ;; esac
+  [ "$rc" = 137 ] && why="it was stopped, most likely because the handheld ran out of memory"
+  echo "== $1 ended on signal $((rc - 128)): $why"
+  CRASH_MSG="$1 stopped unexpectedly: $why (exit code $rc).
+
+Your saves are kept in Droidipelago/saves/$NAME. Start the game again to carry on: the room keeps the items you have already sent and received.
+
+If it happens again, see Droidipelago/logs/$NAME/$3 and launcher.log next to it, and include them when you ask for help."
+}
 # A yes/no question on screen (msgbox.py --ask): true for yes. No display, or no answer in time, is no.
 ask_player() {
+  drop_start_box
   if [ -n "${AP_SELFTEST:-}" ]; then "$PY" "$APP/msgbox.py" --ask --seconds 2 --png "$LOGS/question.png" "$*" 2>&1 | grep '^msgbox'; return 1; fi
   "$PY" "$APP/msgbox.py" --ask --seconds 180 "$*" > "$LOGS/msgbox.log" 2>&1
   local rc=$?; grep '^msgbox: answer' "$LOGS/msgbox.log"; return $rc
@@ -223,8 +319,10 @@ else
   echo "== start-up check: not run (Droidipelago.sh is from an older version, or did not start this)"
 fi
 
-# ---- community (non-core) games need their world file: from the game folder or Droidipelago/apworlds
-for w in "$PKG"/apworlds/*.apworld ${SHARED:+"$SHARED"/apworlds/*.apworld}; do
+show_start
+
+# ---- community (non-core) games need their world file, from Droidipelago/apworlds
+for w in "$SHARED"/apworlds/*.apworld; do
   [ -f "$w" ] || continue
   mkdir -p "$AP/custom_worlds"
   cmp -s "$w" "$AP/custom_worlds/$(basename "$w")" && continue
@@ -522,7 +620,7 @@ elif [ -n "$PATCH" ]; then
     # The disc made before (for an earlier patch file, or in the folder PS2_FOLDER named then) is removed once
     # the folder for the new one is known to be good (below): each is several GB.
     OLDDISC=; [ "$(cat "$DATA/rom/.emulator" 2>/dev/null)" = armsx2 ] && [ -f "$ROM" ] && OLDDISC=$ROM
-    ROMDIRS="$PKG/game:$PKG/roms${SHARED:+:$SHARED/roms:$SHARED}"
+    ROMDIRS="$SHARED/roms:$SHARED"
     # A patch file that makes a disc image (.iso: PS2 games) is played in ARMSX2, an Android app, which can
     # only open the disc in shared storage: it goes to the folder PS2_FOLDER names (one ARMSX2 already lists,
     # say), or else Droidipelago/ps2. Copying a disc takes minutes, so the player is told what is happening.
@@ -580,14 +678,12 @@ $WHY"
   # Patch files downloaded from a room page know the room's address.
   if [ -z "$SERVER" ] || [ "$SERVER" = auto ]; then SERVER=$(cat "$DATA/rom/.server" 2>/dev/null); fi
 else
-  ROM=$(ls "$PKG"/game/* 2>/dev/null | grep -Ev '\.(archipelago|apsave|txt|zip|conf)$' | head -1)
+  ROM=
 fi
 if [ -z "$PCGAME" ] && { [ -z "$ROM" ] || [ ! -f "$ROM" ]; }; then
-  if [ -d "$PKG/game" ]; then stop_early "No game was found in this folder ($PKG/game)."
-  else stop_early "No Archipelago patch file was found.
+  stop_early "No Archipelago patch file was found.
 
 Download your patch file from the room page (the Download Patch File link next to your name) and put it in the Droidipelago/patches folder, then start this again."
-  fi
 fi
 [ -n "$SERVER" ] && [ "$SERVER" != auto ] || stop_early "No room address is set for this game. ${GAMEFILE:+Add a line  SERVER=host:port  to $(basename "$GAMEFILE"). Or: }Create the text file Droidipelago/settings.conf containing SERVER=host:port (the address shown on the room page)."
 case "$(echo "$ROM" | tr 'A-Z' 'a-z')" in
@@ -712,6 +808,7 @@ PIDS=()
 nap() { local n=$1; while [ "$n" -gt 0 ] && [ ! -f "$LOGS/.stop" ]; do sleep 1; n=$((n - 1)); done; }
 cleanup() {
   touch "$LOGS/.stop"
+  drop_start_box
   for p in "${PIDS[@]}"; do pkill -P "$p" 2>/dev/null; kill "$p" 2>/dev/null; done
   # The client runs under a restart loop; stop the loop first, then the client itself, so nothing is left
   # behind to hold the session open or to grab the next game's connector.
@@ -720,6 +817,7 @@ cleanup() {
   [ -n "${SAVES_READY:-}" ] && saves_out "$DATA" "$NAME"
   rm -f "${RA_PLAY_FILES[@]}"
   sync_logs
+  if [ -n "${CRASH_MSG:-}" ]; then MSG_TITLE="The game stopped unexpectedly" notify "$CRASH_MSG"; sync_logs; fi
 }
 trap cleanup EXIT
 ( while [ ! -f "$LOGS/.stop" ]; do nap 10; sync_logs; done ) &
@@ -776,8 +874,8 @@ fi
 ROOM_WAKE=${WAKE_ROOM:-1}
 if [ "$SERVER" = local ]; then
   ROOM_WAKE=0
-  MW=$(ls "$PKG"/game/*.archipelago 2>/dev/null | head -1)
-  [ -n "$MW" ] || { echo "!! SERVER=local but no .archipelago file in game/"; exit 2; }
+  MW=$(ls "$SHARED"/patches/*.archipelago 2>/dev/null | head -1)      # (a multiworld generated for testing)
+  [ -n "$MW" ] || stop_early "SERVER=local is set, which plays a multiworld hosted on this handheld, but there is no .archipelago file for it. To play in a room on a website such as archipelago.gg, change the line SERVER=local in ${GAMEFILE:+$(basename "$GAMEFILE"), }settings.conf or $NAME.conf to the room's address (SERVER=host:port, as on the room page)."
   # The server keeps its save next to the multiworld file, so run it from a copy in the data folder.
   cp -n "$MW" "$DATA/save/" 2>/dev/null; MW=$DATA/save/$(basename "$MW")
   # Server console commands can be written to this pipe:  echo '/send Test Double' > .../logs/server.in
@@ -1043,7 +1141,7 @@ fi
 # TRACKER_LAZY=0 in settings.conf: start it with the game, as before.
 rm -f "$LOGS/tracker.start" "$LOGS/tracker.json" "$LOGS/tracker.ask" "$LOGS/tracker.go"
 if [ "$TRACKER_ON" = 1 ]; then
-  TRACKER_ARGS=(--server "$SERVER" --packs "$PKG/trackers" ${SHARED:+"$SHARED/trackers"})
+  TRACKER_ARGS=(--server "$SERVER" --packs "$SHARED/trackers")
   [ -n "$SLOT" ] && TRACKER_ARGS+=(--slot "$SLOT")
   [ -n "$PASSWORD" ] && TRACKER_ARGS+=(--password "$PASSWORD")
   [ -n "$PATCH" ] && TRACKER_ARGS+=(--patch "$PATCH")
@@ -1082,6 +1180,29 @@ x.XOpenDisplay.restype = ctypes.c_void_p
 x.XOpenDisplay.argtypes = [ctypes.c_char_p]
 sys.exit(0 if x.XOpenDisplay(None) else 1)
 PYEOF
+}
+
+# RetroArch and snes9x-nwa open a control port on every network, and DroidDeck's session shares Android's: the
+# launchers preload build/loopback.c into them, which keeps that port on this device. ld.so splits LD_PRELOAD at
+# spaces and colons, so a runtime path with one goes without, and the log says so.
+LOOPBACK=
+if [ "$EMU" = retroarch ] || [ "$EMU" = snes9x ]; then
+  LOOPBACK=$APP/preload/droidipelago-loopback.so
+  case "$LOOPBACK" in *[[:space:]:]*) echo "== the emulator's control port stays open on every network: the runtime's path has a space or colon"; LOOPBACK= ;; esac
+  [ -n "$LOOPBACK" ] && [ ! -f "$LOOPBACK" ] && LOOPBACK=
+fi
+# port_where <udp|tcp> <port> <name>: says in the log which address an emulator's control port is on, from
+# /proc/net (an address of all zeros is every network). Android may not let the session read /proc/net, and
+# then the log says that instead.
+port_where() {
+  local hex t found
+  hex=$(printf '%04X' "$2")
+  t=$(cat "/proc/net/$1" "/proc/net/${1}6" 2>/dev/null)
+  [ -n "$t" ] || { echo "== $3's port $2: /proc/net cannot be read here"; return; }
+  found=$(echo "$t" | awk -v p=":$hex" -v tcp="$1" '$2 ~ p"$" && (tcp != "tcp" || $4 == "0A") {print $2}')
+  if [ -z "$found" ]; then echo "== $3's port $2: not found in /proc/net"
+  elif echo "$found" | grep -qE '^0+:'; then echo "== WARNING: $3's port $2 is open on every network (the loopback preload did not take)"
+  else echo "== $3's port $2: this device only ($(echo $found))"; fi
 }
 
 if [ "$EMU" = retroarch ]; then . "$APP/launch-retroarch.sh"; fi
@@ -1189,26 +1310,39 @@ while :; do
   # DroidDeck's game mode normally shows only the game's graphics surface, which hides BizHawk's menu bar.
   # With its direct-present layer off, the whole window is shown, so the menu is visible when toggled.
   ENABLE_GAMESCOPE_WSI=${BIZ_GAMESCOPE_WSI:-0} "$MONO" EmuHawk.exe --config="$CFG" --lua="$LUA" "$ROM" > "$LOGS/emuhawk.log" 2>&1 &
-  EMU=$!
+  EMU_PID=$!
   WAITED=0; STALLED=
-  while kill -0 "$EMU" 2>/dev/null; do
+  while kill -0 "$EMU_PID" 2>/dev/null; do
     sleep 5; WAITED=$((WAITED + 5))
     grep -q "loaded script" "$LOGS/emuhawk.log" 2>/dev/null && break
-    [ "$ATTEMPT" -lt "$MAX_ATTEMPTS" ] || continue
+    if [ "$ATTEMPT" -ge "$MAX_ATTEMPTS" ]; then
+      # The last attempt gets longer, then stops with a message instead of a black screen that never ends.
+      [ "$WAITED" -ge "${START_LAST_TIMEOUT:-300}" ] && { STALLED=last; break; }
+      continue
+    fi
     if grep -q "x11 not available\|Could not init SDL video" "$LOGS/emuhawk.log" 2>/dev/null; then STALLED="could not reach the display"; break; fi
     if [ "$WAITED" -ge "${START_TIMEOUT:-45}" ]; then STALLED="did not finish starting in ${START_TIMEOUT:-45}s"; break; fi
   done
+  if [ "$STALLED" = last ]; then
+    echo "== BizHawk did not finish starting in ${WAITED}s (attempt $ATTEMPT, the last)"
+    kill -QUIT "$EMU_PID" 2>/dev/null; sleep 2
+    kill "$EMU_PID" 2>/dev/null; sleep 2; kill -9 "$EMU_PID" 2>/dev/null; wait "$EMU_PID" 2>/dev/null
+    stop_early "$(basename "$ROM")
+
+BizHawk, the emulator for this game, did not start after $ATTEMPT tries. Restart the handheld (hold the power button, then Restart) and start this again. If it happens again, see Droidipelago/logs/$NAME/emuhawk.log and include it when you ask for help."
+  fi
   if [ -n "$STALLED" ]; then
     echo "== BizHawk $STALLED (attempt $ATTEMPT); restarting it"
     # Ask Mono for a dump of what every thread is doing, for whoever looks into the cause later.
-    kill -QUIT "$EMU" 2>/dev/null; sleep 2
+    kill -QUIT "$EMU_PID" 2>/dev/null; sleep 2
     cp "$LOGS/emuhawk.log" "$LOGS/emuhawk-stalled-$ATTEMPT.log" 2>/dev/null
-    kill "$EMU" 2>/dev/null; sleep 2; kill -9 "$EMU" 2>/dev/null; wait "$EMU" 2>/dev/null
+    kill "$EMU_PID" 2>/dev/null; sleep 2; kill -9 "$EMU_PID" 2>/dev/null; wait "$EMU_PID" 2>/dev/null
     sleep 2
     continue
   fi
   echo "== BizHawk up after ${WAITED}s (attempt $ATTEMPT)"
-  wait "$EMU"
-  echo "== BizHawk exited ($?)"
+  wait "$EMU_PID"; RC=$?
+  echo "== BizHawk exited ($RC)"
+  emu_ended BizHawk "$RC" emuhawk.log
   break
 done

@@ -195,10 +195,15 @@ test. No in-flight branch touches these files, so this can happen any time; it n
 **Related:** `04b` builds in a fixed `/tmp/ptbuild` inside the shared donor, so two builds break each other.
 Give it a folder per `APBUILD`. The lock on this branch makes this less urgent.
 
-### 8. Python helpers repeat the same pieces (value medium, risk low-medium)
+### 8. Python helpers repeat the same pieces (value medium, risk low-medium): partly done
 
-Review proposal 14 (`aputil.py`) covers the certifi context, room-down strings, the `.stop`/parent-alive loop,
-log tailing and JSON-with-comments. Also:
+Done on project-review (review proposal 14): `build/files/aputil.py` holds the certificate context (`ap_status`,
+`ap_panel`, `ap_tracker`, `wake_room`, `check_update`, `steam_mods`), the ANSI pattern, the room-down strings,
+the `.stop`/parent-alive check, incremental log tailing (`LogTail`: `ap_status`, `ap_panel`'s status, the
+tracker's watch on the client log) and `host:port` splitting (`steam_mods`, `wake_room`). Left: PopTracker's own
+log in `ap_tracker.py` (its position is reset when PopTracker is paused or restarted, so it stays as it is),
+`ap_panel.read_log` (it serves the page byte offsets, not lines), the ctypes X11 set-up below, the Host header
+in `ap_panel.py` and the Meritous heredoc. JSON-with-comments was already one parser (`ap_tracker.jsonc`). Also:
 
 - X11 via ctypes is set up seven times: `hidewin.py:18`, `msgbox.py:48`, `ap_tracker.py:813`, `launch.sh`'s
   `x_ready`, `launch-pcgame.sh`, and `tools/xactive.py` and `tools/xfocus.py`.
@@ -242,7 +247,10 @@ own:
 - **Never referenced** by any script, workflow or doc: `tools/find-test-files.sh`, `license-inventory.sh`,
   `license-probe.sh`, `ra-test.sh`, `stage-cores.sh`, `test-menu.sh`, `test-mgs.sh`, `test-ra-import.sh`,
   `xactive.py`, `xfocus.py`. Some may be hand tools used with `dd.sh`; ask before deleting.
-- **The per-game folder path** (`build/06-package.sh`, `07`, `08`, `03-seed.sh`, `03b-patch.sh`): the `$PKG/game`
+- **The per-game folder path: done on project-review (review proposal 15).** `06`-`08`, the per-game
+  `README.txt`, busybox and the launcher's `game/`/`ap.conf`/`name` branches are gone; `03-seed.sh`,
+  `03b-patch.sh` and `03c-generate-room.sh` stay as test tools, and `SERVER=local` now takes its multiworld
+  from `patches/`. As it was: (`build/06-package.sh`, `07`, `08`, `03-seed.sh`, `03b-patch.sh`): the `$PKG/game`
   and `ap.conf` branches in `launch.sh:9-16,27,48-50,57` and `Droidipelago.sh:313-319` (the SNES check reads `game/` and `ap.conf`). Review proposal 15 says
   retire it. Doing so simplifies finding 3's order and finding 2's `choose-game.sh`. `09-test-generic.sh` and
   `tools/test-failures.sh` use `07-test.sh`, so keep what they need.

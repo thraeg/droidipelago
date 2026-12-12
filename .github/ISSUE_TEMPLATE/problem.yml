@@ -1,0 +1,51 @@
+name: Something went wrong
+description: A game did not start, did not connect, or behaved oddly on a handheld.
+labels: ["problem"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please leave out anything private: your room's address and id, passwords, and other
+        players' names. Never attach ROMs, BIOS files or patch files.
+  - type: input
+    id: version
+    attributes:
+      label: Droidipelago version
+      description: The first line of Droidipelago/runtime/release.txt (for example v0.5.1-test).
+    validations:
+      required: true
+  - type: input
+    id: handheld
+    attributes:
+      label: Handheld and Android version
+      description: For example "AYN Thor, Android 13".
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game and system
+      description: For example "Super Metroid (SNES)", or a PC game such as "Meritous".
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw (the message on screen, if there was one).
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: launcher.log
+      description: |
+        Droidipelago/logs/<game>/launcher.log from the start that went wrong (or logs/<game>/previous/launcher.log
+        if you have started again since). Look through it for anything private before pasting.
+      render: text
+  - type: checkboxes
+    id: companion
+    attributes:
+      label: Companion app
+      options:
+        - label: The problem is in the Droidipelago Companion app

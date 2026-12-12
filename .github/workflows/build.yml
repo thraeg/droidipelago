@@ -28,11 +28,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
 
       # Upstream downloads only (all pinned by checksum, re-checked on every build).
       - name: Cache downloads
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: ${{ runner.temp }}/apbuild/dl
           key: dl-${{ hashFiles('build/01-download.sh', 'build/cores.lock') }}
@@ -42,7 +42,7 @@ jobs:
       # and build scripts stay the same: a compiler can give slightly different files on every build, which
       # would change the "helpers" layer and so the size of every update.
       - name: Cache programs built from source
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: |
             ${{ runner.temp }}/apbuild/stage/poptracker
@@ -53,7 +53,7 @@ jobs:
       # The PC games built from source (Meritous, APDOOM, V6AP, the Aquaria randomizer), the same way, for the
       # "pcgames" layer.
       - name: Cache PC games built from source
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: |
             ${{ runner.temp }}/apbuild/stage/meritous
@@ -70,9 +70,13 @@ jobs:
           DROIDIPELAGO_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
         run: bash build/build.sh --docker
 
+      # The release job's update downloads (tools/make-updates.sh), against this build and made-up earlier releases.
+      - name: Update downloads test
+        run: bash tools/test-make-updates.sh dist/Droidipelago.zip
+
       - name: Keep the build
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: droidipelago-${{ github.sha }}
           retention-days: 14
@@ -90,16 +94,31 @@ jobs:
             dist/aquaria-sources/
             dist/messages-norom/
 
+  # The companion app's parts that need no Android (tools/test-companion.sh): a JDK only, so they run beside the
+  # build instead of inside it. The app is also built here, with the debug key, to catch what does not compile;
+  # the release build is signed by hand with the project's key (AGENTS.md, Releasing).
+  companion-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - name: Companion unit tests
+        run: bash tools/test-companion.sh
+      - name: Companion app builds (debug key)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.1.0" "platforms;android-36" > /dev/null
+          JAVA_HOME=$JAVA_HOME_21_X64 ANDROID_SDK_ROOT=$ANDROID_HOME bash tools/build-companion.sh
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, companion-tests]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
         with:
           name: droidipelago-${{ github.sha }}
           path: dist
@@ -114,18 +133,12 @@ jobs:
             exit 1
           fi
           ID=$(cat dist/payload.id)
-          # The small update: the layers that changed since the newest earlier release, for players who have
-          # that one. Releases from before the layers have no layers.txt and get none.
-          PREV=$(gh release list --limit 30 --json tagName,createdAt --jq "[.[] | select(.tagName != \"$TAG\")] | sort_by(.createdAt) | last | .tagName // empty")
-          UPDATE=
-          if [ -n "$PREV" ] && gh release download "$PREV" --pattern layers.txt --dir prev 2>/dev/null; then
-            UPDATE=dist/Droidipelago-update-from-$PREV.zip
-            python3 build/layers.py update dist/Droidipelago.zip prev/layers.txt "$PREV" "$UPDATE"
-            python3 tools/check-zip.py --update "$UPDATE"
-            # Only worth offering when it is clearly smaller than the full download.
-            if [ "$(stat -c %s "$UPDATE")" -gt "$(( $(stat -c %s dist/Droidipelago.zip) * 3 / 4 ))" ]; then rm -f "$UPDATE"; UPDATE=; fi
-          fi
-          bash tools/release-notes.sh "$TAG" "$ID" "$GITHUB_SHA" dist/layers.txt "$UPDATE" "$PREV" > notes.md
+          # The small updates: one for each of the three newest earlier releases with a layers.txt, holding the
+          # layers that changed since it (tools/make-updates.sh), so a player a few releases behind can skip the
+          # full download too.
+          bash tools/make-updates.sh "$TAG" dist/Droidipelago.zip dist > dist/updates.txt
+          mapfile -t UPDATES < <(cut -d' ' -f1 dist/updates.txt)
+          bash tools/release-notes.sh "$TAG" "$ID" "$GITHUB_SHA" dist/layers.txt dist/updates.txt > notes.md
           PRE=; case "$TAG" in *-*) PRE=--prerelease ;; esac
           # The source of every program built here (GPL and LGPL), as one asset instead of dozens: an
           # uncompressed tar of the pinned source tarballs and patches. Several builds pin the same tarball
@@ -149,13 +162,32 @@ jobs:
             gunzip "$f"; tar --delete --wildcards -f "${f%.gz}" '*/docs/*' '*/docs'
             gzip -9n "${f%.gz}"; mv "$f" "${f%.tar.gz}-without-docs.tar.gz"
           done
+          # The GPL and LGPL programs shipped as their own projects built them (RetroArch, the GPL cores with
+          # everything their builds fetch, pyevermizer), at the commits build/sources.lock names. A missing or
+          # changed archive stops the release: it is not published without its source.
+          bash tools/fetch-sources.sh "$SRC/upstream"
           cat > "$SRC/README.txt" <<EOF
           The source of the programs Droidipelago $TAG builds and ships (PopTracker, snes9x-nwa, Meritous, APDOOM,
           V6AP, the Aquaria randomizer and the libraries they use): the pinned upstream archives listed in the
           build/*.lock files of this release's commit ($GITHUB_SHA), plus Droidipelago's patches. Each archive is
           the one the build used, with one exception: the Aquaria randomizer's archive leaves out its docs folder
           (documentation pictures the build does not use), so its checksum differs from aquaria.lock.
+
+          upstream/ holds the source of the GPL and LGPL programs Droidipelago ships unchanged, as their projects
+          built them: RetroArch, the RetroArch cores bsnes-mercury, PCSX-ReARMed, Mupen64Plus-Next and melonDS DS
+          (each at the commit it was built from, with the code its build fetches), and pyevermizer.
+          build/sources.lock in the same commit lists every archive, where it came from and its sha256.
+          The Debian 11 packages LICENSES.txt lists are Debian's own builds (with the two small changes to Xvfb
+          and xkbcomp it describes); their source is in Debian's archive, https://snapshot.debian.org, at the
+          source package and version LICENSES.txt gives for each.
           EOF
           tar -C dist/sources-bundle -cf "$BUNDLE" "Droidipelago-sources-$TAG"
+          # Every file in the zip with its sha256, for the maintainer to sign on their own computer afterwards
+          # (tools/sign-release.sh: the release key never comes here); the companion app installs a release's files
+          # only from a list its key signed, once the app carries the key.
+          python3 tools/release-files.py dist/Droidipelago.zip "$TAG" dist/Droidipelago-files.txt
+          # Checksums of every asset, so a download can be checked against what this workflow published.
+          ASSETS=(dist/Droidipelago.zip dist/layers.txt "${UPDATES[@]}" dist/pinned-cores/pinned-retroarch-cores.tar.gz "$BUNDLE" dist/Droidipelago-files.txt)
+          for f in "${ASSETS[@]}"; do (cd "$(dirname "$f")" && sha256sum "$(basename "$f")"); done > dist/SHA256SUMS
           gh release create "$TAG" --verify-tag --title "Droidipelago $TAG" --notes-file notes.md $PRE \
-            dist/Droidipelago.zip dist/layers.txt ${UPDATE:+"$UPDATE"} dist/pinned-cores/pinned-retroarch-cores.tar.gz "$BUNDLE"
+            "${ASSETS[@]}" dist/SHA256SUMS

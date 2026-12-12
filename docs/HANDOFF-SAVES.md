@@ -73,7 +73,8 @@ package so removing/updating the app keeps them".
    folder on the SD card, older copies in `Download/`, and a new one at the top of internal storage. The
    existing tile pointed at the SD card copy, whose newest patch was a different game, so "start ActRaiser"
    started Secret of Evermore. The tile's name doesn't say which folder it uses.
-6. **"Newest patch file wins" goes by file date.** Copying a patch with `adb push` (and probably with
+6. **"Newest patch file wins" went by file date** (fixed: by arrival, `patches/.arrived`; and a start screen
+   now names the game and the folder, for point 5). Copying a patch with `adb push` (and probably with
    some file managers or PC transfers) keeps the original date. A copied patch can therefore be older than
    one already in the folder, and the old game starts. We had to `touch` the copied patch by hand.
 7. **Saves follow the patch name, not the folder.** Two tiles that play the same patch share one save. That
@@ -144,5 +145,5 @@ a snes9x-nwa game. A save from a PC emulator, renamed to `<patch name>.srm` and 
    `droiddeckctl native -- /usr/bin/cp /storage/emulated/0/Download/x.srm <internal save path>`.
    Keep the target's old file as `.bak` first. Compare checksums (`md5sum`) on both ends, then delete the
    temporary copy.
-4. The patch, ROM and `.apworld` go in the target's Droidipelago folder as usual. `touch` the patch so it is
-   the newest.
+4. The patch, ROM and `.apworld` go in the target's Droidipelago folder as usual. Copied in last, the patch is
+   the newest (by arrival, whatever its date); or choose it under Games in the companion.

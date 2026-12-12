@@ -235,4 +235,5 @@ See Droidipelago/logs/$NAME/game.log, and launcher.log next to it."
   fi
   break
 done
+emu_ended "$GAME_NAME" "$RC" game.log
 exit 0

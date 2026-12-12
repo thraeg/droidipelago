@@ -12,13 +12,19 @@ import os
 import sys
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))     # (helpers run with -I)
+import aputil  # noqa: E402
+
 REPO = os.environ.get("UPDATE_REPO", "thraeg/droidipelago")
 RT = sys.argv[1]
 UA = {"User-Agent": "Droidipelago-update-check", "Accept": "application/vnd.github+json"}
 
 
+CONTEXT = aputil.ssl_context()
+
+
 def get(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20) as r:
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20, context=CONTEXT) as r:
         return r.read()
 
 
@@ -33,8 +39,10 @@ def main():
         print("update: not checked (this runtime has no layers)")
         return
     releases = json.loads(get(f"https://api.github.com/repos/{REPO}/releases?per_page=10"))
+    # Test builds (pre-releases) are offered only while there is no stable release to offer instead.
+    stable = any(not r.get("draft") and not r.get("prerelease") for r in releases)
     for rel in releases:
-        if rel.get("draft"):
+        if rel.get("draft") or (stable and rel.get("prerelease")):
             continue
         assets = {a["name"]: a["browser_download_url"] for a in rel.get("assets", [])}
         if "layers.txt" not in assets:

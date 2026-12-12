@@ -30,11 +30,16 @@
             android:name=".MainActivity"
             android:exported="true"
             android:resizeableActivity="true"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|density|navigation">
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|density|navigation|uiMode|locale|layoutDirection|fontScale">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Android's installer reports on an update of this app here. Not exported: only this app's own
+             PendingIntent reaches it. Named in full so the test build (another package name) finds the class. -->
+        <receiver
+            android:name="org.droidipelago.companion.InstallStatus"
+            android:exported="false" />
     </application>
 </manifest>

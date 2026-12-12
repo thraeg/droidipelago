@@ -31,6 +31,9 @@ import socket
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))     # (helpers run with -I)
+import aputil  # noqa: E402
+
 LOGS = sys.argv[1]
 RETROARCH = "--retroarch" in sys.argv
 LOG = os.path.join(LOGS, "client.log")
@@ -46,7 +49,7 @@ NOTIFY_ITEMS = os.environ.get("NOTIFY_ITEMS", "1") != "0"
 BATCH_QUIET = 2             # item notes are gathered until none has come for this long (seconds)...
 BATCH_MAX = 4               # ...or this long has gone by since the first, then shown together
 
-ANSI = re.compile(r"\x1b\[[\d;]*m")
+ANSI = aputil.ANSI
 # The room announces every item that changes hands, the same way for every game:
 #   "<finder> sent <item> to <receiver> (<location>)"     "<finder> found their <item> (<location>)"
 SENT = re.compile(r"^(.+?) sent (.+) to (.+?) \((.+)\)$")
@@ -55,8 +58,7 @@ JOINED = re.compile(r"^(.+?) \(Team #\d+\) playing .+ has joined")
 ADDRESS = re.compile(r"Connecting to Archipelago server at wss?://([^/\s]+)")
 NEW_ADDRESS = re.compile(r"^== the room's address is now (\S+)")
 UPDATE = re.compile(r"^== (Droidipelago \S+ is available)")
-DOWN = ("Lost connection to the multiworld server", "Connection refused by the server",
-        "no active multiworld server connection", "Failed to connect to the multiworld server")
+DOWN = aputil.ROOM_DOWN
 
 start = time.time()
 state = "starting"          # starting / connecting / connected / down
@@ -146,10 +148,10 @@ def items_message():
     return ", ".join(parts) + " (latest: " + notes[-1] + ")"
 
 
-def read(raw, now):
+def read(raw: str, now):
     global state, address, ever_connected, lost_at, back_at, back_checks, woke_at, slot, slot_next
     global items_first, items_last, update_note
-    line = ANSI.sub("", raw.decode("utf-8", "replace")).rstrip()
+    line = ANSI.sub("", raw).rstrip()
     if not line or line[0].isspace() or line.startswith("Traceback") or line.startswith("["):
         return
     m = JOINED.match(line)
@@ -198,7 +200,7 @@ def read(raw, now):
             lost_at = now - int(m.group(1)) * 60 - int(m.group(2))
 
 
-pos = 0
+log = aputil.LogTail(LOG)
 written = None
 update_note = None          # from the optional update check, shown once
 ra_seen = None              # when RetroArch was seen ready (its log names the command port)
@@ -206,18 +208,8 @@ ra_log_size = 0             # its log starts again from nothing when the launche
 ra_shown, ra_shown_at = None, 0.0
 while not os.path.exists(STOP):
     now = time.time()
-    try:
-        if os.path.getsize(LOG) < pos:
-            pos = 0                         # the log was started again
-        with open(LOG, "rb") as f:
-            f.seek(pos)
-            chunk = f.read()
-        cut = chunk.rfind(b"\n") + 1        # an unfinished last line waits for the next round
-        pos += cut
-        for raw in chunk[:cut].splitlines():
-            read(raw, now)
-    except OSError:
-        pass
+    for raw in log.lines():                 # (a log started again is read from its beginning)
+        read(raw, now)
     line = status_line(now)
     if line != written:
         write_file(line)

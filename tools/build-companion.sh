@@ -2,8 +2,10 @@
 # Builds the Droidipelago Companion Android app (companion/) into dist/DroidipelagoCompanion.apk with the
 # Android SDK's command-line tools; no Gradle. Works in Git Bash on Windows and on Linux.
 #
-# Needs an Android SDK with build-tools and one platform (Android Studio installs both) and a JDK 17 or later
-# (Android Studio's own "jbr" is found by itself). Override with ANDROID_SDK_ROOT and JAVA_HOME.
+# Needs an Android SDK with the pinned build-tools and platform below (Android Studio installs them, or
+# sdkmanager "build-tools;36.1.0" "platforms;android-36") and a JDK 21 (Android Studio's own "jbr" is found by
+# itself). Override with ANDROID_SDK_ROOT and JAVA_HOME. With the same tools the same source gives the same APK,
+# byte for byte: every entry has aapt2's fixed date.
 #
 # Signing: with COMPANION_KEYSTORE (and COMPANION_KS_PASS, COMPANION_KS_ALIAS) in tools/local.env, the APK is
 # signed with that key. Releases must always use the same key, or players cannot install an update over the
@@ -28,8 +30,15 @@ fi
 [ -n "${JAVA_HOME:-}" ] || { echo "!! no JDK found; set JAVA_HOME"; exit 1; }
 export JAVA_HOME PATH="$JAVA_HOME/bin:$PATH"
 
-BT=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/* | sort -V | tail -1)
-JAR=$(ls -d "$ANDROID_SDK_ROOT"/platforms/android-* | sort -V | tail -1)/android.jar
+# Pinned, so a rebuild is the same APK. Raise them here (and test) when moving on; COMPANION_BUILD_TOOLS and
+# COMPANION_PLATFORM override them for a one-off build.
+BT_VER=${COMPANION_BUILD_TOOLS:-36.1.0}; PLATFORM=${COMPANION_PLATFORM:-android-36}; JDK_MAJOR=21
+BT=$ANDROID_SDK_ROOT/build-tools/$BT_VER
+[ -d "$BT" ] || { echo "!! build-tools $BT_VER is not installed: sdkmanager \"build-tools;$BT_VER\""; exit 1; }
+JAR=$ANDROID_SDK_ROOT/platforms/$PLATFORM/android.jar
+[ -f "$JAR" ] || { echo "!! $PLATFORM is not installed: sdkmanager \"platforms;$PLATFORM\""; exit 1; }
+JV=$("$JAVA_HOME/bin/java" -version 2>&1 | head -1 | sed -E 's/[^"]*"([0-9]+).*/\1/')
+[ "$JV" = "$JDK_MAJOR" ] || echo "!! JDK $JV, not $JDK_MAJOR: this APK may differ from one built with JDK $JDK_MAJOR"
 x() { if [ $win = 1 ] && [ -f "$BT/$1.exe" ]; then echo "$BT/$1.exe"; elif [ $win = 1 ]; then echo "$BT/$1.bat"; else echo "$BT/$1"; fi; }
 PY=$(command -v python3 || command -v python)
 echo "== build-tools $(basename "$BT"), $(basename "$(dirname "$JAR")"), $("$JAVA_HOME/bin/java" -version 2>&1 | head -1)"
@@ -57,8 +66,11 @@ javac -Xlint:-options -source 11 -target 11 -encoding UTF-8 -cp "$JAR" -d "$W/cl
   $(find companion/src "$W/gen" -name '*.java')
 "$(x d8)" --min-api 26 --lib "$JAR" --output "$W/dex" $(find "$W/classes" -name '*.class')
 # Add classes.dex without touching the entries aapt2 wrote (resources.arsc must stay uncompressed).
-"$PY" -I -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1], 'a', zipfile.ZIP_DEFLATED).write(sys.argv[2], 'classes.dex')" \
-  "$W/unsigned.apk" "$W/dex/classes.dex"
+# It gets aapt2's fixed date (1980-01-01) and a fixed mode, so the APK does not depend on when or where it was built.
+"$PY" -I -c "import sys, zipfile
+i = zipfile.ZipInfo('classes.dex', date_time=(1980, 1, 1, 0, 0, 0)); i.external_attr = 0o644 << 16
+i.compress_type = zipfile.ZIP_DEFLATED
+zipfile.ZipFile(sys.argv[1], 'a').writestr(i, open(sys.argv[2], 'rb').read())" "$W/unsigned.apk" "$W/dex/classes.dex"
 "$(x zipalign)" -f -p 4 "$W/unsigned.apk" "$W/aligned.apk"
 
 if [ -n "${COMPANION_KEYSTORE:-}" ]; then

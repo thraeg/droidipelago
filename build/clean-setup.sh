@@ -1,7 +1,8 @@
 #!/bin/bash
 # Makes a fresh Debian 11 (bullseye) x86-64 system look like what DroidDeck gives a script: no Mono, Python or
 # BizHawk libraries, only the X11, GL and audio client libraries a device session has. Used for the clean test
-# chroot (07-test.sh) and the clean test container (build/build.sh, tools/test-norom.sh).
+# chroot (build/build.sh --chroot, then 09-test-generic.sh and the manual tests) and the clean test container
+# (build/build.sh, tools/test-norom.sh).
 set -e
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq

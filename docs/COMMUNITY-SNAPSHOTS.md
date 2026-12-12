@@ -180,28 +180,26 @@ python3 tools/check-community-updates.py --write            # write the bumps in
 - **Pinned by checksum.** Every mod was already pinned. Every pack with a reachable release is now pinned too
   (tag, file, sha256; source-only packs also by commit), and `ap_tracker.py` refuses a download whose sha256
   differs.
-  - The exceptions are the entries `--packs` reports as `GONE` or `?`, listed below. They keep the old "latest
-    release" behaviour.
+  - The entries `--packs` reports as `GONE` or `?`, listed below, have no pin and are not downloaded, unless the
+    player sets `TRACKER_DOWNLOAD=latest`.
 
-State of the first snapshot (2026.12.06): 228 of 242 packs pinned, 56 of them by commit archive. Not pinned:
+State of snapshot 2026.12.11: 229 of 242 packs pinned. Not pinned:
 
 | Entries | Why |
 |---|---|
 | Adventure, Animal Crossing: Wild World, Ape Escape 3, Control, Digimon World, DUSK, Metal Gear Solid Delta, Resident Evil 2 Remake, Sly Cooper and the Thievius Raccoonus, Spirit Tracks | Repository or its releases gone (`GONE`) |
-| Slay The Princess | Its release file is over the 300 MB limit `ap_tracker.py` sets for a download |
 | ARK Survival Evolved, Hammerwatch, Hunie Pop | The release file the list names is the game's mod or installer, not a PopTracker pack (`NOT A PACK`). These entries were already failing on a handheld: `ap_tracker.py` refuses a download with no pack manifest |
 
-Content Warning's pinned pack now has `package_uid` `content_warning_ap`, while the list says `starfox_dino_ap`.
-It still matches by game name. Correct the list's `uid` when it is next touched.
+Every pinned entry names its pack's `package_uid`, and a download with another one is refused. So `--write` holds
+back a bump whose `package_uid` changed.
 
 ## Follow-ups
 
 - **The Companion's copy of the list** (`tools/build-companion.sh` copies `community/tracker_packs.json` into
-  the APK) moves with the app's releases, and `NewGame.java` downloads the latest release unchecked. It should
-  honour `tag`/`asset`/`sha256` as `ap_tracker.py` now does. Better still, it could read
+  the APK) moves with the app's releases. `NewGame.java` follows the same pins and checks as `ap_tracker.py`, but
+  from that copy. It could read
   `community/tracker_packs.json` from the player's runtime, so it follows the snapshot.
-- **Unpinned packs:** decide whether entries that cannot be pinned (repository gone) are dropped, or are fetched
-  only with an explicit setting.
+- **Unpinned packs:** decide whether entries that cannot be pinned (repository gone) are dropped from the list.
 - **Optional fetch of the community layer** (option 3 above): only if bumps turn out to be frequent enough that
   a patch release each time is a burden.
 - **Snapshot version on the handheld:** the log already records the `community` layer id when it is unpacked.

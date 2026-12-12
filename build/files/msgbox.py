@@ -156,7 +156,7 @@ if not dpy:
 
 
 def answer(yes):
-    print("msgbox: answer %s after %.1f s" % ("yes" if yes else "no", time.time() - start), flush=True)
+    print("msgbox: answer %s after %.1f s shown" % ("yes" if yes else "no", shown), flush=True)
     sys.exit(0 if yes else 3)
 
 x.XDefaultRootWindow.restype = ctypes.c_ulong
@@ -209,17 +209,29 @@ if ask:
     x.XFlush(dpy)
 print("msgbox: shown %dx%d depth %d" % (W, H, depth), flush=True)
 ev = ctypes.create_string_buffer(256)
-start = time.time()
+# The time limit counts only time the message was on screen. DroidDeck stops every process while the screen is
+# off, and the wall clock (time.monotonic too) keeps going meanwhile, so a player who sleeps the handheld while
+# reading would otherwise wake to a message that has gone, or a question answered "no" for them. Each loop step
+# adds the time since the last one, but never more than STEP_CAP: a jump means the session was frozen.
+STEP_CAP = 0.5
+shown = 0.0
+last = time.time()
 moved = False
-while not seconds or time.time() - start < seconds:
+while not seconds or shown < seconds:
+    now = time.time()
+    step = now - last
+    last = now
+    if step > STEP_CAP:
+        print("msgbox: %.0f s while the session was stopped (not counted)" % step, flush=True)
+    shown += min(max(step, 0.0), STEP_CAP)
     while x.XPending(dpy):
         x.XNextEvent(dpy, ev)
         kind = ctypes.cast(ev, ctypes.POINTER(ctypes.c_int))[0]
         if kind == 12:
             paint()
-        elif kind == 6 and time.time() - start > 0.5:                # motion, not the pointer being put back
+        elif kind == 6 and shown > 0.5:                # motion, not the pointer being put back
             moved = True
-        elif kind in (2, 4) and time.time() - start > 1.5 and ask:
+        elif kind in (2, 4) and shown > 1.5 and ask:
             # XKeyEvent and XButtonEvent (64-bit layout): x, y at bytes 64 and 68
             if kind == 2:
                 sym = x.XLookupKeysym(ev, 0)
@@ -232,10 +244,10 @@ while not seconds or time.time() - start < seconds:
                 for box, yes in ((yes_box, True), (no_box, False)):
                     if box[0] <= px <= box[2] and box[1] <= py <= box[3]:
                         answer(yes)
-        elif kind in (2, 4) and time.time() - start > 1.5:           # not a press that was already under way
-            print("msgbox: closed by %s after %.1f s" % ("key" if kind == 2 else "click", time.time() - start), flush=True)
+        elif kind in (2, 4) and shown > 1.5:           # not a press that was already under way
+            print("msgbox: closed by %s after %.1f s shown" % ("key" if kind == 2 else "click", shown), flush=True)
             sys.exit(0)
-    if int((time.time() - start) * 5) % 10 == 0:
+    if int(shown * 5) % 10 == 0:
         paint()                                                      # compositors that never send an expose
     time.sleep(0.1)
 if ask:

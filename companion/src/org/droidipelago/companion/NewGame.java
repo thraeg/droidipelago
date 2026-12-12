@@ -87,10 +87,7 @@ final class NewGame {
             }
             if (!hasManifest(uri)) throw new IOException(name + " is damaged or not a patch file (no archipelago.json in it)");
             String dir = f.mkdir(f.rootId, "patches");
-            try (InputStream in = a.getContentResolver().openInputStream(uri)) {
-                if (in == null) throw new IOException("the file could not be opened");
-                f.write(dir, name, in, new byte[1 << 16], null);
-            }
+            if (f.copyIn(uri, dir, name)) Game.arrived(f, name);
             return name;
         }, (name, err) -> {
             if (err != null) {
@@ -210,8 +207,10 @@ final class NewGame {
         c.addView(summary);
         redraw.run();
         s.button(c, "Play this next", v -> {
-            if (s.saveSetting("GAME", g.file.name)) s.toast(g.title() + " plays next");
-            a.showTab(MainActivity.PLAY);
+            s.saveSetting("GAME", g.file.name, () -> {
+                s.toast(g.title() + " plays next");
+                a.showTab(MainActivity.PLAY);
+            });
         });
         s.button(c, "Done", v -> a.showTab(MainActivity.PLAY));
         ScrollView sv = s.scroll(c);
@@ -359,10 +358,7 @@ final class NewGame {
             }
             Folder f = a.folder;
             String dir = f.mkdir(f.rootId, "apworlds");
-            try (InputStream in = a.getContentResolver().openInputStream(uri)) {
-                if (in == null) throw new IOException("the file could not be opened");
-                f.write(dir, name, in, new byte[1 << 16], null);
-            }
+            f.copyIn(uri, dir, name);
             return "Copied " + name + " into Droidipelago/apworlds.";
         });
     }
@@ -568,7 +564,7 @@ final class NewGame {
         sw.setChecked(!off);
         sw.setOnCheckedChangeListener((b, on) -> {
             anchor = "tracker";
-            if (gameConf(g, "TRACKER", on ? null : "0")) showSteps(name, on ? "The tracker is on for this game." : "The tracker is off for this game.", false);
+            gameConf(g, "TRACKER", on ? null : "0", () -> showSteps(name, on ? "The tracker is on for this game." : "The tracker is off for this game.", false));
         });
         box.addView(sw);
         if (off) {
@@ -594,7 +590,7 @@ final class NewGame {
             }
             s.button(box, "Let Droidipelago choose the pack", v -> {
                 anchor = "tracker";
-                if (gameConf(g, "TRACKER_PACK", null)) showSteps(name, "Droidipelago chooses the tracker pack by itself again.", false);
+                gameConf(g, "TRACKER_PACK", null, () -> showSteps(name, "Droidipelago chooses the tracker pack by itself again.", false));
             });
         } else if (match != null) {
             s.text(box, "Droidipelago/trackers/" + match.file + " tracks this game.", 16, Screens.TEXT, false);
@@ -602,13 +598,14 @@ final class NewGame {
         } else if (!t.known.isEmpty()) {
             JSONObject k = t.known.get(0);
             String repo = k.optString("repo");
-            boolean auto = !"0".equals(t.settings.get("TRACKER_DOWNLOAD"));
+            String mode = Net.downloadMode(t.settings.get("TRACKER_DOWNLOAD"));
+            boolean auto = !mode.equals("never");
             s.note(box, "A pack is known for " + game + ": github.com/" + repo + ". " + (auto
                 ? "Droidipelago downloads it the first time you open the tracker; or download it now."
                 : "Downloading it by itself is turned off in settings.conf (TRACKER_DOWNLOAD=0): download it now, or add one of your own."));
             sum.put("tracker", auto ? new Line(1, "Tracker: github.com/" + repo + ", downloaded when first opened")
                 : new Line(-1, "Tracker: none yet"));
-            s.button(box, "Download it now", v -> downloadPack(name, k));
+            s.button(box, "Download it now", v -> downloadPack(name, k, mode.equals("latest")));
             s.button(box, "Open its page", v -> a.openOutside(Uri.parse("https://github.com/" + repo)));
         } else {
             s.note(box, game.isEmpty() ? "With exactly one pack in Droidipelago/trackers, Droidipelago uses that one."
@@ -632,49 +629,70 @@ final class NewGame {
             if (p == null) throw new IOException(name + " is not a PopTracker pack (no manifest.json with a package_uid in it)");
             Folder f = a.folder;
             String dir = f.mkdir(f.rootId, "trackers");
-            try (InputStream in = a.getContentResolver().openInputStream(uri)) {
-                if (in == null) throw new IOException("the file could not be opened");
-                f.write(dir, name, in, new byte[1 << 16], null);
-            }
-            if (!gameConf(g, "TRACKER_PACK", name)) throw new IOException("could not save " + g.confName());
+            f.copyIn(uri, dir, name);
+            writeGameConf(f, g, "TRACKER_PACK", name);
             return "Copied " + name + " into Droidipelago/trackers; this game uses it.";
         });
     }
 
-    /** As ap_tracker.download_pack: the latest release's zip (the one tracker_packs.json names, else the first). */
-    private void downloadPack(String gameFile, JSONObject k) {
+    /**
+     * As ap_tracker.download_pack: the exact file tracker_packs.json pins, which must match its sha256 (a pack is
+     * code PopTracker runs); with TRACKER_DOWNLOAD=latest, the latest release's zip instead (the one the list
+     * names, else the first). Either way it must be a pack with the listed package_uid.
+     */
+    private void downloadPack(String gameFile, JSONObject k, boolean latest) {
         String repo = k.optString("repo");
         act("The tracker", "Downloading the pack from github.com/" + repo + "...", gameFile, g -> {
             if (!repo.matches("[\\w.-]+/[\\w.-]+")) throw new IOException("the pack's address is not valid");
-            JSONObject rel = new JSONObject(Net.get("https://api.github.com/repos/" + repo + "/releases/latest",
-                "application/vnd.github+json", 1 << 20));
-            JSONArray assets = rel.optJSONArray("assets");
-            String url = null;
-            if (assets != null) {
-                for (int i = 0; i < assets.length(); i++) {
-                    JSONObject x = assets.getJSONObject(i);
-                    String n = x.optString("name");
-                    if (!n.toLowerCase(Locale.ROOT).endsWith(".zip")) continue;
-                    if (url == null || n.equals(k.optString("asset"))) url = x.optString("browser_download_url");
-                    if (n.equals(k.optString("asset"))) break;
+            String url = null, tag, sha = null;
+            if (!latest) {
+                url = Net.packUrl(repo, k.optString("tag"), k.optString("asset"), k.optString("commit"));
+                sha = k.optString("sha256", "").toLowerCase(Locale.ROOT);
+                tag = k.optString("tag", "latest");
+                if (url == null || sha.isEmpty()) {
+                    throw new IOException(repo + ": no checked version of this pack is known (TRACKER_DOWNLOAD=latest in"
+                        + " settings.conf fetches its newest release)");
                 }
+            } else {
+                JSONObject rel = new JSONObject(Net.get("https://api.github.com/repos/" + repo + "/releases/latest",
+                    "application/vnd.github+json", 1 << 20));
+                JSONArray assets = rel.optJSONArray("assets");
+                if (assets != null) {
+                    for (int i = 0; i < assets.length(); i++) {
+                        JSONObject x = assets.getJSONObject(i);
+                        String n = x.optString("name");
+                        if (!n.toLowerCase(Locale.ROOT).endsWith(".zip")) continue;
+                        if (url == null || n.equals(k.optString("asset"))) url = x.optString("browser_download_url");
+                        if (n.equals(k.optString("asset"))) break;
+                    }
+                }
+                if (url == null) url = rel.optString("zipball_url", null);
+                if (url == null || !url.startsWith("https://")) throw new IOException(repo + ": its latest release has nothing to download");
+                tag = rel.optString("tag_name", "latest");
             }
-            if (url == null) url = rel.optString("zipball_url", null);
-            if (url == null || !url.startsWith("https://")) throw new IOException(repo + ": its latest release has nothing to download");
-            String tag = rel.optString("tag_name", "latest").replaceAll("[^\\w.-]", "_");
-            String name = repo.replace('/', '_') + "-" + tag + ".zip";
+            String name = repo.replace('/', '_') + "-" + tag.replaceAll("[^\\w.-]", "_") + ".zip";
             File tmp = new File(a.getCacheDir(), "pack.zip");
             try (FileOutputStream out = new FileOutputStream(tmp)) {
-                Net.download(url, out, 300L << 20);
+                Net.download(url, out, 600L << 20);
             }
             try {
+                if (sha != null && !sha.equals(Net.sha256(tmp))) {
+                    throw new IOException(repo + ": the file at " + url + " is not the one that was checked (its sha256"
+                        + " differs), so it was not used. TRACKER_DOWNLOAD=latest in settings.conf takes it anyway.");
+                }
+                Pack p;
                 try (InputStream in = new FileInputStream(tmp)) {
-                    if (packOf(name, in) == null) throw new IOException(repo + ": the download is not a PopTracker pack");
+                    p = packOf(name, in);
+                }
+                if (p == null) throw new IOException(repo + ": the download is not a PopTracker pack");
+                String uid = k.optString("uid");
+                if (!uid.isEmpty() && !uid.equals(p.uid)) {
+                    throw new IOException(repo + ": the download is the pack " + p.uid + ", not " + uid + ", so it was not used");
                 }
                 Folder f = a.folder;
                 String dir = f.mkdir(f.rootId, "trackers");
                 try (InputStream in = new FileInputStream(tmp)) {
-                    f.write(dir, name, in, new byte[1 << 16], null);
+                    f.writeWhole(dir, name, in, new byte[1 << 16]);
                 }
             } finally {
                 //noinspection ResultOfMethodCallIgnored
@@ -803,29 +821,46 @@ final class NewGame {
             for (Folder.Entry e : f.list(dir.id)) if (!e.isDir()) names.add(e.name);
             String save = Catalog.batterySave(names);
             if (save == null) throw new IOException("the game has no save to replace yet");
-            f.replace(dir.id, save, save + ".bak");
+            if (f.isSame(uri, dir.id, save)) throw new IOException("that is the save already there; choose the save file you want to bring in");
+            // The new save is copied in whole first (as .part, which the launcher's save copying skips); only then
+            // does the old one move aside, to .bak, or with the time in its name if an earlier .bak is there, so
+            // no save is ever lost.
+            String part = save + ".part";
             try (InputStream in = a.getContentResolver().openInputStream(uri)) {
                 if (in == null) throw new IOException("the file could not be opened");
-                f.write(dir.id, save, in, new byte[1 << 16], null);
+                f.writePart(dir.id, part, in, new byte[1 << 16]);
             }
-            return "Your save is now Droidipelago/saves/" + g.saveName() + "/" + save + " (the old one is " + save + ".bak).";
+            String keep = save + ".bak";
+            if (f.child(dir.id, keep) != null) {
+                keep = save + "." + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new java.util.Date()) + ".bak";
+            }
+            f.replace(dir.id, save, keep);
+            f.replace(dir.id, part, save);
+            return "Your save is now Droidipelago/saves/" + g.saveName() + "/" + save + " (the old one is " + keep + ").";
         });
     }
 
     // ---------------------------------------------------------------- helpers
 
     /** Changes one line of the game's own .conf (read after settings.conf, for this game only). */
-    private boolean gameConf(Game g, String key, String value) {
+    private static void writeGameConf(Folder f, Game g, String key, String value) throws IOException {
+        Conf c = new Conf(f.readText(f.rootId, g.confName()), false);
+        c.set(key, value);
+        f.writeText(f.rootId, g.confName(), c.text());
+    }
+
+    /** writeGameConf off the main thread; {@code saved} runs on the main thread once it is written. */
+    private void gameConf(Game g, String key, String value, Runnable saved) {
         Folder f = a.folder;
-        try {
-            Conf c = new Conf(f.readText(f.rootId, g.confName()), false);
-            c.set(key, value);
-            f.writeText(f.rootId, g.confName(), c.text());
-            return true;
-        } catch (IOException | RuntimeException e) {
-            s.toast("Could not save " + g.confName() + ": " + e.getMessage());
-            return false;
-        }
+        if (f == null) return;
+        s.background(() -> {
+            try {
+                writeGameConf(f, g, key, value);
+                a.runOnUiThread(() -> { if (!a.isFinishing()) saved.run(); });
+            } catch (IOException | RuntimeException e) {
+                s.toast("Could not save " + g.confName() + ": " + e.getMessage());
+            }
+        });
     }
 
     private interface Work {

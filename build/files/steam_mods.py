@@ -59,12 +59,15 @@ import json
 import os
 import re
 import shutil
-import ssl
 import stat
 import sys
 import time
 import urllib.request
+import traceback
 import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))     # (helpers run with -I)
+import aputil  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOCK = os.path.join(HERE, "community", "steam_mods.lock")     # the community snapshot (its own layer)
@@ -150,14 +153,6 @@ def find_install(appid):
 
 # ---- downloads, checked against the lock
 
-def ssl_context():
-    try:
-        import certifi
-        return ssl.create_default_context(cafile=certifi.where())
-    except ImportError:
-        return ssl.create_default_context()
-
-
 def fetch(entry, cache):
     os.makedirs(cache, exist_ok=True)
     path = os.path.join(cache, f"{entry['name']}-{entry['version']}-{entry['sha256'][:12]}.zip")
@@ -167,7 +162,7 @@ def fetch(entry, cache):
     part = path + ".part"
     try:
         req = urllib.request.Request(entry["url"], headers={"User-Agent": "Droidipelago"})
-        with urllib.request.urlopen(req, context=ssl_context(), timeout=60) as r, open(part, "wb") as f:
+        with urllib.request.urlopen(req, context=aputil.ssl_context(), timeout=60) as r, open(part, "wb") as f:
             shutil.copyfileobj(r, f, 1 << 20)
     except Exception as e:
         raise Fail("download", f"{entry['name']} ({e})")
@@ -641,12 +636,7 @@ def steam_setup(game, work):
 
 # ---- Hollow Knight's connection settings
 
-def split_server(server):
-    server = server.split("://", 1)[-1]
-    host, sep, port = server.rpartition(":")
-    if not sep or not port.isdigit():
-        return server, 38281
-    return host, int(port)
+split_server = aputil.split_server
 
 
 def hk_settings(server, slot, password=""):
@@ -689,6 +679,11 @@ def main(argv):
             return 1
     except Fail as e:
         print(f"ERROR {e.code} {e.detail}")
+        return 2
+    except Exception as e:           # a bug here: say so on the launcher's message, the details go to the log
+        traceback.print_exc()
+        print(f"ERROR internal {type(e).__name__}: {e} (a fault in Droidipelago itself; please report it with "
+              "this game's logs folder)")
         return 2
     return 0
 

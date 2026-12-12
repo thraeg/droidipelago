@@ -90,6 +90,18 @@ black screen on the Thor, so it is not in the download. Celeste 64's Archipelago
 its published source, and Super Mario 64 (sm64ex) and Jak and Daxter (OpenGOAL) have not been tried. More on how these are built and tested is in
 [PC-GAMES.md](PC-GAMES.md).
 
+## Steam games: from the player's own copy
+
+These run from the player's own Steam copy in DroidDeck, not from the download, and were not part of the
+three-check sweep above:
+
+- **Hollow Knight and Stardew Valley** (their Linux versions): Droidipelago adds the Archipelago mods to a copy
+  of the game of its own, started from a game file (`GAME=hollowknight`, `GAME=stardew`). Tested on the AYN
+  Thor ([PC-GAMES.md](PC-GAMES.md#hollow-knight-and-stardew-valley-from-steam-tested-on-the-ayn-thor)).
+- **Undertale and Wargroove** (their Windows versions, under DroidDeck's Proton; experimental): tested on an
+  Odin 2 Portal. Undertale started, joined the room and received an item; Wargroove was played by hand and four
+  checks reached the room ([STEAM-WINDOWS.md](STEAM-WINDOWS.md)).
+
 ## Not working yet
 
 | Game | System | Why |

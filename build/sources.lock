@@ -1,0 +1,37 @@
+# Source archives for the GPL and LGPL programs Droidipelago ships but does not build itself, at the exact
+# commit each build came from, with everything those builds fetch. tools/fetch-sources.sh downloads and checks
+# them; the release workflow puts them in Droidipelago-sources-<tag>.tar. (The programs Droidipelago builds have
+# their source in dist/*-sources from their own build steps.)
+#
+# Keep in step with cores.lock and RA= in 01-download.sh: a core or RetroArch that changes needs its lines here
+# changed in the same commit (write "-" as the checksum and run fetch-sources.sh with --print to get it).
+#   RetroArch      the v1.22.2 tag (the official Linux build 01-download.sh fetches is made from it)
+#   bsnes-mercury, pcsx_rearmed, mupen64plus-libretro-nx: the commit in cores.lock; pcsx_rearmed's one git
+#                  submodule, frontend/libpicofe, at the commit that commit names
+#   melonds-ds     its v1.4.0 tag. The pinned core is a buildbot nightly of 27 Nov 2026 that reports no commit;
+#                  melonds-ds's main branch had no commit between v1.4.0 (27 Sep 2026) and that night, so the
+#                  nightly was built from v1.4.0. Its build fetches the rest (cmake/FetchDependencies.cmake at
+#                  v1.4.0): melonDS from JesseTG/melonDS's jtg/fix-uninitialized-opengl branch, whose head was
+#                  16f127d from 15 Sep to past 27 Nov 2026, and the others at the commits or tags it names
+#                  (tracy only for profiling builds, so not here)
+#   pyevermizer    the 0.50.1 source release on PyPI, for the wheel 01-download.sh fetches (LGPL-3.0)
+#
+# name  url  sha256
+RetroArch-69a4f0ea1e8a https://codeload.github.com/libretro/RetroArch/tar.gz/69a4f0ea1e8aaf442ae4858f2e7f2b31a1776576 b4bfa46ea5ce09008494099b967816de8da7a146ede2f7d1a52d5842a6aae215
+bsnes-mercury-79d7f9de218b https://codeload.github.com/libretro/bsnes-mercury/tar.gz/79d7f9de218b6ffa65a80bbdc5828532bc239232 605b74dce8dd61499313b368fe411142b81bf3afe05d6e8197ebb8cba1ff4c9c
+pcsx_rearmed-69dbebafa1bd https://codeload.github.com/libretro/pcsx_rearmed/tar.gz/69dbebafa1bd71e873a054c1751636907044f0fe 68fd6b84e7209621f9ffe031bc259cd5ad5208160ba265c2d84db93f9720de96
+libpicofe-a2697389e767 https://codeload.github.com/notaz/libpicofe/tar.gz/a2697389e76744cfa0c56c13a172845c45ede719 dbea47d36dfae389ffe15fb0450a0241ed81c896c5ca3cd7615cf43af1b17610
+mupen64plus-libretro-nx-8623e490a877 https://codeload.github.com/libretro/mupen64plus-libretro-nx/tar.gz/8623e490a8773fcb6c10f424cebbdb0ac44e88ea 8a1221f45668effab37a0d1cf70585e8eb5b0402637c1dafbed9b6893f0c3533
+melonds-ds-f394adbacb57 https://codeload.github.com/JesseTG/melonds-ds/tar.gz/f394adbacb5722ee97c1b37c8064da9a25818310 1b377c6d84355b2449e8f31893839fa0b138b51a98bf72edb8bc3ca9169186a6
+melonDS-16f127dbb587 https://codeload.github.com/JesseTG/melonDS/tar.gz/16f127dbb587a73371827ce79689c5d237c4b59b 618354a6853be72f7777c36914139405fb17e1058454f4af8eea3ac04871676e
+libretro-common-fa8a1b572a44 https://codeload.github.com/libretro/libretro-common/tar.gz/fa8a1b572a444fcb552007019f8caf68281108aa 6803ff96bada0ba968cd5d9f417a217ebeca527a0e8b849145a2183ad779faff
+embed-binaries-078b62beba97 https://codeload.github.com/andoalon/embed-binaries/tar.gz/078b62beba97e8192c99bfb16d5e17220cfc7598 3b1017d10077de692e19c3772d824010705533ec441583587fac4a959ae77bd5
+glm-6f14f4792a0c https://codeload.github.com/g-truc/glm/tar.gz/6f14f4792a0cde5d0cf2c910506724d61cb95834 9d96623ff3fb4ffd8cacd0e3aab39c14bb173f0bdf62518b04087000a251349f
+libslirp-e61dbd459c8c https://codeload.github.com/JesseTG/libslirp-mirror/tar.gz/e61dbd459c8c06607b3a84694489427e8ec60f17 2269005f612868c31027ea992bd88f0f7c89c69e7f2eef495479cb2a2f9e2ed3
+pntr-a47fe167703b https://codeload.github.com/robloach/pntr/tar.gz/a47fe167703b0ac3bfad00785b20b0dce6712509 628ee25a6eae708b1ae143ad52337bd69745f34d1e7000cd8d96d7628b5b24c6
+fmt-1be298e1bd68 https://codeload.github.com/fmtlib/fmt/tar.gz/1be298e1bd68957e4cd352e1f676f00e07dcfb57 d041f836d9b2a3c1c0fe3cce81ffe6a4a257028faa2f4af0dd20d7e58b493766
+yamc-4e015a7e8eb0 https://codeload.github.com/yohhoy/yamc/tar.gz/4e015a7e8eb0d61c34e6928676c8c78881a72d73 f322d79bfd7dda607c69c867a1cc57192173f02d973e6c9bae02c3ad984c114e
+span-lite-f63fe2974943 https://codeload.github.com/martinmoene/span-lite/tar.gz/f63fe2974943b5f555b928b10d910e457fbb93d4 ec8a2538f8bdba08476194f79d40fbbed0f1aaac51954e797b4066d5f8822a9a
+date-179a6b921ccd https://codeload.github.com/HowardHinnant/date/tar.gz/179a6b921ccd6179b5b04dce812a89f71a51b4df 4d162515b38cd522cd7b9bbf8b04ece43574ee39107f6a054adc2706d5ea86f7
+zlib-da607da739fa https://codeload.github.com/madler/zlib/tar.gz/da607da739fa6047df13e66a2af6b8bec7c2a498 b9258cf6254e7f7c37f1cd61dba943a1c5ea3cff5718c789834dac359094f5f7
+pyevermizer-0.50.1 https://files.pythonhosted.org/packages/16/af/c565cc53cca9833c3fecc0a8a5218062bc8b61b594ca5f4adb65c98eb212/pyevermizer-0.50.1.tar.gz cd56cca26ed9675790154dd70402ad28a381fc3c9031bd02eb9b1dad8c317398

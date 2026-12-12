@@ -33,6 +33,9 @@ import unicodedata
 import zipfile
 import zlib
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))     # (helpers run with -I)
+import aputil  # noqa: E402
+
 APP = os.path.dirname(os.path.abspath(__file__))
 PT = os.path.join(APP, "poptracker")
 XVFB = os.path.join(PT, "xvfb")
@@ -65,16 +68,11 @@ def norm(s: str) -> str:
 
 
 def parse_manifest(raw: bytes):
-    text = raw.decode("utf-8-sig", "replace")
+    """A pack's manifest.json, read as leniently as PopTracker reads it (comments, trailing commas)."""
     try:
-        return json.loads(text)
-    except ValueError:                       # packs are read by a lenient parser: allow // comments, trailing commas
-        text = re.sub(r"(?m)^\s*//.*$", "", text)
-        text = re.sub(r",(\s*[}\]])", r"\1", text)
-        try:
-            return json.loads(text)
-        except ValueError:
-            return None
+        return json.loads(raw.decode("utf-8-sig", "replace"))
+    except ValueError:
+        return jsonc(raw)
 
 
 def read_pack(path: str):
@@ -158,34 +156,51 @@ def choose_pack(dirs, game: str):
     return None, len(packs)
 
 
-def download_pack(entry: dict, dest: str, say) -> str:
-    """Best effort: fetch a known pack from GitHub into the player's trackers folder, the way a player would
-    by hand. A pack the community snapshot pins (tag, asset, sha256: docs/COMMUNITY-SNAPSHOTS.md) is that
-    exact file, refused when its sha256 differs; one it does not pin is the latest release's zip (the one the
-    entry names, else the first), else that release's source zip. Returns the path or "" (and why, through say)."""
+def download_mode() -> str:
+    """TRACKER_DOWNLOAD in settings.conf: "0" never, "latest" each pack's newest release, else (the default)
+    the release tracker_packs.json pins, checked against its sha256."""
+    v = (os.environ.get("TRACKER_DOWNLOAD") or "1").strip().lower()
+    return "never" if v in ("0", "no", "off") else "latest" if v == "latest" else "pinned"
+
+
+def pack_url(entry: dict) -> str:
+    """Where the file an entry of the community snapshot pins is published (docs/COMMUNITY-SNAPSHOTS.md): the
+    release file it names, or GitHub's archive of the commit for a pack published only as source. Always in the
+    entry's own repository. "" when it pins nothing."""
+    from urllib.parse import quote
+    repo, tag, asset = entry.get("repo") or "", entry.get("tag") or "", entry.get("asset") or ""
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo) or not re.fullmatch(r"[0-9a-f]{64}", entry.get("sha256") or ""):
+        return ""
+    if asset == "source":
+        commit = entry.get("commit") or ""
+        return f"https://github.com/{repo}/archive/{commit}.zip" if re.fullmatch(r"[0-9a-f]{40}", commit) else ""
+    if not (tag and asset):
+        return ""
+    return f"https://github.com/{repo}/releases/download/{quote(tag, safe='')}/{quote(asset, safe='')}"
+
+
+def download_pack(entry: dict, dest: str, say, latest: bool = False) -> str:
+    """Best effort: fetch a known pack from GitHub into the player's trackers folder. Normally the exact file
+    the community snapshot pins (pack_url), which must match its sha256: a pack is code that
+    PopTracker runs, so only a file someone has looked at is fetched. With latest, the repository's newest
+    release instead (its zip, else its source zip). Either way it must be a pack with the listed package_uid.
+    Returns the path or "" (and why, through say)."""
     import hashlib
-    import urllib.parse
     import urllib.request
     repo = entry.get("repo", "")
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
         return ""
+    want_sha = None
+    if not latest:
+        url, tag, want_sha = pack_url(entry), entry.get("tag", ""), entry.get("sha256", "")
+        if not url:
+            say(f"{repo}: no checked version of this pack is known (TRACKER_DOWNLOAD=latest in settings.conf "
+                "fetches its newest release)")
+            return ""
     head = {"User-Agent": "Droidipelago", "Accept": "application/vnd.github+json"}
-    try:                                        # the bundled Python has no certificates of its own (as wake_room.py)
-        import certifi
-        import ssl
-        context = ssl.create_default_context(cafile=certifi.where())
-    except Exception:
-        context = None
-    want = entry.get("sha256") if re.fullmatch(r"[0-9a-f]{64}", entry.get("sha256") or "") else ""
+    context = aputil.ssl_context()
     try:
-        if want and entry.get("asset") == "source" and re.fullmatch(r"[0-9a-f]{40}", entry.get("commit", "")):
-            url, tag = f"https://github.com/{repo}/archive/{entry['commit']}.zip", entry.get("tag") or entry["commit"][:12]
-        elif want and entry.get("tag") and entry.get("asset"):
-            url = (f"https://github.com/{repo}/releases/download/{urllib.parse.quote(entry['tag'], safe='')}/"
-                   f"{urllib.parse.quote(entry['asset'])}")
-            tag = entry["tag"]
-        else:
-            want = ""
+        if latest:
             with urllib.request.urlopen(urllib.request.Request(f"https://api.github.com/repos/{repo}/releases/latest",
                                                                headers=head), timeout=20, context=context) as r:
                 rel = json.load(r)
@@ -193,14 +208,14 @@ def download_pack(entry: dict, dest: str, say) -> str:
             pick = [a for a in zips if a.get("name") == entry.get("asset")] or zips
             url = pick[0]["browser_download_url"] if pick else rel.get("zipball_url")
             tag = rel.get("tag_name") or "latest"
-        tag = re.sub(r"[^\w.-]", "_", tag)
-        if not url:
-            say(f"{repo}: its latest release has nothing to download")
-            return ""
+            if not url:
+                say(f"{repo}: its latest release has nothing to download")
+                return ""
+        tag = re.sub(r"[^\w.-]", "_", tag or "latest")
         name = f"{repo.replace('/', '_')}-{tag}.zip"
         part = os.path.join(dest, "." + name + ".part")
         size = 0
-        h = hashlib.sha256()
+        digest = hashlib.sha256()
         with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Droidipelago"}),
                                     timeout=60, context=context) as r, open(part, "wb") as f:
             while True:
@@ -208,18 +223,24 @@ def download_pack(entry: dict, dest: str, say) -> str:
                 if not chunk:
                     break
                 size += len(chunk)
-                if size > 300 << 20:
-                    raise OSError("bigger than 300 MB")
-                h.update(chunk)
+                if size > 600 << 20:
+                    raise OSError("bigger than 600 MB")
+                digest.update(chunk)
                 f.write(chunk)
-        if want and h.hexdigest() != want:
+        if want_sha and digest.hexdigest() != want_sha:
             os.remove(part)
-            say(f"{repo}: the download is not the pinned {tag} (sha256 {h.hexdigest()[:12]}, expected {want[:12]})")
+            say(f"{repo}: the file at {url} is not the one that was checked (its sha256 differs); not used. "
+                "TRACKER_DOWNLOAD=latest in settings.conf takes it anyway, if it is still this pack")
             return ""
         m = read_pack(part)
         if not (isinstance(m, dict) and m.get("package_uid")):
             os.remove(part)
             say(f"{repo}: the download is not a PopTracker pack")
+            return ""
+        # The pack must be the one the list names: a repository that now publishes something else is not used.
+        if entry.get("uid") and str(m.get("package_uid")) != entry["uid"]:
+            os.remove(part)
+            say(f"{repo}: the download is the pack {m.get('package_uid')!r}, not {entry['uid']!r}; not used")
             return ""
         final = os.path.join(dest, name)
         os.replace(part, final)
@@ -236,21 +257,31 @@ def download_pack(entry: dict, dest: str, say) -> str:
 def choose_variant(manifest: dict) -> str:
     """TRACKER_VARIANT from settings.conf if the pack has it; else a variant with Archipelago auto-tracking,
     preferring one made for a tall screen (the bottom screen is taller than wide); else the pack's first."""
-    variants = manifest.get("variants") or {}
-    if not isinstance(variants, dict) or not variants:
+    variants = pack_variants(manifest)
+    if not variants:
         return ""
     want = os.environ.get("TRACKER_VARIANT", "")
     if want in variants:
         return want
-    ap = [k for k, v in variants.items() if isinstance(v, dict) and "ap" in (v.get("flags") or [])] or list(variants)
-    tall = [k for k in ap if "vertical" in (k + " " + str((variants[k] or {}).get("display_name", ""))).lower()]
+    ap = [k for k, v in variants.items() if "ap" in (v.get("flags") or [])] or list(variants)
+    tall = [k for k in ap if "vertical" in (k + " " + str(variants[k].get("display_name", ""))).lower()]
     return (tall or ap)[0]
+
+
+def pack_variants(manifest: dict) -> dict:
+    """The pack's variants that can be used: each a table, with a name that is a plain folder name (it becomes
+    part of a path when the views are installed)."""
+    variants = (manifest or {}).get("variants") if isinstance(manifest, dict) else None
+    if not isinstance(variants, dict):
+        return {}
+    return {k: v for k, v in variants.items()
+            if isinstance(k, str) and k and isinstance(v, dict) and "/" not in k and "\\" not in k and not k.startswith(".")}
 
 
 def has_tall_layout(path: str, variant: str, manifest: dict = None) -> bool:
     """Whether the pack lays itself out for a window taller than wide: a "vertical" variant, or a
     "tracker_vertical" layout (PopTracker uses that one when the window is taller than wide)."""
-    label = str(((manifest or {}).get("variants") or {}).get(variant, {}).get("display_name", ""))
+    label = str(pack_variants(manifest).get(variant, {}).get("display_name", ""))
     if "vertical" in (variant + " " + label).lower():
         return True
     try:
@@ -713,14 +744,7 @@ def room_game(server: str, slot: str, password: str = "", timeout: float = 15) -
     tries = [server] if re.match(r"^wss?://", server) else [f"wss://{addr}", f"ws://{addr}"]
     for url in tries:
         try:
-            ssl_ctx = None
-            if url.startswith("wss://"):
-                import ssl
-                try:
-                    import certifi
-                    ssl_ctx = ssl.create_default_context(cafile=certifi.where())
-                except Exception:
-                    ssl_ctx = ssl.create_default_context()
+            ssl_ctx = aputil.ssl_context() if url.startswith("wss://") else None
             with connect(url, ssl=ssl_ctx, open_timeout=timeout, close_timeout=2, max_size=None) as ws:
                 deadline = time.time() + timeout
                 sent = False
@@ -974,16 +998,7 @@ def main() -> int:
         os.replace(tmp, out)
 
     def alive() -> bool:
-        if os.path.exists(stop):
-            return False
-        if parent:
-            try:
-                os.kill(parent, 0)
-            except ProcessLookupError:
-                return False
-            except OSError:
-                pass
-        return True
+        return aputil.keep_running(stop, parent)
 
     meta = patch_meta(opt["--patch"]) if opt.get("--patch") else {}
     game = meta.get("game", "")
@@ -1004,7 +1019,8 @@ def main() -> int:
     # No pack for this game: fetch a known one (TRACKER_DOWNLOAD=0 in settings.conf: never). It goes into the
     # player's own trackers folder, as if they had downloaded it, and is used from then on.
     known = known_packs(game) if game else []
-    if not found and known and os.environ.get("TRACKER_DOWNLOAD", "1") != "0":
+    mode = download_mode()
+    if not found and known and mode != "never":
         dest = dirs[-1] if dirs else ""
         if dest and not os.path.isdir(dest):
             try:
@@ -1015,7 +1031,7 @@ def main() -> int:
             publish(problem=f"Downloading the PopTracker pack for {game} from github.com/{entry['repo']} ...",
                     busy=True)
             log(f"tracker: downloading {entry['repo']} into {dest}")
-            got = download_pack(entry, dest, lambda m: log(f"tracker: download failed: {m}"))
+            got = download_pack(entry, dest, lambda m: log(f"tracker: download failed: {m}"), latest=mode == "latest")
             if got:
                 log(f"tracker: downloaded {os.path.basename(got)}")
                 break
@@ -1023,7 +1039,7 @@ def main() -> int:
     if not found:
         why = (f"No PopTracker pack names {game or 'this game'}." if count else "No PopTracker pack was found.")
         hint = (f" One is known for this game (github.com/{known[0]['repo']}), but it could not be downloaded."
-                if known and os.environ.get("TRACKER_DOWNLOAD", "1") != "0" else "")
+                if known and mode != "never" else "")
         publish(problem=why + hint + " To see a map tracker here, put the game's PopTracker pack (the .zip from "
                 "the pack's download page) in the Droidipelago/trackers folder, then start the "
                 "game again.")
@@ -1105,17 +1121,12 @@ def main() -> int:
     client_log = os.path.join(logs, "client.log")
     # The launcher may already have found the room on a new port before we got here (it starts us with the
     # address it had, then wakes the room): take the newest note now, or PopTracker joins the old port.
-    try:
-        with open(client_log, "rb") as f:
-            chunk = f.read()
-        cpos = chunk.rfind(b"\n") + 1
-        for line in chunk[:cpos].decode("utf-8", "replace").splitlines():
-            m = MOVED.match(line.strip())
-            if m and m.group(1) != server:
-                server = m.group(1)
-                log(f"tracker: the room moved to {server} before PopTracker started")
-    except OSError:
-        cpos = 0
+    client = aputil.LogTail(client_log)
+    for line in client.lines():
+        m = MOVED.match(line.strip())
+        if m and m.group(1) != server:
+            server = m.group(1)
+            log(f"tracker: the room moved to {server} before PopTracker started")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))      # the launcher stops us: still tidy up below
     state = {}
     try:
@@ -1248,29 +1259,18 @@ def main() -> int:
                     pt.kill()
                 restarts -= 1
             # The room can come back on another port after archipelago.gg paused it: follow the launcher's note.
-            try:
-                csize = os.path.getsize(client_log)
-            except OSError:
-                csize = cpos
-            if csize < cpos:
-                cpos = 0
-            if csize > cpos:
-                with open(client_log, "rb") as f:
-                    f.seek(cpos)
-                    chunk = f.read(csize - cpos)
-                cpos += chunk.rfind(b"\n") + 1
-                for line in chunk.decode("utf-8", "replace").splitlines():
-                    m = MOVED.match(line.strip())
-                    if m and m.group(1) != server:
-                        server = m.group(1)
-                        log(f"tracker: the room moved to {server}; restarting PopTracker")
-                        pt.send_signal(signal.SIGCONT)
-                        pt.terminate()
-                        try:
-                            pt.wait(5)
-                        except subprocess.TimeoutExpired:
-                            pt.kill()
-                        restarts -= 1               # not PopTracker's fault
+            for line in client.lines():
+                m = MOVED.match(line.strip())
+                if m and m.group(1) != server:
+                    server = m.group(1)
+                    log(f"tracker: the room moved to {server}; restarting PopTracker")
+                    pt.send_signal(signal.SIGCONT)
+                    pt.terminate()
+                    try:
+                        pt.wait(5)
+                    except subprocess.TimeoutExpired:
+                        pt.kill()
+                    restarts -= 1               # not PopTracker's fault
             # TRACKER_IDLE=<seconds> in settings.conf: freeze PopTracker while nobody has looked at it for that
             # long (it rejoins the room when looked at again). Off by default.
             if idle > 0:
