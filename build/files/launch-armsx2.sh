@@ -17,10 +17,10 @@ WHERE=$(cat "$DATA/rom/.where" 2>/dev/null); WHERE=${WHERE:-Droidipelago/ps2}
 echo "== ARMSX2: disc $ROM; waiting for the game on PINE (127.0.0.1:28011)"
 GUIDE="Your game disc is ready: $DISC, in the $WHERE folder. Droidipelago stays connected to the room while you play.
 
-1. Press Home. DroidDeck shrinks to a small window and keeps running.
+1. Press Home. DroidDeck shrinks to a small window and keeps running; leave that window open while you play. (Opening ARMSX2 any other way can pause DroidDeck, and then no items arrive.)
 2. Open ARMSX2 and start $DISC from its game list. (If it is not there, add the $WHERE folder to ARMSX2's game folders.)
 
-Before your first game, in ARMSX2's settings: turn PINE on (port 28011) and turn RetroAchievements Hardcore mode off. If DroidDeck's Background behavior setting is Never, step 1 is not needed."
+Before your first game, in ARMSX2's settings: turn PINE on (port 28011) and turn RetroAchievements Hardcore mode off. To do without the small window, set DroidDeck's Background behavior to Never (Steam tab > Options > Session); step 1 is then not needed."
 if [ -n "${AP_SELFTEST:-}" ]; then
   "$PY" "$APP/msgbox.py" --seconds 2 --title "Play $GTITLE in ARMSX2" --png "$LOGS/message.png" "$GUIDE" 2>&1 | grep '^msgbox'
   exit 0

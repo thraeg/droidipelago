@@ -371,9 +371,8 @@ PLAYSTATION 2: RATCHET & CLANK 2 IN ARMSX2 (EXPERIMENTAL)
       The companion app's Settings tab has this setting too. If you change it later, the next start
       makes the disc again in the new folder and deletes the old one (close the game in ARMSX2
       first, or the old disc keeps its space until you do).
-    - Optional: in DroidDeck's settings, set Background behavior to Never. Then DroidDeck keeps
-      running behind ARMSX2 without the small window described below. This setting also applies to
-      Steam games started from DroidDeck.
+    - Decide how DroidDeck keeps running behind ARMSX2: in a small window each time, or always
+      (see "Keep DroidDeck running behind another app" below).
 
   Each time:
     1. Open the Droidipelago tile as usual. The first start with a new patch file copies the disc
@@ -381,7 +380,7 @@ PLAYSTATION 2: RATCHET & CLANK 2 IN ARMSX2 (EXPERIMENTAL)
        made for an earlier patch file is deleted then, since each one takes about 4 GB (your own
        discs are never touched).
     2. A screen then tells you the disc's name. Press Home: DroidDeck shrinks to a small window and
-       keeps running. (With Background behavior set to Never, you can skip this step.)
+       keeps running; leave it open. (With Background behavior set to Never, you can skip this step.)
     3. Open ARMSX2 and start that disc from its game list. Items and checks go through while you play.
     4. To stop, close the game in ARMSX2, go back to DroidDeck and tap the Droidipelago screen.
 
@@ -650,7 +649,9 @@ EXPERIMENTAL: PLAY IN THE RETROARCH APP INSTEAD
     - DS: melonDS DS uses the BIOS files in RetroArch's system/melonDS DS folder, as usual.
   Each time:
     1. Start Droidipelago's tile as usual. Its screen says what to do next.
-    2. On a handheld with one screen, press Home: Droidipelago keeps running in a small window.
+    2. On a handheld with one screen, press Home: DroidDeck keeps running in a small window; leave it
+       open. (Or set Background behavior to Never once, and skip this step: see "Keep DroidDeck
+       running behind another app" below.)
     3. Open RetroArch, Load Content, and pick the game in  Droidipelago/play/  (a game from your roms
        folder is picked there instead). The companion app's Games tab has a "Start in RetroArch"
        button that does this for you.
@@ -679,6 +680,26 @@ EXPERIMENTAL: PLAY IN THE RETROARCH APP INSTEAD
     - When the screen turns off, everything stops, and after the screen comes back on Droidipelago
       stays paused: open DroidDeck once (tap its small window, or open the app) and it connects to
       the room again by itself. Then go back to RetroArch.
+
+
+KEEP DROIDDECK RUNNING BEHIND ANOTHER APP
+-----------------------------------------
+
+  For games played in another app (ARMSX2, or the RetroArch app), DroidDeck still runs the part that
+  is connected to the room. Normally DroidDeck pauses when another app comes to the front. While it is
+  paused, no items arrive and your checks are not sent. Use one of these two ways to keep it running:
+
+    - The small window, each time: once Droidipelago's screen says what to do next, press Home.
+      DroidDeck shrinks to a small window on top of the other app. Drag it to a corner where it does
+      not cover anything you need, and leave it open until you stop playing.
+    - Always, set once: set DroidDeck's "Background behavior" to "Never". Use the one on DroidDeck's
+      Steam tab, not the Desktop tab: press Options under Play Steam (or swipe up), choose Session,
+      then Background behavior. DroidDeck then keeps running behind any app, with no small window. It
+      also keeps running with the screen off, which uses battery, and the setting applies to Steam
+      games too. Stop Droidipelago when you are done playing.
+
+  If items stop arriving, open DroidDeck once so it carries on, then go back to your game one of these
+  two ways.
 
 
 IF SOMETHING GOES WRONG
