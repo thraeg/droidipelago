@@ -539,7 +539,7 @@ earlier, Metroid Prime-only version of `gamecube.py`. The general one was then r
 `3fe4904112a273d1`, same day): the disc was made in under 20 seconds in `patched_games/gamecube`, a second start used
 it again, and stock Dolphin ran it to the title screen (opened with Open File) with the client connected. No item was
 sent in that run. DroidDeck was stopped for low memory once before that, seconds after 1.5 GB had been copied to the
-handheld and before any disc was being made; it did not happen again once the copy had settled.
+handheld and before any disc was being made.
 
 A ready-made disc was tested on PC only (Metroid Prime's, in `patch_any.py`). `tools/test-gamecube.py` covers both
 mechanisms with made-up worlds and discs.
@@ -568,11 +568,27 @@ mechanisms with made-up worlds and discs.
     from a ring in memory and writes one byte back about twice a second, and every write throws away Dolphin's compiled
     code. The byte does change, so the shim cannot skip it. The world's `multiplayer` option, on by default, turns
     that off; it has to be chosen before the room is made.
-- The first start ended with Android closing Dolphin and DroidDeck for low memory, minutes after 1.8 GB had been
-  copied over and with the room's server on the handheld too. About 20 later starts, with the server on a PC, had no
-  such trouble.
+- The first start ended with Android closing Dolphin and DroidDeck for low memory. The next part has the likely cause.
 - After those starts, Dolphin's RetroAchievements sign-in was empty and the player has to sign in again. The cause was not
   found; many starts in an hour may have to do with it.
+
+**Memory when the game starts (12 Dec 2026)**, Metroid Prime on the Thor, stock Dolphin 2609b, a local room with its server
+on a PC. Dolphin needs a lot of memory within seconds. About 4 GB counted as available, but often only 100 to 200 MB was
+free; the rest was mostly copies of files, which Android could not give up that fast, so it closed apps instead.
+`free_memory.py` now runs before the start screen appears: it takes memory in small steps until 1.3 GB is free and gives
+it back. Each start below was a fresh start of Droidipelago, with Dolphin opened within seconds of the start screen:
+
+| | DroidDeck's session kept | Starts in which Android closed any app |
+|---|---|---|
+| Without it (4 with runtime `fe304f771bfa4afc`, 6 with the new one and this step switched off) | 7 of 10 | 7 of 10 |
+| With it (runtime `efa6ed1cb4d862b0`) | 7 of 7 | 0 of 7 |
+
+- Twelve of the starts alternated between without and with, after reading the disc twice to fill the file cache. The
+  lost sessions were scattered, so a single good start says little.
+- Dolphin itself kept running each time; without the session, nothing is sent or received.
+- **Sleep.** After 75 seconds asleep DroidDeck stayed "Suspended" until its play button was tapped. The connection to the
+  game was still there and the room was joined again. No item was sent in this test. The start screens and the guide say what to do.
+- **PS2 games are untested here**: there was no PS2 game on the handheld. `launch-armsx2.sh` does not free memory.
 
 Not tried: The Thousand-Year Door's European and Japanese discs, and another handheld. With Metroid Prime, RetroAchievements was on in Dolphin, with Hardcore at its
 default (on), so the settings file's Hardcore line was needed and worked.

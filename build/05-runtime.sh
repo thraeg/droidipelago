@@ -190,7 +190,7 @@ cp "$HERE/files/launch-armsx2.sh" "$OUT/launch-armsx2.sh"
 # PS2 games: makes the worlds' PINE client use loopback TCP to reach ARMSX2 (launch.sh, CLIENT=component)
 mkdir -p "$OUT/pine_tcp"; cp "$HERE/files/pine_tcp/sitecustomize.py" "$OUT/pine_tcp/"
 # GameCube games in Dolphin: the disc maker, the start screen, and the stand-in for the dolphin_memory_engine module
-cp "$HERE/files/launch-dolphin.sh" "$HERE/files/gamecube.py" "$OUT/"
+cp "$HERE/files/launch-dolphin.sh" "$HERE/files/gamecube.py" "$HERE/files/free_memory.py" "$OUT/"
 mkdir -p "$OUT/dme_shim/dolphin_memory_engine"; cp "$HERE/../bridge/dme_shim/sitecustomize.py" "$OUT/dme_shim/"
 cp "$HERE/../bridge/dme_shim/dolphin_memory_engine/__init__.py" "$OUT/dme_shim/dolphin_memory_engine/"
 cp "$HERE/files/savesync.sh" "$OUT/savesync.sh"

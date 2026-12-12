@@ -399,6 +399,11 @@ PLAYSTATION 2: RATCHET & CLANK 2 IN ARMSX2 (EXPERIMENTAL)
     3. Open ARMSX2 and start that disc from its game list. Items and checks go through while you play.
     4. To stop, close the game in ARMSX2, go back to DroidDeck and tap the Droidipelago screen.
 
+  If items stop arriving, DroidDeck is probably paused, as it is each time the handheld has been asleep:
+  go back to it, tap its play button if it shows one, press Home so that it shrinks to its small window,
+  and open ARMSX2 again. If DroidDeck closes by itself just after the game starts, Android was short of
+  memory: open the Droidipelago tile again.
+
   Your saves are ARMSX2's memory cards, as with any PS2 game in ARMSX2; Droidipelago/saves does not
   hold them.
 
@@ -462,11 +467,14 @@ GAMECUBE GAMES IN DOLPHIN (EXPERIMENTAL)
        keeps running; leave it open. (With Background behavior set to Never, you can skip this step.)
     3. Open Dolphin and start the game. Dolphin lists it by its title (Metroid Prime), not by the
        disc's file name. The screen stays black until Droidipelago connects, up to a minute. Then
-       play: items and checks go through while you do.
+       play: items and checks go through while you do. If Dolphin or DroidDeck closes by itself just
+       after the game starts, Android was short of memory: start the game again, or open the
+       Droidipelago tile again.
     4. To stop, close the game in Dolphin, go back to DroidDeck and tap the Droidipelago screen.
 
-  If the screen stays black, DroidDeck is probably paused: go back to it, press Home so that it shrinks to
-  its small window, and open Dolphin again. The game starts once Droidipelago connects.
+  If the screen stays black, DroidDeck is probably paused, as it is each time the handheld has been
+  asleep: go back to it, tap its play button if it shows one, press Home so that it shrinks to its small
+  window, and open Dolphin again. The game starts once Droidipelago connects.
   If items stop arriving, do the same. If that does not help, save in the game, close it in Dolphin and
   start it again: Droidipelago can connect only when the game starts.
   To play your own copy of the same game without Droidipelago, delete the settings file from Dolphin's
@@ -789,9 +797,13 @@ KEEP DROIDDECK RUNNING BEHIND ANOTHER APP
       also keeps running with the screen off, which uses battery, and the setting applies to Steam
       games too. Stop Droidipelago when you are done playing.
 
+  With the small window, DroidDeck also pauses when the handheld sleeps, and it stays paused after you wake
+  it: the small window then says "Suspended". Open DroidDeck, tap its play button, press Home and go back
+  to your game. Items that came in the meantime arrive then.
+
   If items stop arriving, open DroidDeck once so it carries on, then go back to your game one of these
   two ways. If DroidDeck opens on its front page instead of Droidipelago's screen, pull down Android's
-  notifications and tap DroidDeck's ("Steam is running").
+  notifications and tap DroidDeck's ("Steam is running", or "Session paused" after sleep).
 
 
 IF SOMETHING GOES WRONG

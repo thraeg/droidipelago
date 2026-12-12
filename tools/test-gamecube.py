@@ -197,6 +197,17 @@ with tempfile.TemporaryDirectory() as top:
     if "dolphin core: CPUThread = False\ndolphin core: MMU = True\n" not in printed:
         failed += 1
         print(f"FAIL  Dolphin settings for launch.sh: {printed!r}")
+    # Memory for the emulator (free_memory.py), with made-up amounts: what is missing is taken, unless too little is left.
+    import free_memory
+    real = free_memory.memory
+    for amounts, want, took in (((200, 4000), 296, 96), ((200, 4000), 100, 0), ((200, 1500), 296, 0), ((0, 0), 296, 0)):
+        free_memory.memory = lambda: amounts
+        with contextlib.redirect_stdout(io.StringIO()):
+            got = free_memory.make_room(want, 1800, 32)
+        if got != took:
+            failed += 1
+            print(f"FAIL  free_memory {amounts} {want}: took {got}, not {took}")
+    free_memory.memory = real
     if not (gamecube.uses_dolphin("Proc") and gamecube.uses_dolphin("Ctx")) or gamecube.uses_dolphin("Nothing"):
         failed += 1
         print("FAIL  uses_dolphin")
