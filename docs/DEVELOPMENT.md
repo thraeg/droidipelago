@@ -33,18 +33,29 @@ launcher no longer looks for one. Tested on the Thor with The Minish Cap (commun
 
 ## Layered runtime and updates
 
-The runtime is shipped in seven layers, so that an update unpacks (and, with the small update download, carries)
+The runtime is shipped in 16 layers, so that an update unpacks (and, with the small update download, carries)
 only what changed. `build/layers.py` packs them from the runtime tree `05-runtime.sh` builds:
 
 | Layer | What is in it | Size (gzip) |
 |---|---|---|
-| `python` | `runtime/python` and `archipelago` (with `patch_ap.py` applied, pyevermizer and zilliandomizer) | 81 MB |
-| `bizhawk` | `bizhawk`, `runtime/mono` and the x86-64 libraries in `runtime/lib` | 132 MB |
+| `python` | `runtime/python`: Python and its packages, with pyevermizer and zilliandomizer | 45 MB |
+| `archipelago` | `archipelago`, with `patch_ap.py` applied | 17 MB |
+| `libs` | `runtime/lib`: the x86-64 libraries several programs use, and `libstdbuf.so` | 7.5 MB |
+| `sni` | `sni` | 11 MB |
+| `poptracker` | `poptracker`, with its Xvfb | 10 MB |
+| `bizhawk` | `bizhawk` and `runtime/mono` | 63 MB |
 | `retroarch` | `retroarch` with its cores and libraries | 18 MB |
-| `helpers` | `snes9x`, `poptracker`, `sni`, `soeclient` | 39 MB |
-| `pcgames` | `meritous`, `apdoom`, `v6ap`, `aquaria` and their shared `pcgames/lib` (docs/PC-GAMES.md) | 23 MB |
+| `snes9x` | `snes9x` | 13.5 MB |
+| `soeclient` | `soeclient` | 2 MB |
+| `pcgames` | `pcgames/lib`: the libraries two or more of the PC games use (docs/PC-GAMES.md) | 5.5 MB |
+| `meritous`, `apdoom`, `v6ap`, `aquaria` | one PC game each | 2, 3.5, 4 and 6.5 MB |
 | `community` | `community/`: the community snapshot, the PopTracker pack list and the Steam mod pins, with its own version (docs/COMMUNITY-SNAPSHOTS.md) | 0.03 MB |
 | `launcher` | everything else at the top of the tree: `launch.sh`, the Python helpers, `apmenu.lua`, `bridge/` | 0.1 MB |
+
+Up to v0.6 there were seven (`python` held Archipelago too, `bizhawk` held `runtime/lib`, and `helpers` and `pcgames`
+held several programs each); docs/SPLIT-DOWNLOADS.md says why they were split. Two things make the runtime smaller than
+it was then: `05-runtime.sh` leaves out BizHawk's cores that cannot load on these handhelds (its `.wbx` files and the
+PSP core), and strips debug symbols from Python's packages, PopTracker and V6AP.
 
 Each layer is `runtime/<name>-<id>.tar.gz`, listed in `runtime/layers.txt` (`name id file bytes`). The archives
 are reproducible: entries sorted, one fixed file time (2026-01-01), owner root, modes 755 for folders and
@@ -62,8 +73,12 @@ how a player can tell which version they have.
 On the handheld `Droidipelago.sh` reads `layers.txt` and compares each id with
 `~/.local/share/archipelago-android/runtime/.layers/<name>`. A layer whose id differs is unpacked into
 `runtime/.new`; the folders and files it held before (`.layers/<name>.roots`, with `runtime/` counted one level
-deeper because three layers share it) are removed and the new ones moved in; the id is written last, so a cut-off
-unpack is redone on the next start. Then it removes layers the manifest no longer names, and any `.tar.gz` in the
+deeper because several layers share it) are removed and the new ones moved in; the id is written last, so a cut-off
+unpack is redone on the next start. A folder that another layer's list names as well is never removed: that is what
+lets a release move a folder from one layer to another (`drop_roots`; up to v0.6 the script would have unpacked the
+new layer and then deleted its folder along with the old layer's). The other way round is not safe: an older
+download (v0.6 or before) unzipped over a newer one runs the older script, which deletes folders it has just
+unpacked. Then it removes layers the manifest no longer names, and any `.tar.gz` in the
 folder's `runtime/` that `layers.txt` does not name (archives an update replaced, and the `payload.tar.gz` of a
 download from before the layers). A runtime unpacked from a single `payload.tar.gz` (`.payload.id`, every release
 up to v0.3-test) is replaced as a whole the first time. Each step is logged in the player's
@@ -88,11 +103,11 @@ layered release has nothing to compare with and gets no small update.
 
 What decides the update's size is whether CI rebuilds the unchanged layers to the same bytes. The upstream
 downloads are pinned and identical; the programs built from source (PopTracker, snes9x-nwa, ap-soeclient) are kept
-in an Actions cache keyed on their lock files and build scripts, so a compiler run does not change `helpers`
-between releases. If that cache has expired, `helpers` is rebuilt and goes into the update (39 MB). The PC games
-built from source (Meritous, APDOOM, V6AP, the Aquaria randomizer) have a cache of their own the same way, for
-`pcgames`. The `python`
-layer comes from pinned wheels with `__pycache__` removed; two builds from the same staging gave the same ids,
+in an Actions cache keyed on their lock files and build scripts, so a compiler run does not change their layers
+between releases. If that cache has expired, they are rebuilt and go into the update. The PC games
+built from source (Meritous, APDOOM, V6AP, the Aquaria randomizer) have a cache of their own the same way. The `python`
+layer comes from pinned wheels with `__pycache__` removed, and KivyMD, which writes its build date into a file, is
+built with a fixed one (`SOURCE_DATE_EPOCH` in `02-stage.sh`; before that, this layer was new in every release); two builds from the same staging gave the same ids,
 but two CI runs from nothing have not been compared yet (the first layered release will show it).
 
 Tested 3 Dec 2026: two `--chroot` builds from the same staging gave identical ids for all five layers; a build that
@@ -604,7 +619,7 @@ What the launcher does for it:
 - GTK and SDL link the Wayland client libraries even when running on X11, so those are bundled; of X11 only
   libX11 and libxcb are left to the system.
 - Snes9x's output is buffered, so its log would only fill in when it exits. coreutils' stdbuf helper
-  (`snes9x/lib/libstdbuf.so`) is preloaded to make it line-buffered; SNI's start is gated on the
+  (`runtime/lib/libstdbuf.so`) is preloaded to make it line-buffered; SNI's start is gated on the
   "NetworkAccess started on port N" line (nothing connects to the emulator while it loads), and the log shows
   the controller Snes9x opened ("Joystick 1, ...").
 - Snes9x does its whole shutdown inside its SIGTERM handler, which is not signal-safe and hung in about one

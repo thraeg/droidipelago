@@ -985,7 +985,7 @@ fi
     if [ -n "$CLIENT_EXE" ]; then
       # (Line by line: written to a file, its output would otherwise reach the log only in large blocks. The
       # helper is coreutils' stdbuf library, which comes with snes9x-nwa.)
-      ( cd "$DATA/soeclient" && LD_PRELOAD=$APP/snes9x/lib/libstdbuf.so _STDBUF_O=L exec "$CLIENT_EXE" ) <&3 >> "$LOGS/client.log" 2>&1 &
+      ( cd "$DATA/soeclient" && LD_PRELOAD=$APP/runtime/lib/libstdbuf.so _STDBUF_O=L exec "$CLIENT_EXE" ) <&3 >> "$LOGS/client.log" 2>&1 &
       CPID=$!
       echo "/connect $SERVER" >&3
       # It asks for the room password, when there is one, after connecting; it reads it as the next line.

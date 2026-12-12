@@ -24,7 +24,8 @@ args = [a for a in args if a != "--update"]
 RT = "Droidipelago/runtime/"
 MANIFEST = RT + "layers.txt"
 REQUIRED = ["Droidipelago/Droidipelago.sh", "Droidipelago/README.txt", "Droidipelago/LICENSES.txt", MANIFEST]
-LAYERS = ["python", "bizhawk", "retroarch", "helpers", "pcgames", "community", "launcher"]
+LAYERS = ["python", "archipelago", "libs", "sni", "poptracker", "bizhawk", "retroarch", "snes9x", "soeclient", "pcgames",
+          "meritous", "apdoom", "v6ap", "aquaria", "community", "launcher"]
 # Compared byte for byte with the reference: files copied from the repository, not generated from upstream.
 SAME = ["Droidipelago/Droidipelago.sh", "Droidipelago/README.txt"]
 
@@ -83,7 +84,7 @@ print(f"check-zip: {len(names)} files, layers in it: {' '.join(have) or 'none'}"
 
 if len(args) > 1:
     ref = zipfile.ZipFile(args[1])
-    norm = lambda n: re.sub(r"^(Droidipelago/runtime/[a-z]+)-[0-9a-f]{16}\.tar\.gz$", r"\1.tar.gz", n)
+    norm = lambda n: re.sub(r"^(Droidipelago/runtime/[a-z0-9]+)-[0-9a-f]{16}\.tar\.gz$", r"\1.tar.gz", n)
     a, b = {norm(n) for n in names}, {norm(n) for n in ref.namelist()}
     for n in sorted(a - b):
         problems.append(f"not in the reference zip: {n}")

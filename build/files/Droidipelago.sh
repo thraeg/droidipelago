@@ -209,6 +209,18 @@ done
 # scripts unpacks a few hundred kilobytes. $RT/.layers/<name> holds the unpacked layer's id, and
 # <name>.roots the folders and files it put in $RT, which are removed before the new one goes in.
 L=$RT/.layers
+# Removes what a layer put in $RT, given the lists (.roots) that name it. A folder that another layer's list names
+# as well stays: when a release moves a folder from one layer to another, the new layer may be unpacked before the
+# old one is cleared away.
+drop_roots() {  # drop_roots <layer name> <roots file>...
+  local own=$1 r f; shift
+  for r in $(cat "$@" 2>/dev/null | sort -u); do
+    for f in "$L"/*.roots; do
+      [ -f "$f" ] && [ "$f" != "$L/$own.roots" ] && grep -qxF "$r" "$f" && continue 2
+    done
+    rm -rf "${RT:?}/$r"
+  done
+}
 unpack_layer() {  # unpack_layer <name> <id> <archive>
   local name=$1 id=$2 file=$3 new=$RT/.new r t0=$SECONDS
   rm -f "$L/$name"; rm -rf "$new"; mkdir -p "$new" || return 1
@@ -223,7 +235,8 @@ unpack_layer() {  # unpack_layer <name> <id> <archive>
   ( cd "$new" && for e in $(ls -A); do
       if [ "$e" = runtime ]; then for r in $(ls -A runtime); do echo "runtime/$r"; done; else echo "$e"; fi
     done ) > "$new.roots"
-  for r in $(cat "$L/$name.roots" "$new.roots" 2>/dev/null | sort -u); do rm -rf "${RT:?}/$r"; done
+  drop_roots "$name" "$L/$name.roots"
+  for r in $(cat "$new.roots"); do rm -rf "${RT:?}/$r"; done
   mkdir -p "$RT/runtime"
   for r in $(cat "$new.roots"); do mv "$new/$r" "$RT/$r" || return 1; done
   mv "$new.roots" "$L/$name.roots"; rm -rf "$new"
@@ -248,10 +261,10 @@ if [ -n "$SRC" ] && [ -f "$SRC/layers.txt" ]; then
     say "Droidipelago could not finish updating: part of the update is missing (${MISSING# }).${BASE:+ This small update only works on top of Droidipelago $BASE, and that is not the version that was here.} Download the full Droidipelago.zip from the releases page and unzip it over this Droidipelago folder (your ROMs, patch files and settings stay), then start this again."
     exit 3
   fi
-  # Unpacked, a layer takes up to 2.7 times its archive's size (the whole runtime: 280 MB of archives, 745 MB
+  # Unpacked, a layer takes about 3 times its archive's size (the whole runtime: 200 MB of archives, 560 MB
   # unpacked), and the new copy goes in before the old one is removed. Too little space stops here, with a
   # clear message, rather than halfway through unpacking.
-  NEED_MB=$(( (NEED_BYTES * 28 / 10) / 1048576 + 50 ))
+  NEED_MB=$(( (NEED_BYTES * 3) / 1048576 + 50 ))
   if [ -n "$NEED" ] && [ -n "$SC_FREE_KB" ] && [ $((SC_FREE_KB / 1024)) -lt "$NEED_MB" ]; then
     say "This handheld does not have enough free storage space for Droidipelago to unpack its programs: about $NEED_MB MB is needed on internal storage, and $((SC_FREE_KB / 1024)) MB is free. Free some space (delete files or apps you no longer need), then start this again."
     exit 3
@@ -265,7 +278,7 @@ if [ -n "$SRC" ] && [ -f "$SRC/layers.txt" ]; then
     }
     [ "$rc" = 0 ] || {
       rm -rf "$RT/.new" "$RT/.new.roots"
-      say "Droidipelago could not unpack part of its runtime ($SRC/$file). The file may be incomplete, or the device may be out of storage space (about 800 MB is needed). Unzip Droidipelago.zip again over this Droidipelago folder, then start this again."
+      say "Droidipelago could not unpack part of its runtime ($SRC/$file). The file may be incomplete, or the device may be out of storage space (about 600 MB is needed). Unzip Droidipelago.zip again over this Droidipelago folder, then start this again."
       exit 3
     }
   done
@@ -275,7 +288,7 @@ if [ -n "$SRC" ] && [ -f "$SRC/layers.txt" ]; then
     [ -f "$f" ] || continue
     name=$(basename "$f" .roots)
     case " $WANTED " in *" $name "*) continue ;; esac
-    for r in $(cat "$f"); do rm -rf "${RT:?}/$r"; done; rm -f "$f" "$L/$name"
+    drop_roots "$name" "$f"; rm -f "$f" "$L/$name"
     note "removed the $name layer, which this version no longer has"
   done
   if [ -n "$NEED" ]; then
@@ -295,7 +308,7 @@ elif [ -n "$SRC" ]; then
     if untar "$SRC/payload.tar.gz" "$RT.tmp"; then
       echo "$WANT" > "$RT.tmp/.payload.id"; mv "$RT.tmp" "$RT"
     else
-      rm -rf "$RT.tmp"; say "Droidipelago could not unpack its runtime ($SRC/payload.tar.gz). The file may be incomplete, or the device may be out of storage space (about 800 MB is needed). Copy the Droidipelago/runtime folder from the download again."; exit 3
+      rm -rf "$RT.tmp"; say "Droidipelago could not unpack its runtime ($SRC/payload.tar.gz). The file may be incomplete, or the device may be out of storage space (about 600 MB is needed). Copy the Droidipelago/runtime folder from the download again."; exit 3
     fi
   fi
 fi
