@@ -964,6 +964,7 @@ if [ "$CLIENT" = component ]; then
     rm -f "$LOGS/dolphin.state"; export DROIDIPELAGO_DOLPHIN_STATE="$LOGS/dolphin.state" PYTHONPATH="$APP/dme_shim${PYTHONPATH:+:$PYTHONPATH}"
   elif [ "$EMU" = azahar ]; then
     CLIENT_NAME="${GTITLE:-3DS game} client (Azahar)"
+    export DROIDIPELAGO_AZAHAR=1            # (run_client.py: read_game_again)
   else
     CLIENT_NAME="${GTITLE:-disc game} client (ARMSX2 over PINE)"
     rm -f "$LOGS/pine.state"; export DROIDIPELAGO_PINE_TCP=1 DROIDIPELAGO_PINE_STATE="$LOGS/pine.state" PYTHONPATH="$APP/pine_tcp${PYTHONPATH:+:$PYTHONPATH}"

@@ -159,7 +159,7 @@ maintainer's own discs (6 Dec 2026):
 3. DS through RetroArch for Android.
 4. A WatermelonDS fork, only if RetroArch's melonDS DS turns out too slow or wrong on the handheld.
 
-**First proof of concept: 3DS.** On the Thor, switch on "Enable RPC Server" in Azahar's settings and start any
+**First proof of concept: 3DS** (done 11 Dec 2026: it works, see "What ships for 3DS"). On the Thor, switch on "Enable RPC Server" in Azahar's settings and start any
 3DS game. In the DroidDeck session, run `python3 bridge/azahar_probe.py --read 0x00100000 16`. If it prints
 the protocol version and a process list, UDP loopback between the apps works, and the ALBW and Dream Team
 clients will connect.
@@ -259,8 +259,8 @@ small translator.
 **The Droidipelago side:**
 
 - The 3DS clients are plain Python Archipelago clients. They can run in the session as the PS2 client does, and
-  they need no bridge: `127.0.0.1:45987` reaches Azahar if UDP loopback between apps works, which is the one
-  thing to check first (`bridge/azahar_probe.py`).
+  they need no bridge: `127.0.0.1:45987` reaches Azahar since UDP loopback between apps works
+  (checked on the Thor with `bridge/azahar_probe.py`).
 - `azahar_probe.py` speaks the protocol the way the clients do: it negotiates the version, lists processes,
   selects the game, and reads and writes. On a handheld it answers "can the session reach Azahar" without a
   world or a room.
@@ -479,12 +479,12 @@ What the companion could do:
 |---|---|---|
 | `dme_shim/dolphin_memory_engine/__init__.py` | stand-in for the memory module, over Dolphin's GDB stub | stand-in stub; Metroid Prime in desktop Dolphin 2609b (Windows), and in stock 2609b on the Thor |
 | `dolphin_probe.py` | hook, game ID, read/write round trip and read-time check | the same |
-| `azahar_probe.py` | Azahar/Citra RPC probe: version negotiation, process list, read and write | stand-in; desktop Azahar 2127.1 with ALBW (Windows) |
+| `azahar_probe.py` | Azahar/Citra RPC probe: version negotiation, process list, read and write | stand-in; desktop Azahar 2127.1 with ALBW (Windows); Azahar 2127.1 on the Thor |
 | `test_native_probes.py` | the offline tests with the stand-ins | passes (Python 3.14, Windows) |
 | `../build/patches/dolphin-gdbstub/` | the small Dolphin fix for the stub's speed | built into Dolphin 2609b (headless, x86-64 Linux) and as a test APK on the Thor, and measured |
 
 Tested: the Metroid Prime client through the shim receiving an item, on PC and on the Thor with stock Dolphin
-(see Status); ALBW's client in a room, on PC (below). Not tested: anything 3DS or DS on a handheld.
+(see Status); ALBW's client in a room, on PC and on the Thor (below). Not tested: anything DS on a handheld.
 
 Of these, `05-runtime.sh` puts only `dme_shim/` in the download.
 
@@ -562,7 +562,7 @@ The launcher route for A Link Between Worlds (ALBW), on stock Azahar. `build/fil
 - **The mod** is made by the world's own patch class under `patch_any.py` (7 seconds and 442 MB at the peak on PC) and kept as a
   .zip in the launcher's data folder.
 - **Installing it** happens at every start, since Azahar has room for one mod per game: `azahar.py install` finds the
-  user folder (`config/config.ini` beside `nand`, `sdmc` or `sysdata`, up to two folders deep in shared storage, or
+  user folder (`config/config.ini` beside `nand`, `sdmc`, `sysdata` or `gpu_drivers`, up to two folders deep in shared storage, or
   `AZAHAR_FOLDER`), and replaces a mod of its own from another room, known by a `droidipelago.txt` in it. A mod the
   player put there is renamed to `<title id>.kept1`.
 - **Azahar must be opened afresh after a new mod.** On Android it lists a folder once and remembers that for the life of
@@ -581,13 +581,45 @@ started again, and after the client itself was killed. The messages for another 
 for an Azahar that does not answer for three minutes appeared as they should.
 `tools/test-azahar.py` and the `n3ds-` cases of `tools/test-norom.sh` cover the rest with made-up games.
 
-**Not tested: anything on a handheld.** That includes UDP between the apps, the speed, finding the folder Azahar for
-Android really uses, and making the mod under x86 translation.
+**On the AYN Thor (11 Dec 2026), with stock Azahar 2127.1 (the "vanilla" build): ALBW played through the route.** The
+download itself was used, in a folder and data folder of its own, with a local room reached over USB, and two seeds
+one after the other. Azahar's touch buttons were pressed over adb.
+
+- `azahar_probe.py`, run from DroidDeck's Linux, reached Azahar over UDP loopback: version 2, the process list, and a
+  read in 0.4 ms. No relay is needed.
+- From the tile to the "Play in Azahar" screen took about 50 seconds, with the runtime unpacked and the mod made.
+- The folder was found, the mod loaded after Azahar was opened afresh, and a new file started in Ravio's shop. "Ravio's
+  Gift" was sent to the room; rupees sent by another slot arrived and showed on the counter, also those sent while
+  Azahar was closed, once and not twice.
+- 59.8 frames a second (displayed frames counted over 10 seconds, three times) with the client connected, and the same
+  after 13 minutes with DroidDeck in its small window.
+- The second room replaced the first one's mod. The first room's file was refused ("created for a different
+  multiworld") and got nothing.
+- Pressing the Droidipelago screen ended the session.
+
+What it showed, and what was changed:
+
+- **A lost room connection used to end the game for good.** ALBW's client reads the player's name from the game once;
+  Archipelago forgets it whenever the connection to the room ends or cannot be made, and the client then waits for it
+  for ever. `read_game_again()` in `run_client.py` makes the client look for the game anew each time the room asks who
+  is playing. Tried by stopping the room in mid-game and starting it again: the client was back within a minute and the
+  next item arrived. (Worth reporting upstream.)
+- **A fresh user folder** holds only `config`, `gpu_drivers` and `log`, and a switch nobody has touched is written
+  with no value (`enable_rpc_server = `). Both are understood now.
+- **Android closed Azahar once**, four seconds into the first start after patching, together with some twenty
+  background apps (exit reason LOW_MEMORY, on this 8 GB handheld with about 2.5 GB counted as available). Starting the
+  game again worked, and it did not happen with the second seed. The player guide and the screen say so.
+- **DroidDeck's small window covers Azahar's A button.** Dragged partly off the side of the screen it stays there and
+  the session keeps running; the guide and the screen say so.
+- Azahar for Android leaves the frame counters in its RPC answer empty, so the speed cannot be read from there.
+
+**Not tested:** a room on archipelago.gg, a game played with the handheld's own buttons (they must be set in Azahar), a
+long game, the handheld sleeping during play, and any other handheld.
 
 ## Next steps
 
-1. **Handheld, once one is free:** run `azahar_probe.py` from the session against Azahar for Android, which
-   also tests UDP loopback between the apps. Then run the ALBW client into a solo room.
+1. **3DS:** the route ships and was played on the Thor ("What ships for 3DS"). Left: sleep during play, a long game and
+   a second handheld.
 2. **Dolphin with the patch:**
    - Upstream pull request: [dolphin-emu/dolphin#15106](https://github.com/dolphin-emu/dolphin/pull/15106)
      (opened 11 Dec 2026). Review asked for `poll()` in place of `select()`;
@@ -600,5 +632,4 @@ Android really uses, and making the mod under x86 translation.
 3. **Handheld, Dolphin:** the route ships (see "What ships for GameCube"). Left: a second game's world and disc, a long session,
    and the companion copying the settings file. Possible second upstream change: have `M` drop only the compiled
    code for the bytes written, not all of it.
-4. 3DS: the route ships ("What ships for 3DS"); left is all of it on a handheld, starting with item 1.
-   The import aliasing for TTYD and Pikmin 2 is written and tested offline.
+4. The import aliasing for TTYD and Pikmin 2 is written and tested offline.

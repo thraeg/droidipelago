@@ -21,8 +21,8 @@ fi
 CLOSE=; [ "$AZ_MOD" = new ] && CLOSE=" If Azahar was already open, close it completely first (swipe it away in the list of recent apps), or it starts the game without the room's changes."
 GUIDE="${FIRST}Your randomized game is ready in Azahar's folder. Droidipelago stays connected to the room while you play.
 
-1. Press Home. DroidDeck shrinks to a small window and keeps running; leave that window open while you play. (Opening Azahar any other way can pause DroidDeck, and then no items arrive.)
-2. Open Azahar and start your own copy of $GTITLE from its list.$CLOSE
+1. Press Home. DroidDeck shrinks to a small window and keeps running; leave that window open while you play. If it is in the way, drag it partly off the side of the screen. (Opening Azahar any other way can pause DroidDeck, and then no items arrive.)
+2. Open Azahar and start your own copy of $GTITLE from its list.$CLOSE If Azahar closes by itself, start the game again.
 3. In the game, start a new file for a new room. A file from another room, or from before, does not work.
 
 To do without the small window, set DroidDeck's Background behavior to Never (Steam tab > Options > Session); step 1 is then not needed. More help: Nintendo 3DS in the player guide, README.txt."

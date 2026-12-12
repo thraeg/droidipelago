@@ -33,7 +33,7 @@ GAMES = {
     "A Link Between Worlds": {
         "titles": ("00040000000EC300",),
         "wanted": "The Legend of Zelda: A Link Between Worlds, the North American (USA) version",
-        "up": "Emulator connected!", "down": "Lost connection to game"},
+        "up": "Emulator connected!", "down": ("Lost connection to game", "Connecting to game...")},
 }
 # 3DS games that cannot be told by the RPC port in their code. Samus Returns' mod, made by its own patcher, stops
 # Azahar 2127.1 at the start of the game (docs/NATIVE-EMULATORS.md).
@@ -204,17 +204,19 @@ def user_folders(shared):
 
 
 def is_user_folder(folder):
+    # (Azahar for Android makes config, gpu_drivers and log at once; nand and sdmc only when they are first needed)
     return (os.path.isfile(os.path.join(folder, "config", "config.ini"))
-            and any(os.path.isdir(os.path.join(folder, d)) for d in ("nand", "sysdata", "sdmc")))
+            and any(os.path.isdir(os.path.join(folder, d)) for d in ("gpu_drivers", "nand", "sysdata", "sdmc")))
 
 
 def rpc_switch(folder):
     """"on" or "off" as Azahar's settings file has it; "unknown" when it cannot be read."""
     try:
         with open(os.path.join(folder, "config", "config.ini"), encoding="utf-8", errors="replace") as f:
-            values = re.findall(r"^\s*enable_rpc_server\s*=\s*(\S*)", f.read(), re.M)
+            values = re.findall(r"^[ \t]*enable_rpc_server[ \t]*=[ \t]*(\S*)", f.read(), re.M)
     except OSError:
         return "unknown"
+    # (a setting never touched is there with no value on Android)
     return "on" if values and values[-1].lower() in ("1", "true") else "off"          # (off is Azahar's default)
 
 
@@ -222,7 +224,7 @@ def install(made, shared, folder=""):
     if folder:
         if not is_user_folder(folder):
             return ("!! The folder AZAHAR_FOLDER names is not Azahar's user folder. That is the folder you chose when you first "
-                    "opened Azahar; it has folders named config, nand and sdmc in it. Correct the line in settings.conf, or "
+                    "opened Azahar; it has folders named config and log in it. Correct the line in settings.conf, or "
                     "remove it to let Droidipelago look for the folder.")
     else:
         folders = user_folders(shared)
@@ -324,7 +326,7 @@ def watch(game, log, state, stop):
                 for line in text[:end].decode("utf-8", "replace").splitlines():
                     if info["up"] in line:
                         up, unpatched = True, False
-                    elif info["down"] in line:
+                    elif any(text in line for text in info["down"]):
                         up = False
                     elif "was not patched with" in line:
                         unpatched = True

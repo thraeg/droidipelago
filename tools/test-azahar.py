@@ -141,8 +141,8 @@ def installing(top, made):
     target = os.path.join(user, "load", "mods", TITLE)
     problem, _ = quiet(azahar.install, made, shared)
     check("no Azahar folder", "user folder was not found" in (problem or ""), problem)
-    ini = write(os.path.join(user, "config", "config.ini"), b"[Debugging]\nenable_rpc_server = 0\n")
-    os.mkdir(os.path.join(user, "nand"))
+    ini = write(os.path.join(user, "config", "config.ini"), b"[Debugging]\nenable_rpc_server = \n1 = not its value\n")
+    os.mkdir(os.path.join(user, "gpu_drivers"))
     write(os.path.join(top, "storage", "other", "config", "config.ini"))       # (another app's)
     write(os.path.join(target, "mine.bin"), b"the player's own mod")
     problem, said = quiet(azahar.install, made, shared)
@@ -204,10 +204,55 @@ def watching(top):
     write(stop)
 
 
+def rejoining():
+    """run_client.py's read_game_again(): the room connection ends, and the client reads the name from the game again."""
+    import ast
+    import asyncio
+    import types
+    path = os.path.join(HERE, "..", "build", "files", "run_client.py")
+    tree = ast.parse(read(path))
+    tree.body = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "read_game_again"]
+
+    class Context:                               # (the parts of CommonContext and of the ALBW client that matter here)
+        def __init__(self):
+            self.auth, self.interface_connected, self.show_citra_connect_message, self.sent = None, False, False, []
+
+        async def server_auth(self, password_requested=False):
+            while not self.auth:
+                await asyncio.sleep(0.01)
+            self.sent.append(self.auth)
+
+    async def game(ctx):                         # (reads the name once for each time it finds the game)
+        while True:
+            if not ctx.interface_connected:
+                ctx.interface_connected, ctx.auth = True, "Player"
+            await asyncio.sleep(0.01)
+
+    async def play():
+        ctx = Context()
+        loop = asyncio.create_task(game(ctx))
+        await asyncio.sleep(0.05)
+        await asyncio.wait_for(ctx.server_auth(), 2)
+        ctx.auth = None                          # (what Archipelago does when the connection ends)
+        try:
+            await asyncio.wait_for(ctx.server_auth(), 2)
+        except asyncio.TimeoutError:
+            pass
+        loop.cancel()
+        return ctx.sent
+    check("without the change the client waits for good", asyncio.run(play()) == ["Player"])
+    sys.modules["CommonClient"] = types.SimpleNamespace(CommonContext=Context)
+    space = {}
+    exec(compile(tree, path, "exec"), space)
+    space["read_game_again"]()
+    check("a client joins its room again", asyncio.run(play()) == ["Player"] * 2)
+
+
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as top:
     games(top)
     installing(top, making(top))
     watching(top)
+    rejoining()
     time.sleep(0.3)
 print("test-azahar: " + (f"{failed} failed" if failed else "all passed"))
 sys.exit(1 if failed else 0)

@@ -491,14 +491,17 @@ NINTENDO 3DS: A LINK BETWEEN WORLDS IN AZAHAR (EXPERIMENTAL)
     1. Open the Droidipelago tile as usual. With a new patch file it makes the room's changes first, which
        needs about 400 MB of free space while it works.
     2. A screen then tells you what to do. Press Home: DroidDeck shrinks to a small window and keeps
-       running; leave it open. (With Background behavior set to Never, you can skip this step.)
+       running; leave it open. If it covers the game's buttons, drag it partly off the side of the
+       screen; do not close it. (With Background behavior set to Never, you can skip this step.)
     3. Open Azahar and start your own copy of the game from its list. With a new room, close Azahar
        completely first (swipe it away in the list of recent apps): it notices the room's changes only
-       when it is opened afresh.
+       when it is opened afresh. If Azahar closes by itself just after the game starts, Android was
+       short of memory: open it and start the game again.
     4. For a new room, start a new file in the game. A file from another room does not work.
     5. To stop, save and close the game in Azahar, go back to DroidDeck and tap the Droidipelago screen.
 
-  You can close the game and start it again while Droidipelago runs: it connects again by itself. If items
+  You can close the game and start it again while Droidipelago runs: it connects again by itself, and
+  items that came in the meantime arrive once you are back in your saved file. If items
   stop arriving, DroidDeck is probably paused: go back to it, press Home so that it shrinks to its small
   window, and open Azahar again.
 
