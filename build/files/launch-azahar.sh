@@ -22,8 +22,9 @@ CLOSE=; [ "$AZ_MOD" = new ] && CLOSE=" If Azahar was already open, close it comp
 GUIDE="${FIRST}Your randomized game is ready in Azahar's folder. Droidipelago stays connected to the room while you play.
 
 1. Press Home. DroidDeck shrinks to a small window and keeps running; leave that window open while you play. If it is in the way, drag it partly off the side of the screen. (Opening Azahar any other way can pause DroidDeck, and then no items arrive.)
-2. Open Azahar and start your own copy of $GTITLE from its list.$CLOSE If Azahar closes by itself, start the game again.
+2. Open Azahar and start your own copy of $GTITLE from its list.$CLOSE If Azahar closes by itself, start the game again; if DroidDeck does, open the Droidipelago tile again.
 3. In the game, start a new file for a new room. A file from another room, or from before, does not work.
+4. After the handheld has been asleep, DroidDeck is paused. Open it, tap its play button, press Home and go back to Azahar.
 
 To do without the small window, set DroidDeck's Background behavior to Never (Steam tab > Options > Session); step 1 is then not needed. More help: Nintendo 3DS in the player guide, README.txt."
 if [ -n "${AP_SELFTEST:-}" ]; then
@@ -33,6 +34,7 @@ fi
 # The player has no client window, so the companion page is told when the game is reached, when it is lost, and, after
 # three minutes of play time without it, what is the matter. "azahar.py watch" finds that out: from what the client
 # logs, and by asking Azahar's RPC server which game is running.
+# It starts by freeing memory for Azahar, which Android otherwise finds by closing DroidDeck's session (make_room()).
 rm -f "$LOGS/azahar.state"
 "$PY" "$APP/azahar.py" watch "$GTITLE" "$LOGS/client.log" "$LOGS/azahar.state" "$LOGS/.stop" > "$LOGS/azahar.log" 2>&1 &
 PIDS+=($!)
@@ -50,7 +52,7 @@ PIDS+=($!)
         [ "$said" = unpatched ] || echo "== Azahar is running the game without the room's changes. Close Azahar completely (swipe it away in the list of recent apps), open it again and start the game." | tee -a "$LOGS/client.log"
         said=unpatched ;;
       *)
-        [ "$was" = up ] && { echo "== the connection to the game in Azahar has ended. To go on, start the game again in Azahar." | tee -a "$LOGS/client.log"; failing=0; said=; }
+        [ "$was" = up ] && { echo "== the connection to the game in Azahar has stopped. To go on, go back to the game in Azahar, or start it again if it was closed." | tee -a "$LOGS/client.log"; failing=0; said=; }
         failing=$((failing + 15))
         if [ "$failing" -ge 180 ] && [ "$said" != "$now" ]; then
           case "$now" in

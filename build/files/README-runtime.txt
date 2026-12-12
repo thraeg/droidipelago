@@ -504,6 +504,8 @@ NINTENDO 3DS: A LINK BETWEEN WORLDS IN AZAHAR (EXPERIMENTAL)
       it says it cannot find the folder, name it in Droidipelago/settings.conf:  AZAHAR_FOLDER=azahar
     - In Azahar, open Settings, then Debug, and turn on Enable RPC Server. This is how the client talks
       to the game. Droidipelago's screen reminds you when it is off.
+    - To play with the handheld's own buttons, open Settings, then Gamepad, in Azahar, tap Auto-Map
+      Controller and press the button it asks for. That sets all of them.
     - Set the language to English in Azahar's system settings: this randomizer must be played in English.
     - Decide how DroidDeck keeps running behind Azahar: in a small window each time, or always
       (see "Keep DroidDeck running behind another app" below).
@@ -516,15 +518,16 @@ NINTENDO 3DS: A LINK BETWEEN WORLDS IN AZAHAR (EXPERIMENTAL)
        screen; do not close it. (With Background behavior set to Never, you can skip this step.)
     3. Open Azahar and start your own copy of the game from its list. With a new room, close Azahar
        completely first (swipe it away in the list of recent apps): it notices the room's changes only
-       when it is opened afresh. If Azahar closes by itself just after the game starts, Android was
-       short of memory: open it and start the game again.
+       when it is opened afresh. If Azahar or DroidDeck closes by itself just after the game starts,
+       Android was short of memory: start the game again, or open the Droidipelago tile again.
     4. For a new room, start a new file in the game. A file from another room does not work.
     5. To stop, save and close the game in Azahar, go back to DroidDeck and tap the Droidipelago screen.
 
   You can close the game and start it again while Droidipelago runs: it connects again by itself, and
   items that came in the meantime arrive once you are back in your saved file. If items
-  stop arriving, DroidDeck is probably paused: go back to it, press Home so that it shrinks to its small
-  window, and open Azahar again.
+  stop arriving, DroidDeck is probably paused, as it is each time the handheld has been asleep: go back
+  to it, tap its play button if it shows one, press Home so that it shrinks to its small window, and
+  open Azahar again.
 
   The room's changes are a folder, 00040000000EC300, in load/mods in Azahar's user folder. While it is
   there, your copy of the game starts as the room's game. To play it without Archipelago, delete that
@@ -846,6 +849,10 @@ KEEP DROIDDECK RUNNING BEHIND ANOTHER APP
       then Background behavior. DroidDeck then keeps running behind any app, with no small window. It
       also keeps running with the screen off, which uses battery, and the setting applies to Steam
       games too. Stop Droidipelago when you are done playing.
+
+  With the small window, DroidDeck also pauses when the handheld sleeps, and it stays paused after you wake
+  it: the small window then says "Suspended". Open DroidDeck, tap its play button, press Home and go back
+  to your game. Items that came in the meantime arrive then.
 
   If items stop arriving, open DroidDeck once so it carries on, then go back to your game one of these
   two ways. If DroidDeck opens on its front page instead of Droidipelago's screen, pull down Android's

@@ -162,6 +162,16 @@ def installing(top, made):
     check("AZAHAR_FOLDER names another folder", "is not Azahar's user folder" in quiet(azahar.install, made, shared, shared)[0])
 
 
+def making_room():
+    real, now = azahar._memory, [200, 4000]
+    azahar._memory = lambda: tuple(now)
+    check("memory is freed up to what Azahar needs", quiet(azahar.make_room, 296, 1800, 32)[0] == 96)
+    check("none is taken when enough is free", quiet(azahar.make_room, 100, 1800, 32)[0] == 0)
+    now[1] = 1500
+    check("none is taken when little is available", quiet(azahar.make_room, 296, 1800, 32)[0] == 0)
+    azahar._memory = real
+
+
 def watching(top):
     check("Azahar not there", azahar.running(port=9) is None)
     fake = test_native_probes.FakeAzahar()
@@ -251,6 +261,7 @@ def rejoining():
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as top:
     games(top)
     installing(top, making(top))
+    making_room()
     watching(top)
     rejoining()
     time.sleep(0.3)
