@@ -1120,7 +1120,8 @@ final class Screens {
             });
         }
         c.addView(rg);
-        note(c, "Only changes how this app looks in your app list and on your home screen.");
+        note(c, "Only changes how this app looks in your app list and on your home screen. Some home apps, such as"
+            + " NeoStation, always show Islands.");
     }
 
     /** Asks first: Android closes an app whose launcher entry is switched off, and drops home screen shortcuts to it. */

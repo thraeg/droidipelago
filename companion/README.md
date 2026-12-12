@@ -32,7 +32,8 @@ decided what to build and tested it on real handhelds.
   Desktop tab". What DroidDeck accepts from other apps: [docs/DROIDDECK-LINKS.md](../docs/DROIDDECK-LINKS.md).
 - `AppIcon.java`: the app's icon, Islands or Sunset, chosen in Settings. Android takes the icon from the launcher
   entry, so the manifest has one `activity-alias` per icon and the app switches one on and the other off. It closes
-  itself afterwards: Android closes an app whose entry goes off. The one screen is `CompanionActivity`
+  itself afterwards: Android closes an app whose entry goes off. A home app that shows the app's own icon rather than its
+  entry's (NeoStation) always shows Islands, and still opens the app. The one screen is `CompanionActivity`
   (`MainActivity` under another name), because the first entry keeps the name `MainActivity` for players' shortcuts.
   The drawings are `icons/*.svg` (`*-mono.svg`: the one-colour layer for themed icons); the layers in `res/drawable`
   hold the same paths, so change both. Important shapes stay within 33 units of the middle of the 108-unit square,
