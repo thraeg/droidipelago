@@ -268,6 +268,11 @@ start:
     MY_DIR: "{{own}}"
 """
 own("My Game.yaml", RECIPE)
+for act in ("find", "prepare"):
+    a = run(act, "mygame", "--answer", "recipe=yes")
+    check(f"{act}: a player's recipe that downloads is not supported yet", "does not support that yet" in a.get("STOP", "") and "PROGRAM" not in a, a)
+check("... and nothing was downloaded", not os.path.exists(os.path.join(BASE, "games")))
+recipe.PLAYER_DOWNLOADS = True               # (the rest tests what that switch turns on)
 check("find: a recipe whose file name has a space and capitals", run("find", "mygame").get("ID") == "mygame")
 own("a;$(id)`x` b|c.yaml", RECIPE)
 check("a recipe's file name cannot carry a command into Steam's launch option", run("find", "a;$(id)`x` b|c").get("ID") == "aidxbc")

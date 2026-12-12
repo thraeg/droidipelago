@@ -1,3 +1,5 @@
+# NOT YET: Droidipelago does not start a recipe of yours that downloads something (url:). This shows how one will look.
+# The game can be copied in by the player instead: see needs: below.
 # A free game with a Linux version, made for Archipelago or with it built in.
 # Copy this file into Droidipelago/recipes, name it after the game (mygame.yaml starts with GAME=mygame) and change it.
 # Text after a # is a comment. A value with { or : in it must be in quotes.

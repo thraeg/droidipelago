@@ -12,6 +12,10 @@ need a PC, a handheld with Droidipelago, and no knowledge of Droidipelago's scri
 
 Why recipes are the way they are: [RECIPES-DESIGN.md](RECIPES-DESIGN.md).
 
+> **Not yet:** Droidipelago does not start a player's own recipe that downloads something (`download:`, or a mod with
+> `url:`). Whether it should is still being decided. The checker says so for such a recipe. What works today: a Linux game
+> the player copies in as an archive (`needs:`), a Steam game without downloaded mods, and `archipelago`.
+
 ## 1. Can this game work?
 
 | Your game | Use |

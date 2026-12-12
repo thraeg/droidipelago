@@ -6,12 +6,13 @@ out is `build/files/pcgame.py`.
 
 ## Decisions the maintainer may still change
 
-These are built as recommended here and are cheap to change until a release ships them.
+These are built as recommended here (the third is switched off) and are cheap to change until a release ships them.
 
 1. **YAML, with every value read as plain text.**
 2. **A player's recipes go in `Droidipelago/recipes`, and win over a shipped recipe for the same game.**
 3. **A player's recipe may download a program and run it**, if the download has a checksum and the player said yes.
-   The alternative is to allow only files the player copied in, which rules out most mods.
+   The alternative is to allow only files the player copied in, which rules out most mods. Built and tested, but
+   **switched off** until this is decided: `PLAYER_DOWNLOADS` in `recipe.py`.
 
 ## Format
 
