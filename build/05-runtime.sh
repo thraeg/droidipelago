@@ -19,6 +19,11 @@ echo "== BizHawk"
 cp -a "$S"/bizhawk/*/ "$OUT/bizhawk"
 V=$(ls "$S/bizhawk" | head -1); V=${V#BizHawk-}; echo "${V%%-*}" > "$OUT/bizhawk/.version"
 rm -rf "$OUT"/bizhawk/config.ini "$OUT"/bizhawk/EmuHawkMono_last*.txt "$OUT"/bizhawk/dll/*.pdb "$OUT"/bizhawk/GBA/State "$OUT"/bizhawk/GBA/SaveRAM
+# The cores that cannot load on any of these handhelds stay out (57 MB of the download): those in BizHawk's
+# "waterbox" sandbox, which needs more address space than Android gives a program, and the PSP one, which needs a
+# newer C library (docs/DEVELOPMENT.md, "Which systems can work on a handheld"). BizHawk asks for a core's file
+# only when a game uses it; test-norom.sh's bizhawk-homemade-roms runs the systems that are played in it.
+rm -f "$OUT"/bizhawk/dll/*.wbx "$OUT"/bizhawk/dll/*.wbx.zst "$OUT"/bizhawk/dll/libppsspp.so
 mkdir -p "$OUT/bizhawk/GBA"     # empty; every build tested on a handheld had it (from running BizHawk in staging)
 
 echo "== Archipelago"
@@ -103,6 +108,8 @@ echo "== snes9x-nwa"
 [ -x "$S/snes9x/snes9x-gtk" ] || { echo "STOP: run build/04c-snes9x.sh first"; exit 1; }
 cp -a "$S/snes9x" "$OUT/snes9x"
 rm -rf "$OUT"/snes9x/{debian-files.txt,licenses,.stamp}
+# coreutils' line-buffering helper serves the PC games and Secret of Evermore's client too: in the shared folder.
+mv "$OUT/snes9x/lib/libstdbuf.so" "$OUT/runtime/lib/"
 for l in "$OUT"/snes9x/lib/*; do [ -e "$OUT/runtime/lib/$(basename "$l")" ] && rm -f "$l"; done
 cat "$S/snes9x/debian-files.txt" >> "$DEBLIBS"
 echo "snes9x bundled: $(ls "$OUT/snes9x/lib" | wc -l) libraries, $(du -sh "$OUT/snes9x" | cut -f1)"
@@ -158,6 +165,18 @@ for name in $(for g in "${PCGAMES[@]}"; do ls "$OUT/$g/lib"; done | sort | uniq 
 done
 echo "shared: $(ls "$OUT/pcgames/lib" | wc -l) libraries, $(du -sh "$OUT/pcgames" | cut -f1)"
 for g in "${PCGAMES[@]}"; do echo "  $g keeps $(ls "$OUT/$g/lib" | wc -l): $(ls "$OUT/$g/lib" | tr '\n' ' ')"; done
+
+echo "== debug symbols"
+# Some packages come with them, and they are never used here: 23 MB of the download, most of it Kivy's. Only what
+# "strip" itself calls unneeded goes. The *.libs folders are left alone (their files were edited by patchelf when
+# the wheels were made, which strip can break), and so are the parts that ship exactly as their projects built
+# them and gain little (BizHawk, RetroArch, SNI).
+BEFORE=$(du -sk "$OUT" | cut -f1)
+find "$OUT/runtime/python" "$OUT/poptracker" "$OUT/v6ap" -type f -size +20k -not -path '*.libs/*' | while read -r f; do
+  [ "$(head -c 4 "$f" | od -An -tx1 | tr -d ' ')" = 7f454c46 ] || continue
+  strip --strip-unneeded "$f" || { echo "STOP: strip failed on ${f#"$OUT"/}"; exit 1; }
+done
+echo "debug symbols: $(( (BEFORE - $(du -sk "$OUT" | cut -f1)) / 1024 )) MB removed (unpacked)"
 
 cp "$HERE/files/launch.sh" "$HERE/files/readconf.sh" "$OUT/"
 cp "$HERE/files/hidewin.py" "$OUT/hidewin.py"

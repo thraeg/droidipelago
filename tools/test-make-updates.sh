@@ -4,7 +4,7 @@
 #   v9-test  the release being made (left out)
 #   v8-test  launcher changed                    -> an update
 #   v7-test  from before the layers (no layers.txt) -> skipped, not counted
-#   v6-test  launcher and helpers changed         -> an update
+#   v6-test  launcher and sni changed             -> an update
 #   v5-test  launcher changed                    -> an update (the third)
 #   v4-test  launcher changed                    -> not tried: three is the most
 # Then again with v6-test changing most of the runtime (more than three quarters of the zip): v8-test only, and
@@ -47,7 +47,7 @@ chmod +x "$W/bin/gh"
 mkdir -p "$W/rel"; : > "$W/rel/order"
 release v4-test 2026-01-04T00:00:00Z launcher
 release v5-test 2026-01-05T00:00:00Z launcher
-release v6-test 2026-01-06T00:00:00Z launcher helpers
+release v6-test 2026-01-06T00:00:00Z launcher sni
 release v7-test 2026-01-07T00:00:00Z nolayers
 release v8-test 2026-01-08T00:00:00Z launcher
 release v9-test 2026-01-09T00:00:00Z launcher
@@ -64,8 +64,8 @@ for t in v8-test v6-test v5-test; do
   check "$t: update-base.txt names it" '[ "$(unzip -p "$Z" Droidipelago/runtime/update-base.txt)" = "$t" ]'
   check "$t: it has the launcher layer" 'unzip -l "$Z" | grep -q "runtime/launcher-"'
 done
-check "v8-test: only the launcher layer" '[ "$(unzip -l "$W/out1/Droidipelago-update-from-v8-test.zip" | grep -c "runtime/[a-z]*-[0-9a-f]*\.tar\.gz")" = 1 ]'
-check "v6-test: the launcher and helpers layers" '[ "$(unzip -l "$W/out1/Droidipelago-update-from-v6-test.zip" | grep -cE "runtime/(launcher|helpers)-")" = 2 ]'
+check "v8-test: only the launcher layer" '[ "$(unzip -l "$W/out1/Droidipelago-update-from-v8-test.zip" | grep -c "runtime/[a-z0-9]*-[0-9a-f]*\.tar\.gz")" = 1 ]'
+check "v6-test: the launcher and sni layers" '[ "$(unzip -l "$W/out1/Droidipelago-update-from-v6-test.zip" | grep -cE "runtime/(launcher|sni)-")" = 2 ]'
 
 bash "$H/tools/release-notes.sh" v9-test 0123456789abcdef 0123456789abcdef0123456789abcdef01234567 "$W/now.txt" "$W/list1" > "$W/notes"
 check "release notes: a line for each update" '[ "$(grep -c "^- \*\*Droidipelago-update-from-v[0-9]-test.zip\*\*" "$W/notes")" = 3 ]'
@@ -76,7 +76,7 @@ check "release notes: no updates, no update lines" '! grep -q "update-from" "$W/
 # v6-test now changed most of the runtime: its update is not much smaller than the zip, so it and older ones go
 sed -i '/^v[0-9]-test /d' "$W/rel/order"; rm -rf "$W/rel"/v*
 for x in "v4-test 2026-01-04T00:00:00Z launcher" "v5-test 2026-01-05T00:00:00Z launcher" \
-         "v6-test 2026-01-06T00:00:00Z python bizhawk retroarch helpers launcher" "v8-test 2026-01-08T00:00:00Z launcher"; do
+         "v6-test 2026-01-06T00:00:00Z python archipelago bizhawk retroarch poptracker snes9x launcher" "v8-test 2026-01-08T00:00:00Z launcher"; do
   release $x
 done
 mkdir "$W/out2"

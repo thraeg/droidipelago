@@ -6,15 +6,20 @@ usage: layers.py pack <runtime tree> <output folder>
 The runtime is split so that a handheld unpacks again only the parts that changed (docs/DEVELOPMENT.md,
 "Layered runtime"):
 
-  python     Python and Archipelago (with patch_ap.py applied and the bundled randomizers)
-  bizhawk    BizHawk, Mono and the x86-64 libraries in runtime/lib
-  retroarch  RetroArch with its cores and libraries
-  helpers    the other programs: snes9x-nwa, PopTracker, SNI and ap-soeclient
-  pcgames    the PC games built from source (Meritous, APDOOM, V6AP, the Aquaria randomizer) and their shared
-             libraries
-  community  the community snapshot (community/ in the repository): the PopTracker pack list and the Steam
-             games' mod pins, with its own version (docs/COMMUNITY-SNAPSHOTS.md)
-  launcher   Droidipelago's own scripts (launch.sh, the Python helpers, apmenu.lua, the bridge)
+  python       Python and its packages, with the bundled randomizers
+  archipelago  Archipelago (with patch_ap.py applied)
+  libs         runtime/lib: the x86-64 libraries that several of the programs below use
+  sni          SNI, for SNES games
+  poptracker   PopTracker and the screen it draws into
+  bizhawk      BizHawk and Mono
+  retroarch    RetroArch with its cores and libraries
+  snes9x       snes9x-nwa
+  soeclient    Secret of Evermore's client
+  pcgames      the libraries that two or more of the PC games use
+  meritous, apdoom, v6ap, aquaria   the PC games built from source, one layer each
+  community    the community snapshot (community/ in the repository): the PopTracker pack list and the Steam
+               games' mod pins, with its own version (docs/COMMUNITY-SNAPSHOTS.md)
+  launcher     Droidipelago's own scripts (launch.sh, the Python helpers, apmenu.lua, the bridge)
 
 pack writes <name>-<id>.tar.gz for each layer and layers.txt ("<name> <id> <file> <bytes>" per line). Each
 archive is reproducible: entries sorted by name, one fixed file time, owner root, no time in the gzip header.
@@ -37,11 +42,20 @@ import zipfile
 # Which top-level parts of the runtime tree go in which layer. runtime/ is shared, so its subfolders are
 # named. Everything at the top that no layer names is the launcher's.
 LAYERS = [
-    ("python", ["runtime/python", "archipelago"]),
-    ("bizhawk", ["bizhawk", "runtime/mono", "runtime/lib"]),
+    ("python", ["runtime/python"]),
+    ("archipelago", ["archipelago"]),
+    ("libs", ["runtime/lib"]),
+    ("sni", ["sni"]),
+    ("poptracker", ["poptracker"]),
+    ("bizhawk", ["bizhawk", "runtime/mono"]),
     ("retroarch", ["retroarch"]),
-    ("helpers", ["snes9x", "poptracker", "sni", "soeclient"]),
-    ("pcgames", ["meritous", "apdoom", "v6ap", "aquaria", "pcgames"]),
+    ("snes9x", ["snes9x"]),
+    ("soeclient", ["soeclient"]),
+    ("pcgames", ["pcgames"]),
+    ("meritous", ["meritous"]),
+    ("apdoom", ["apdoom"]),
+    ("v6ap", ["v6ap"]),
+    ("aquaria", ["aquaria"]),
     ("community", ["community"]),
     ("launcher", None),
 ]
@@ -105,7 +119,7 @@ def pack(tree, outdir):
         with open(os.path.join(outdir, fname), "wb") as f:
             f.write(data)
         lines.append(f"{name} {lid} {fname} {len(data)}")
-        print(f"layers: {name:9} {lid}  {len(data) / 1e6:7.1f} MB  ({', '.join(roots)})")
+        print(f"layers: {name:11} {lid}  {len(data) / 1e6:7.1f} MB  ({', '.join(roots)})")
     with open(os.path.join(outdir, "layers.txt"), "w", encoding="utf-8", newline="\n") as f:
         f.write("# Droidipelago runtime layers: name, id, archive, size in bytes. Droidipelago.sh unpacks a layer\n"
                 "# again only when its id changes.\n")

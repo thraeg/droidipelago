@@ -15,7 +15,8 @@
 # see it (/root/Storage/Droidipelago, linked from /opt/droiddeck-apps/test/files) and starts Droidipelago.sh
 # the way DroidDeck does. Each case must stop with exit code 2 (0 when a question is answered no), show the
 # expected message (and save its picture), and copy the logs to the player's folder. folder-elsewhere first
-# moves the folder somewhere else. layer-damaged, update-one-layer and update-wrong-base change the layer archives;
+# moves the folder somewhere else. layer-damaged, update-one-layer and update-wrong-base change the layer archives,
+# update-regrouped-layers the unpacked runtime's records; bizhawk-homemade-roms runs BizHawk on ROMs made here;
 # emulator-ports-loopback starts the runtime's RetroArch with no game to see where its command port listens;
 # apquest-happy-path is the happy path, APQuest joining a solo room this script generates and hosts on 127.0.0.1
 # (no network beyond this system).
@@ -447,6 +448,87 @@ EOF
   [ -f "$S/runtime/$OLDF" ] && WHY="$WHY the replaced archive $OLDF is still there;"
   [ -f "$D/runtime/launch.sh" ] || WHY="$WHY launch.sh is gone;"
   record update-one-layer "an update that changes one layer" "$WHY"
+fi
+
+# From the seven layers of v0.5 and v0.6 to today's: the folders are the same, in other layers (helpers became sni,
+# poptracker, snes9x and soeclient; runtime/lib left bizhawk; archipelago left python). Clearing away the old layers
+# must not take a folder the new ones have just put there. The runtime is real, its layer records are made to look
+# like the old ones.
+if want_own update-regrouped-layers; then
+  echo; echo "######## update-regrouped-layers. from the layers of v0.6 to today's"
+  rm -rf "$S"/patches/* "$S/logs"; WHY=; LR=$D/runtime/.layers; rm -rf "$LR"; mkdir -p "$LR"
+  old_layer() { local n=$1; shift; echo 1111111111111111 > "$LR/$n"; printf '%s\n' "$@" > "$LR/$n.roots"; }
+  old_layer python runtime/python archipelago
+  old_layer bizhawk bizhawk runtime/mono runtime/lib
+  old_layer retroarch retroarch
+  old_layer helpers snes9x poptracker sni soeclient
+  old_layer pcgames meritous apdoom v6ap aquaria pcgames
+  old_layer community community
+  ( cd "$D/runtime" && ls -A | grep -vxE 'runtime|archipelago|bizhawk|retroarch|snes9x|poptracker|sni|soeclient|meritous|apdoom|v6ap|aquaria|pcgames|community|\.layers' ) > "$LR/launcher.roots"
+  echo 1111111111111111 > "$LR/launcher"
+  echo old > "$D/runtime/gone-since-v0.6.txt"; echo gone-since-v0.6.txt >> "$LR/launcher.roots"
+  start_dd 400
+  [ "$RC" = 2 ] || WHY="$WHY exit code $RC, expected 2 (nothing added);"
+  while read -r name id _; do
+    case "$name" in ""|\#*) continue ;; esac
+    [ "$(cat "$LR/$name" 2>/dev/null)" = "$id" ] || WHY="$WHY $name is not recorded as unpacked;"
+    for r in $(cat "$LR/$name.roots" 2>/dev/null); do [ -e "$D/runtime/$r" ] || WHY="$WHY $r is gone;"; done
+  done < "$S/runtime/layers.txt"
+  [ -e "$LR/helpers" ] || [ -e "$LR/helpers.roots" ] && WHY="$WHY the old helpers layer is still recorded;"
+  [ -e "$D/runtime/gone-since-v0.6.txt" ] && WHY="$WHY an old file was not removed;"
+  for f in sni/sni-arm64 runtime/lib/libstdbuf.so runtime/mono/bin/mono archipelago/CommonClient.py poptracker/poptracker; do
+    [ -e "$D/runtime/$f" ] || WHY="$WHY no $f;"
+  done
+  record update-regrouped-layers "from the layers of v0.6 to today's" "$WHY"
+fi
+
+# BizHawk starts games of each system that is played in it without the cores the download leaves out
+# (build/05-runtime.sh). The ROMs are made here: a few bytes of program each, no game.
+if want_own bizhawk-homemade-roms; then
+  echo; echo "######## bizhawk-homemade-roms. BizHawk runs home-made ROMs of each system"
+  WHY=; BT=$W/bizhawk; mkdir -p "$BT"; RT=$D/runtime; BV=$(cat "$RT/bizhawk/.version" 2>/dev/null)
+  "$PY" - "$BT" <<'EOF'
+import struct, sys
+d = sys.argv[1] + "/t."
+def save(ext, data):
+    open(d + ext, "wb").write(bytes(data))
+# NES: SEI; loop: INC $10; JMP loop
+prg = bytearray(b"\xea" * 16384); prg[0:6] = b"\x78\xe6\x10\x4c\x01\x80"; prg[0x3ffa:] = struct.pack("<3H", 0x8000, 0x8000, 0x8000)
+save("nes", b"NES\x1a\x01\x01\0\0" + bytes(8) + bytes(prg) + bytes(8192))
+# Game Boy and Color: 0x100 jumps to 0x150, which loops (the logo is left blank)
+for ext, colour in (("gb", 0), ("gbc", 0x80)):
+    g = bytearray(32768); g[0x100:0x104] = b"\x00\xc3\x50\x01"; g[0x150:0x153] = b"\x3c\x18\xfd"; g[0x143] = colour
+    x = 0
+    for b in g[0x134:0x14d]:
+        x = (x - b - 1) & 255
+    g[0x14d] = x; save(ext, g)
+# Game Boy Advance: a branch over the header, then a loop
+a = bytearray(0x10000); a[0:4] = struct.pack("<I", 0xea00002e); a[0xb2] = 0x96; a[0xc0:0xc8] = struct.pack("<2I", 0xe2800001, 0xeafffffd)
+save("gba", a)
+# Atari 2600: one 262-line frame, over and over (the core turns a ROM down that makes no picture)
+c = bytes.fromhex("78d8a2ff9a"); frame = 0xf000 + len(c)
+c += bytes.fromhex("a9028500850285028502a9008500a2008502cad0fb850285028502") + b"\x4c" + struct.pack("<H", frame)
+b = bytearray(b"\xea" * 4096); b[:len(c)] = c; b[0xffa:] = struct.pack("<3H", 0xf000, 0xf000, 0xf000)
+save("a26", b)
+EOF
+  cat > "$BT/t.lua" <<EOF
+for n = 1, 300 do emu.frameadvance() end
+local f = io.open("$BT/result", "w"); f:write(emu.getsystemid() .. " " .. emu.framecount()); f:close()
+client.exit()
+EOF
+  # (ALSOFT_DRIVERS=null: without a sound device, as here, BizHawk stops at a message about it.)
+  for e in nes gb gbc gba a26; do
+    rm -f "$BT/result"
+    # (With another version, or none, in LastWrittenFrom, BizHawk asks a question first and waits.)
+    echo '{"LastWrittenFrom":"'"$BV"'","LastWrittenFromDetailed":"Version '"$BV"'","SkipSuperuserPrivsCheck":true,"PreferredCores":{"A26":"Atari2600Hawk"}}' > "$BT/config.json"
+    ( cd "$RT/bizhawk" && env -i DISPLAY="${DISPLAY:-}" HOME=/root PATH=/usr/bin:/bin LIBGL_ALWAYS_SOFTWARE=1 MONO_CRASH_NOFILE=1 ALSOFT_DRIVERS=null \
+        LD_LIBRARY_PATH="$RT/bizhawk/dll:$RT/bizhawk:$RT/runtime/lib" MONO_CFG_DIR="$RT/runtime/mono/etc" MONO_GAC_PREFIX="$RT/runtime/mono" \
+        timeout 90 "$RT/runtime/mono/bin/mono" EmuHawk.exe --config="$BT/config.json" --lua="$BT/t.lua" "$BT/t.$e" > "$BT/$e.log" 2>&1 )
+    R=$(cat "$BT/result" 2>/dev/null); echo "  .$e: ${R:-no result: $(grep -iE 'exception|error|not found' "$BT/$e.log" | head -1 | cut -c1-200)}"
+    case "$R" in *" "[1-9]*) ;; *) WHY="$WHY .$e did not run;" ;; esac
+  done
+  if [ -n "$WHY" ] && [ "${REQUIRE_DISPLAY:-0}" != 1 ]; then echo "  (no display here: not counted)"; WHY=; fi
+  record bizhawk-homemade-roms "BizHawk runs home-made ROMs of each system" "$WHY"
 fi
 
 # A small update zip unzipped over the wrong version: a layer it needs is not there. Nothing is replaced, and the
