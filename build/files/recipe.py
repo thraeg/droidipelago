@@ -1,6 +1,6 @@
 """Reads and checks game recipes: the text files that say how Droidipelago starts a PC game (docs/RECIPES.md).
 
-usage, on a PC, for someone writing a recipe (needs Python 3.8+ and PyYAML: pip install pyyaml):
+usage, on a PC, for someone writing a recipe (needs Python 3.8+ and PyYAML: python -m pip install pyyaml):
   python recipe.py check my-game.yaml                        is the recipe written correctly, and what would it do?
   python recipe.py check my-game.yaml --game-folder FOLDER   also look at an installed copy of the game
   python recipe.py check my-game.yaml --download             also download its mods, and check their checksums
@@ -962,7 +962,11 @@ def cmd_check(args):
     bad = 0
     for path in files:
         try:
-            r = Recipe(path)
+            # (The ones beside this file came with Droidipelago, which may do a little more: see check.)
+            r = Recipe(path, os.path.dirname(os.path.abspath(path)) == os.path.join(os.path.dirname(os.path.abspath(__file__)), "recipes"))
+        except ImportError:
+            print("This needs PyYAML, which this Python does not have. Install it with:  python -m pip install pyyaml")
+            return 1
         except OSError as e:
             print(f"{path}: cannot be opened ({e.strerror})")
             bad = 1

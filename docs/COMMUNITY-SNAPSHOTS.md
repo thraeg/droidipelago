@@ -30,7 +30,7 @@ pinned somewhere in this repository.
 | PopTracker itself, snes9x-nwa, ap-soeclient (community programs built from source) | `build/poptracker.lock`, `snes9x.lock`, `soeclient.lock`; a layer each | They are compiled programs: a rebuild in the Debian chroot, GPL source tarballs attached to the release, entries in `mknotices.py`, and the no-ROM tests. That is the full release process. `tools/upstream-versions.py` already watches them |
 | Meritous, APDOOM, V6AP, the Aquaria randomizer | `build/*.lock`; a layer each | Same as above, and V6AP's licence allows only non-commercial redistribution |
 | pyevermizer, zilliandomizer | `build/01-download.sh` | They follow the versions Archipelago's own worlds ask for, so they move with `AP_VER` |
-| Undertale and Wargroove (Steam, under Proton; added on main after the first snapshot) | `steam_mods.py` | Nothing community-made is downloaded. Undertale's copy is patched with the bsdiff in Archipelago's own Undertale world, checked against a pinned sha256 of Steam's `data.win` (`UNDERTALE_DATA`), so it moves with `AP_VER`. Wargroove is started from Steam as it is |
+| Undertale and Wargroove (Steam, under Proton; added on main after the first snapshot) | `build/files/recipes/` | Nothing community-made is downloaded. Undertale's copy is patched with the bsdiff in Archipelago's own Undertale world, checked against a pinned sha256 of Steam's `data.win` (`UNDERTALE_DATA`), so it moves with `AP_VER`. Wargroove is started from Steam as it is |
 | ARMSX2 and RetroArch for Android (the PS2 route and `RETROARCH=android`) | Not pinned | The player installs these Android apps; Droidipelago only talks to them (PINE, network commands). docs/RETROARCH-ANDROID.md records which builds were tested |
 | RetroArch cores | `build/cores.lock` | libretro's buildbot keeps no old builds, so the pinned zips go on a release. Each core change needs its games tested |
 
@@ -154,8 +154,8 @@ python3 tools/check-community-updates.py --write            # write the bumps in
 5. **PC checks** (no handheld, no ROM):
    - A changed pack: `CHECKS=40 sudo bash tools/test-tracker.sh <the downloaded zip>` loads it in the real
      PopTracker, under Xvfb, against a local room.
-   - A changed mod: `steam_mods.py prepare <game> <work>` against a made-up Steam library checks download, sum
-     and unpacked layout (as in the Undertale tests). Playing the modded game on a PC's Steam checks that it
+   - A changed mod: `pcgame.py prepare` against a made-up Steam library checks download, sum and unpacked layout
+     (`tools/test-recipes.py` shows the folders and variables it needs, with made-up mods). Playing the modded game on a PC's Steam checks that it
      loads and joins a room.
 6. **Handheld check:** needed for SMAPI, StardewArchipelago, the Hollow Knight Archipelago mod and the Modding
    API: start the game from Droidipelago and join a room. Not needed for a pack-list-only bump.

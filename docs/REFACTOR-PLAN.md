@@ -13,12 +13,12 @@ x86 translation, DroidDeck's session handling and Android storage are not reprod
 
 | # | Finding | Now | Evidence at `1f9168f` |
 |---|---|---|---|
-| 1 | Facts about single games live in `case` branches | **Valid, and larger; the proposal has changed** (below) | `launch.sh` 275-575 is one `case` per PC game, `launch-pcgame.sh` 6-200 another, then `steam_mods.py`, `proton_client.py`, `steam_wrap.sh` and the companion's `PC_GAMES` list |
+| 1 | Facts about single games live in `case` branches | **Valid, and larger; the proposal has changed** (below) | `launch.sh` 275-575 was one `case` per PC game, `launch-pcgame.sh` 6-200 another, then `steam_mods.py`, `proton_client.py`, `steam_wrap.sh` and the companion's `PC_GAMES` list |
 | 2 | `launch.sh` is one long script | **Valid, worse** | 1,195 lines then, 1,348 now; 49 `stop_early` messages, 28 then |
 | 3 | Settings are read three ways | **Mostly done** | `readconf.sh` reads every `.conf` as data. Left: `launch.sh`'s `gf` (sed, for game files) and `Droidipelago.sh`'s greps |
 | 4 | Copies of the emulator start loop | **Valid** | RetroArch: 60 s, and an ended session (143) counts as a crash; snes9x: 60 s, 143 does not; PC games: 30 s, 143 does not; BizHawk: its own |
 | 5 | Test cases named by letters | **Done**, apart from one file per case | Every case in `test-norom.sh` has a name |
-| 6 | A routing table and its check | **Changed**: `game_routes.py` is a second copy of the facts, kept equal by a test. It goes away as its rows become recipes | Not shipped, not read by the launcher |
+| 6 | A routing table and its check | **Changed**: `game_routes.py` is a second copy of the facts, kept equal by a test. Its PC games are recipes now; the rest goes with step D | Not shipped, not read by the launcher. The build makes `runtime/parts.txt` (for the companion) from it and the recipes |
 | 7 | Build steps 04b-04e repeat `lib-source.sh` | **Valid** | `inroot()` is defined in 04b, 04c, 04d, 04e and 05 as well as in `lib-source.sh` |
 | 8 | Python helpers repeat pieces | **Mostly done** (`aputil.py`) | Left: X11 through ctypes, set up in `ap_tracker.py`, `hidewin.py`, `msgbox.py`, `launch.sh`, `launch-pcgame.sh` and two tools; Meritous's own `host:port` splitting |
 | 9 | Long functions, a page inside Python | **Valid** | `ap_tracker.main` is 324 lines; `ap_panel.py` still holds its HTML from line 379 |
@@ -57,7 +57,7 @@ patterns differ in code per emulator, and their data is two small tables. So the
 | Step | State | Waits for | Device test |
 |---|---|---|---|
 | A. Recipe format, reader, checker, guide, templates, tests | see `RECIPES-DESIGN.md`, "State" | nothing | no |
-| B. PC games run from recipes; their `case` branches go | same | `split-game-downloads` (it moves the same lines) | yes: one game per pattern |
+| B. PC games run from recipes; their `case` branches go | same. Built on top of `split-game-downloads`, so that goes in first | a handheld | yes: one game per pattern |
 | C. Companion reads its PC-game list from the recipes' index; a "Check this game" button | not started | B | yes |
 | D. ROM, patch and disc routing from data; `game_routes.py` goes | not started | `native-emu-bridges`, `3ds-azahar` (both add rows and launchers) | yes: one game per emulator |
 | E. `patch_any.py` as named strategies | not started | the same two | PC is enough (`test-failures.sh`) |

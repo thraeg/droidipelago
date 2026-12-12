@@ -39,7 +39,7 @@ it does not know the field); changing what a field means does. A higher number t
 |---|---|
 | `runtime/recipes/` | The shipped ones, in the launcher layer. Source: `build/files/recipes/`. |
 | `Droidipelago/recipes/` | The player's own. No update touches it. |
-| `docs/recipe-templates/` | One commented template per pattern. |
+| `Droidipelago/recipes/README.txt`, `Droidipelago/recipes/examples/` | How to use a recipe on the handheld, and one commented example for each kind a player can write. Source: `build/files/recipe-examples/`. A folder inside `recipes` is not searched. |
 
 `GAME=mygame` in a game file finds `recipes/mygame.yaml`. The order: a player's file name, a shipped file name, then the
 `also:` names in the same order. The launcher's log says which file was used.
@@ -81,7 +81,7 @@ what it says; they cannot judge a program it names.
 1. **On a PC**, `python recipe.py check my-game.yaml`: is it written correctly, what would it do; with
    `--game-folder`, does the installed game fit; with `--download`, do the mods match.
 2. **On the handheld**, `CHECK=1` in the game file: everything up to the start (the game is found, mods downloaded,
-   the copy built, settings written), then a full-screen result instead of the game. The same text goes to
+   the copy built; settings files are not written), then a full-screen result instead of the game. The same text goes to
    `Droidipelago/logs/<game file>/recipe-check.txt`, without the room, slot, password or paths, so that it can be posted.
 3. **Starting it.** Only this proves that a game runs.
 
@@ -99,5 +99,8 @@ What cannot work, and how it is told apart:
 
 | Part | State |
 |---|---|
-| Reader and checker (`recipe.py`) | written |
-| Carrying a recipe out (`pcgame.py`), shipped recipes, launcher | not yet |
+| Reader and checker (`recipe.py`), carrying a recipe out (`pcgame.py`), the launcher, all eleven games | Built, and tested on PC: `tools/test-recipes.py` and all 51 no-ROM cases |
+| Old launcher against new on made-up files, for every game: commands, environment, libraries, settings files, modded copies | The same, apart from how the APQuest client is called and who may run Hollow Knight's program file (now marked as a program) |
+| A game that is not built in | A made-up one only. In the no-ROM tests it goes from a player's recipe to joining a room. No real one was tried |
+| On a handheld | **Not tested**, neither the games that worked before nor a new one |
+| ROM, disc and patch routing | Still `case` branches, with `game_routes.py` checked against them. See REFACTOR-PLAN.md |

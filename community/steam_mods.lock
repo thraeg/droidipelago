@@ -3,10 +3,8 @@
 # the handheld, checks the sha256 and unpacks it into a copy of the game that only Droidipelago uses.
 #
 # <game> <kind> <name> <version> <sha256> <url>
-#   kind api:   Hollow Knight's Modding API, unpacked over the game's Managed folder
-#   kind hkmod: a Hollow Knight mod, unpacked into Managed/Mods/<name>
-#   kind smapi: SMAPI's installer zip; its Linux files (internal/linux/install.dat) go into the game's folder
-#   kind svmod: a Stardew Valley mod, unpacked into Mods
+#   game: the recipe (build/files/recipes/<game>.yaml) that names the mod with "pinned:" and says where it goes
+#   kind: used by tools/check-community-updates.py only (api, hkmod, smapi or svmod)
 #
 # Hollow Knight: the Modding API and the Archipelago mod with its dependencies, as hk-modding/modlinks lists
 # them (ApiLinks.xml, ModLinks.xml). They need the game's 1.5.78.11833 Steam branch ("Previous version").

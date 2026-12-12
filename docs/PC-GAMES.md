@@ -7,6 +7,9 @@ player would supply each kind of game. The game list and each game's facts come 
 
 Droidipelago is an unofficial fan project, not affiliated with or endorsed by Archipelago or DroidDeck.
 
+> Since recipes ([RECIPES.md](RECIPES.md)), each game's details are in `build/files/recipes/<game>.yaml`, and `pcgame.py`
+> does what `steam_mods.py prepare` and `launch-pcgame.sh` are said to do for single games below.
+
 Each claim says how it is known: **read** (DroidDeck's source or docs, a game's setup guide or source),
 **tested on PC** (Windows 11 with WSL, in a Debian 11 chroot like the ones `build/build.sh --chroot`
 makes), or **judgement** (not measured). Handheld tests (all on the AYN Thor) say so.

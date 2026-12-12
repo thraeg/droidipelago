@@ -256,6 +256,12 @@ WHERE YOUR FILES GO
     The messages, the companion page and the tracker do not run for Wargroove yet. Its logs are in
     Droidipelago/logs/Wargroove (named after your text file).
 
+  Other PC games: with a recipe (experimental)
+    A recipe is a small text file that tells Droidipelago how to start a PC game it does not know. If
+    someone gave you one, or you want to write one, read README.txt in the Droidipelago/recipes folder.
+    Droidipelago shows what a recipe does and asks before it uses it. Say yes only if you trust where
+    it came from: a game or mod can do anything a program in DroidDeck can do.
+
 
 ONE-TIME SETUP (about 20 minutes, mostly waiting)
 -------------------------------------------------

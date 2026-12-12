@@ -9,6 +9,9 @@ Researched and tested 4 Dec 2026: Archipelago 0.6.8 (the version Droidipelago pi
 24.04) with no Steam client, the games' Windows builds from Steam. Tested on the AYN Thor on 5 Dec 2026, by
 hand over adb, not yet from a Droidipelago build ("Tested on the Thor" below).
 
+> Since recipes ([RECIPES.md](RECIPES.md)), each game's details are in `build/files/recipes/<game>.yaml`, and `pcgame.py`
+> does what `steam_mods.py prepare` and `launch-pcgame.sh` are said to do for single games below.
+
 ## The nine candidates
 
 These are the kind C games in the player's Steam library. Install sizes are Steam's figures or measured;
