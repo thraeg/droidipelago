@@ -246,7 +246,7 @@ sed 's/^program:/progam:/' "$W/mygame/good/mygame.yaml" > "$W/mygame/typo/mygame
 "$PY" - "$W/mygame/mygame.zip" <<'EOF'
 import sys, zipfile
 with zipfile.ZipFile(sys.argv[1], "w") as z:
-    z.writestr("mygame-1.0/mygame.sh", '#!/bin/bash\n{ echo "folder=$MYGAME_DIR"; echo "slot=$2"; cat "$1"; } > /tmp/norom/mygame/ran\nsleep 5\n')
+    z.writestr("mygame-1.0/mygame.sh", '#!/bin/bash\n{ echo "folder=$MYGAME_DIR"; echo "slot=$2"; cat "$1"; } > /tmp/norom/mygame/ran\nsleep $(cat /tmp/norom/mygame/seconds 2>/dev/null || echo 10)\n')
 EOF
 printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=My Game\n' > "$W/Q my game.txt"
 printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=My Game\nCHECK=1\n' > "$W/Q my game check.txt"
@@ -798,13 +798,17 @@ if want_own recipe-game-starts; then
     bash -c 'cd -P '"$APPDIR"' && timeout 200 bash ./Droidipelago.sh' > "$W/out.txt" 2>&1
   RC=$?; echo "launcher exit=$RC"; LOG=$D/MyGame/logs/launcher.log; cat "$W/mygame/ran" 2>/dev/null
   [ "$RC" = 0 ] || WHY="$WHY exit code $RC, expected 0;"
-  grep -q 'closed again right after it started' "$LOG" 2>/dev/null || WHY="$WHY a game that ends at once gave no message;"
   grep -qx 'slot=Tester' "$W/mygame/ran" 2>/dev/null || WHY="$WHY the game did not get its arguments;"
   grep -q '^folder=.*/games/mygame$' "$W/mygame/ran" 2>/dev/null || WHY="$WHY the game did not get its environment;"
   grep -q '"port": 38283' "$W/mygame/ran" 2>/dev/null || WHY="$WHY its settings file lacks the room;"
   grep -q '^Connected' "$D/MyGame/logs/client.log" 2>/dev/null || WHY="$WHY the text client did not join;"
   grep -q '^!! ' "$LOG" 2>/dev/null && WHY="$WHY launcher.log has a problem line: $(grep -m1 '^!! ' "$LOG" | cut -c1-120);"
-  rm -f "$S"/recipes/*.yaml "$S/patches/MyGame.txt" "$S/roms/mygame.zip"
+  # The same game, ending as soon as it starts: the player must be told.
+  echo 0 > "$W/mygame/seconds"
+  env -i DISPLAY="${DISPLAY:-}" HOME=/root PATH=/usr/bin:/bin TERM=xterm AP_SELFTEST=300 AP_SELFTEST_ANSWER=yes \
+    bash -c 'cd -P '"$APPDIR"' && timeout 200 bash ./Droidipelago.sh' > "$W/out2.txt" 2>&1
+  grep -q 'closed again right after it started' "$LOG" 2>/dev/null || WHY="$WHY a game that ends at once gave no message;"
+  rm -f "$S"/recipes/*.yaml "$S/patches/MyGame.txt" "$S/roms/mygame.zip" "$W/mygame/seconds"
   record recipe-game-starts "a game only a player's recipe knows joins a room" "$WHY"
 fi
 }
