@@ -111,6 +111,11 @@ for m, v in gr.WORLD_MODULES.items():
         problems.append(f"launch.sh does not send a game that uses {m} to {v['emulator']} with client {v['client']}")
     if m not in read("gamecube.py"):
         problems.append(f"gamecube.py does not look for {m}")
+for g, v in gr.AZAHAR_GAMES.items():
+    if f'= {v["emulator"]} ]' not in launch or f"CLIENT={v['client']}; BRIDGE_CORE=; EMU={v['emulator']};" not in launch:
+        problems.append(f"launch.sh does not send {g} to {v['emulator']} with client {v['client']}")
+    if f'    "{g}": {{' not in read("azahar.py"):
+        problems.append(f"azahar.py does not know {g}")
 for e, v in PATCH.items():
     for core, opts in v.get("core_options", {}).items():
         for k, val in opts.items():

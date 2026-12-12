@@ -90,6 +90,10 @@ PATCH_RESULTS = {
 WORLD_MODULES = {
     "dolphin_memory_engine": {"emulator": "dolphin", "client": "component"},
 }
+# 3DS games, by the game's name in Archipelago (azahar.py, GAMES). Same keys.
+AZAHAR_GAMES = {
+    "A Link Between Worlds": {"emulator": "azahar", "client": "component"},
+}
 
 # ---- PC games started by a game file's GAME= line (lower case, spaces removed). Keys of an entry:
 #   aliases       other GAME= values that mean this game.

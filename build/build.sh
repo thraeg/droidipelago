@@ -97,6 +97,8 @@ export_and_check() {
   "$APBUILD/stage/python/bin/python3" "$H/bridge/test_native_probes.py"
   step "making and finding GameCube discs, on made-up worlds and discs"
   "$APBUILD/stage/python/bin/python3" "$H/tools/test-gamecube.py"
+  step "3DS games: making, installing and watching a mod, on made-up games"
+  "$APBUILD/stage/python/bin/python3" "$H/tools/test-azahar.py"
   step "the Python helpers on made-up inputs"
   "$APBUILD/stage/python/bin/python3" "$H/tools/test-helpers.py"
   step "check the payload for personal details"

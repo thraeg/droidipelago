@@ -211,6 +211,8 @@ one (Dolphin in DroidDeck).
 
 ### DS and 3DS on Android emulators (looked into 5 Dec 2026, source read, not yet tried)
 
+(3DS has a route since 11 Dec 2026: [NATIVE-EMULATORS.md](NATIVE-EMULATORS.md), "What ships for 3DS".)
+
 The same question as above, for the DS and the 3DS:
 
 - **melonDS for Android and WatermelonDS (DS): no way in.** WatermelonDS (github.com/SapphireRhodonite/WatermelonDS,

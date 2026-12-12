@@ -174,6 +174,8 @@ mkdir -p "$OUT/pine_tcp"; cp "$HERE/files/pine_tcp/sitecustomize.py" "$OUT/pine_
 cp "$HERE/files/launch-dolphin.sh" "$HERE/files/gamecube.py" "$OUT/"
 mkdir -p "$OUT/dme_shim/dolphin_memory_engine"; cp "$HERE/../bridge/dme_shim/sitecustomize.py" "$OUT/dme_shim/"
 cp "$HERE/../bridge/dme_shim/dolphin_memory_engine/__init__.py" "$OUT/dme_shim/dolphin_memory_engine/"
+# 3DS games in Azahar: the mod maker and installer, and the start screen
+cp "$HERE/files/launch-azahar.sh" "$HERE/files/azahar.py" "$OUT/"
 cp "$HERE/files/savesync.sh" "$OUT/savesync.sh"
 cp "$HERE/files/steam_mods.py" "$HERE/files/proton_client.py" "$OUT/"
 cp "$HERE/files/steam_wrap.sh" "$OUT/steam_wrap.sh"     # Wargroove's Steam launch option (docs/STEAM-WINDOWS.md)

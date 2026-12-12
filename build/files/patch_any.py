@@ -17,7 +17,8 @@ import shutil
 import sys
 import zipfile
 
-import gamecube                               # next to this file
+import azahar                                 # next to this file
+import gamecube
 import rom_match
 
 patch =os.path.abspath(sys.argv[1])
@@ -236,6 +237,8 @@ if gamecube.uses_dolphin(game):
     except Exception:                        # a world with no settings of its own
         disc_setting = None
     gamecube.disc(patch, meta, world, disc_setting, sources, outdir, die)
+if azahar.is_3ds(game):
+    azahar.mod(patch, meta, rom_settings(world.settings), sources, outdir, die)
 if (meta.get("result_file_ending") or "").lower() == ".iso":
     disc_patch()
 

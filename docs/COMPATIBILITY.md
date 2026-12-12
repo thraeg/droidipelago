@@ -108,6 +108,8 @@ three-check sweep above:
 |---|---|---|
 | Ocarina of Time | N64 | on hold: its Archipelago connection is a script written for BizHawk's N64 emulator, which cannot run on these handhelds. The reasons and the ways it could be done are in [DEVELOPMENT.md](DEVELOPMENT.md#core-games-on-a-handheld). |
 | The Wind Waker | GameCube | not tried yet: it can be started, in the Dolphin app, with its disc made on a computer (player guide, "GameCube"), but nobody has played it that way. |
+| A Link Between Worlds | 3DS (community game) | not tried on a handheld yet: it can be started, in the Azahar app (player guide, "Nintendo 3DS"). Its check and item exchange worked on a PC. |
+| Metroid: Samus Returns | 3DS (community game) | its randomized game stops Azahar 2127.1 at the start ([NATIVE-EMULATORS.md](NATIVE-EMULATORS.md#3ds-the-clients-use-the-citraazahar-rpc-except-samus-returns)). |
 
 ## Community games
 

@@ -322,6 +322,8 @@ Follow-ups from the core-game sweep (7), for systems and games beyond the core l
 - **GameCube and PS2:** played in their Android emulators, Dolphin and ARMSX2, with the Archipelago client in
   DroidDeck, rather than under translation. GameCube: Metroid Prime is played on the AYN Thor with stock Dolphin
   (docs/NATIVE-EMULATORS.md). The route is general: left are a second game and a long session.
+- **3DS:** A Link Between Worlds has a route through the Azahar app (docs/NATIVE-EMULATORS.md, "What ships for 3DS"),
+  tested on PC only: left is a handheld.
 - **Gauntlet Legends:** find RetroArch or Mupen64Plus-Next settings that fix its audio crackle and choppy
   play (it measured 57.7 fps).
 - **SNES games under 60 fps in RetroArch** (Lufia II at 53.5; A Link to the Past, SMZ3, EarthBound, Mystic
