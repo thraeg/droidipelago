@@ -640,7 +640,12 @@ final class Updates {
     /** Downloads parts for the version the folder has; {@code then} is the screen to go back to. */
     void fetchParts(Folder f, PartsHere p, Collection<String> names, Runnable then) {
         if (!p.tag.matches("[\\w.-]+")) {
-            s.toast("This Droidipelago is a test build that is not on the releases page. Use the full Droidipelago.zip.");
+            // (a dialog: Android cuts a toast to two lines)
+            new android.app.AlertDialog.Builder(a)
+                .setTitle("It cannot be downloaded here")
+                .setMessage("This Droidipelago is a test build that is not on the releases page. Use the full Droidipelago.zip.")
+                .setPositiveButton("OK", null)
+                .show();
             return;
         }
         Rel r = new Rel();
@@ -671,6 +676,8 @@ final class Updates {
         Set<String> only;
         String what = "";
         volatile boolean running = true, stop;
+        /** The release has no such part: trying again cannot help. */
+        volatile boolean absent;
         volatile long done, total;
         volatile String now = "Reading the release's file list...", error;
 
@@ -690,6 +697,8 @@ final class Updates {
                     Folder.adoptDownloaded(app, dest);
                     Folder.setPending(app, null);
                 }
+            } catch (java.net.UnknownHostException e) {
+                error = "The handheld is not online. Turn on Wi-Fi first.";
             } catch (IOException | RuntimeException e) {
                 error = e.getMessage() == null ? e.toString() : e.getMessage();
             } finally {
@@ -722,7 +731,11 @@ final class Updates {
                     String r = Release.rel(e.name);
                     if (r.startsWith("runtime/") && only.contains(r.substring("runtime/".length()))) from.add(e);
                 }
-                if (from.size() != only.size()) throw new IOException("release " + rel.tag + " does not have it. Update Droidipelago first");
+                if (from.size() != only.size()) {
+                    absent = true;
+                    throw new IOException(what + " is not in the release this Droidipelago is from (" + rel.tag + "). Update Droidipelago,"
+                        + " then try again.");
+                }
             }
             List<RemoteZip.Entry> plan = Release.plan(from, path -> {
                 Folder.Entry e = lookup(listing, dirs, path);
@@ -978,6 +991,14 @@ final class Updates {
             return;
         }
         a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (j.error != null && j.absent) {
+            if (job == j) job = null;
+            s.heading(c, "It cannot be downloaded here");
+            s.text(c, j.error, 15, Screens.BAD, false);
+            s.button(c, "Back", v -> a.showTab(MainActivity.SETTINGS));
+            a.setScreen(s.scroll(c));
+            return;
+        }
         if (j.error != null) {
             s.heading(c, j.error.equals("stopped") ? "Download stopped" : "The download did not finish");
             if (!j.error.equals("stopped")) s.text(c, j.error, 15, Screens.BAD, false);
