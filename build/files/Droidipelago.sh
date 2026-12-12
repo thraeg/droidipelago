@@ -315,7 +315,7 @@ if [ -n "$SRC" ] && [ -f "$SRC/layers.txt" ]; then
       grep -q " $(basename "${f%.part}") " "$SRC/layers.txt" || { note "removed $(basename "$f"), which this version no longer uses"; rm -f "$f"; }
     done
     rm -f "$SRC/payload.id"
-    note "runtime up to date${SRC:+ ($(cat "$SRC/release.txt" 2>/dev/null || echo "no release name"))}: $(grep -v '^#' "$SRC/layers.txt" | while read -r n i f z; do printf '%s ' "$n=$i"; done)"
+    note "runtime up to date${SRC:+ ($(cat "$SRC/release.txt" 2>/dev/null || echo "no release name"))}: $(grep -v '^#' "$SRC/layers.txt" | while read -r n i f _; do [ -f "$SRC/$f" ] && printf '%s ' "$n=$i"; done)"
   fi
 elif [ -n "$SRC" ]; then
   # A runtime in one single archive (payload.tar.gz), as in older downloads and per-game folders.

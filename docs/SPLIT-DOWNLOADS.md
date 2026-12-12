@@ -1,6 +1,6 @@
 # Smaller downloads: separating what only some games need
 
-Status: built in December 2026, tested on PC, not yet on a handheld. How it works now is in DEVELOPMENT.md ("Layered
+Status: built in December 2026, tested on PC and, the launcher's side, on the AYN Thor. How it works now is in DEVELOPMENT.md ("Layered
 runtime and updates", "Optional parts"); this is the design it came from, with these decisions made since:
 
 - **Three downloads, not two.** `Droidipelago-core.zip`, listed first: everything but the PC games. `Droidipelago-minimal.zip`:
