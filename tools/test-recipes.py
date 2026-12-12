@@ -28,6 +28,7 @@ W = tempfile.mkdtemp(prefix="test-recipes-")
 os.environ["HOME"] = os.path.join(W, "home")
 import pcgame  # noqa: E402
 import recipe  # noqa: E402
+import game_routes  # noqa: E402
 
 passed = failed = 0
 
@@ -104,9 +105,12 @@ for name, text, line, words in [
 check("versions stay as written", recipe.read("a: 1.10\nb: no\n") == {"a": "1.10", "b": "no"})
 check("{{name}} gives {name}", recipe.fill("{{slot}} {slot}", {"slot": "A"}) == "{slot} A")
 
+pc_games = {names[0]: (names[1:], parts) for names, parts in game_routes.pc_games()}
 for path in sorted(glob.glob(os.path.join(FILES, "recipes", "*.yaml"))):
     try:
         r = recipe.Recipe(path, trusted=True)
+        check(f"game_routes.pc_games() agrees with the reader on {r.id}", pc_games.get(r.id) == tuple(
+            [str(x) for x in recipe.list_of(r.tree, k)] for k in ("also", "parts")), pc_games.get(r.id))
         check(f"quick() agrees with the reader on {r.id}", recipe.quick(path) == (r.name, [str(x) for x in recipe.list_of(r.tree, "also")]))
     except recipe.Problems as e:
         check(f"shipped recipe {os.path.basename(path)}", False, e.items)

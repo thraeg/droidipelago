@@ -531,7 +531,7 @@ if [ -z "$EMU" ]; then
     case "${SNES_EMULATOR:-}" in
       snes9x) EMU=snes9x ;;
       retroarch) EMU=retroarch ;;
-      *) if [ "$NEEDS_SNES9X" = 1 ] || { [ "$NEEDS_SNES9X" = 2 ] && [ -x "$APP/snes9x/snes9x-gtk" ]; }; then EMU=snes9x; elif [ -x "$APP/retroarch/usr/bin/retroarch" ]; then EMU=retroarch; fi ;;
+      *) if [ "$NEEDS_SNES9X" != 0 ]; then EMU=snes9x; else EMU=retroarch; fi ;;
     esac
   fi
   [ "$CLIENT" = bizhawk ] && [ -n "$BRIDGE_CORE" ] && EMU=retroarch
@@ -548,6 +548,37 @@ RA_ANDROID=0
 RA_PLAY_FILES=(); [ -n "$SHARED" ] && RA_PLAY_FILES=("$SHARED/play/retroarch-start.txt" "$SHARED/play/retroarch-state.txt")
 [ "$RA_ANDROID" = 1 ] || rm -f "${RA_PLAY_FILES[@]}"
 echo "== ${PCGAME:+game=$PCGAME }rom=$([ -n "$ROM" ] && basename "$ROM") client=$CLIENT emulator=$EMU$([ "$RA_ANDROID" = 1 ] && echo ' (the RetroArch app)')${BRIDGE_CORE:+ core=$BRIDGE_CORE bridge=$BRIDGE}"
+
+# ---- optional parts of the runtime: the emulator or PC game this game needs, if this handheld does not have it yet
+# (the smaller downloads leave them out, and the companion app can remove them; build/layers.py, game_routes.py).
+# It is downloaded here, with its progress and a Cancel button on screen (fetch_part.py). The player's ROM, patch
+# file and room have been checked by now, so nothing is downloaded for a game that could not start anyway.
+PARTS=
+case "$EMU" in
+  bizhawk) PARTS=bizhawk ;;
+  snes9x) PARTS=snes9x ;;
+  retroarch) [ "$RA_ANDROID" = 1 ] || PARTS=retroarch ;;
+  pcgame) PARTS=$PG_PARTS ;;      # (from its recipe)
+esac
+case "$(echo "${PATCH:-}" | tr 'A-Z' 'a-z')" in *.apsoe) PARTS="$PARTS soeclient" ;; esac
+GET_PARTS=
+for p in $PARTS; do       # (no .layers: a runtime from one archive, which has everything or nothing)
+  [ -f "$APP/.layers/$p" ] || { [ ! -d "$APP/.layers" ] && [ -d "$APP/$p" ]; } || GET_PARTS="$GET_PARTS $p"
+done
+if [ -n "$GET_PARTS" ]; then
+  echo "== this game needs parts that are not here yet:$GET_PARTS"
+  drop_start_box
+  [ -n "${AP_SNI_GO:-}" ] && touch "$AP_SNI_GO.hold"
+  PARTS_MSG=$(AP_PARTS_PNG=${AP_SELFTEST:+$LOGS/parts.png} "$PY" "$APP/fetch_part.py" "$APP" "${AP_RUNTIME_SRC:-$SHARED/runtime}" $GET_PARTS 2> "$LOGS/parts.log")
+  rc=$?
+  [ -n "${AP_SNI_GO:-}" ] && rm -f "$AP_SNI_GO.hold"
+  grep '^parts: ' "$LOGS/parts.log" | sed 's/^/== /'
+  if [ "$rc" = 3 ]; then
+    echo "== not started: the player cancelled the download"
+    drop_sni; drop_native; drop_proton; early_logs; exit 0       # (0: DroidDeck goes back quietly)
+  fi
+  [ "$rc" = 0 ] || stop_early "${PARTS_MSG:-This game needs a part that is not here yet, and it could not be downloaded. Start this again; if it happens again, see Droidipelago/logs/$NAME/parts.log.}"
+fi
 
 # ---- a PC game, made ready: its files, its modded copy, its settings and its command. Run again with the player's answer
 # after a question (may a recipe from elsewhere run; may Droidipelago change Steam's settings for the game).

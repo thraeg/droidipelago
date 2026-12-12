@@ -112,6 +112,19 @@ for e, v in PATCH.items():
             if f"/{core}" not in retroarch or f'{k} = "{val}"' not in retroarch:
                 problems.append(f"{e}: launch-retroarch.sh does not set {core} option {k} = \"{val}\"")
 
+# ---- the optional parts each game needs (launch.sh's PARTS=, a PC game's recipe, runtime/parts.txt for the companion)
+block = launch.split("\nPARTS=\n", 1)[1].split("\nGET_PARTS=", 1)[0]
+parts = {}
+for m in re.finditer(r'(?:^|in )\s*([a-z0-9|*.]+)\) (?:\[[^\]]*\] \|\| )?PARTS=("[^"]*"|\w+)', block, re.M):
+    for n in m.group(1).split("|"):
+        parts[n] = m.group(2).strip('"').replace("$PARTS ", "").split()
+expect("optional parts by emulator and patch ending (launch.sh PARTS)", parts,
+       {**{e: v for e, v in gr.EMULATOR_PARTS.items() if v}, **{"*" + e: [v["client_exe"].split("/")[0]] for e, v in PATCH.items() if "client_exe" in v}})
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "build"))
+import layers                              # noqa: E402
+expect("optional layers (build/layers.py OPTIONAL) and parts with a name (game_routes.py PARTS)", set(layers.OPTIONAL), set(gr.PARTS))
+expect("parts that games use", {p for v in [*parts.values(), *(p for _, p in gr.pc_games())] for p in v}, set(gr.PARTS))
+
 # ---- the table's own answers for a few games, as launch.sh decides them today
 for args, want in [
     (dict(rom="x.sfc", patch="x.apsm"), dict(CLIENT="sni", NEEDS_SNES9X="0")),

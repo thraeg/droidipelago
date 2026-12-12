@@ -7,6 +7,7 @@
 #   v6-test  launcher and sni changed             -> an update
 #   v5-test  launcher changed                    -> an update (the third)
 #   v4-test  launcher changed                    -> not tried: three is the most
+# The PC games (v5-test changed one) are never in an update: the launcher fetches them.
 # Then again with v6-test changing most of the runtime (more than three quarters of the zip): v8-test only, and
 # nothing from v6-test or older.
 # usage: test-make-updates.sh <Droidipelago.zip>       exit code: number of failed checks
@@ -46,7 +47,7 @@ chmod +x "$W/bin/gh"
 
 mkdir -p "$W/rel"; : > "$W/rel/order"
 release v4-test 2026-01-04T00:00:00Z launcher
-release v5-test 2026-01-05T00:00:00Z launcher
+release v5-test 2026-01-05T00:00:00Z launcher snes9x apdoom
 release v6-test 2026-01-06T00:00:00Z launcher sni
 release v7-test 2026-01-07T00:00:00Z nolayers
 release v8-test 2026-01-08T00:00:00Z launcher
@@ -67,7 +68,17 @@ done
 check "v8-test: only the launcher layer" '[ "$(unzip -l "$W/out1/Droidipelago-update-from-v8-test.zip" | grep -c "runtime/[a-z0-9]*-[0-9a-f]*\.tar\.gz")" = 1 ]'
 check "v6-test: the launcher and sni layers" '[ "$(unzip -l "$W/out1/Droidipelago-update-from-v6-test.zip" | grep -cE "runtime/(launcher|sni)-")" = 2 ]'
 
-bash "$H/tools/release-notes.sh" v9-test 0123456789abcdef 0123456789abcdef0123456789abcdef01234567 "$W/now.txt" "$W/list1" > "$W/notes"
+check "v5-test: the changed emulator, not the changed PC game" '[ "$(unzip -l "$W/out1/Droidipelago-update-from-v5-test.zip" | grep -oE "runtime/[a-z0-9]+-[0-9a-f]{16}" | grep -oE "/[a-z0-9]+" | sort | tr "\n" " ")" = "/launcher /snes9x " ]'
+
+for w in core minimal; do
+  python3 "$H/build/layers.py" $w "$FULL" "$W/Droidipelago-$w.zip" >/dev/null && python3 "$H/tools/check-zip.py" --$w "$W/Droidipelago-$w.zip" >/dev/null
+  check "Droidipelago-$w.zip passes check-zip" "[ $? = 0 ]"
+done
+check "check-zip: the core download is not a minimal one" '! python3 "$H/tools/check-zip.py" --minimal "$W/Droidipelago-core.zip" >/dev/null'
+check "check-zip: the core download is not the full one" '! python3 "$H/tools/check-zip.py" "$W/Droidipelago-core.zip" >/dev/null'
+
+bash "$H/tools/release-notes.sh" v9-test 0123456789abcdef 0123456789abcdef0123456789abcdef01234567 "$W/now.txt" "$W/list1" "$W" > "$W/notes"
+check "release notes: the core download comes first, with its size" 'grep -m1 "^- \*\*" "$W/notes" | grep -qE "Droidipelago-core.zip\*\* \([0-9]+ MB\)"'
 check "release notes: a line for each update" '[ "$(grep -c "^- \*\*Droidipelago-update-from-v[0-9]-test.zip\*\*" "$W/notes")" = 3 ]'
 check "release notes: each says which version it is for" 'grep -q "already have Droidipelago v6-test" "$W/notes"'
 bash "$H/tools/release-notes.sh" v9-test 0123456789abcdef 0123456789abcdef0123456789abcdef01234567 "$W/now.txt" "$W/empty" > "$W/notes0" 2>&1

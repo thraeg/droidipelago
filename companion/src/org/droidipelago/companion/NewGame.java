@@ -167,7 +167,7 @@ final class NewGame {
         sum.put("file", new Line(1, (g.gameFile ? "Game file: " : "Patch file: ") + g.file.name));
         fit(c, g, sum);
         // The checklist keeps this order, whichever step finishes looking first.
-        for (String k : new String[] {"room", "world", "rom", "tracker"}) sum.put(k, null);
+        for (String k : new String[] {"room", "parts", "world", "rom", "tracker"}) sum.put(k, null);
 
         // ---- the room
         s.heading(c, "The room");
@@ -193,6 +193,9 @@ final class NewGame {
             s.heading(c, "Emulator");
             s.emulatorForm(c, g, d.settings, d.own);
         }
+
+        // ---- the emulator or PC game itself, when the folder does not have it (the smaller downloads)
+        partsStep(section(c, boxes, "parts"), d, sum, redraw);
 
         // ---- the .apworld (patch files only: the games with game files all come with Archipelago)
         if (!g.gameFile) worldStep(section(c, boxes, "world"), g, sum, redraw);
@@ -302,6 +305,34 @@ final class NewGame {
         if (server.isEmpty() && !g.gameFile) server = g.server;
         sum.put("room", server.isEmpty() ? new Line(0, "Room address: not set (fill it in above)")
             : new Line(1, "Room: " + server + (g.slot.isEmpty() ? "" : ", slot " + g.slot)));
+    }
+
+    // ---------------------------------------------------------------- the emulator or PC game
+
+    private void partsStep(LinearLayout box, Data d, Map<String, Line> sum, Runnable redraw) {
+        Game g = d.g;
+        Folder f = a.folder;
+        bg(() -> Updates.partsHere(f), (p, err) -> {
+            if (p == null || p.all.isEmpty() || !box.isAttachedToWindow()) return;
+            List<String> need = p.needs.of(g.pcGame, g.gameFile ? "" : Parts.ending(g.file.name),
+                g.gameFile ? Parts.ending(g.rom) : g.romEnding, setting(d, "SNES_EMULATOR"), setting(d, "RETROARCH"));
+            if (need == null) return;                          // not known from the file: the launcher sees to it
+            List<String> missing = p.missing(need);
+            if (missing.isEmpty()) return;
+            String what = Parts.names(p.needs, missing), size = Release.mb(p.size(missing));
+            s.heading(box, "To download");
+            s.text(box, "This game needs " + what + " (" + size + "), which is not on this handheld yet. It is downloaded by"
+                + " itself when you first start the game, or you can do it now.", 16, Screens.TEXT, false);
+            s.button(box, "Download now", v -> a.updates.fetchParts(f, p, missing, () -> showSteps(g.file.name)));
+            sum.put("parts", new Line(-1, what + ": downloaded at the first start (" + size + ")"));
+            redraw.run();
+        });
+    }
+
+    /** A setting as the launcher sees it for this game: its own .conf over settings.conf. */
+    private static String setting(Data d, String key) {
+        String v = nz(d.own.get(key));
+        return v.isEmpty() ? nz(d.settings.get(key)) : v;
     }
 
     // ---------------------------------------------------------------- the .apworld
