@@ -99,6 +99,16 @@ Archipelago has no \"$PG_PROGRAM\". It comes with the game's .apworld file: put 
 
 See Droidipelago/logs/$NAME/game.log, and launcher.log next to it."
   fi
+  # Closed again at once without an error: what a game does that insists on being started by Steam, and without this
+  # the player would be back at the home screen with no reason. (Proton alone takes several seconds to start.)
+  case "$PG_KIND" in steam-windows) QUICK=20 ;; steam-linux|linux-download) QUICK=8 ;; *) QUICK=0 ;; esac
+  if [ "$RC" = 0 ] && [ "$RAN" -lt "$QUICK" ]; then
+    stop_early "$GAME_NAME closed again right after it started, without an error.
+
+If you closed it yourself, all is well. If not, it may only work when Steam starts it, and then it cannot be played from here.
+
+See Droidipelago/logs/$NAME/game.log."
+  fi
   break
 done
 emu_ended "$GAME_NAME" "$RC" game.log

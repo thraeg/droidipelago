@@ -798,6 +798,7 @@ if want_own recipe-game-starts; then
     bash -c 'cd -P '"$APPDIR"' && timeout 200 bash ./Droidipelago.sh' > "$W/out.txt" 2>&1
   RC=$?; echo "launcher exit=$RC"; LOG=$D/MyGame/logs/launcher.log; cat "$W/mygame/ran" 2>/dev/null
   [ "$RC" = 0 ] || WHY="$WHY exit code $RC, expected 0;"
+  grep -q 'closed again right after it started' "$LOG" 2>/dev/null || WHY="$WHY a game that ends at once gave no message;"
   grep -qx 'slot=Tester' "$W/mygame/ran" 2>/dev/null || WHY="$WHY the game did not get its arguments;"
   grep -q '^folder=.*/games/mygame$' "$W/mygame/ran" 2>/dev/null || WHY="$WHY the game did not get its environment;"
   grep -q '"port": 38283' "$W/mygame/ran" 2>/dev/null || WHY="$WHY its settings file lacks the room;"

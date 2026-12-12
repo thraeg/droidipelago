@@ -25,8 +25,8 @@ your room or your password. Send it to whoever wrote the recipe.
 
 WRITING ONE
 
-The examples folder has one commented example for each kind of game, and checksfinder.yaml, a finished one. Copy the one that fits into this folder, give it
-the game's name, and change it. The full guide, and a checker for your PC, are in docs/RECIPES.md at
+The examples folder has one commented example for each kind of game, and checksfinder.yaml, a finished one. Copy the
+one that fits into this folder, give it the game's name, and change it. The full guide, and a checker for your PC, are in docs/RECIPES.md at
 https://github.com/thraeg/droidipelago
 
 A file here with the same name as a built-in game replaces that game's recipe. Updates leave your files alone.

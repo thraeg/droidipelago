@@ -32,6 +32,8 @@ These cannot work with a recipe today:
 - A separate Windows tool that **reads the game's memory**.
 - Linux programs for **ARM**. Programs built for a much newer Linux than DroidDeck's stop with a message about `GLIBC`.
 - Games from stores other than Steam, unless the player can copy in one archive (`needs:`).
+- Games that open a **second window** for the connection. A handheld shows one window at a time, and the player may have
+  no way back to the game.
 - Heavy 3D games may start and still be too slow. Nothing but trying tells you that.
 
 ## 2. Write the recipe
@@ -106,6 +108,7 @@ that it joins the room, and that an item arrives.
 | `game.log` has `cannot open shared object file` | A library DroidDeck lacks. Some downloads have a build that brings its own |
 | The game starts without the room filled in | Type it in once, find the file where the game saved it, and fill that in under `files:` |
 | The same, but that file is not text | A recipe cannot write it. Tell players to type the room in once, as `checksfinder.yaml` does |
+| "closed again right after it started" | The game may insist on being started by Steam. A recipe cannot change that |
 | A zip's files end up one folder too high or too deep | `into:` and `keep_top_folder:` |
 
 ## 5. Share it
@@ -223,7 +226,7 @@ write `{{slot}}`.
 ## Games to learn from
 
 [`checksfinder.yaml`](../build/files/recipe-examples/checksfinder.yaml) is a complete recipe for a real free game, in ten lines.
-It was tried on a PC only.
+It works on a PC. On an AYN Thor it starts and joins the room, but its second window then covers the game.
 
 The games Droidipelago ships are recipes too, in [`build/files/recipes`](../build/files/recipes): `hollowknight.yaml` and
 `stardew.yaml` (`steam-linux`), `undertale.yaml` (`steam-windows`), `apquest.yaml` (`archipelago`). They use two things
