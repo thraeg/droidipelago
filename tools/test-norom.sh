@@ -156,15 +156,16 @@ open(sys.argv[1], "wb").write(b)' "$W/gc/P1_Player_xxxxxxxx.iso"
 run gamecube-no-disc "The Wind Waker with no disc made on a computer" "game disc has to be made on a computer first" "$W/gc/P1_Player_xxxxxxxx.aptww"
 gamecube_check() {
   local why=
-  grep -qx 'GDBPort = 2345' "$S/gamecube/GZLE99.ini" 2>/dev/null || why="$why no Droidipelago/gamecube/GZLE99.ini with the port;"
-  [ -f "$S/roms/P1_Player_xxxxxxxx.iso" ] || why="$why the player's disc is gone;"
+  grep -qx 'GDBPort = 2345' "$S/patched_games/gamecube/GZLE99.ini" 2>/dev/null || why="$why no Droidipelago/patched_games/gamecube/GZLE99.ini with the port;"
+  [ -f "$S/patched_games/gamecube/P1_Player_xxxxxxxx.iso" ] || why="$why the player's disc is gone;"
   grep -q "client=component emulator=dolphin" "$1" || why="$why the game was not sent to Dolphin;"
   grep -q "msgbox: " "$1" || why="$why no start screen;"
   echo "$why"
 }
 WANTRC=0; POSTCHECK=gamecube_check
-run gamecube-disc-ready "The Wind Waker with its disc: the start screen for Dolphin" "waiting for the game on 127.0.0.1:2345" "$W/gc/P1_Player_xxxxxxxx.aptww" "$W/gc/P1_Player_xxxxxxxx.iso"
-WANTRC=; POSTCHECK=; rm -rf "$S/gamecube"
+mkdir -p "$S/patched_games/gamecube"; cp "$W/gc/P1_Player_xxxxxxxx.iso" "$S/patched_games/gamecube/"
+run gamecube-disc-ready "The Wind Waker with its disc: the start screen for Dolphin" "waiting for the game on 127.0.0.1:2345" "$W/gc/P1_Player_xxxxxxxx.aptww"
+WANTRC=; POSTCHECK=; rm -rf "$S/patched_games"
 run patch-too-new "patch file from a newer Archipelago" "made by a newer Archipelago than this Droidipelago can read" "$W/newer/P1_Player_xxxxxxxx.apsm"
 run apworld-too-new "apworld that needs a newer Archipelago" "tmc.apworld (for 'The Minish Cap') needs Archipelago 9.9.9 or newer" "$W/community/P1_Player_xxxxxxxx.aptmc" - "$W/newworld/tmc.apworld"
 run gamefile-rom-missing "game file names a ROM that is not there" "'mgs1.chd' was not found there" - - - "$W/J missing rom.txt"

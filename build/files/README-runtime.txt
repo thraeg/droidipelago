@@ -40,7 +40,7 @@ WHAT THIS IS
   Experimental:           Genesis / Mega Drive, Nintendo DS (wired up, not yet tried with a real
                           multiworld on a handheld; DS may be slow). PlayStation 2: Ratchet & Clank 2,
                           played in the ARMSX2 app (see "PlayStation 2" below). GameCube: Metroid
-                          Prime and The Wind Waker, played in the Dolphin app (see "GameCube" below).
+                          Prime, played in the Dolphin app (see "GameCube games" below).
   PC games:               Meritous, which comes with Droidipelago (no ROM needed; see "Meritous"
                           below), and APQuest, which is part of Archipelago itself; DOOM, DOOM II,
                           Heretic, VVVVVV and Aquaria, with your own game data (see below).
@@ -363,10 +363,10 @@ PLAYSTATION 2: RATCHET & CLANK 2 IN ARMSX2 (EXPERIMENTAL)
     - In ARMSX2's settings, turn PINE on (port 28011). This is how the client talks to the game.
     - In ARMSX2's achievements settings, turn RetroAchievements Hardcore mode off (or sign out of
       RetroAchievements). Hardcore mode turns PINE off as soon as a game starts.
-    - Choose where the game disc goes. Normally that is the Droidipelago/ps2 folder, which you then
-      add to ARMSX2's game folders. If ARMSX2 already lists a folder of yours (for your other PS2
-      games), you can have the disc put there instead: put a line in Droidipelago/settings.conf
-      with that folder's place from the top of internal storage, for example
+    - Choose where the game disc goes. Normally that is the Droidipelago/patched_games/ps2 folder,
+      which you then add to ARMSX2's game folders. If ARMSX2 already lists a folder of yours
+      (for your other PS2 games), you can have the disc put there instead: put a line in
+      Droidipelago/settings.conf with that folder's place from the top of internal storage, for example
           PS2_FOLDER=ROMs/ps2
       or its full path for a folder on an SD card, for example  PS2_FOLDER=/storage/XXXX-XXXX/ROMs/ps2 .
       The companion app's Settings tab has this setting too. If you change it later, the next start
@@ -389,51 +389,43 @@ PLAYSTATION 2: RATCHET & CLANK 2 IN ARMSX2 (EXPERIMENTAL)
   hold them.
 
 
-GAMECUBE: METROID PRIME AND THE WIND WAKER IN DOLPHIN (EXPERIMENTAL)
---------------------------------------------------------------------
+GAMECUBE GAMES IN DOLPHIN (EXPERIMENTAL)
+----------------------------------------
 
   GameCube games run in Dolphin, the Android GameCube emulator. Install it from Google Play or from
   Dolphin's own download page. Droidipelago runs the Archipelago client, which talks to Dolphin while
   you play. Metroid Prime is the one played so far.
 
-  You need the patch file from the room in Droidipelago/patches, as for any game, and:
-    - Metroid Prime (.apmp1): the game's .apworld in Droidipelago/apworlds (it is a community game),
-      and your own GameCube disc of Metroid Prime in Droidipelago/roms, as a plain .iso file. Droidipelago
-      makes the room's disc from it. If yours is an .rvz or another compressed file, Dolphin can
-      convert it: hold your finger on the game, tap Convert File, and choose the format ISO.
-      Or bring the room's disc ready-made from a computer (see below).
-    - The Wind Waker (.aptww): the room's disc, made on a computer. Open the patch file there with the
-      Wind Waker randomizer for Archipelago (the game's setup guide on archipelago.gg has the link),
-      and copy the .iso it makes into Droidipelago/roms. Keep its name: Droidipelago uses it to see
-      that the disc belongs to the patch file.
-    - Another GameCube game whose client talks to Dolphin: the same, with a disc made on a computer as
-      its setup guide says, and named after the patch file. None of these has been tried.
+  Any GameCube game whose Archipelago client talks to Dolphin can be started this way. You need its patch
+  file in Droidipelago/patches and, if it is a community game, its .apworld in Droidipelago/apworlds.
+  The game disc for your room goes in the Droidipelago/patched_games/gamecube folder. That folder is for
+  patched discs only: an original, unchanged disc belongs in Droidipelago/roms. There are two ways to
+  get the room's disc:
 
-  Bringing a disc you already made on a computer (every GameCube game can do this):
-    - Put the finished disc in Droidipelago/roms, or in the folder GC_FOLDER names (see below). You do not
-      need the original disc on the handheld. You still need the patch file in Droidipelago/patches,
-      and the .apworld if it is a community game: they tell Droidipelago which game and room it is.
-    - Give it the patch file's name: for  AP_12345_P1_YourName.apmp1  the disc is
-      AP_12345_P1_YourName.iso . The name may have more before or after that. The programs that make
-      these discs usually name them this way already. (A Metroid Prime .iso is normally recognised
-      under any name, by the artifact hints on it.)
-    - It can be an .iso, or an .rvz to save space.
-    - Droidipelago uses the disc as it is, and never changes or deletes it.
+    - Droidipelago makes it, if the game's .apworld has its own disc patcher (Metroid Prime's does). Put
+      your own copy of the original disc in Droidipelago/roms, as a plain .iso file. If yours is an .rvz
+      or another compressed file, Dolphin can convert it: hold your finger on the game, tap Convert
+      File, and choose the format ISO. If Droidipelago cannot make the disc for a game, it says so.
+    - You make it on a computer, as the game's setup guide says, and copy it into
+      Droidipelago/patched_games/gamecube (make the folder if it is not there yet). Give it the same
+      name as the patch file: for  AP_12345_P1_YourName.apmp1  the disc must be called
+      AP_12345_P1_YourName.iso (or .rvz, which is smaller). The original disc is not needed on the
+      handheld then, but the patch file still is. Droidipelago never changes or deletes this disc. The
+      Wind Waker can only be played this way: its discs are made by a separate computer program.
 
   Once for each game, before you first play it:
     - Start the Droidipelago tile with the patch file in place. It puts a small settings file in
-      Droidipelago/gamecube: GM8E01.ini for Metroid Prime, GZLE99.ini for The Wind Waker. (Other
-      versions of a game have another name; the screen says which.)
+      Droidipelago/patched_games/gamecube, GM8E01.ini for Metroid Prime, say. The screen that then
+      opens tells you its name.
     - Open Dolphin at least once, then copy that file into Dolphin's GameSettings folder. Use the
       handheld's own Files app: open its menu, choose Dolphin Emulator from the list of places, and
       paste the file into GameSettings there. Most other file managers cannot open that folder.
       This file lets Droidipelago reach that one game, and turns RetroAchievements Hardcore mode off
       for it (Hardcore would block the connection). Your other games are not changed.
-    - Add the folder the disc is in to Dolphin's game list, with the Add Games button:
-      Droidipelago/gamecube for a disc Droidipelago made, Droidipelago/roms for one you made. If
-      DroidDeck's small window covers the button, drag the window to another corner. To have Droidipelago's disc
-      put in a folder Dolphin already lists instead, put a line in Droidipelago/settings.conf with
-      that folder's place, for example
+    - Add the Droidipelago/patched_games/gamecube folder to Dolphin's game list, with the Add Games button. If
+      DroidDeck's small window covers the button, drag the window to another corner. If Dolphin
+      already lists a folder of yours, you can keep the room's discs there instead: put a line in
+      Droidipelago/settings.conf with that folder's place, for example
           GC_FOLDER=ROMs/gc
       or its full path for a folder on an SD card, for example  GC_FOLDER=/storage/XXXX-XXXX/ROMs/gc .
       The companion app's Settings tab has this setting too.
@@ -441,9 +433,9 @@ GAMECUBE: METROID PRIME AND THE WIND WAKER IN DOLPHIN (EXPERIMENTAL)
       (see "Keep DroidDeck running behind another app" below).
 
   Each time:
-    1. Open the Droidipelago tile as usual. With a new Metroid Prime patch file it makes the disc
-       first, which takes a minute or two and about 1.4 GB. Discs made for earlier rooms stay in
-       Droidipelago/gamecube: delete them there once you are done with those rooms. Dolphin lists them
+    1. Open the Droidipelago tile as usual. With a new patch file it makes the disc first, if
+       it has to, which takes a minute or more and about 1.4 GB. Discs from earlier rooms stay in
+       Droidipelago/patched_games/gamecube: delete them there once you are done with those rooms. Dolphin lists them
        all under the same title, so it is best to keep only the one you are playing.
     2. A screen then tells you the disc's name. Press Home: DroidDeck shrinks to a small window and
        keeps running; leave it open. (With Background behavior set to Never, you can skip this step.)
@@ -460,7 +452,7 @@ GAMECUBE: METROID PRIME AND THE WIND WAKER IN DOLPHIN (EXPERIMENTAL)
   GameSettings folder; with the file there, the game waits for Droidipelago at a black screen.
 
   Your saves are Dolphin's memory cards, as with any GameCube game in Dolphin; Droidipelago/saves does
-  not hold them. Every room's Metroid Prime disc uses the same memory card, so saves from an earlier room
+  not hold them. All rooms' discs of one game use the same memory card, so saves from an earlier room
   show up in the game's menu too: start a new room in an empty slot, and do not continue an old one there.
 
 
@@ -817,7 +809,7 @@ IF SOMETHING GOES WRONG
       FEX_LOG=1               keep the x86 translation's own notes in the logs, for looking into a
                               crash (the logs get much longer)
       PS2_FOLDER=ROMs/ps2     where to put the PS2 game disc Droidipelago makes (see "PlayStation 2")
-      GC_FOLDER=ROMs/gc       where to put the GameCube game disc Droidipelago makes (see "GameCube")
+      GC_FOLDER=ROMs/gc       where to put the GameCube game disc Droidipelago makes (see "GameCube games")
       RETROARCH=android       play the games that run in RetroArch in the RetroArch app instead
                               (experimental; see "Play in the RetroArch app instead")
 

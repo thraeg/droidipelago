@@ -12,8 +12,8 @@
 #   otherwise DroidDeck stops the client as soon as ARMSX2 is in front.
 
 DISC=$(basename "$ROM")
-# Where the disc went, as the player wrote it (PS2_FOLDER) or Droidipelago/ps2.
-WHERE=$(cat "$DATA/rom/.where" 2>/dev/null); WHERE=${WHERE:-Droidipelago/ps2}
+# Where the disc went, as the player wrote it (PS2_FOLDER) or Droidipelago/patched_games/ps2.
+WHERE=$(cat "$DATA/rom/.where" 2>/dev/null); WHERE=${WHERE:-Droidipelago/patched_games/ps2}
 echo "== ARMSX2: disc $ROM; waiting for the game on PINE (127.0.0.1:28011)"
 GUIDE="Your game disc is ready: $DISC, in the $WHERE folder. Droidipelago stays connected to the room while you play.
 

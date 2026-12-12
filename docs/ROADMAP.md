@@ -321,7 +321,7 @@ Follow-ups from the core-game sweep (7), for systems and games beyond the core l
   both of its screens.
 - **GameCube and PS2:** played in their Android emulators, Dolphin and ARMSX2, with the Archipelago client in
   DroidDeck, rather than under translation. GameCube: Metroid Prime is played on the AYN Thor with stock Dolphin
-  (docs/NATIVE-EMULATORS.md). Left there: The Wind Waker with a real disc, and a long session.
+  (docs/NATIVE-EMULATORS.md). The route is general: left are a second game and a long session.
 - **Gauntlet Legends:** find RetroArch or Mupen64Plus-Next settings that fix its audio crackle and choppy
   play (it measured 57.7 fps).
 - **SNES games under 60 fps in RetroArch** (Lufia II at 53.5; A Link to the Past, SMZ3, EarthBound, Mystic

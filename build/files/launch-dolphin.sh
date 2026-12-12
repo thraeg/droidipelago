@@ -15,16 +15,16 @@
 #   was paused for too long), the game has to be started again in Dolphin.
 
 DISC=$(basename "$ROM")
-WHERE=$(cat "$DATA/rom/.where" 2>/dev/null); WHERE=${WHERE:-Droidipelago/gamecube}
+WHERE=$(cat "$DATA/rom/.where" 2>/dev/null); WHERE=${WHERE:-Droidipelago/patched_games/gamecube}
 GAMEID=$(cat "$DATA/rom/.gameid" 2>/dev/null)
-# The settings file goes to Droidipelago/gamecube, wherever the disc is, so the player guide can name one place.
-mkdir "$SHARED/gamecube" 2>/dev/null
+# The settings file goes to Droidipelago/patched_games/gamecube, wherever the disc is, so the player guide can name one place.
+mkdir "$SHARED/patched_games" 2>/dev/null; mkdir "$SHARED/patched_games/gamecube" 2>/dev/null
 INI=$GAMEID.ini
 case "$GAMEID" in
   [A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9])
     printf '%s\n' "# Made by Droidipelago (unofficial): lets its Archipelago client reach $GTITLE in Dolphin." \
       "# Copy this file into Dolphin's GameSettings folder. Delete it there to play without Archipelago." \
-      "[Dolphin.General]" "GDBPort = 2345" "[Achievements.Achievements]" "HardcoreEnabled = False" > "$SHARED/gamecube/$INI" ;;
+      "[Dolphin.General]" "GDBPort = 2345" "[Achievements.Achievements]" "HardcoreEnabled = False" > "$SHARED/patched_games/gamecube/$INI" ;;
   *) INI="the settings file" ;;
 esac
 echo "== Dolphin: disc $ROM (${GAMEID:-no game id}); waiting for the game on 127.0.0.1:2345"
@@ -33,7 +33,7 @@ GUIDE="Your game disc is ready: $DISC, in the $WHERE folder. Droidipelago stays 
 1. Press Home. DroidDeck shrinks to a small window and keeps running; leave that window open while you play. (Opening Dolphin any other way can pause DroidDeck, and then no items arrive.)
 2. Open Dolphin and start ${GTITLE:-the game} from its list. The screen stays black until Droidipelago connects, up to a minute.
 
-Before the first time: copy $INI from Droidipelago/gamecube into Dolphin's GameSettings folder, and add the $WHERE folder to Dolphin (see GAMECUBE in the player guide, README.txt). To do without the small window, set DroidDeck's Background behavior to Never (Steam tab > Options > Session); step 1 is then not needed."
+Before the first time: copy $INI from Droidipelago/patched_games/gamecube into Dolphin's GameSettings folder, and add the $WHERE folder to Dolphin (see GAMECUBE in the player guide, README.txt). To do without the small window, set DroidDeck's Background behavior to Never (Steam tab > Options > Session); step 1 is then not needed."
 if [ -n "${AP_SELFTEST:-}" ]; then
   "$PY" "$APP/msgbox.py" --seconds 2 --title "Play $GTITLE in Dolphin" --png "$LOGS/message.png" "$GUIDE" 2>&1 | grep '^msgbox'
   exit 0
@@ -55,7 +55,7 @@ fi
     fi
     was=$now
     if [ "$failing" -ge 180 ] && [ "$said" = 0 ]; then
-      echo "== Dolphin is not answering. Check that $DISC has been started in Dolphin (if it was already running, close it and start it again), and that $INI from Droidipelago/gamecube is in Dolphin's GameSettings folder." | tee -a "$LOGS/client.log"
+      echo "== Dolphin is not answering. Check that $DISC has been started in Dolphin (if it was already running, close it and start it again), and that $INI from Droidipelago/patched_games/gamecube is in Dolphin's GameSettings folder." | tee -a "$LOGS/client.log"
       said=1
     fi
   done

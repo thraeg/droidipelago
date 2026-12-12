@@ -486,24 +486,28 @@ The launcher route for games whose client uses `dolphin_memory_engine`, on stock
 
 - **Which games.** `build/files/gamecube.py` looks in the world's files for the game's name and for
   `dolphin_memory_engine`. `patch_any.py` hands those patch files to it; `launch.sh` then sets `EMU=dolphin`.
-- **The disc.**
-  - Metroid Prime (`.apmp1`): made on the handheld from the player's `.iso`, with the apworld's own patcher
-    (`py_randomprime`), into `Droidipelago/gamecube` or the folder `GC_FOLDER` names. The patcher refuses RVZ and
-    other compressed discs, so the message says how to convert one in Dolphin. Two runs on the same input do not
-    give identical files, so a checksum says nothing about the result.
-  - The patcher maps the whole 1.4 GB disc and fills the write cache with the new one. On the Thor, Android
-    then stopped DroidDeck for low memory a third of the way through. `_Memory` in `gamecube.py` gives the pages
-    back from the progress callback: 1426 MB at the peak became 623 MB on PC, and the Thor finished in under half
-    a minute.
-  - A disc made on a computer works for every game, Metroid Prime included, and is used as it is (`.iso` or `.rvz`).
-    Its name has to contain the patch file's name (or `AP_<seed>_P<slot>` for The Wind Waker). A Metroid Prime
-    `.iso` is also recognised by its contents: the patcher leaves `randomprime.json` on the disc, with the artifact
-    hints of that room in it. With hints switched off in the player's options, only the name can tell.
-  - The Wind Waker (`.aptww`) and others can only be brought that way: The Wind Waker's randomizer is not in the
-    download.
+- **The folders** are as for PS2: the original disc in `Droidipelago/roms`, the disc changed for the room in
+  `Droidipelago/patched_games/gamecube` or the folder `GC_FOLDER` names.
+- **The disc** is made by the world's own code. Nothing in `gamecube.py` is about one game; Metroid Prime is the one
+  it was tried with. The worlds share two mechanisms:
+  - A patch class registered with Archipelago whose `result_file_ending` is a disc. Read in the source of Paper
+    Mario: The Thousand-Year Door, Super Mario Sunshine, Luigi's Mansion and Mario Party 7. (The middle two take the
+    patch file instead of the target in `patch()`, and download their libraries on first use.)
+  - A `patch_and_run_game` function in the client, which writes the disc beside the patch file and starts it:
+    Metroid Prime and Battle for Bikini Bottom. `gamecube.py` calls it with `run_game` replaced.
+
+  The original is found by md5 when the world gives one, else by the game ids its code names. It has to be a plain
+  `.iso`, so for a compressed one the message says how to convert it in Dolphin.
+- **A disc made on a computer** works for every game. It goes in the same folder as the ones made here, under the
+  patch file's name, as `.iso` or `.rvz`, and is used as it is. It is the only way for The Wind Waker (a separate
+  program makes its discs) and for a world with neither mechanism, such as Pikmin 2.
+- **Memory.** Metroid Prime's patcher maps the whole 1.4 GB disc and fills the write cache with the new one. On the
+  Thor, Android then stopped DroidDeck for low memory a third of the way through. `_Memory` in `gamecube.py` gives the
+  pages back from a thread while any patcher runs: 1426 MB at the peak became 600 MB on PC. A world that reads the
+  whole disc into memory itself (Mario Party 7) is not helped by this.
 - **`GDBPort`, for one game only.** With the stub on, Dolphin holds a game at a black screen until a client
   connects. In `Dolphin.ini` the setting would do that to every game. `launch-dolphin.sh` instead writes
-  `Droidipelago/gamecube/<game id>.ini`, which sets `GDBPort` and turns RetroAchievements Hardcore mode off, and the
+  `Droidipelago/patched_games/gamecube/<game id>.ini`, which sets `GDBPort` and turns RetroAchievements Hardcore mode off, and the
   player copies it once into Dolphin's `GameSettings` folder. Android's Files app can open that folder; other apps
   cannot.
 - **The client** is the world's own, started as before with `dme_shim/` on `PYTHONPATH`. The shim writes "up" or
@@ -517,10 +521,16 @@ room: the disc was made there, the settings file copied with the Files app and t
 - After the game was closed and started again, the client connected again without a restart of Droidipelago.
 - Tapping the start screen ended the session.
 
-Bringing a ready-made Metroid Prime disc was tested on PC only (`patch_any.py`, with the room's real disc as `.iso`).
+That run did not measure speed, send a check out of the game, or last longer than a few minutes. Its disc was made by an
+earlier, Metroid Prime-only version of `gamecube.py`. The general one was then run on the same Thor (runtime
+`3fe4904112a273d1`, same day): the disc was made in under 20 seconds in `patched_games/gamecube`, a second start used
+it again, and stock Dolphin ran it to the title screen (opened with Open File) with the client connected. No item was
+sent in that run. DroidDeck was stopped for low memory once before that, seconds after 1.5 GB had been copied to the
+handheld and before any disc was being made; it did not happen again once the copy had settled.
 
-This run on the Thor did not measure speed, send a check out of the game, or last longer than a few minutes. Not tried: The
-Wind Waker or any other game's disc, and another handheld. RetroAchievements was on in Dolphin, with Hardcore at its
+A ready-made disc was tested on PC only (Metroid Prime's, in `patch_any.py`). `tools/test-gamecube.py` covers both
+mechanisms with made-up worlds and discs.
+Not tried: any other game's world or disc, and another handheld. RetroAchievements was on in Dolphin, with Hardcore at its
 default (on), so the settings file's Hardcore line was needed and worked.
 
 ## Next steps
@@ -536,8 +546,8 @@ default (on), so the settings file's Hardcore line was needed and worked.
      minutes on x86-64 Linux with NDK 30.0.15729638. The debug variant already has its own application id
      (`org.dolphinemu.dolphinemu.debug`) and installs beside the stock app; its native code is still built
      RelWithDebInfo. It is for testing only: a release fork still needs its own id and signing key.
-3. **Handheld, Dolphin:** the route ships (see "What ships for GameCube"). Left: The Wind Waker with a real disc,
-   a long session, and the companion copying the settings file. Possible second upstream change: have `M` drop only the compiled code
-   for the bytes written, not all of it.
+3. **Handheld, Dolphin:** the route ships (see "What ships for GameCube"). Left: a second game's world and disc, a long session,
+   and the companion copying the settings file. Possible second upstream change: have `M` drop only the compiled
+   code for the bytes written, not all of it.
 4. A launcher route and player guide section for 3DS, shaped like the GameCube one.
    The import aliasing for TTYD and Pikmin 2 is written and tested offline.

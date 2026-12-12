@@ -17,9 +17,12 @@ os.environ["AP_CLIENT_INPROCESS"] = "1"
 sys.path.insert(0, os.getcwd())
 
 import ModuleUpdate  # noqa: E402,F401  (as Archipelago's own entry points do)
-import Utils  # noqa: E402,F401
+import Utils  # noqa: E402
 import worlds  # noqa: E402,F401  (loads every world, the .apworld files in custom_worlds too)
 from worlds.LauncherComponents import Type, components  # noqa: E402
+
+# Archipelago's released app only warns when a world uses something outdated; run from source it stops the client.
+Utils.deprecate = lambda message, *_a, **_k: print(f"run_client: outdated call: {message}", flush=True)
 
 found = [c for c in components if c.type == Type.CLIENT and c.func and c.handles_file(patch)]
 if not found:

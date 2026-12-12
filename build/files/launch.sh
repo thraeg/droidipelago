@@ -612,8 +612,8 @@ elif [ -n "$PATCH" ]; then
   # missing, so that the message about it is shown).
   REDO=0; MADEDISC=; DISC_SET=
   case "$(cat "$DATA/rom/.emulator" 2>/dev/null)" in
-    armsx2) DISC_SET=PS2_FOLDER; WANTDIR=$SHARED/ps2 ;;
-    dolphin) DISC_SET=GC_FOLDER; WANTDIR=$SHARED/gamecube ;;
+    armsx2) DISC_SET=PS2_FOLDER; WANTDIR=$SHARED/patched_games/ps2 ;;
+    dolphin) DISC_SET=GC_FOLDER; WANTDIR=$SHARED/patched_games/gamecube ;;
   esac
   if [ -n "$DISC_SET" ] && [ -f "$ROM" ] && [ "$(cat "$DATA/rom/.own" 2>/dev/null)" != 1 ]; then
     MADEDISC=$ROM
@@ -629,10 +629,10 @@ elif [ -n "$PATCH" ]; then
     ROMDIRS="$SHARED/roms:$SHARED"
     # A patch file that makes a disc image (.iso: PS2 games) is played in ARMSX2, an Android app, which can
     # only open the disc in shared storage: it goes to the folder PS2_FOLDER names (one ARMSX2 already lists,
-    # say), or else Droidipelago/ps2. Copying a disc takes minutes, so the player is told what is happening.
+    # say), or else Droidipelago/patched_games/ps2. Copying a disc takes minutes, so the player is told what is happening.
     # (The patch file's manifest says what it makes; patch_any.py decides whether the game's client can reach
     # ARMSX2.) A GameCube game, one whose client talks to Dolphin, is played in Dolphin for Android, and its disc
-    # goes to the folder GC_FOLDER names, or else Droidipelago/gamecube (gamecube.py).
+    # goes to the folder GC_FOLDER names, or else Droidipelago/patched_games/gamecube (gamecube.py).
     OUTDIR=$DATA/rom; DISC_NOTE=; DISC_SET=
     MAKES=$("$PY" -c 'import json, sys, zipfile; print(json.loads(zipfile.ZipFile(sys.argv[1]).read("archipelago.json")).get("result_file_ending") or "")' "$PATCH" 2>/dev/null | grep '^\.' | tail -1)
     [ "$(echo "$MAKES" | tr 'A-Z' 'a-z')" = .iso ] && { DISC_SET=PS2_FOLDER; DISC_DIR=ps2; }
@@ -646,10 +646,11 @@ Games played from a disc need the Droidipelago folder from the download, with it
         OUTDIR=$(disc_folder "$DISC_WANT")
         [ -n "$OUTDIR" ] || stop_early "$DISC_SET=$DISC_WANT
 
-This folder (from settings.conf, or this game's .conf file) was not found, or Droidipelago cannot write to it. Write it as the folder's place from the top of the handheld's internal storage, such as  $DISC_SET=ROMs/$DISC_DIR , or as a full path, such as  $DISC_SET=/storage/XXXX-XXXX/ROMs/$DISC_DIR  for a folder on an SD card. Or remove the line, and the disc goes to the Droidipelago/$DISC_DIR folder."
+This folder (from settings.conf, or this game's .conf file) was not found, or Droidipelago cannot write to it. Write it as the folder's place from the top of the handheld's internal storage, such as  $DISC_SET=ROMs/$DISC_DIR , or as a full path, such as  $DISC_SET=/storage/XXXX-XXXX/ROMs/$DISC_DIR  for a folder on an SD card. Or remove the line, and the disc goes to the Droidipelago/patched_games/$DISC_DIR folder."
         DISC_WHERE=$DISC_WANT
       else
-        mkdir "$SHARED/$DISC_DIR" 2>/dev/null; OUTDIR=$SHARED/$DISC_DIR; DISC_WHERE=Droidipelago/$DISC_DIR
+        mkdir "$SHARED/patched_games" 2>/dev/null; mkdir "$SHARED/patched_games/$DISC_DIR" 2>/dev/null
+        OUTDIR=$SHARED/patched_games/$DISC_DIR; DISC_WHERE=Droidipelago/patched_games/$DISC_DIR
       fi
     fi
     rm -f "$DATA"/rom/* "$DATA"/rom/.rom "$DATA"/rom/.own 2>/dev/null      # (.rom with .own: MADEDISC goes by both)
@@ -682,13 +683,9 @@ $WHY"
     echo "$ROM" > "$DATA/rom/.rom"; echo "$STAMP" > "$DATA/rom/.patch"
     sed -n 's/^patch: .*  server: \([^ ]*\)$/\1/p' "$LOGS/patch.log" | grep -v '^-$' > "$DATA/rom/.server"
     # Disc games: which emulator, and the game's name for the screens (patch_any.py); for GameCube games also the
-    # disc's game id, and whether it is the player's own file, which can be in another folder (gamecube.py).
+    # disc's game id, and whether it was there already (made on a computer, say: gamecube.py).
     sed -n 's/^game id: //p' "$LOGS/patch.log" | tail -1 > "$DATA/rom/.gameid"
     sed -n 's/^own: //p' "$LOGS/patch.log" | tail -1 > "$DATA/rom/.own"
-    if [ "$(cat "$DATA/rom/.own")" = 1 ]; then
-      OWNDIR=$(dirname "$ROM"); PKGDIR=$(cd "$SHARED" && pwd -P)
-      case "$OWNDIR/" in "$PKGDIR"/*) echo "Droidipelago${OWNDIR#"$PKGDIR"}" > "$DATA/rom/.where" ;; esac
-    fi
     sed -n 's/^emulator: //p' "$LOGS/patch.log" | tail -1 > "$DATA/rom/.emulator"
     sed -n 's/^patch: .*  game: \(.*\)  player: .*/\1/p' "$LOGS/patch.log" | head -1 > "$DATA/rom/.game"
   fi

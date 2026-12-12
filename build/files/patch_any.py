@@ -172,7 +172,7 @@ def disc_patch():
     if free < need:
         die(f"!! There is not enough free space for your game disc. Droidipelago makes a copy of the disc with the "
             f"room's changes, which needs {need / (1 << 30):.1f} GB, and only {free / (1 << 30):.1f} GB is free where it "
-            "goes (the Droidipelago/ps2 folder, or the folder PS2_FOLDER names in settings.conf). Free up some space "
+            "goes (the Droidipelago/patched_games/ps2 folder, or the folder PS2_FOLDER names in settings.conf). Free up some space "
             "there, or set PS2_FOLDER to a folder on a card with more room, then start this again.")
     tokens = zipfile.ZipFile(patch).read(procedure[0][1][0])
     final = os.path.join(outdir, os.path.splitext(os.path.basename(patch))[0] + (meta.get("result_file_ending") or ".iso"))
@@ -223,7 +223,7 @@ def rom_settings(group):
     Looks at the class-level defaults, not the live values: reading a live ROM setting whose file is
     missing makes Archipelago open a "locate your ROM" dialog and wait."""
     defaults = {n: v for klass in reversed(type(group).__mro__) for n, v in vars(klass).items()
-                if isinstance(v, settings.UserFilePath)}
+                if isinstance(v, settings.UserFilePath) and not v.is_exe}      # (is_exe: an emulator's program)
     if not defaults:
         return None
     field = "rom_file" if "rom_file" in defaults else next(iter(defaults))
@@ -231,7 +231,11 @@ def rom_settings(group):
 
 
 if gamecube.uses_dolphin(game):
-    gamecube.disc(patch, meta, world, sources, outdir, die)
+    try:
+        disc_setting = rom_settings(world.settings)
+    except Exception:                        # a world with no settings of its own
+        disc_setting = None
+    gamecube.disc(patch, meta, world, disc_setting, sources, outdir, die)
 if (meta.get("result_file_ending") or "").lower() == ".iso":
     disc_patch()
 

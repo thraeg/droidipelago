@@ -6,30 +6,37 @@ the launcher can ask before anything of Archipelago is loaded:
 
     python gamecube.py <patch file>        (from the Archipelago folder; exit code 0: a Dolphin game)
 
-patch_any.py calls disc() for such a patch file. It uses a disc the player already made on a computer, when its
-name says it belongs to this patch file (for Metroid Prime its contents can say so too), and otherwise makes one,
-for the games it knows how to:
+patch_any.py calls disc() for such a patch file. The player's original disc is in Droidipelago/roms, and the disc
+changed for the room goes to the output folder (Droidipelago/patched_games/gamecube, or GC_FOLDER), as for PS2 games. A disc there
+with the patch file's name, made earlier or brought from a computer, is used as it is. Otherwise the world's own
+code makes one, in one of the two ways these worlds share, with nothing here that is about one game:
 
-- Metroid Prime (.apmp1): the world's own client has the code (patch_and_run_game in MetroidPrimeClient.py), with
-  the patcher, randomprime, inside the .apworld. The client would take the original disc from host.yaml and open
-  the result itself, so the same steps are done here one by one.
+- a patch class registered with Archipelago whose result is a disc (Paper Mario: The Thousand-Year Door, Super Mario
+  Sunshine, Luigi's Mansion, Mario Party 7);
+- a patch_and_run_game function in the world's client, which takes the patch file, reads the original disc's place
+  from the settings, writes the new disc beside the patch file and starts it (Metroid Prime, Battle for Bikini Bottom).
 
-The Wind Waker's discs are made by a separate program (the Wind Waker AP randomizer build) that is not in the runtime.
+A world that has neither (The Wind Waker, whose discs a separate program makes) needs a disc made on a computer.
 """
-import base64
+import asyncio
 import ctypes
+import hashlib
 import importlib
+import importlib.util
+import inspect
 import json
+import logging
 import os
+import pkgutil
 import re
 import shutil
-import struct
 import sys
+import threading
+import traceback
 import zipfile
 
 MODULE = b"dolphin_memory_engine"
 ENDINGS = (".iso", ".gcm", ".rvz", ".wia", ".gcz", ".ciso")         # what Dolphin opens
-PRIME_CONFIG = b"randomprime.json"                                   # on every disc Metroid Prime's patcher made
 GC_MAGIC = b"\xc2\x33\x9f\x3d"                                       # at 0x1C of every GameCube disc
 
 
@@ -50,21 +57,22 @@ def _sources():
                        for n in sorted(os.listdir(path)) if n.endswith(".py")]
 
 
-def uses_dolphin(game):
-    """Whether the installed world for this game uses dolphin_memory_engine."""
+def _world_text(game):
+    """All the Python code of the installed world for this game that talks to Dolphin, or None."""
     quoted = [q + game.encode("utf-8") + q for q in (b'"', b"'")]
     for files in _sources():
-        named = imports = False
         try:
-            for _, read in files:
-                text = read()
-                named = named or any(q in text for q in quoted)
-                imports = imports or MODULE in text
-                if named and imports:
-                    return True
+            texts = [read() for _, read in files]
         except Exception:                        # a damaged .apworld: patch_any.py reports it
             continue
-    return False
+        if any(MODULE in t for t in texts) and any(q in t for t in texts for q in quoted):
+            return b"\n".join(texts)
+    return None
+
+
+def uses_dolphin(game):
+    """Whether the installed world for this game uses dolphin_memory_engine."""
+    return _world_text(game) is not None
 
 
 def header(path):
@@ -94,234 +102,230 @@ def header(path):
     return disc[:6].decode("latin-1"), kind
 
 
-def disc_file(path, name):
-    """The contents of a file on a plain disc, looked up by its name alone; None when it is not there."""
-    with open(path, "rb") as f:
-        f.seek(0x424)
-        offset, size = struct.unpack(">II", f.read(8))
-        if not 12 <= size <= 16 << 20:
-            return None
-        f.seek(offset)
-        table = f.read(size)
-        count = struct.unpack(">I", table[8:12])[0]
-        names = table[count * 12:]
-        for at in range(12, min(count * 12, size - 11), 12):
-            kind_name, start, length = struct.unpack(">III", table[at:at + 12])
-            if kind_name >> 24 == 0 and names[kind_name:].split(b"\0", 1)[0] == name:
-                f.seek(start)
-                return f.read(min(length, 16 << 20))
-    return None
-
-
-def made_for(patch):
-    """What the name of a disc made from this patch file contains: the patch file's own name (Archipelago's clients
-    write the disc beside the patch file under its name) and, for The Wind Waker, AP_<seed>_P<player>."""
-    names = [re.escape(os.path.splitext(os.path.basename(patch))[0])]
-    try:
-        plando = base64.b64decode(zipfile.ZipFile(patch).read("plando")).decode("utf-8")
-        seed = re.search(r"^Seed: *'?([^'\n]+?)'? *$", plando, re.M)
-        slot = re.search(r"^Slot: *(\d+) *$", plando, re.M)
-        if seed and slot:
-            names.append(f"AP_{seed.group(1)}_P{slot.group(1)}")
-    except (KeyError, ValueError, zipfile.BadZipFile):
-        pass
-    return names
-
-
-def disc(patch, meta, world, folders, outdir, die):
-    """Print the lines launch.sh reads and end (through die) with the disc's path, or with a "!!" message."""
+def disc(patch, meta, world, rom_setting, folders, outdir, die):
+    """Print the lines launch.sh reads and end (through die) with the disc's path, or with a "!!" message.
+    rom_setting: the (group, field, type) of the world's setting for the original disc, or None."""
     game = meta["game"]
-    names = made_for(patch)
-    wanted = re.compile("(?:%s)(?![0-9])" % "|".join([names[0], *map(re.escape, names[1:])]), re.I)
-    discs = []                                   # (path, game id, kind)
-    for folder in dict.fromkeys([*folders, outdir]):
-        for f in sorted(os.listdir(folder)) if os.path.isdir(folder) else [folder]:
-            path = os.path.join(folder, f) if f != folder else f
+    stem = os.path.splitext(os.path.basename(patch))[0]
+    ready = f"in the Droidipelago/patched_games/gamecube folder (or the folder GC_FOLDER names), with the name {stem}.iso"
+    for f in sorted(os.listdir(outdir)) if os.path.isdir(outdir) else []:
+        name, ending = os.path.splitext(f)
+        if name.lower() == stem.lower() and ending.lower() in ENDINGS:
+            gid, kind = header(os.path.join(outdir, f))
+            if kind == "gcz":
+                die(f"!! {f} is in the .gcz format, which Droidipelago cannot read. In Dolphin, hold your finger on the "
+                    "game, tap Convert File, choose the format ISO or RVZ, and save it in the same folder. Then start "
+                    "this again.")
+            if not gid:
+                die(f"!! {f} is not a complete GameCube disc. Delete it and start this again, or copy it from your "
+                    "computer again if you made it there.")
+            print(f"base rom: {f} is there already for this patch file")
+            finish(os.path.join(outdir, f), gid, die, own=True)
+
+    make = _maker(patch, world)
+    if make is None or rom_setting is None:
+        die(f"!! {game}'s game disc has to be made on a computer first. Follow the game's setup guide there up to the "
+            f"finished disc, and put that {ready}. Then start this again.")
+    # Archipelago's released app only warns when a world uses something outdated; run from source it stops the world.
+    import Utils
+    Utils.deprecate = lambda message, *_a, **_k: print(f"outdated call: {message}")
+    group, field, rom_type = rom_setting
+    base = _original(game, rom_type, patch, folders, ready, die)
+    setattr(group, field, rom_type(base))
+    need = os.path.getsize(base) + (64 << 20)
+    free = shutil.disk_usage(outdir).free
+    if free < need:
+        die(f"!! There is not enough free space for your game disc. Droidipelago makes a copy of the disc with the room's "
+            f"changes, which needs {need / (1 << 30):.1f} GB, and only {free / (1 << 30):.1f} GB is free where it goes (the "
+            "Droidipelago/patched_games/gamecube folder, or the folder GC_FOLDER names in settings.conf). Free up some space there, or "
+            "set GC_FOLDER to a folder on a card with more room, then start this again.")
+    # The worlds write the disc beside the patch file. A copy of the patch file in a folder of its own keeps a disc
+    # that is not finished (the app was closed, say) from being taken for a good one later.
+    work = os.path.join(outdir, ".making")
+    shutil.rmtree(work, ignore_errors=True)
+    os.mkdir(work)
+    local = os.path.join(work, os.path.basename(patch))
+    shutil.copyfile(patch, local)
+    print("making the disc", flush=True)
+    try:
+        with _Memory(os.path.realpath(base), work):
+            made = make(local)
+        if not (made and os.path.isfile(made)):
+            discs = [os.path.join(work, f) for f in os.listdir(work) if f.lower().endswith(ENDINGS)]
+            made = max(discs, key=os.path.getmtime, default=None)
+        if made is None:
+            raise RuntimeError("the game's own patcher wrote no disc")
+        gid, _ = header(made)
+        if not gid:
+            raise RuntimeError("the game's own patcher did not write a GameCube disc")
+        final = os.path.join(outdir, stem + os.path.splitext(made)[1].lower())
+        os.replace(made, final)
+    except BaseException as exc:                 # (a patcher's own errors need not be Exceptions)
+        traceback.print_exc(file=sys.stdout)
+        shutil.rmtree(work, ignore_errors=True)
+        die(f"!! The disc for {game} could not be made from {os.path.basename(base)}: {str(exc).rstrip('.')[:300]}. You can also make "
+            f"it on a computer, as the game's setup guide says, and put it {ready}.")
+    shutil.rmtree(work, ignore_errors=True)
+    finish(final, gid, die)
+
+
+def _original(game, rom_type, patch, folders, ready, die):
+    """The player's original disc: by checksum when the world gives one, else by the game id its code names."""
+    from worlds.Files import AutoPatchRegister
+    sums = [getattr(AutoPatchRegister.get_handler(patch), "hash", None), *getattr(rom_type, "md5s", [])]
+    sums = [f"{h:032x}" if isinstance(h, int) else h.hex() if isinstance(h, bytes) else str(h).lower() for h in sums if h]
+    ids = {i.decode() for i in re.findall(rb"""["'](G[A-Z0-9]{2}[A-Z][A-Z0-9]{2})["']""", _world_text(game) or b"")}
+    discs = []
+    for folder in folders:
+        for f in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+            path = os.path.join(folder, f)
             if f.lower().endswith(ENDINGS) and os.path.isfile(path):
                 gid, kind = header(path)
                 if kind:
                     discs.append((path, gid, kind))
-                    print(f"disc: {os.path.basename(path)}  {gid or '?'}  {kind}")
-
-    prime = patch.lower().endswith(".apmp1")
-    named = [d for d in discs if wanted.search(os.path.basename(d[0]))]
-    for path, gid, kind in [*named, *(d for d in discs if d not in named)] if prime else named:
-        if prime and kind == "iso" and (gid or "").startswith("GM8"):
-            made = disc_file(path, PRIME_CONFIG)          # (an original disc renamed after the patch file has none)
-            if made is None or not ((path, gid, kind) in named or same_prime_room(patch, made)):
-                continue
-        elif (path, gid, kind) not in named:
+                    print(f"disc: {f}  {gid or '?'}  {kind}", flush=True)
+    why = ""
+    for path, gid, kind in discs:
+        name = os.path.basename(path)
+        if ids and gid and gid not in ids:
             continue
-        if gid is None:
-            die(f"!! {os.path.basename(path)} is in the .gcz format, which Droidipelago cannot read. In Dolphin, hold your "
-                "finger on the game, tap Convert File, choose the format ISO or RVZ, and save it in Droidipelago/roms with "
-                "the same name. Then start this again.")
-        print(f"base rom: {os.path.basename(path)} was already made for this patch file")
-        finish(path, gid, die, own=True)
+        if kind == "nkit":
+            why += f" {name} is a shortened (NKit) copy, which cannot be used; it has to be the full disc."
+        elif kind != "iso":
+            why += (f" {name} is compressed. You can convert it on this handheld: in Dolphin, hold your finger on the game, "
+                    "tap Convert File, choose the format ISO, and save it in Droidipelago/roms.")
+        elif sums:
+            h = hashlib.md5()
+            with open(path, "rb") as fh:
+                for block in iter(lambda: fh.read(8 << 20), b""):
+                    h.update(block)
+            if h.hexdigest() in sums:
+                print(f"base rom: {name} (disc {gid})  md5 {h.hexdigest()}", flush=True)
+                return path
+            print(f"skipped {name}: md5 {h.hexdigest()}")
+            why += f" {name} is not the exact version needed: another region or revision, or a changed disc."
+        elif ids:
+            print(f"base rom: {name} (disc {gid})", flush=True)
+            return path
+    wanted = getattr(rom_type, "description", None)
+    wanted = f" ({wanted})" if wanted and wanted != "a file" else ""
+    die(f"!! Disc not found for {game}. Needed in Droidipelago/roms: your own copy of the original GameCube disc{wanted}, as "
+        f"a plain .iso file.{why}{f' (Its md5 checksum is {sums[0]}.)' if sums else ''} If you already made this room's disc "
+        f"on a computer, put it {ready}.")
 
-    if prime:
-        metroid_prime(patch, world, discs, outdir, die)
-    name = names[-1]
-    if patch.lower().endswith(".aptww"):
-        die(f"!! The Wind Waker's game disc has to be made on a computer first. Open this patch file there with the Wind "
-            "Waker randomizer for Archipelago (the game's setup guide on archipelago.gg has the link), and copy the "
-            f".iso it makes into Droidipelago/roms. Keep the name it has: it contains {name}, which is how Droidipelago "
-            "knows it belongs to this patch file. Then start this again.")
-    die(f"!! {game} is played in Dolphin, and Droidipelago cannot make its game disc by itself yet. Make it on a computer "
-        "as the game's setup guide says, copy it into Droidipelago/roms, and give it a name that contains "
-        f"{os.path.splitext(os.path.basename(patch))[0]} (the name of the patch file). Then start this again.")
+
+def _maker(patch, world):
+    """A function that makes the disc from a patch file, beside it, with the world's own code. None if it has none."""
+    from worlds.Files import APAutoPatchInterface, AutoPatchRegister
+    handler = AutoPatchRegister.get_handler(patch)
+    if handler is not None and str(getattr(handler, "result_file_ending", "")).lower() in ENDINGS:
+        def registered(path):
+            if issubclass(handler, APAutoPatchInterface):
+                target = os.path.splitext(path)[0] + handler.result_file_ending
+                handler(path).patch(target)
+                return target
+            return handler().patch(path)         # (Super Mario Sunshine, Luigi's Mansion: takes the patch file)
+        return registered
+
+    package = importlib.import_module(".".join(world.__module__.split(".")[:2]))
+    for info in pkgutil.iter_modules(package.__path__, package.__name__ + "."):
+        try:
+            source = importlib.util.find_spec(info.name).loader.get_source(info.name) or ""
+        except (AttributeError, ImportError, SyntaxError):
+            continue
+        if "def patch_and_run_game(" in source:
+            return lambda path: _patch_and_run_game(importlib.import_module(info.name), path)
+    return None
+
+
+def _patch_and_run_game(client, patch):
+    """Calls the client's function, without the part that starts the game. Returns the disc's path if the client gave
+    it to its run_game."""
+    ran, errors = [], []
+
+    class Context:                               # stands in for the client's own, which needs a room
+        def gui_error(self, title, text):
+            errors.append(text)
+
+        def __getattr__(self, name):
+            return lambda *a, **k: None
+
+    if hasattr(client, "run_game"):
+        if inspect.iscoroutinefunction(client.run_game):
+            async def run_game(path, *a, **k):
+                ran.append(os.fspath(path))
+        else:
+            def run_game(path, *a, **k):
+                ran.append(os.fspath(path))
+        client.run_game = run_game
+    function = client.patch_and_run_game
+    given = [Context() if p in ("ctx", "context") else patch for p in inspect.signature(function).parameters][:2]
+    logging.basicConfig(stream=sys.stdout, level=logging.INFO, format="%(message)s")
+
+    async def run():
+        result = function(*given)
+        if inspect.isawaitable(result):
+            await result
+        await asyncio.sleep(0.1)                 # (Metroid Prime's starts run_game as a task)
+    asyncio.run(run())
+    if errors:
+        raise RuntimeError(str(errors[0]))
+    return ran[0] if ran else None
 
 
 def finish(path, gid, die, own=False):
     print(f"game id: {gid or ''}")
-    print(f"own: {1 if own else 0}")             # the player's own file: launch.sh never deletes it
+    print(f"own: {1 if own else 0}")             # a disc that was there already: launch.sh never deletes it
     print("emulator: dolphin")
     die(path, 0)
 
 
 class _Memory:
-    """Keeps the patcher's hold on memory small. It maps the whole original disc (1.4 GB) and leaves every page it
-    has read in place, and the new disc fills the kernel's write cache; on a handheld with 8 GB, Android then
-    stopped DroidDeck for low memory with a third of the disc written (AYN Thor, 11 Dec 2026). release(), called
-    from the patcher's progress callback, gives both back: the pages are read from the file again when needed."""
+    """Keeps a patcher's hold on memory small while it runs. Metroid Prime's maps the whole original disc (1.4 GB) and
+    leaves every page it has read in place, and the new disc fills the kernel's write cache; on a handheld with 8 GB,
+    Android then stopped DroidDeck for low memory with a third of the disc written (AYN Thor, 11 Dec 2026). A thread
+    gives both back every half second: the pages are read from the file again when needed."""
 
-    def __init__(self, source, dest):
-        self.source, self.dest = source, dest
+    def __init__(self, source, work):
+        self.source, self.work, self.done = source, work, threading.Event()
         try:
             self.madvise = ctypes.CDLL(None, use_errno=True).madvise
             self.madvise.argtypes = (ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int)
-        except (OSError, AttributeError):        # (not Linux)
+        except (OSError, AttributeError, TypeError):      # (not Linux)
             self.madvise = None
 
+    def __enter__(self):
+        if self.madvise is not None:
+            threading.Thread(target=self.loop, daemon=True).start()
+
+    def __exit__(self, *_):
+        self.done.set()
+
+    def loop(self):
+        while not self.done.wait(0.5):
+            try:
+                self.release()
+            except (OSError, ValueError) as exc:           # (a file that was just renamed, say)
+                print(f"could not release memory: {exc!r}")
+
     def release(self):
-        if self.madvise is None:
-            return
-        try:
-            with open("/proc/self/maps") as maps:
-                for line in maps:
-                    part = line.split(None, 5)
-                    # Only a read-only mapping of that file: nothing in it can be lost.
-                    if (len(part) == 6 and "w" not in part[1]
-                            and os.path.basename(part[5].rstrip("\n")) == os.path.basename(self.source)):
-                        start, end = (int(x, 16) for x in part[0].split("-"))
-                        self.madvise(start, end - start, 4)                      # MADV_DONTNEED
-            for path, flush in ((self.source, False), (self.dest, True)):
-                if os.path.exists(path):
-                    fd = os.open(path, os.O_RDWR if flush else os.O_RDONLY)
-                    try:
-                        if flush:
-                            os.fdatasync(fd)
-                        os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
-                    finally:
-                        os.close(fd)
-        except OSError as exc:
-            print(f"could not release memory: {exc!r}")
-
-
-def same_prime_room(patch, made):
-    """Whether a Metroid Prime disc was made from this patch file, whatever the disc is called. The patcher leaves most
-    of its settings on the disc, the hints for the twelve artifacts among them, and these name the place each one has
-    in this room. False when the hints do not say (the player's options can turn them off): then only the disc's
-    name can tell."""
-    try:
-        hints = json.loads(zipfile.ZipFile(patch).read("config.json"))["gameConfig"]["artifactHints"]
-        return (sum("can be found in" in text for text in hints.values()) >= 3
-                and json.loads(made.rstrip(b"\0")).get("artifact_hints") == hints)
-    except (AttributeError, KeyError, TypeError, ValueError, zipfile.BadZipFile):
-        return False
-
-
-def metroid_prime(patch, world, discs, outdir, die):
-    ours = [d for d in discs if (d[1] or "").startswith("GM8")]
-    plain = [d for d in ours if d[2] == "iso"]
-    base = changed = None
-    stem = os.path.splitext(os.path.basename(patch))[0]
-    for path, gid, _ in plain:
-        if disc_file(path, PRIME_CONFIG) is not None:     # made by this patcher before, for another room
-            changed = os.path.basename(path)
-            print(f"skipped {changed}: already randomized")
-        else:
-            base = (path, gid)
-            break
-    if base is None:
-        packed = next((d for d in ours if d[2] != "iso"), None) or next((d for d in discs if d[2] == "gcz"), None)
-        why = ""
-        if packed and packed[2] == "nkit":
-            why = (f" {os.path.basename(packed[0])} is a shortened (NKit) copy, which cannot be used; it has to be the full "
-                   "disc.")
-        elif packed:
-            why = (f" {os.path.basename(packed[0])} is compressed. You can convert it on this handheld: in Dolphin, hold your "
-                   "finger on the game, tap Convert File, choose the format ISO, and save it in Droidipelago/roms. (If it is the "
-                   f"disc already made for this room, give it the patch file's name instead: {stem}"
-                   f"{os.path.splitext(packed[0])[1]})")
-        elif changed:
-            why = (f" {changed} is not the original disc: it was already changed for a room. If it was made from this patch "
-                   f"file, give it the patch file's name: {stem}.iso")
-        die("!! Disc not found for Metroid Prime. Needed in Droidipelago/roms: your own copy of the GameCube game disc, as a "
-            f"plain .iso file (about 1.4 GB).{why}")
-    path, gid = base
-    need = os.path.getsize(path) + (64 << 20)
-    free = shutil.disk_usage(outdir).free
-    if free < need:
-        die(f"!! There is not enough free space for your game disc. Droidipelago makes a copy of the disc with the room's "
-            f"changes, which needs {need / (1 << 30):.1f} GB, and only {free / (1 << 30):.1f} GB is free where it goes (the "
-            "Droidipelago/gamecube folder, or the folder GC_FOLDER names in settings.conf). Free up some space there, or set "
-            "GC_FOLDER to a folder on a card with more room, then start this again.")
-    final = os.path.join(outdir, stem + ".iso")
-    if os.path.exists(final) and os.path.samefile(final, path):       # never write over the player's original
-        die(f"!! {os.path.basename(path)} is the original Metroid Prime disc, under the name the room's disc gets. Give it "
-            "another name, such as Metroid Prime.iso, then start this again.")
-    part = final + ".part"
-    try:
-        client = importlib.import_module(".".join(world.__module__.split(".")[:2]) + ".MetroidPrimeClient")
-        import py_randomprime                    # (the world put its folder on sys.path)
-        steps = (client.get_version_from_iso, client.get_randomprime_config_from_apmp1, client.get_options_from_apmp1,
-                 client.construct_hook_patch, client.make_version_specific_changes)
-    except (ImportError, AttributeError) as exc:
-        print(f"{exc!r}")
-        die("!! This version of Metroid Prime's .apworld is not one Droidipelago knows how to make a disc with. Make the disc "
-            "on a computer with the Metroid Prime Client, and copy it into Droidipelago/roms under the name of the patch "
-            "file. Then start this again.")
-    version_of, config_of, options_of, hook_patch, for_version = steps
-    try:
-        version = version_of(path)
-        disc_version = py_randomprime.rust.get_iso_mp1_version(path)
-    except BaseException as exc:                 # (the patcher's own errors are not Exceptions)
-        print(f"{exc!r}")
-        version = disc_version = None
-    if not version or not disc_version:
-        die(f"!! {os.path.basename(path)} is a Metroid Prime disc, but not a version this game's patcher knows, or the file is "
-            "damaged. The original US disc works best.")
-    print(f"base rom: {os.path.basename(path)} (disc {gid}, version {disc_version})", flush=True)
-    memory = _Memory(os.path.realpath(path), part)
-
-    class Progress(py_randomprime.ProgressNotifier):
-        step, held = -1, 0
-
-        def notify_writing_file(self, name, size):              # called before each of the disc's files
-            super().notify_writing_file(name, size)
-            if self.held > 16 << 20:
-                memory.release()
-                self.held = 0
-            self.held += size
-
-    def progress(done, what):
-        if int(done * 10) != Progress.step:
-            Progress.step = int(done * 10)
-            print(f"making the disc: {Progress.step * 10}%", flush=True)
-    try:
-        config = config_of(patch)
-        config["gameConfig"]["updateHintStateReplacement"] = hook_patch(
-            version, bool((options_of(patch) or {}).get("progressive_beam_upgrades")))
-        config = for_version(config, str(disc_version))
-        py_randomprime.patch_iso(path, part, config, Progress(progress))
-        os.replace(part, final)
-    except BaseException as exc:
-        if os.path.exists(part):
-            os.remove(part)
-        print(json.dumps({"error": repr(exc)}))
-        die(f"!! The Metroid Prime disc could not be made from {os.path.basename(path)}: {str(exc)[:300]}")
-    finish(final, gid, die)
+        with open("/proc/self/maps") as maps:
+            for line in maps:
+                part = line.split(None, 5)
+                # Only a read-only mapping of the original disc: nothing in it can be lost.
+                if (len(part) == 6 and "w" not in part[1]
+                        and os.path.basename(part[5].rstrip("\n")) == os.path.basename(self.source)):
+                    start, end = (int(x, 16) for x in part[0].split("-"))
+                    self.madvise(start, end - start, 4)                      # MADV_DONTNEED
+        made = [os.path.join(self.work, f) for f in os.listdir(self.work)]
+        for path in (self.source, *(f for f in made if os.path.isfile(f) and os.path.getsize(f) > 16 << 20)):
+            fd = os.open(path, os.O_RDONLY if path == self.source else os.O_RDWR)
+            try:
+                if path != self.source:
+                    os.fdatasync(fd)
+                os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+            finally:
+                os.close(fd)
 
 
 if __name__ == "__main__":
