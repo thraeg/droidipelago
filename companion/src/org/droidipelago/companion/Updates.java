@@ -48,7 +48,7 @@ final class Updates {
     static final String REPO = "thraeg/droidipelago";
     static final String RELEASES = "https://api.github.com/repos/" + REPO + "/releases?per_page=15";
     static final String RELEASES_PAGE = "https://github.com/" + REPO + "/releases";
-    static final String APK = "DroidipelagoCompanion.apk", ZIP = "Droidipelago.zip", LAYERS = "layers.txt";
+    static final String APK = "Droidipelago.apk", ZIP = "Droidipelago.zip", LAYERS = "layers.txt";
     static final String INSTALLED = "org.droidipelago.companion.INSTALLED";
     /** Space the runtime takes once unpacked, on internal storage, at the first start (Droidipelago.sh). */
     static final long UNPACKED = 600L << 20;

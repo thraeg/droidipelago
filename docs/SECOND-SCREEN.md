@@ -228,7 +228,7 @@ page's status line stayed at "Starting...".
 
 ### The Droidipelago Companion app
 
-`companion/` (see its README), built by `tools/build-companion.sh` into `dist/DroidipelagoCompanion.apk`
+`companion/` (see its README), built by `tools/build-companion.sh` into `dist/Droidipelago.apk`
 (17 KB). Installed with adb on the Thor (signed with the debug key) and started on the bottom display:
 
 - Before the game: "Waiting for a Droidipelago game". Once the game was running it showed the page by
