@@ -3,7 +3,9 @@
 # Downloaded on the handheld from that page; nothing of it is in Droidipelago.
 #
 # Tried on an AYN Thor on 12 December 2026, for a few minutes in a room on the handheld: it joined, an item arrived and a
-# check was sent. Long play, sleep and archipelago.gg are untried. Since then, archipelago.cfg is changed instead of rewritten.
+# check was sent. Long play, sleep and archipelago.gg are untried. The shipped recipe was tried there the same day, with a room
+# hosted on a PC: it downloaded and joined, an item arrived, a shop purchase sent a check, and after a restart with a changed
+# password archipelago.cfg had the new password and still the game's own uuid.
 #
 # The room is filled in: in the main menu, Archipelago, then Connect. It is a mouse game: use the touch screen.
 recipe: 1

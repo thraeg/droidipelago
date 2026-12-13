@@ -275,9 +275,10 @@ WHERE YOUR FILES GO
       That also means the first start is a new game, and these saves are not in Steam Cloud. They
       are in ~/.local/share/Steam/steamapps/compatdata, in the folder with the long number that
       launcher.log names, which takes about 1 GB.
-    One Step From Eden: in the game, choose Mods, then INSTALL MODS; then Options, ARCHIPELAGO, type
-      the room's address, your name and the password; then CONNECT in the main menu. The mod
-      unlocks every character in the saves it is used with (these are Droidipelago's own).
+    One Step From Eden: in the game, choose Mods, then INSTALL MODS (every time you start it, unless
+      you tick "Install mods on start" there); then Options, ARCHIPELAGO, type the room's address,
+      your name and the password; then CONNECT in the main menu. The mod unlocks every character in
+      the saves it is used with (these are Droidipelago's own).
     Caves of Qud: the game asks once whether to allow script mods: say yes, and it restarts. The
       mod asks for the room when you make a new character. Typing needs DroidDeck's on-screen
       keyboard.

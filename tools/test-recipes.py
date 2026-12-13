@@ -678,6 +678,8 @@ check("steam_wrap: started from Steam itself, the game is the normal one", win +
 own("wingame.yaml", WIN + "  separate_saves: yes\nfiles:\n  - link: '{windows_user}/AppData/m'\n    to: '{copy}/Win.exe'\n")
 a_steam_game(4242, "Win Game", {"Win.exe": pe_file()})
 f, a = run("find", "wingame"), run("prepare", "wingame", *YES)
+check("separate_saves: steam_appid.txt in the copy, not in Steam's folder", open(os.path.join(BASE, "steam/wingame/steam_appid.txt")).read()
+      == "4242" and not os.path.exists(os.path.join(STEAM, "steamapps/common/Win Game/steam_appid.txt")))
 check("separate_saves: a prefix of its own, and the link goes there", 2 ** 31 <= int(f["APPID"]) < 2 ** 32
       and f"compatdata/{f['APPID']}/pfx" in a.get("USER", "") and os.path.islink(a["USER"] + "/AppData/m")
       and not os.path.lexists(os.path.join(STEAM, "steamapps/compatdata/4242/pfx/drive_c/users/steamuser/AppData/m")), (f, a))

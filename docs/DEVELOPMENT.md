@@ -161,6 +161,10 @@ are stored uncompressed in `Droidipelago.zip`, so one is read out of it with HTT
 The `part-` cases and `minimal-download` in `tools/test-norom.sh` cover the launcher's side against a server on
 127.0.0.1.
 
+A test copy like this is started by a small script that sets `XDG_DATA_HOME` and runs `Droidipelago.sh`. Keep that script in a
+folder of its own, never in or beside the data folder: DroidDeck looks at the programs near what it is asked to run, finds the
+unpacked x86 runtime there, runs the script itself under FEX, and the session stops at "Getting the desktop ready".
+
 Tested on the AYN Thor on 11 and 12 December 2026 (DroidDeck 0.8.0, build `3e6874f`), in a copy of a v0.6-test install with
 a data folder of its own (`XDG_DATA_HOME`), a room on the PC, and a server on the PC in place of the release page:
 

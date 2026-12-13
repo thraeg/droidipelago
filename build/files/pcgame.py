@@ -315,6 +315,18 @@ class Game:
             self.ready_for_steam(os.path.join(self.base, "steam"))
         else:
             self.own_prefix()
+            self.steam_appid()
+
+    def steam_appid(self):
+        """With a prefix of its own (separate_saves), DroidDeck's Proton tells the game Steam number 0. A game built with Steam's
+        library then quits at once to have Steam start it again (One Step From Eden did, on an AYN Thor). steam_appid.txt beside
+        the program, in Droidipelago's copy only, tells that library the number, as it does for the game's own developers."""
+        if not rc.is_yes(self.steam.get("separate_saves")) or self.check or not self.copy:
+            return
+        rel = os.path.join(os.path.dirname(os.path.relpath(self.program, self.copy)), "steam_appid.txt")
+        if not os.path.isfile(path_of(self.copy, rel)):
+            write_real(self.copy, rel, str(self.steam["app_id"]).encode())
+            say(f"{self.title}: wrote steam_appid.txt in its copy (its own saves, so Steam does not tell it its number)")
 
     def any_copy(self):
         """A Steam game: from the player's copy from another shop when there is one, else from Steam's."""

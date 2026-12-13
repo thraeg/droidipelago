@@ -4,11 +4,15 @@
 # community/steam_mods.lock.
 #
 # Tried on an AYN Thor on 12 December 2026, for a few minutes in a room on the handheld: it joined, an item arrived and a
-# check was sent. Long play, sleep and archipelago.gg are untried. That was with Steam's saves; separate_saves is untried.
+# check was sent. Long play, sleep and archipelago.gg are untried. That was with Steam's saves. The shipped recipe, with saves
+# of its own, was tried there the same day (FEX r23, a room hosted on a PC): a fresh profile, INSTALL MODS, the room typed in,
+# an item arrived and winning a battle sent a check. It needed steam_appid.txt in the copy, which Droidipelago now writes for
+# separate_saves; without it the game quit after about 15 seconds. One start in four crashed under FEX; the next was fine.
 #
 # The mod unlocks every character, loadout and cosmetic in the save it is used with, so Droidipelago's copy keeps saves of its
 # own (separate_saves): the player's saves in Steam stay as they were.
-# In the game: Mods, INSTALL MODS, then Options, ARCHIPELAGO for the room, then CONNECT.
+# In the game: Mods, INSTALL MODS (at each start, unless "Install mods on start" is ticked), then Options, ARCHIPELAGO for
+# the room, then CONNECT on the main menu.
 recipe: 1
 name: One Step From Eden
 also: [osfe]

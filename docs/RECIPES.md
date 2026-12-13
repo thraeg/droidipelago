@@ -183,7 +183,7 @@ program in its folder.) `also_look_in` names a folder in `roms` to look in first
 | `folder` | Its folder in `steamapps/common`. With it, Droidipelago offers to set Steam up: to install the game, or to switch it to the right build or beta |
 | `branch`, `branch_name` | The Steam beta the mods need, and how Steam's list shows it. `branch: public` is the normal version. See [below](#which-version-of-the-game) |
 | `needs_steam: yes` | The game only runs while Steam is running (`steam-windows`). See [below](#a-game-that-needs-steam) |
-| `separate_saves: yes` | Droidipelago's copy gets a Windows user folder of its own (`steam-windows`), so the player's saves and settings in Steam are neither used nor changed. For mods that change a save, or that live in the settings folder. Its saves start empty, are not in Steam Cloud, and take about 1 GB more for Proton's files |
+| `separate_saves: yes` | Droidipelago's copy gets a Windows user folder of its own (`steam-windows`), so the player's saves and settings in Steam are neither used nor changed. For mods that change a save, or that live in the settings folder. Its saves start empty, are not in Steam Cloud, and take about 1 GB more for Proton's files. Since Proton then gives the game no Steam number, Droidipelago writes `steam_appid.txt` beside the program in its copy, as Steam's library expects |
 | `must_have` | Files that must be there, if `game_version` cannot tell |
 | `or_unity`, `unity_data` | Instead of the beta, accept a game whose Unity version starts with this, read from this folder |
 | `version` | The version's name only, without a check. Better: `game_version` |
