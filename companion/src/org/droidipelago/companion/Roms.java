@@ -97,6 +97,18 @@ final class Roms {
         return hit == null ? null : hit.name;
     }
 
+    /** The 3DS games in Droidipelago/roms that azahar.py reads, whatever their size (they are over MAX). */
+    java.util.List<String> n3ds(Folder f) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        String dir = f.dir("roms");
+        if (dir == null) return out;
+        for (Folder.Entry e : f.list(dir)) {
+            String n = e.name.toLowerCase(Locale.ROOT);
+            if (!e.isDir() && !n.startsWith(".") && (n.endsWith(".3ds") || n.endsWith(".cci"))) out.add(e.name);
+        }
+        return out;
+    }
+
     /**
      * For a patch file that names no checksum: the files with the base ROM's ending that the launcher would
      * consider (patch_any.py: straight in Droidipelago/roms or the Droidipelago folder, and inside zips there, as

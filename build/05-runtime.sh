@@ -189,6 +189,12 @@ cp "$HERE/files/launch-pcgame.sh" "$OUT/launch-pcgame.sh"
 cp "$HERE/files/launch-armsx2.sh" "$OUT/launch-armsx2.sh"
 # PS2 games: makes the worlds' PINE client use loopback TCP to reach ARMSX2 (launch.sh, CLIENT=component)
 mkdir -p "$OUT/pine_tcp"; cp "$HERE/files/pine_tcp/sitecustomize.py" "$OUT/pine_tcp/"
+# GameCube games in Dolphin: the disc maker, the start screen, and the stand-in for the dolphin_memory_engine module
+cp "$HERE/files/launch-dolphin.sh" "$HERE/files/gamecube.py" "$HERE/files/free_memory.py" "$OUT/"
+mkdir -p "$OUT/dme_shim/dolphin_memory_engine"; cp "$HERE/../bridge/dme_shim/sitecustomize.py" "$OUT/dme_shim/"
+cp "$HERE/../bridge/dme_shim/dolphin_memory_engine/__init__.py" "$OUT/dme_shim/dolphin_memory_engine/"
+# 3DS games in Azahar: the mod maker and installer, and the start screen
+cp "$HERE/files/launch-azahar.sh" "$HERE/files/azahar.py" "$OUT/"
 cp "$HERE/files/savesync.sh" "$OUT/savesync.sh"
 cp "$HERE/files/pcgame.py" "$HERE/files/recipe.py" "$HERE/files/steam_mods.py" "$HERE/files/proton_client.py" "$OUT/"
 # One recipe per PC game (docs/RECIPES.md). A player's own go in Droidipelago/recipes, where README.txt and the
@@ -210,7 +216,7 @@ cp "$HERE/files/ap_tracker.py" "$OUT/"
 cp "$HERE/files/msgbox.py" "$HERE/files/check_update.py" "$HERE/files/fetch_part.py" "$OUT/"
 mkdir -p "$OUT/bridge" && cp "$HERE/../bridge/ra_bridge.py" "$HERE/../bridge/ra_wait.py" "$HERE/../bridge/systems.py" "$OUT/bridge/"
 # The same file modes whatever the checkout gave (git stores these as 644; a Windows drive shows 755).
-chmod 644 "$OUT"/*.py "$OUT"/*.lua "$OUT"/bridge/*.py; chmod 755 "$OUT"/*.sh
+chmod 644 "$OUT"/*.py "$OUT"/*.lua "$OUT"/bridge/*.py "$OUT"/dme_shim/*.py "$OUT"/dme_shim/*/*.py; chmod 755 "$OUT"/*.sh
 "$S/python/bin/python3" "$HERE/files/patch_ap.py" "$OUT/archipelago"
 ln -sfn ../sni "$OUT/archipelago/SNI"       # where the SNES client looks for SNI by default
 
@@ -286,7 +292,7 @@ cp "$HERE/files/Droidipelago.sh" "$Z/Droidipelago.sh"
 echo "Put your own game ROM here: the one your patch file is for. File names usually do not matter and .zip files are fine. See README.txt in the Droidipelago folder." > "$Z/roms/PUT YOUR GAME ROMS HERE.txt"
 echo "Put the patch file from your Archipelago room page (P3_YourName_....ap...) in this folder. The newest one decides which game starts, and so which ROM must be in the roms folder. See README.txt in the Droidipelago folder." > "$Z/patches/PUT YOUR PATCH FILE HERE.txt"
 echo "Only for community (unofficial) games: put the game's .apworld file in this folder. See README.txt in the Droidipelago folder." > "$Z/apworlds/ONLY FOR COMMUNITY GAMES - APWORLD FILES GO HERE.txt"
-echo "Optional, for a tracker on the companion page: put the PopTracker pack for your game here (the .zip from the pack's download page, as it is). See README.txt in the Droidipelago folder." > "$Z/trackers/OPTIONAL - POPTRACKER PACKS GO HERE.txt"
+echo "Optional, for a tracker in the Droidipelago app: put the PopTracker pack for your game here (the .zip from the pack's download page, as it is). See README.txt in the Droidipelago folder." > "$Z/trackers/OPTIONAL - POPTRACKER PACKS GO HERE.txt"
 echo "Optional, for games that run in RetroArch: put the retroarch.cfg from your Android RetroArch in this folder to carry over its look-and-feel settings. See README.txt in the Droidipelago folder." > "$Z/retroarch/OPTIONAL - YOUR RETROARCH.CFG GOES HERE.txt"
 echo "Droidipelago keeps a copy of your saves here, one folder per game, so you can back them up or move them to another handheld. Quit the game before copying. See \"Your saves\" in README.txt in the Droidipelago folder." > "$Z/saves/YOUR SAVES ARE COPIED HERE.txt"
 find "$Z" -type f -exec chmod 644 {} +; chmod 755 "$Z/Droidipelago.sh"

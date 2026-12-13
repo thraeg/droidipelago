@@ -1,0 +1,13 @@
+--- a/Source/Core/Core/PowerPC/GDBStub.cpp
++++ b/Source/Core/Core/PowerPC/GDBStub.cpp
+@@ -262,8 +262,9 @@
+   FD_ZERO(fds);
+   FD_SET(s_sock, fds);
+ 
++  // Polled from the CPU thread every GDB_UPDATE_CYCLES while the game runs: never sleep here.
+   t.tv_sec = 0;
+-  t.tv_usec = 20;
++  t.tv_usec = 0;
+ 
+   if (select(s_sock + 1, fds, nullptr, nullptr, &t) < 0)
+   {

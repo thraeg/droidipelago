@@ -112,12 +112,21 @@ three-check sweep above:
   left alone. One Step From Eden needed `steam_appid.txt` in its copy, which Droidipelago now writes for
   `separate_saves`; one of its four starts crashed under FEX and the next was fine.
 
+## Nintendo 3DS: in the Azahar app (experimental)
+
+- **A Link Between Worlds** (community game, USA version): played on the AYN Thor in the stock Azahar app, with a
+  local room, and in a room on archipelago.gg. It sent a check, items showed up in the game, and it ran at 59.8 fps.
+  It ran for 40 minutes and rejoined after the handheld slept, once DroidDeck's play button was tapped.
+  Not tried: long active play. Details are in
+  [NATIVE-EMULATORS.md](NATIVE-EMULATORS.md#what-ships-for-3ds).
+
 ## Not working yet
 
 | Game | System | Why |
 |---|---|---|
 | Ocarina of Time | N64 | on hold: its Archipelago connection is a script written for BizHawk's N64 emulator, which cannot run on these handhelds. The reasons and the ways it could be done are in [DEVELOPMENT.md](DEVELOPMENT.md#core-games-on-a-handheld). |
-| The Wind Waker | GameCube | GameCube is not supported (no GameCube emulator in the download) |
+| The Wind Waker | GameCube | not tried yet: it can be started, in the Dolphin app, with its disc made on a computer (player guide, "GameCube"), but nobody has played it that way. |
+| Metroid: Samus Returns | 3DS (community game) | its randomized game stops Azahar 2127.1 at the start ([NATIVE-EMULATORS.md](NATIVE-EMULATORS.md#3ds-the-clients-use-the-citraazahar-rpc-except-samus-returns)). |
 
 ## Community games
 

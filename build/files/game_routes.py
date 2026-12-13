@@ -89,6 +89,15 @@ PATCH_ENDINGS = {
 PATCH_RESULTS = {
     ".iso": {"emulator": "armsx2", "client": "component"},
 }
+# The exception, whatever the patch file makes: a game whose world uses one of these Python modules to reach its
+# emulator (gamecube.py looks for it in the world's files). Same keys.
+WORLD_MODULES = {
+    "dolphin_memory_engine": {"emulator": "dolphin", "client": "component"},
+}
+# 3DS games, by the game's name in Archipelago (azahar.py, GAMES). Same keys.
+AZAHAR_GAMES = {
+    "A Link Between Worlds": {"emulator": "azahar", "client": "component"},
+}
 
 DEFAULT_MEMORY_MB = 1000          # free memory needed at the start (the start-up check)
 

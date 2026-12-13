@@ -39,7 +39,10 @@ WHAT THIS IS
   Should work, untried:   Game Gear.
   Experimental:           Genesis / Mega Drive, Nintendo DS (wired up, not yet tried with a real
                           multiworld on a handheld; DS may be slow). PlayStation 2: Ratchet & Clank 2,
-                          played in the ARMSX2 app (see "PlayStation 2" below).
+                          played in the ARMSX2 app (see "PlayStation 2" below). GameCube: Metroid
+                          Prime, played in the Dolphin app (see "GameCube games" below).
+                          Nintendo 3DS: A Link Between Worlds, played in the Azahar app (see
+                          "Nintendo 3DS" below).
   PC games:               Meritous, which comes with Droidipelago (no ROM needed; see "Meritous"
                           below), and APQuest, which is part of Archipelago itself; DOOM, DOOM II,
                           Heretic, VVVVVV and Aquaria, with your own game data (see below).
@@ -73,7 +76,7 @@ WHERE YOUR FILES GO
     game it is, which player you are and which room to join, and therefore which ROM (and, for a
     community game, which .apworld) has to be present. To play a different game or a new multiworld,
     put its patch file in the folder; older ones can stay.
-    To play an older one again, choose it under "Games" in the Droidipelago Companion app (see
+    To play an older one again, choose it under "Games" in the Droidipelago app (see
     below), or put its file name in settings.conf, as in  GAME=P3_YourName_xxxxxxxx.aptmc . That file
     then starts every time, even after you add newer ones, until you choose another or remove the line.
 
@@ -222,7 +225,7 @@ WHERE YOUR FILES GO
     Your saves are the same ones Steam's copy uses, so pick a free save slot (Hollow Knight) and your
     normal saves stay as they are; Steam Cloud may upload the new save the next time you play from
     Steam.
-    The messages and the companion page work as usual. There is no PopTracker pack for these two
+    The messages and the Droidipelago app's Running tab work as usual. There is no PopTracker pack for these two
     games yet; the Tracker tab's "Room" view shows the room's own tracker page.
 
   Undertale (experimental): a Windows game from your own Steam library
@@ -255,7 +258,7 @@ WHERE YOUR FILES GO
     Then Droidipelago shows a message and Steam opens. If Steam asks which way to start Wargroove,
     choose "Play Wargroove". In the game, start the Archipelago campaign (Archipelago's guide for
     Wargroove explains it). When you quit Wargroove, Steam closes too.
-    The messages, the companion page and the tracker do not run for Wargroove yet. Its logs are in
+    The messages, the Droidipelago app's Running tab and the tracker do not run for Wargroove yet. Its logs are in
     Droidipelago/logs/Wargroove (named after your text file).
 
   OpenTTD, One Step From Eden and Caves of Qud (new, experimental)
@@ -331,8 +334,8 @@ ONE-TIME SETUP (about 20 minutes, mostly waiting)
   What yours leaves out is downloaded once, by itself, the first time you start a game that needs it.
   A screen shows how far it is and has a Cancel button; if it stops half way, starting the game again
   carries on from there. If the handheld will be offline when you start a new game, take
-  Droidipelago.zip, or download the part ahead of time in the companion app (Settings tab, "Emulators
-  and PC games"; the same screen removes ones you no longer need, and your saves stay).
+  Droidipelago.zip, or download the part ahead of time in the Droidipelago app (Settings tab,
+  "Emulators and PC games"; the same screen removes ones you no longer need, and your saves stay).
 
 
 PLAYING
@@ -409,18 +412,17 @@ PLAYSTATION 2: RATCHET & CLANK 2 IN ARMSX2 (EXPERIMENTAL)
     - In ARMSX2's settings, turn PINE on (port 28011). This is how the client talks to the game.
     - In ARMSX2's achievements settings, turn RetroAchievements Hardcore mode off (or sign out of
       RetroAchievements). Hardcore mode turns PINE off as soon as a game starts.
-    - Choose where the game disc goes. Normally that is the Droidipelago/ps2 folder, which you then
-      add to ARMSX2's game folders. If ARMSX2 already lists a folder of yours (for your other PS2
-      games), you can have the disc put there instead: put a line in Droidipelago/settings.conf
-      with that folder's place from the top of internal storage, for example
+    - Choose where the game disc goes. Normally that is the Droidipelago/patched_games/ps2 folder,
+      which you then add to ARMSX2's game folders. If ARMSX2 already lists a folder of yours
+      (for your other PS2 games), you can have the disc put there instead: put a line in
+      Droidipelago/settings.conf with that folder's place from the top of internal storage, for example
           PS2_FOLDER=ROMs/ps2
       or its full path for a folder on an SD card, for example  PS2_FOLDER=/storage/XXXX-XXXX/ROMs/ps2 .
-      The companion app's Settings tab has this setting too. If you change it later, the next start
+      The Droidipelago app's Settings tab has this setting too. If you change it later, the next start
       makes the disc again in the new folder and deletes the old one (close the game in ARMSX2
       first, or the old disc keeps its space until you do).
-    - Optional: in DroidDeck's settings, set Background behavior to Never. Then DroidDeck keeps
-      running behind ARMSX2 without the small window described below. This setting also applies to
-      Steam games started from DroidDeck.
+    - Decide how DroidDeck keeps running behind ARMSX2: in a small window each time, or always
+      (see "Keep DroidDeck running behind another app" below).
 
   Each time:
     1. Open the Droidipelago tile as usual. The first start with a new patch file copies the disc
@@ -428,12 +430,153 @@ PLAYSTATION 2: RATCHET & CLANK 2 IN ARMSX2 (EXPERIMENTAL)
        made for an earlier patch file is deleted then, since each one takes about 4 GB (your own
        discs are never touched).
     2. A screen then tells you the disc's name. Press Home: DroidDeck shrinks to a small window and
-       keeps running. (With Background behavior set to Never, you can skip this step.)
+       keeps running; leave it open. (With Background behavior set to Never, you can skip this step.)
     3. Open ARMSX2 and start that disc from its game list. Items and checks go through while you play.
     4. To stop, close the game in ARMSX2, go back to DroidDeck and tap the Droidipelago screen.
 
+  If items stop arriving, DroidDeck is probably paused, as it is each time the handheld has been asleep:
+  go back to it, tap its play button if it shows one, press Home so that it shrinks to its small window,
+  and open ARMSX2 again. If DroidDeck closes by itself just after the game starts, Android was short of
+  memory: open the Droidipelago tile again.
+
   Your saves are ARMSX2's memory cards, as with any PS2 game in ARMSX2; Droidipelago/saves does not
   hold them.
+
+
+GAMECUBE GAMES IN DOLPHIN (EXPERIMENTAL)
+----------------------------------------
+
+  GameCube games run in Dolphin, the Android GameCube emulator. Install it from Google Play or from
+  Dolphin's own download page. Droidipelago runs the Archipelago client, which talks to Dolphin while
+  you play. Metroid Prime and Paper Mario: The Thousand-Year Door are the ones played so far.
+
+  Any GameCube game whose Archipelago client talks to Dolphin can be started this way. You need its patch
+  file in Droidipelago/patches and, if it is a community game, its .apworld in Droidipelago/apworlds.
+  The game disc for your room goes in the Droidipelago/patched_games/gamecube folder. That folder is for
+  patched discs only: an original, unchanged disc belongs in Droidipelago/roms. There are two ways to
+  get the room's disc:
+
+    - Droidipelago makes it, if the game's .apworld has its own disc patcher (Metroid Prime's does). Put
+      your own copy of the original disc in Droidipelago/roms, as a plain .iso file. If yours is an .rvz
+      or another compressed file, Dolphin can convert it: hold your finger on the game, tap Convert
+      File, and choose the format ISO. If Droidipelago cannot make the disc for a game, it says so.
+    - You make it on a computer, as the game's setup guide says, and copy it into
+      Droidipelago/patched_games/gamecube (make the folder if it is not there yet). Give it the same
+      name as the patch file: for  AP_12345_P1_YourName.apmp1  the disc must be called
+      AP_12345_P1_YourName.iso (or .rvz, which is smaller). The original disc is not needed on the
+      handheld then, but the patch file still is. Droidipelago never changes or deletes this disc. The
+      Wind Waker can only be played this way: its discs are made by a separate computer program.
+
+  Once for each game, before you first play it:
+    - Start the Droidipelago tile with the patch file in place. It puts a small settings file in
+      Droidipelago/patched_games/gamecube, GM8E01.ini for Metroid Prime, say. The screen that then
+      opens tells you its name.
+    - Open Dolphin at least once, then copy that file into Dolphin's GameSettings folder. Use the
+      handheld's own Files app: open its menu, choose Dolphin Emulator from the list of places, and
+      paste the file into GameSettings there. Most other file managers cannot open that folder.
+      This file lets Droidipelago reach that one game, and turns RetroAchievements Hardcore mode off
+      for it (Hardcore would block the connection). If the game's setup guide asks for special Dolphin
+      settings, such as dual core off, they are in the file too. Your other games are not changed.
+    - Add the Droidipelago/patched_games/gamecube folder to Dolphin's game list, with the Add Games button. If
+      DroidDeck's small window covers the button, drag the window to another corner. If Dolphin
+      already lists a folder of yours, you can keep the room's discs there instead: put a line in
+      Droidipelago/settings.conf with that folder's place, for example
+          GC_FOLDER=ROMs/gc
+      or its full path for a folder on an SD card, for example  GC_FOLDER=/storage/XXXX-XXXX/ROMs/gc .
+      The Droidipelago app's Settings tab has this setting too.
+    - Decide how DroidDeck keeps running behind Dolphin: in a small window each time, or always
+      (see "Keep DroidDeck running behind another app" below).
+
+  Paper Mario: The Thousand-Year Door runs slower than normal while Droidipelago is connected: about
+  four fifths of full speed on an AYN Thor. Walking about is much slower still if the room was made
+  with the game's "multiplayer" option on, which shows other players in your game. If you can, set
+      multiplayer: false
+  in your YAML file before the room is made.
+
+  Each time:
+    1. Open the Droidipelago tile as usual. With a new patch file it makes the disc first, if
+       it has to, which takes a minute or more and about 1.4 GB. Discs from earlier rooms stay in
+       Droidipelago/patched_games/gamecube: delete them there once you are done with those rooms. Dolphin lists them
+       all under the same title, so it is best to keep only the one you are playing.
+    2. A screen then tells you the disc's name. Press Home: DroidDeck shrinks to a small window and
+       keeps running; leave it open. (With Background behavior set to Never, you can skip this step.)
+    3. Open Dolphin and start the game. Dolphin lists it by its title (Metroid Prime), not by the
+       disc's file name. The screen stays black until Droidipelago connects, up to a minute. Then
+       play: items and checks go through while you do. If Dolphin or DroidDeck closes by itself just
+       after the game starts, Android was short of memory: start the game again, or open the
+       Droidipelago tile again.
+    4. To stop, close the game in Dolphin, go back to DroidDeck and tap the Droidipelago screen.
+
+  If the screen stays black, DroidDeck is probably paused, as it is each time the handheld has been
+  asleep: go back to it, tap its play button if it shows one, press Home so that it shrinks to its small
+  window, and open Dolphin again. The game starts once Droidipelago connects.
+  If items stop arriving, do the same. If that does not help, save in the game, close it in Dolphin and
+  start it again: Droidipelago can connect only when the game starts.
+  To play your own copy of the same game without Droidipelago, delete the settings file from Dolphin's
+  GameSettings folder; with the file there, the game waits for Droidipelago at a black screen.
+
+  Your saves are Dolphin's memory cards, as with any GameCube game in Dolphin; Droidipelago/saves does
+  not hold them. All rooms' discs of one game use the same memory card, so saves from an earlier room
+  show up in the game's menu too: start a new room in an empty slot, and do not continue an old one there.
+
+
+NINTENDO 3DS: A LINK BETWEEN WORLDS IN AZAHAR (EXPERIMENTAL)
+------------------------------------------------------------
+
+  3DS games run in Azahar, the Android 3DS emulator. Install it from Google Play or from Azahar's own
+  download page: version 2126 or newer. Droidipelago runs the Archipelago client, which talks to Azahar
+  while you play. The Legend of Zelda: A Link Between Worlds is the only 3DS game that works so far.
+
+  You need:
+    - the patch file from the room (.apalbw) in Droidipelago/patches, and the game's .apworld in
+      Droidipelago/apworlds (it is a community game). Use the .apworld the room was made with, 0.3.6 or
+      newer if you can: older ones may not know how to talk to the newest Azahar.
+    - your own copy of the game, the North American (USA) version, as a decrypted .3ds or .cci file. A
+      .cia, an encrypted or a compressed (.zcci) copy does not work. The same file is used by Azahar and
+      by Droidipelago, and it is never changed. If it is in a folder Azahar already lists, leave it there
+      and name that folder in Droidipelago/settings.conf, for example
+          N3DS_FOLDER=ROMs/3ds
+      or its full path for a folder on an SD card, for example  N3DS_FOLDER=/storage/XXXX-XXXX/ROMs/3ds .
+      Otherwise put it in Droidipelago/roms and choose that folder as Azahar's games folder.
+
+  Once, before you first play:
+    - Open Azahar. It asks you to choose a user folder: make a new folder for it in internal storage,
+      named azahar, say. Droidipelago finds it by itself and puts the room's changes to the game there. If
+      it says it cannot find the folder, name it in Droidipelago/settings.conf:  AZAHAR_FOLDER=azahar
+    - In Azahar, open Settings, then Debug, and turn on Enable RPC Server. This is how the client talks
+      to the game. Droidipelago's screen reminds you when it is off.
+    - To play with the handheld's own buttons, open Settings, then Gamepad, in Azahar, tap Auto-Map
+      Controller and press the button it asks for. That sets all of them.
+    - Set the language to English in Azahar's system settings: this randomizer must be played in English.
+    - Decide how DroidDeck keeps running behind Azahar: in a small window each time, or always
+      (see "Keep DroidDeck running behind another app" below).
+
+  Each time:
+    1. Open the Droidipelago tile as usual. With a new patch file it makes the room's changes first, which
+       needs about 400 MB of free space while it works.
+    2. A screen then tells you what to do. Press Home: DroidDeck shrinks to a small window and keeps
+       running; leave it open. If it covers the game's buttons, drag it partly off the side of the
+       screen; do not close it. (With Background behavior set to Never, you can skip this step.)
+    3. Open Azahar and start your own copy of the game from its list. With a new room, close Azahar
+       completely first (swipe it away in the list of recent apps): it notices the room's changes only
+       when it is opened afresh. If Azahar or DroidDeck closes by itself just after the game starts,
+       Android was short of memory: start the game again, or open the Droidipelago tile again.
+    4. For a new room, start a new file in the game. A file from another room does not work.
+    5. To stop, save and close the game in Azahar, go back to DroidDeck and tap the Droidipelago screen.
+
+  You can close the game and start it again while Droidipelago runs: it connects again by itself, and
+  items that came in the meantime arrive once you are back in your saved file. If items
+  stop arriving, DroidDeck is probably paused, as it is each time the handheld has been asleep: go back
+  to it, tap its play button if it shows one, press Home so that it shrinks to its small window, and
+  open Azahar again.
+
+  The room's changes are a folder, 00040000000EC300, in load/mods in Azahar's user folder. While it is
+  there, your copy of the game starts as the room's game. To play it without Archipelago, delete that
+  folder; Droidipelago puts it back the next time you start the room. If you had changes of your own there,
+  Droidipelago keeps them beside it, in a folder whose name ends in .kept1 .
+
+  Your saves are Azahar's, as with any 3DS game; Droidipelago/saves does not hold them. All rooms, and the
+  game without Archipelago, share the same three save files in the game.
 
 
 YOUR SAVES
@@ -460,7 +603,7 @@ YOUR SAVES
   To move a game to another handheld, quit the game on both, then copy the game's folder from
   Droidipelago/saves on the first handheld into Droidipelago/saves on the second (replace the files
   there). The patch file, ROM and any .apworld must be in that handheld's Droidipelago folder too, and
-  the patch file must be the newest one there (put there last, or chosen under Games in the companion
+  the patch file must be the newest one there (put there last, or chosen under Games in the Droidipelago
   app). Start the game and you continue where you left off.
 
   To bring in a save from elsewhere (a PC emulator, say), quit the game, then put the file in the game's
@@ -482,10 +625,10 @@ YOUR SAVES
   that play the same patch file share the handheld's save, and each folder keeps its own copy.
 
 
-TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
----------------------------------------------------
+THE DROIDIPELAGO APP, AND TWO-SCREEN HANDHELDS
+----------------------------------------------
 
-  On a handheld with a second screen (AYN Thor, Retroid Pocket Duo) the Droidipelago Companion app shows
+  On a handheld with a second screen (AYN Thor, Retroid Pocket Duo) the Droidipelago app shows
   the Archipelago client on the bottom screen while you play on the top one: items sent and received,
   hints, chat, whether you are connected, and buttons for !hint, !status, /missing, /received and !help,
   plus a box for typing a hint request or a chat message. "More" opens a list of the other commands,
@@ -493,9 +636,11 @@ TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
   undone (!release, !collect) is put in the box instead, so you finish it or confirm it with Send.
   !release and !collect need Send twice: the first only asks. "Room page" opens your room's page in
   your browser. With a PopTracker pack for your game, it also shows that tracker (see below).
+  On any handheld, two screens or one, it also adds games, chooses which one plays next and changes the
+  settings. You still start the game from its tile in DroidDeck, not from the app.
 
   Install it once:
-    1. On the handheld, download  DroidipelagoCompanion.apk  from the same releases page as
+    1. On the handheld, download  Droidipelago.apk  from the same releases page as
        Droidipelago.zip.
        Chrome warns that the file "might be harmful", as it does for any app from outside the Play
        Store: press "Download anyway".
@@ -503,7 +648,7 @@ TWO-SCREEN HANDHELDS: THE DROIDIPELAGO COMPANION APP
        manager. Android then warns about unknown apps: press "Continue", then "Install".
 
   Using it:
-    - Open "Droidipelago Companion" on the bottom screen, the same way you open any app there. The
+    - Open "Droidipelago" on the bottom screen, the same way you open any app there. The
       first time, it asks for your Droidipelago folder: press "Choose Existing Droidipelago Folder", open
       the Droidipelago folder (the one with Droidipelago.sh in it) in Android's folder picker, press "Use
       this folder", then "Allow". The app can then read and change that folder only. If you do not have
@@ -564,7 +709,7 @@ A MAP AND ITEM TRACKER (POPTRACKER PACKS)
 -----------------------------------------
 
   Many setup guides on archipelago.gg recommend PopTracker with a "pack" for the game: a map and item
-  tracker that follows your room by itself. Droidipelago includes PopTracker. The Droidipelago Companion
+  tracker that follows your room by itself. Droidipelago includes PopTracker. The Droidipelago
   app (see above) gets a "Tracker" button that shows it, already connected to your room and slot. There
   is nothing to set up in PopTracker itself.
 
@@ -692,22 +837,24 @@ EXPERIMENTAL: PLAY IN THE RETROARCH APP INSTEAD
       PlayStation, Genesis Plus GX for Genesis and Zillion, melonDS DS for DS, bsnes-mercury
       Performance for SNES).
     - In RetroArch: Settings > Network > Network Commands ON, port 55355.
-    - Choose it in the companion app: Settings > "Emulator for RetroArch games" for all such games,
+    - Choose it in the Droidipelago app: Settings > "Emulator for RetroArch games" for all such games,
       or a game's Edit screen > Emulator for that game only. By hand: the line  RETROARCH=android  in
       Droidipelago/settings.conf, or in the game's own .conf file.
     - DS: melonDS DS uses the BIOS files in RetroArch's system/melonDS DS folder, as usual.
   Each time:
     1. Start Droidipelago's tile as usual. Its screen says what to do next.
-    2. On a handheld with one screen, press Home: Droidipelago keeps running in a small window.
+    2. On a handheld with one screen, press Home: DroidDeck keeps running in a small window; leave it
+       open. (Or set Background behavior to Never once, and skip this step: see "Keep DroidDeck
+       running behind another app" below.)
     3. Open RetroArch, Load Content, and pick the game in  Droidipelago/play/  (a game from your roms
-       folder is picked there instead). The companion app's Games tab has a "Start in RetroArch"
+       folder is picked there instead). The Droidipelago app's Games tab has a "Start in RetroArch"
        button that does this for you.
     4. Droidipelago connects by itself once the game runs; RetroArch shows "Archipelago: connected
        to the room". To stop, close the game in RetroArch, then answer Yes on Droidipelago's screen.
-  If it does not connect, Droidipelago's screen (and the companion's Games tab) says so after a few
+  If it does not connect, Droidipelago's screen (and the app's Games tab) says so after a few
   minutes: RetroArch never answering means Network Commands is off or RetroArch is too old;
   RetroArch answering with no game running usually means the core is missing (get it in RetroArch's
-  Online Updater > Core Downloader). The companion also warns when the installed RetroArch is too old.
+  Online Updater > Core Downloader). The app also warns when the installed RetroArch is too old.
   Good to know:
     - Android pauses RetroArch whenever it is not the app in front, so keep RetroArch in front while
       you play. (On the AYN Thor, the game kept running while the second screen had the focus.)
@@ -729,6 +876,32 @@ EXPERIMENTAL: PLAY IN THE RETROARCH APP INSTEAD
       the room again by itself. Then go back to RetroArch.
 
 
+KEEP DROIDDECK RUNNING BEHIND ANOTHER APP
+-----------------------------------------
+
+  For games played in another app (ARMSX2, Dolphin, Azahar or the RetroArch app), DroidDeck still runs the
+  part that is connected to the room. Normally DroidDeck pauses when another app comes to the front. While it is
+  paused, no items arrive and your checks are not sent. Use one of these two ways to keep it running:
+
+    - The small window, each time: once Droidipelago's screen says what to do next, press Home.
+      DroidDeck shrinks to a small window on top of the other app. Drag it to a corner where it does
+      not cover anything you need, and leave it open until you stop playing. Take care not to drop it
+      on the X that appears while you drag: that closes the window and pauses DroidDeck.
+    - Always, set once: set DroidDeck's "Background behavior" to "Never". Use the one on DroidDeck's
+      Steam tab, not the Desktop tab: press Options under Play Steam (or swipe up), choose Session,
+      then Background behavior. DroidDeck then keeps running behind any app, with no small window. It
+      also keeps running with the screen off, which uses battery, and the setting applies to Steam
+      games too. Stop Droidipelago when you are done playing.
+
+  With the small window, DroidDeck also pauses when the handheld sleeps, and it stays paused after you wake
+  it: the small window then says "Suspended". Open DroidDeck, tap its play button, press Home and go back
+  to your game. Items that came in the meantime arrive then.
+
+  If items stop arriving, open DroidDeck once so it carries on, then go back to your game one of these
+  two ways. If DroidDeck opens on its front page instead of Droidipelago's screen, pull down Android's
+  notifications and tap DroidDeck's ("Steam is running", or "Session paused" after sleep).
+
+
 IF SOMETHING GOES WRONG
 -----------------------
 
@@ -743,15 +916,15 @@ IF SOMETHING GOES WRONG
   Droidipelago/settings.conf  containing:   SERVER=archipelago.gg:12345
   (and PASSWORD=... if the room has one). That applies to every game. For one game only, put the same
   lines in a file named after its patch file, with .conf in place of the patch file's ending: for
-  P3_YourName_xxxxxxxx.aptmc that is  Droidipelago/P3_YourName_xxxxxxxx.conf . The companion app writes
+  P3_YourName_xxxxxxxx.aptmc that is  Droidipelago/P3_YourName_xxxxxxxx.conf . The Droidipelago app writes
   that file for you when you change a game's room under Games.
 
   In settings.conf and these .conf files, a value with a space, a quote or a backslash in it goes in
-  single quotes:   PASSWORD='my pass'   (a ' inside it is written  '\''  ; the companion app does
+  single quotes:   PASSWORD='my pass'   (a ' inside it is written  '\''  ; the Droidipelago app does
   this for you). Without quotes the value ends at the first space; launcher.log then says so.
   A line that is not  NAME=value  is skipped and noted in launcher.log too.
 
-  More settings for settings.conf, each on its own line (the companion app's Settings tab has them all):
+  More settings for settings.conf, each on its own line (the Droidipelago app's Settings tab has them all):
       START_SCREEN=0          no "Starting ..." screen (the game, your slot and the folder) at the start
       WAKE_ROOM=0             never open the room's page to wake a paused room
       SNES_EMULATOR=snes9x    play SNES games in Snes9x instead of RetroArch (Final Fantasy Mystic
@@ -760,14 +933,23 @@ IF SOMETHING GOES WRONG
                               emulators keep separate saves: if you played Lufia II, A Link to the
                               Past, EarthBound or SMZ3 in RetroArch with an older Droidipelago, put
                               this in that game's .conf file to carry on from your save there
-      NATIVE_HELPERS=0        run the status line and the companion page under x86 translation like
+      NATIVE_HELPERS=0        run the status line and the app's game page under x86 translation like
                               the rest, instead of on the handheld's own Python; only if the Game tab
                               or the room status stops working
       FEX_LOG=1               keep the x86 translation's own notes in the logs, for looking into a
                               crash (the logs get much longer)
       PS2_FOLDER=ROMs/ps2     where to put the PS2 game disc Droidipelago makes (see "PlayStation 2")
+      GC_FOLDER=ROMs/gc       where to put the GameCube game disc Droidipelago makes (see "GameCube games")
+      N3DS_FOLDER=ROMs/3ds    where your own 3DS games are, if not in Droidipelago/roms (see "Nintendo 3DS")
+      AZAHAR_FOLDER=azahar    Azahar's user folder, if Droidipelago does not find it (see "Nintendo 3DS")
       RETROARCH=android       play the games that run in RetroArch in the RetroArch app instead
                               (experimental; see "Play in the RetroArch app instead")
+
+  If DroidDeck or a game keeps closing by itself, Android may be short of memory. Close other apps and
+  open the Droidipelago tile again. On AYN handhelds, some players use AynRamScript
+  (https://github.com/asa07-salihg/AynRamScript), which frees memory while you play. It is a separate
+  project that we have not tested, and it runs with full (root) access to your device, so read its
+  instructions first.
 
   Before each start, Droidipelago looks at what else is running on the handheld:
     - Its own programs left running by an earlier start (for example a game DroidDeck kept in the
@@ -776,7 +958,7 @@ IF SOMETHING GOES WRONG
     - If memory or storage space is short, it says so on screen, with what else is running (Steam, for
       example) and what to close, and asks whether to start anyway. Tap Yes or No (or press Enter / Y
       for yes, Esc / N for no). With No, close what it names and start the tile again.
-  Two settings for this (not in the companion app yet), each on its own line in settings.conf:
+  Two settings for this (not in the Droidipelago app yet), each on its own line in settings.conf:
       MIN_FREE_MEMORY_MB=700  ask only when less memory than this is free (in MB; normally 1000, and
                               2800 for Hollow Knight and Stardew Valley)
       START_CHECK=0           turn the whole check off (nothing is closed and nothing is asked)
@@ -789,7 +971,7 @@ IF SOMETHING GOES WRONG
   cost of battery), set "Background behavior" to "Never". Droidipelago uses the value on DroidDeck's
   Steam tab, not the Desktop tab: on the Steam tab press Options under Play Steam (or swipe up), choose
   Session, then Background behavior. This also applies to Steam games. While Droidipelago is running you
-  can change the same setting from DroidDeck's in-game menu, under Session. The Companion app's Settings
+  can change the same setting from DroidDeck's in-game menu, under Session. The Droidipelago app's Settings
   tab has a button that opens the Steam tab.
 
   To update, unzip the new download over your Droidipelago folder and let it replace the files that
@@ -808,8 +990,8 @@ IF SOMETHING GOES WRONG
   update has to be the full Droidipelago.zip.
   To be told when there is a newer version, put the line  UPDATE_CHECK=1  in settings.conf: when a
   game starts, Droidipelago asks GitHub for its newest release and, if yours is older, says so on the
-  companion page (and on the game screen for games in RetroArch). Nothing about you or your game is
-  sent, and nothing is downloaded. It is off unless you turn it on.
+  Droidipelago app's Running tab (and on the game screen for games in RetroArch). Nothing about you
+  or your game is sent, and nothing is downloaded. It is off unless you turn it on.
   A tile added from Play.sh (versions up to v0.2-test) needs adding again once: remove it from
   DroidDeck's Desktop tab, delete Play.sh, and add Droidipelago.sh as in step 6 of ONE-TIME SETUP.
   The tile points at the folder where it was added: after moving the Droidipelago folder, remove the

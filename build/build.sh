@@ -99,6 +99,12 @@ export_and_check() {
   # With the runtime's own Python (the bridge needs 3.10 or newer; Debian 11's is 3.9).
   step "the bridge against a fake RetroArch (no emulator needed)"
   "$APBUILD/stage/python/bin/python3" "$H/tools/test-bridge.py"
+  step "the Dolphin module stand-in against a fake GDB stub (no emulator needed)"
+  "$APBUILD/stage/python/bin/python3" "$H/bridge/test_native_probes.py"
+  step "making and finding GameCube discs, on made-up worlds and discs"
+  "$APBUILD/stage/python/bin/python3" "$H/tools/test-gamecube.py"
+  step "3DS games: making, installing and watching a mod, on made-up games"
+  "$APBUILD/stage/python/bin/python3" "$H/tools/test-azahar.py"
   step "the Python helpers on made-up inputs"
   "$APBUILD/stage/python/bin/python3" "$H/tools/test-helpers.py"
   step "game recipes: the reader, the shipped ones, and a made-up game"

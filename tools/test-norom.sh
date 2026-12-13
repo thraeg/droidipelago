@@ -170,6 +170,7 @@ run() {  # run <name> <description> <expected text> [patch|-] [rom|-] [apworld|-
   echo "launcher exit=$RC  elapsed=$(( $(date +%s) - START ))s"
   local LOG; LOG=$(ls -t "$D"/*/logs/launcher.log 2>/dev/null | head -1)
   local MSG=; [ -n "$LOG" ] && MSG=$(sed -n '/^!! /,$p' "$LOG")
+  [ -z "$MSG" ] && [ "${WANTRC:-2}" = 0 ] && [ -n "$LOG" ] && MSG=$(cat "$LOG")     # (a start screen, not a problem)
   if [ -n "$MSG" ]; then echo "$MSG" | grep -v '^msgbox' | cut -c1-300; else tail -8 "$W/out.txt"; fi
   [ "$RC" = "${WANTRC:-2}" ] || WHY="$WHY exit code $RC, expected ${WANTRC:-2};"
   echo "$MSG" | grep -qF -- "$EXPECT" || WHY="$WHY message lacks '$EXPECT';"
@@ -204,6 +205,87 @@ run patch-garbage "patch file is garbage, no ROM" "This patch file is damaged or
 run patch-empty "patch file is empty (0 bytes), no ROM" "This patch file is damaged or incomplete (0 bytes)" "$W/empty/P1_Player_xxxxxxxx.apsm"
 run apworld-damaged "damaged apworld file" "This .apworld file in Droidipelago/apworlds is damaged" "$W/community/P1_Player_xxxxxxxx.aptmc" - "$W/badworld/tmc.apworld"
 run disc-no-pine "disc patch for a game whose client has no PINE" "its Archipelago client does not talk to ARMSX2" "$W/disc/P1_Player_xxxxxxxx.apsm"
+# GameCube games run in Dolphin for Android. The Wind Waker's disc is made on a computer: without it the player is
+# told so; with one named after the patch file (here only a disc's first bytes), the start screen for Dolphin is
+# shown, the settings file for Dolphin is written, and the player's disc is left where it is.
+mkdir -p "$W/gc"; mkpatch "$W/gc/P1_Player_xxxxxxxx.aptww" "The Wind Waker"
+"$PY" -c 'import sys
+b = bytearray(0x500); b[:6] = b"GZLE99"; b[0x1c:0x20] = b"\xc2\x33\x9f\x3d"
+open(sys.argv[1], "wb").write(b)' "$W/gc/P1_Player_xxxxxxxx.iso"
+run gamecube-no-disc "The Wind Waker with no disc made on a computer" "game disc has to be made on a computer first" "$W/gc/P1_Player_xxxxxxxx.aptww"
+gamecube_check() {
+  local why=
+  grep -qx 'GDBPort = 2345' "$S/patched_games/gamecube/GZLE99.ini" 2>/dev/null || why="$why no Droidipelago/patched_games/gamecube/GZLE99.ini with the port;"
+  [ -f "$S/patched_games/gamecube/P1_Player_xxxxxxxx.iso" ] || why="$why the player's disc is gone;"
+  grep -q "client=component emulator=dolphin" "$1" || why="$why the game was not sent to Dolphin;"
+  grep -q "msgbox: " "$1" || why="$why no start screen;"
+  echo "$why"
+}
+WANTRC=0; POSTCHECK=gamecube_check
+mkdir -p "$S/patched_games/gamecube"; cp "$W/gc/P1_Player_xxxxxxxx.iso" "$S/patched_games/gamecube/"
+run gamecube-disc-ready "The Wind Waker with its disc: the start screen for Dolphin" "waiting for the game on 127.0.0.1:2345" "$W/gc/P1_Player_xxxxxxxx.aptww"
+WANTRC=; POSTCHECK=; rm -rf "$S/patched_games"
+# 3DS games run in Azahar for Android. The stand-in for A Link Between Worlds' .apworld has the real one's name,
+# setting and patch ending and makes a mod of one file; the "game" is only a card image's headers.
+mkdir "$W/n3ds" "$W/n3ds/plain" "$W/n3ds/encrypted"; mkpatch "$W/n3ds/P1_Player_xxxxxxxx.apalbw" "A Link Between Worlds"
+"$PY" - "$W/n3ds" <<'EOF'
+import struct, sys, zipfile
+top = sys.argv[1]
+b = bytearray(16 * 0x200)
+b[0x100:0x104], b[0x108:0x110] = b"NCSD", struct.pack("<Q", 0x00040000000EC300)
+b[0x120:0x128], b[0x300:0x304] = struct.pack("<II", 1, 16), b"NCCH"
+open(top + "/encrypted/game.3ds", "wb").write(b)
+b[0x38F] = 4
+open(top + "/plain/game.3ds", "wb").write(b)
+with zipfile.ZipFile(top + "/albw.apworld", "w") as z:
+    z.writestr("albw/archipelago.json", '{"game": "A Link Between Worlds", "compatible_version": 7, "version": 7}')
+    z.writestr("albw/__init__.py", """
+import time
+import zipfile
+from typing import ClassVar
+import settings
+from worlds.AutoWorld import World
+from worlds.Files import APAutoPatchInterface
+from worlds.LauncherComponents import Component, SuffixIdentifier, Type, components
+class Rom(settings.UserFilePath):
+    description = "ROM"
+class Settings(settings.Group):
+    rom_file: Rom = Rom("not there.3ds")
+class StandIn(World):
+    game = "A Link Between Worlds"
+    settings: ClassVar[Settings]
+    item_name_to_id = {}
+    location_name_to_id = {}
+class Patch(APAutoPatchInterface):
+    game = "A Link Between Worlds"
+    patch_file_ending = ".apalbw"
+    result_file_ending = ".zip"
+    def patch(self, target):
+        with zipfile.ZipFile(target, "w") as z:
+            z.writestr("00040000000EC300/code.ips", "made for this room")
+def client(*args):
+    time.sleep(600)
+components.append(Component("Stand-in Client", func=client, component_type=Type.CLIENT,
+                            file_identifier=SuffixIdentifier(".apalbw")))
+""")
+EOF
+N3P=$W/n3ds/P1_Player_xxxxxxxx.apalbw; N3A=$W/n3ds/albw.apworld; AZ=$(dirname "$S")/azahar; rm -rf "$AZ"
+run n3ds-no-game "3DS patch, no game file" "3DS game not found for A Link Between Worlds" "$N3P" - "$N3A"
+run n3ds-encrypted "3DS patch, the game is an encrypted copy" "game.3ds is the right game, but it is encrypted" "$N3P" "$W/n3ds/encrypted/game.3ds" "$N3A"
+run n3ds-no-azahar "3DS patch and game, Azahar never opened" "Azahar's user folder was not found" "$N3P" "$W/n3ds/plain/game.3ds" "$N3A"
+run n3ds-bad-folder "AZAHAR_FOLDER names a folder that is not there" "It should be Azahar's user folder" "$N3P" "$W/n3ds/plain/game.3ds" "$N3A" - "AZAHAR_FOLDER=nowhere"
+n3ds_check() {
+  local why=
+  [ "$(cat "$AZ/load/mods/00040000000EC300/code.ips" 2>/dev/null)" = "made for this room" ] || why="$why no mod in Azahar's load/mods;"
+  grep -q "client=component emulator=azahar" "$1" || why="$why the game was not sent to Azahar;"
+  grep -q "RPC server off, mod new" "$1" || why="$why the switch or the new mod was not seen;"
+  grep -q "msgbox: " "$1" || why="$why no start screen;"
+  echo "$why"
+}
+mkdir -p "$AZ/config" "$AZ/nand"; printf '[Debugging]\nenable_rpc_server = 0\n' > "$AZ/config/config.ini"
+WANTRC=0; POSTCHECK=n3ds_check
+run n3ds-ready "3DS game ready: the mod installed, the start screen for Azahar" "waiting for the game on 127.0.0.1" "$N3P" "$W/n3ds/plain/game.3ds" "$N3A"
+WANTRC=; POSTCHECK=; rm -rf "$AZ"
 run patch-too-new "patch file from a newer Archipelago" "made by a newer Archipelago than this Droidipelago can read" "$W/newer/P1_Player_xxxxxxxx.apsm"
 run apworld-too-new "apworld that needs a newer Archipelago" "tmc.apworld (for 'The Minish Cap') needs Archipelago 9.9.9 or newer" "$W/community/P1_Player_xxxxxxxx.aptmc" - "$W/newworld/tmc.apworld"
 # A world that lists no checksum: the patch file's base_checksum is used, and without one the ROM is the only

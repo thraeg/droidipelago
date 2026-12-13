@@ -91,12 +91,12 @@ fi
 EXTRA=
 [ "${CLIENT:-}" = gl ] && EXTRA="
 Gauntlet Legends, once: in RetroArch's Quick Menu > Core Options, set Count Per Op to 1 for this game."
-MSG="1. On a handheld with one screen, press Home first: this screen keeps running in a small window. (Android pauses RetroArch whenever it is not the app in front, so play with RetroArch in front.)
+MSG="1. On a handheld with one screen, press Home first, and leave DroidDeck's small window open: without it DroidDeck pauses and no items arrive. (Or set DroidDeck's Background behavior to Never: Steam tab > Options > Session.) Keep RetroArch in front; Android pauses it otherwise.
 
 2. Open RetroArch, choose Load Content, and pick:
    $SHOWN
    with the core $ACORE_NAME.
-   Or tap Start in RetroArch in the Droidipelago Companion.
+   Or tap Start in RetroArch in the Droidipelago app.
 
 3. Once only, in RetroArch: Settings > Network > Network Commands ON (port 55355). This needs a RetroArch nightly from 25 March 2026 or later (it may still call itself 1.22.2), or a release after 1.22.2: the 1.22.2 release and older cannot be reached.$EXTRA
 

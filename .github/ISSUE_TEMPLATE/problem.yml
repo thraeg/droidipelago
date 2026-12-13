@@ -46,6 +46,6 @@ body:
   - type: checkboxes
     id: companion
     attributes:
-      label: Companion app
+      label: Android app
       options:
-        - label: The problem is in the Droidipelago Companion app
+        - label: The problem is in the Droidipelago Android app
