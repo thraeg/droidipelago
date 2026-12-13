@@ -114,6 +114,9 @@ for m, v in gr.WORLD_MODULES.items():
 with open(os.path.join(os.path.dirname(HERE), "companion", "src", "org", "droidipelago", "companion", "Catalog.java"),
           encoding="utf-8") as fh:
     companion = re.search(r"AZAHAR_NAMES = \{(.*?)\}", fh.read(), re.S).group(1)
+with open(os.path.join(os.path.dirname(HERE), "companion", "src", "org", "droidipelago", "companion", "Screens.java"),
+          encoding="utf-8") as fh:
+    screens = re.search(r"PC_GAMES = \{(.*?)\n    \};", fh.read(), re.S).group(1)
 for g, v in gr.AZAHAR_GAMES.items():
     if f'= {v["emulator"]} ]' not in launch or f"CLIENT={v['client']}; BRIDGE_CORE=; EMU={v['emulator']};" not in launch:
         problems.append(f"launch.sh does not send {g} to {v['emulator']} with client {v['client']}")
@@ -121,6 +124,20 @@ for g, v in gr.AZAHAR_GAMES.items():
         problems.append(f"azahar.py does not know {g}")
     if f'"{g}"' not in companion:
         problems.append(f"the Companion (Catalog.java, AZAHAR_NAMES) does not know {g} is played in Azahar")
+    if "game_file" in v:                         # (no patch file: a game file's GAME= line, a mod in mods/3ds)
+        if not re.search(r'^MODGAME=; case "\$PCGAME" in [a-z0-9|]*\b%s\b[a-z0-9|]*\) MODGAME=' % v["game_file"], launch, re.M):
+            problems.append(f"launch.sh does not take GAME={v['game_file']} for {g} (MODGAME)")
+        if f'"game_file": "{v["game_file"]}"' not in read("azahar.py"):
+            problems.append(f"azahar.py does not know GAME={v['game_file']}")
+        if 'CLIENT_CMD=("$APP/run_client.py" --component "$MODCLIENT")' not in launch:
+            problems.append(f"launch.sh does not start {g}'s client by its name")
+        names = v["component"].split("|")
+        if f'"client": ({", ".join(repr(n).replace(chr(39), chr(34)) for n in names)}),' not in read("azahar.py"):
+            problems.append(f"azahar.py's client names for {g} are not {names}")
+        if f'{{"{v["game_file"]}", ' not in screens:
+            problems.append(f"the Companion (Screens.java, PC_GAMES) does not list GAME={v['game_file']}")
+        if f"(GAME={v['game_file']})" not in read("pcgame.py"):
+            problems.append(f"pcgame.py's list of GAME= values (an unknown game) does not name GAME={v['game_file']}")
 for e, v in PATCH.items():
     for core, opts in v.get("core_options", {}).items():
         for k, val in opts.items():
@@ -151,6 +168,7 @@ for args, want in [
     (dict(rom="x.gba", patch="x.aptmc"), dict(CLIENT="bizhawk", BIZSYS="GBA")),
     (dict(rom="x.nes", patch="x.aptloz"), dict(CLIENT="bizhawk", CONNECTOR_LUA="connector_tloz.lua")),
     (dict(rom="x.PCE"), dict(UNSUPPORTED="1")),
+    (dict(game="dreamteam"), dict(CLIENT="component", EMU="azahar")),
 ]:
     got = gr.route(**args)
     for k, v in want.items():

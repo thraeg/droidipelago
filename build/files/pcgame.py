@@ -113,7 +113,8 @@ class Game:
             for gid, path in (rc.recipe_files(folder) if folder else {}).items():
                 games[gid] = rc.quick(path)[0] or gid
         listed = ", ".join(f"{name} (GAME={gid})" for gid, name in sorted(games.items(), key=lambda x: x[1].lower()))
-        return (f"GAME={self.value} is not a game Droidipelago can start this way. The games that use a GAME= line are: {listed}."
+        return (f"GAME={self.value} is not a game Droidipelago can start this way. The games that use a GAME= line are: {listed}. "
+                "Also Mario & Luigi: Dream Team, from a mod made on a computer (GAME=dreamteam), played in Azahar."
                 "\n\nOther PC games need a recipe: a text file named after the game, in the Droidipelago/recipes folder. "
                 "README.txt there says how.")
 

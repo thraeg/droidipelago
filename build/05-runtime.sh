@@ -235,7 +235,7 @@ sha256sum "$B/payload/layers/layers.txt" | cut -c1-16 > "$B/payload/payload.id"
 # contain any program (ELF) files: DroidDeck would then copy the whole folder, ROMs included, into its own
 # storage instead of running the script where it is.
 Z=$B/payload/zip/Droidipelago; R=$Z/runtime; rm -rf "$B/payload/zip"
-mkdir -p "$R" "$Z/roms" "$Z/patches" "$Z/apworlds" "$Z/retroarch" "$Z/trackers" "$Z/saves"
+mkdir -p "$R" "$Z/roms" "$Z/patches" "$Z/apworlds" "$Z/retroarch" "$Z/trackers" "$Z/saves" "$Z/mods/3ds"
 cp "$B"/payload/layers/* "$R/"
 # Which optional layers each game needs: for the companion app, and for the names on fetch_part.py's screen.
 PYTHONDONTWRITEBYTECODE=1 python3 "$HERE/files/game_routes.py" parts-file > "$R/parts.txt"
@@ -294,6 +294,7 @@ echo "Put the patch file from your Archipelago room page (P3_YourName_....ap...)
 echo "Only for community (unofficial) games: put the game's .apworld file in this folder. See README.txt in the Droidipelago folder." > "$Z/apworlds/ONLY FOR COMMUNITY GAMES - APWORLD FILES GO HERE.txt"
 echo "Optional, for a tracker in the Droidipelago app: put the PopTracker pack for your game here (the .zip from the pack's download page, as it is). See README.txt in the Droidipelago folder." > "$Z/trackers/OPTIONAL - POPTRACKER PACKS GO HERE.txt"
 echo "Optional, for games that run in RetroArch: put the retroarch.cfg from your Android RetroArch in this folder to carry over its look-and-feel settings. See README.txt in the Droidipelago folder." > "$Z/retroarch/OPTIONAL - YOUR RETROARCH.CFG GOES HERE.txt"
+echo "Only for games whose randomized game is made on a computer (Mario & Luigi: Dream Team, made by Pi'illomizer): put the folder it makes, named after the game's title id such as 00040000000D5A00, in this folder. A .zip of that folder will do too. See Nintendo 3DS in README.txt in the Droidipelago folder." > "$Z/mods/3ds/ONLY FOR MODS MADE ON A COMPUTER.txt"
 echo "Droidipelago keeps a copy of your saves here, one folder per game, so you can back them up or move them to another handheld. Quit the game before copying. See \"Your saves\" in README.txt in the Droidipelago folder." > "$Z/saves/YOUR SAVES ARE COPIED HERE.txt"
 find "$Z" -type f -exec chmod 644 {} +; chmod 755 "$Z/Droidipelago.sh"
 ( cd "$B/payload/zip" && rm -f ../Archipelago-Runtime.zip ../Droidipelago.zip && python3 "$HERE/files/mkzip.py" ../Droidipelago.zip Droidipelago )

@@ -94,9 +94,15 @@ PATCH_RESULTS = {
 WORLD_MODULES = {
     "dolphin_memory_engine": {"emulator": "dolphin", "client": "component"},
 }
-# 3DS games, by the game's name in Archipelago (azahar.py, GAMES). Same keys.
+# 3DS games, by the game's name in Archipelago (azahar.py, GAMES). Same keys, and
+#   game_file     the game has no patch file: a game file names it with this GAME= value, and the randomized game is
+#                 a mod made on a computer, in Droidipelago/mods/3ds (launch.sh's MODGAME).
+#   component     the client by its name in Archipelago's launcher ("A|B": the first that is installed).
 AZAHAR_GAMES = {
     "A Link Between Worlds": {"emulator": "azahar", "client": "component"},
+    "Mario and Luigi Dream Team": {"emulator": "azahar", "client": "component", "game_file": "dreamteam",
+                                   "component": "Mario & Luigi Dream Team Client. Nightly Version|"
+                                                "Mario & Luigi Dream Team Client"},
 }
 
 DEFAULT_MEMORY_MB = 1000          # free memory needed at the start (the start-up check)
@@ -152,6 +158,7 @@ def parts_file():
     out += [f"result {e} {v['emulator']}" for e, v in PATCH_RESULTS.items()]
     for names, parts in pc_games():
         out += [" ".join(["game", n, *parts]) for n in names]
+    out += [f"game {v['game_file']}" for v in AZAHAR_GAMES.values() if "game_file" in v]      # (Azahar is an app: no part)
     return "\n".join(out) + "\n"
 
 
@@ -159,10 +166,13 @@ def ending(path):
     return os.path.splitext(path or "")[1].lower()
 
 
-def route(rom=None, patch=None):
+def route(rom=None, patch=None, game=None):
     """What the table says about one game, as the launcher's variable names. Mirrors launch.sh's choices of
     BRIDGE_CORE, CLIENT, NEEDS_SNES9X, CONNECTOR_LUA and BIZSYS, without settings.conf overrides."""
     out = {}
+    mod = [v for v in AZAHAR_GAMES.values() if v.get("game_file") == (game or "").lower().replace(" ", "")]
+    if mod:
+        return dict(CLIENT=mod[0]["client"], EMU=mod[0]["emulator"], MEMORY_MB=str(DEFAULT_MEMORY_MB))
     r = ROM_ENDINGS.get(ending(rom), {})
     p = PATCH_ENDINGS.get(ending(patch), {})
     if r.get("unsupported"):

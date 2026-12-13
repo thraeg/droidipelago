@@ -495,6 +495,7 @@ final class Screens {
         {"vvvvvv", "VVVVVV", "data.zip", "From your own copy (in roms, or roms/VVVVVV).", "VVVVVV"},
         {"aquaria", "Aquaria", "Aquaria/", "The game's folders (data, gfx, mus, sfx...) from your own copy, in roms/Aquaria.", "Aquaria"},
         {"apquest", "APQuest", "", "A small game that is part of Archipelago.", "APQuest"},
+        {"dreamteam", "Mario & Luigi: Dream Team (3DS, in Azahar)", "", "Its randomized game is made on a computer with Pi'illomizer: copy that folder into Droidipelago/mods/3ds, and put mldt.apworld in apworlds. See Nintendo 3DS in the player guide.", "Mario and Luigi Dream Team"},
         {"hollowknight", "Hollow Knight (Steam)", "", "From your own copy in DroidDeck's Steam; Droidipelago helps set it up.", "Hollow Knight"},
         {"stardew", "Stardew Valley (Steam)", "", "From your own copy in DroidDeck's Steam; Droidipelago helps set it up.", "Stardew Valley"},
         {"undertale", "Undertale (Steam)", "", "The Windows version, from your own copy in DroidDeck's Steam.", "Undertale"},

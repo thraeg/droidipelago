@@ -12,6 +12,9 @@ takes a list of them (*args): some clients (A Link Between Worlds, The Wind Wake
 otherwise start without the room's address. Those that take one optional argument expect a room link there, so they
 get none.
 
+A game with no patch file names its client instead (--component), as Archipelago's launcher lists it; "A|B" takes the
+first of the names that an installed world registers (Mario & Luigi: Dream Team's client comes in two .apworlds).
+
 Clients of GameCube games also get stay_in_room(), those of 3DS games read_game_again() (both below).
 """
 import contextvars
@@ -102,8 +105,9 @@ def read_game_again():
 
 
 if name:
-    # The name as the launcher shows it (a PC game's recipe names its client this way, client: component).
-    found = [c for c in components if c.func and c.display_name.lower() == name.lower()]
+    # The name as the launcher shows it (a PC game's recipe names its client this way, client: component); "A|B" takes the
+    # first of the names that Archipelago has (a world's nightly client and its released one, say).
+    found = [c for n in name.split("|") for c in components if c.func and c.display_name.lower() == n.lower()][:1]
     if not found:
         known = ", ".join(sorted(c.display_name for c in components if c.type == Type.CLIENT))
         print(f"!! Archipelago has no component named {name}. Its clients are: {known}", flush=True)

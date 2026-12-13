@@ -123,7 +123,9 @@ with open(os.path.join(HERE, "..", "companion", "src", "org", "droidipelago", "c
 listed = set(re.findall(r'^\s*\{"([a-z0-9]+)", "', screens.split("PC_GAMES = {", 1)[1].split("};", 1)[0], re.M))
 shipped = {os.path.basename(p)[:-5] for p in glob.glob(os.path.join(FILES, "recipes", "*.yaml"))}
 check("the companion's PC_GAMES lists every shipped recipe", shipped <= listed, sorted(shipped - listed))
-check("the companion's PC_GAMES lists only shipped recipes", listed <= shipped, sorted(listed - shipped))
+import game_routes                                 # (3DS games from a game file are listed there too, not recipes)
+mods = {v["game_file"] for v in game_routes.AZAHAR_GAMES.values() if "game_file" in v}
+check("the companion's PC_GAMES lists only shipped recipes and 3DS mods", listed <= shipped | mods, sorted(listed - shipped - mods))
 examples = sorted(glob.glob(os.path.join(FILES, "recipe-examples", "*.yaml")))
 check("there are examples", len(examples) >= 4)
 for path in examples:

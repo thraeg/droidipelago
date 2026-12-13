@@ -286,6 +286,51 @@ mkdir -p "$AZ/config" "$AZ/nand"; printf '[Debugging]\nenable_rpc_server = 0\n' 
 WANTRC=0; POSTCHECK=n3ds_check
 run n3ds-ready "3DS game ready: the mod installed, the start screen for Azahar" "waiting for the game on 127.0.0.1" "$N3P" "$W/n3ds/plain/game.3ds" "$N3A"
 WANTRC=; POSTCHECK=; rm -rf "$AZ"
+# Mario & Luigi: Dream Team has no patch file: a game file names it (GAME=dreamteam) and its mod, made on a computer by
+# Pi'illomizer, is copied into mods/3ds. Here the mod is two made-up files in Pi'illomizer's RomFS/ExeFS layout, and the
+# stand-in .apworld registers only a client of the real one's name.
+mkdir -p "$W/dt/mod/00040000000D5A00/RomFS/FMap" "$W/dt/mod/00040000000D5A00/ExeFS"
+echo "made for this room" > "$W/dt/mod/00040000000D5A00/RomFS/FMap/FMapDat.dat"; echo "code" > "$W/dt/mod/00040000000D5A00/ExeFS/code.bin"
+printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=dreamteam\n' > "$W/dt/Dream Team.txt"
+printf 'SLOT=Player\nSERVER=archipelago.gg:23456\nGAME=dreamteam\n' > "$W/dt/Dream Team 2.txt"
+"$PY" - "$W/dt/mldt.apworld" <<'EOF2'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "w") as z:
+    z.writestr("mldt/archipelago.json", '{"game": "Mario and Luigi Dream Team", "compatible_version": 7, "version": 7}')
+    z.writestr("mldt/__init__.py", """
+import time
+from worlds.AutoWorld import World
+from worlds.LauncherComponents import Component, Type, components
+class StandIn(World):
+    game = "Mario and Luigi Dream Team"
+    item_name_to_id = {}
+    location_name_to_id = {}
+def client(*args):
+    time.sleep(600)
+components.append(Component("Mario & Luigi Dream Team Client", func=client, component_type=Type.CLIENT))
+""")
+EOF2
+DTG="$W/dt/Dream Team.txt"; DTA=$W/dt/mldt.apworld
+rm -rf "$S/mods/3ds"/0004*
+run dt-no-mod "Dream Team game file, no mod in mods/3ds" "The randomized game for Mario & Luigi: Dream Team was not found" - - "$DTA" "$DTG"
+cp -r "$W/dt/mod/00040000000D5A00" "$S/mods/3ds/"
+run dt-no-client "Dream Team game file and mod, no .apworld" "Put mldt.apworld, from Pi'illomizer's download" - - - "$DTG"
+dt_check() {
+  local why=
+  [ "$(cat "$AZ/load/mods/00040000000D5A00/romfs/FMap/FMapDat.dat" 2>/dev/null)" = "made for this room" ] || why="$why the mod is not in Azahar's load/mods, with romfs in lower case;"
+  [ -f "$AZ/load/mods/00040000000D5A00/exefs/code.bin" ] || why="$why no exefs/code.bin in Azahar's load/mods;"
+  [ -f "$S/mods/3ds/00040000000D5A00/RomFS/FMap/FMapDat.dat" ] || why="$why the player's folder in mods/3ds was changed;"
+  grep -q "client=component emulator=azahar" "$1" || why="$why the game was not sent to Azahar;"
+  grep -q "RPC server on, mod new" "$1" || why="$why the switch or the new mod was not seen;"
+  grep -q "msgbox: " "$1" || why="$why no start screen;"
+  echo "$why"
+}
+mkdir -p "$AZ/config" "$AZ/nand"; printf '[Debugging]\nenable_rpc_server = true\n' > "$AZ/config/config.ini"
+WANTRC=0; POSTCHECK=dt_check
+run dt-ready "Dream Team ready: the mod from mods/3ds installed, the start screen for Azahar" "game file Dream Team.txt: slot=Player game=dreamteam mod=00040000000D5A00" - - "$DTA" "$DTG"
+POSTCHECK=
+run dt-same-mod-new-room "Dream Team, the same mod with another room: the player is asked to check" "azahar other room: Player archipelago.gg:12345" - - "$DTA" "$W/dt/Dream Team 2.txt"
+WANTRC=; rm -rf "$AZ" "$S/mods/3ds"/0004*
 run patch-too-new "patch file from a newer Archipelago" "made by a newer Archipelago than this Droidipelago can read" "$W/newer/P1_Player_xxxxxxxx.apsm"
 run apworld-too-new "apworld that needs a newer Archipelago" "tmc.apworld (for 'The Minish Cap') needs Archipelago 9.9.9 or newer" "$W/community/P1_Player_xxxxxxxx.aptmc" - "$W/newworld/tmc.apworld"
 # A world that lists no checksum: the patch file's base_checksum is used, and without one the ROM is the only
