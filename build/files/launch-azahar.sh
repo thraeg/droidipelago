@@ -38,10 +38,12 @@ if [ -n "${AP_SELFTEST:-}" ]; then
   "$PY" "$APP/msgbox.py" --seconds 2 --title "Play $GTITLE in Azahar" --png "$LOGS/message.png" "$GUIDE" 2>&1 | grep '^msgbox'
   exit 0
 fi
+# Memory for Azahar, which Android otherwise finds by closing DroidDeck's session. Before the screen that tells the
+# player to open Azahar; it takes a few seconds.
+"$PY" "$APP/free_memory.py" 2>&1 | sed 's/^/== /'
 # The player has no client window, so the companion page is told when the game is reached, when it is lost, and, after
 # three minutes of play time without it, what is the matter. "azahar.py watch" finds that out: from what the client
 # logs, and by asking Azahar's RPC server which game is running.
-# It starts by freeing memory for Azahar, which Android otherwise finds by closing DroidDeck's session (make_room()).
 rm -f "$LOGS/azahar.state"
 "$PY" "$APP/azahar.py" watch "$GTITLE" "$LOGS/client.log" "$LOGS/azahar.state" "$LOGS/.stop" > "$LOGS/azahar.log" 2>&1 &
 PIDS+=($!)

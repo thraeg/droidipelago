@@ -48,7 +48,7 @@ final class Updates {
     static final String REPO = "thraeg/droidipelago";
     static final String RELEASES = "https://api.github.com/repos/" + REPO + "/releases?per_page=15";
     static final String RELEASES_PAGE = "https://github.com/" + REPO + "/releases";
-    static final String APK = "DroidipelagoCompanion.apk", ZIP = "Droidipelago.zip", LAYERS = "layers.txt";
+    static final String APK = "Droidipelago.apk", ZIP = "Droidipelago.zip", LAYERS = "layers.txt";
     static final String INSTALLED = "org.droidipelago.companion.INSTALLED";
     /** Space the runtime takes once unpacked, on internal storage, at the first start (Droidipelago.sh). */
     static final long UNPACKED = 600L << 20;
@@ -78,7 +78,7 @@ final class Updates {
     Updates(MainActivity a, Screens s) {
         this.a = a; this.s = s;
         Job.listener = () -> {
-            if (!a.isFinishing() && !a.isDestroyed()) showJob();
+            if (!a.gone()) showJob();
         };
     }
 
@@ -193,7 +193,7 @@ final class Updates {
             } catch (IOException | RuntimeException e) {
                 k.error = e.getMessage();
             }
-            a.runOnUiThread(() -> showCheck(k));
+            a.ui(() -> showCheck(k));
         }).start();
     }
 
@@ -211,7 +211,6 @@ final class Updates {
     }
 
     private void showCheck(Check k) {
-        if (a.isFinishing()) return;
         LinearLayout c = s.column();
         s.heading(c, "New versions");
         if (k.error != null) {
@@ -421,7 +420,7 @@ final class Updates {
             Rel r = rel;
             long nd = need, fr = free;
             boolean al = already;
-            a.runOnUiThread(() -> {
+            a.ui(() -> {
                 if (m != null) {
                     st.setText("Could not set up the folder: " + m);
                     st.setTextColor(Screens.BAD);
@@ -573,7 +572,7 @@ final class Updates {
     }
 
     private void buildParts(Folder f, PartsHere p, String err) {
-        if (a.isFinishing()) return;
+        if (a.gone()) return;
         LinearLayout c = s.column();
         s.heading(c, "Emulators and PC games");
         if (p == null) {
@@ -627,7 +626,7 @@ final class Updates {
                 String m = err;
                 a.runOnUiThread(() -> {
                     if (m != null) s.toast("Could not remove it: " + m);
-                    if (!a.isFinishing()) showParts();
+                    if (!a.gone()) showParts();
                 });
             }).start())
             .setNegativeButton("Keep", null)
@@ -941,8 +940,7 @@ final class Updates {
             }
             String m = err;
             Rel r = rel;
-            a.runOnUiThread(() -> {
-                if (a.isFinishing()) return;
+            a.ui(() -> {
                 if (m != null) {
                     st.setText("Could not ask GitHub: " + m + ". Is the handheld online?");
                     st.setTextColor(Screens.BAD);
@@ -964,7 +962,7 @@ final class Updates {
     /** The download's progress, updated twice a second while it is shown. */
     void showJob() {
         Job j = job;
-        if (j == null || a.isFinishing()) return;
+        if (j == null || a.gone()) return;
         LinearLayout c = s.column();
         if (j.running) {
             a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

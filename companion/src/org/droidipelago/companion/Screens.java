@@ -39,8 +39,6 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * The app's own screens, which work with no game running: which game to play next, the room for it, and
@@ -54,7 +52,7 @@ final class Screens {
     static final String SETTINGS = "settings.conf";
 
     private final MainActivity a;
-    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final Worker io = new Worker();
     private int token;                        // a screen still loading is not shown once another was asked for
 
     Screens(MainActivity a) {
@@ -62,7 +60,7 @@ final class Screens {
     }
 
     void shutdown() {
-        io.shutdownNow();
+        io.close();
     }
 
     // ---------------------------------------------------------------- building blocks
@@ -180,7 +178,7 @@ final class Screens {
         LinearLayout c = column();
         note(c, "Reading the Droidipelago folder...");
         a.setScreen(scroll(c));
-        io.execute(() -> {
+        io.run(() -> {
             T data;
             try {
                 data = work.call();
@@ -189,7 +187,7 @@ final class Screens {
             }
             T d = data;
             a.runOnUiThread(() -> {
-                if (mine != token || a.isFinishing()) return;
+                if (mine != token || a.gone()) return;
                 if (d == null) {
                     LinearLayout err = column();
                     heading(err, "The Droidipelago folder could not be read");
@@ -211,11 +209,7 @@ final class Screens {
      * and in the order asked, so two quick changes to the same file never overwrite each other.
      */
     void background(Runnable work) {
-        try {
-            io.execute(work);
-        } catch (java.util.concurrent.RejectedExecutionException e) {
-            // the app is closing
-        }
+        io.run(work);
     }
 
     /** Changes one line of settings.conf, re-reading it first so a hand edit made meanwhile is kept. */
@@ -232,7 +226,7 @@ final class Screens {
         background(() -> {
             try {
                 writeSetting(f, key, value);
-                if (saved != null) a.runOnUiThread(saved);
+                if (saved != null) a.ui(saved);
             } catch (IOException | RuntimeException e) {
                 toast("Could not save settings.conf: " + e.getMessage());
             }
@@ -442,7 +436,7 @@ final class Screens {
                 + " add it again.")
             .setPositiveButton("Delete", (dlg, w) -> {
                 Folder f = a.folder;
-                io.execute(() -> {
+                io.run(() -> {
                     String err = null;
                     try {
                         f.delete(g.file);
@@ -467,7 +461,7 @@ final class Screens {
                             return;
                         }
                         toast("Deleted " + g.title());
-                        if (a.folder == f) showPlay();
+                        if (a.folder == f && !a.gone()) showPlay();
                     });
                 });
             })
@@ -659,7 +653,7 @@ final class Screens {
                 String p = problem;
                 a.runOnUiThread(() -> {
                     v.setEnabled(true);
-                    if (a.isFinishing() || !v.isAttachedToWindow()) return;
+                    if (a.gone() || !v.isAttachedToWindow()) return;
                     if (p != null) {
                         err.setText(p);
                         return;
@@ -780,7 +774,7 @@ final class Screens {
                 String p = problem;
                 a.runOnUiThread(() -> {
                     v.setEnabled(true);
-                    if (a.isFinishing() || !v.isAttachedToWindow()) {
+                    if (a.gone() || !v.isAttachedToWindow()) {
                         if (p != null) toast(p);
                         return;
                     }
@@ -829,7 +823,7 @@ final class Screens {
     private void loadTracker(LinearLayout box, String host, String roomId, Game g) {
         box.removeAllViews();
         TextView status = note(box, "Asking " + host + " ...");
-        io.execute(() -> {
+        io.run(() -> {
             String msg = null, url = null, port = null;
             try {
                 JSONObject j = new JSONObject(get("https://" + host + "/api/room_status/" + roomId));
@@ -853,7 +847,7 @@ final class Screens {
                 msg = "The room's answer could not be read.";
             }
             String m = msg, u = url, p = port;
-            a.runOnUiThread(() -> {
+            a.ui(() -> {
                 if (m != null) {
                     status.setText(m);
                     status.setTextColor(BAD);
@@ -1104,10 +1098,48 @@ final class Screens {
         note(c, "See which ones this handheld has, download the ones you want, or remove one to free space.");
         button(c, "Emulators and PC games", v -> a.updates.showParts());
         heading(c, "New versions");
-        note(c, "Ask GitHub whether there is a newer Droidipelago or a newer version of this app, and update them here.");
+        note(c, "Ask GitHub whether there is a newer version of this app or of the files in your Droidipelago folder, and"
+            + " update them here.");
         button(c, "Check for new versions", v -> a.updates.show());
         note(c, "Each game's room address and password are on its edit screen under Games.");
+        appIconSection(c);
         a.setScreen(scroll(c));
+    }
+
+    /** Which icon this app has in the launcher (kept by Android, not in settings.conf). */
+    private void appIconSection(LinearLayout c) {
+        heading(c, "App icon");
+        RadioGroup rg = new RadioGroup(a);
+        AppIcon now = AppIcon.current(a);
+        for (AppIcon icon : AppIcon.values()) {
+            RadioButton r = radio(rg, icon.label, "");
+            android.graphics.drawable.Drawable d = a.getDrawable(icon.image);
+            d.setBounds(0, 0, dp(48), dp(48));
+            r.setCompoundDrawablesRelative(d, null, null, null);
+            r.setCompoundDrawablePadding(dp(12));
+            if (icon == now) r.setChecked(true);
+            // A tap, not a change of the tick, so that putting the tick back after Cancel does not ask again.
+            r.setOnClickListener(v -> {
+                if (icon != now) confirmIcon(icon, () -> rg.check(rg.getChildAt(now.ordinal()).getId()));
+            });
+        }
+        c.addView(rg);
+        note(c, "How this app appears in your app list and in home apps that support alternate app icons.");
+    }
+
+    /** Asks first: Android closes an app whose launcher entry is switched off, and drops home screen shortcuts to it. */
+    private void confirmIcon(AppIcon icon, Runnable cancelled) {
+        new android.app.AlertDialog.Builder(a)
+            .setTitle("Change the app icon?")
+            .setMessage("This app will close. Open it again from your app list, where the new icon can take a few seconds"
+                + " to appear. If you put this app on your home screen, you will need to add it there again.")
+            .setPositiveButton("Change and close", (d, w) -> {
+                icon.use(a);
+                a.finishAndRemoveTask();
+            })
+            .setNegativeButton("Cancel", (d, w) -> cancelled.run())
+            .setOnCancelListener(d -> cancelled.run())
+            .show();
     }
 
     /**
