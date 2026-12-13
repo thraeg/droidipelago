@@ -291,7 +291,7 @@ WANTRC=; POSTCHECK=; rm -rf "$AZ"
 mkdir -p "$W/dt/mod/00040000000D5A00/RomFS/FMap" "$W/dt/mod/00040000000D5A00/ExeFS"
 echo "made for this room" > "$W/dt/mod/00040000000D5A00/RomFS/FMap/FMapDat.dat"; echo "code" > "$W/dt/mod/00040000000D5A00/ExeFS/code.bin"
 printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=dreamteam\n' > "$W/dt/Dream Team.txt"
-printf 'SLOT=Player\nSERVER=archipelago.gg:23456\nGAME=dreamteam\n' > "$W/dt/Dream Team 2.txt"
+printf 'SLOT=Player2\nSERVER=archipelago.gg:12345\nGAME=dreamteam\n' > "$W/dt/Dream Team 2.txt"
 "$PY" - "$W/dt/mldt.apworld" <<'EOF2'
 import sys, zipfile
 with zipfile.ZipFile(sys.argv[1], "w") as z:
@@ -328,7 +328,7 @@ mkdir -p "$AZ/config" "$AZ/nand"; printf '[Debugging]\nenable_rpc_server = true\
 WANTRC=0; POSTCHECK=dt_check
 run dt-ready "Dream Team ready: the mod from mods/3ds installed, the start screen for Azahar" "game file Dream Team.txt: slot=Player game=dreamteam mod=00040000000D5A00" - - "$DTA" "$DTG"
 POSTCHECK=
-run dt-same-mod-new-room "Dream Team, the same mod with another room: the player is asked to check" "azahar other room: Player archipelago.gg:12345" - - "$DTA" "$W/dt/Dream Team 2.txt"
+run dt-same-mod-new-room "Dream Team, the same mod with another slot: the player is asked to check" "azahar other room: Player archipelago.gg:12345" - - "$DTA" "$W/dt/Dream Team 2.txt"
 WANTRC=; rm -rf "$AZ" "$S/mods/3ds"/0004*
 run patch-too-new "patch file from a newer Archipelago" "made by a newer Archipelago than this Droidipelago can read" "$W/newer/P1_Player_xxxxxxxx.apsm"
 run apworld-too-new "apworld that needs a newer Archipelago" "tmc.apworld (for 'The Minish Cap') needs Archipelago 9.9.9 or newer" "$W/community/P1_Player_xxxxxxxx.aptmc" - "$W/newworld/tmc.apworld"
