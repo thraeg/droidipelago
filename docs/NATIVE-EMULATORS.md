@@ -317,8 +317,8 @@ small translator.
     - Side effect: while a debugger holds the CPU (the moment at boot, or a breakpoint), the stub's wait loop
       spins instead of sleeping. That does not matter for our use.
     - **For upstream** (8 Dec 2026): `upstream-master.patch` in the same folder is a narrower form, made on
-      Dolphin master. It zeroes the timeout only when the stub is polled during emulation. The wait while the
-      debugger holds the CPU stays as it was, so nothing spins.
+      Dolphin master. Checking for packets never waits; while the debugger holds the CPU, the command loop sleeps
+      1 ms between checks, so nothing spins. After review it uses `poll()`, retried on `EINTR`.
       - On master in the Linux build: stock fell to 34-45 % of its stub-off speed with the shim connected. The
         patched build stayed within 15 % of its own.
       - Submitted by the maintainer on 11 Dec 2026 as
@@ -599,8 +599,9 @@ default (on), so the settings file's Hardcore line was needed and worked.
    also tests UDP loopback between the apps. Then run the ALBW client into a solo room.
 2. **Dolphin with the patch:**
    - Upstream pull request: [dolphin-emu/dolphin#15106](https://github.com/dolphin-emu/dolphin/pull/15106)
-     (opened 11 Dec 2026). Review asked for `poll()` in place of `select()`;
-     `build/patches/dolphin-gdbstub/upstream-master.patch` has it. Until it is merged and released, stock Dolphin
+     (opened 11 Dec 2026). Two rounds of review: `poll()` in place of `select()`, then no wait in the check
+     (the sleep moved to the command loop) and `EINTR` handling. Both are pushed (12 Dec 2026) and in
+     `build/patches/dolphin-gdbstub/upstream-master.patch`. Until it is merged and released, stock Dolphin
      runs with no headroom (see Status).
    - A test APK is built (7 Dec 2026): Dolphin 2609b's debug variant with only the patch, arm64 only, in 14
      minutes on x86-64 Linux with NDK 30.0.15729638. The debug variant already has its own application id
