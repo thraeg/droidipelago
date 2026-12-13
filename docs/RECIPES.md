@@ -275,6 +275,9 @@ for that. Droidipelago asks the player before it adds it, and keeps any launch o
 itself, the game stays the normal one. Everything else in the recipe works as usual; `tell_player` is an extra line shown just
 before Steam opens. Rooms on the handheld itself (`SERVER=local`) do not work this way.
 
+Such a game uses Steam's own Windows user folder (`separate_saves` cannot be used with it), and Steam Cloud syncs that folder
+as it would for the normal game. A mod that changes the saves therefore changes the player's own saves, also in the cloud.
+
 A copy from another shop (`own_copy`) is started directly, without Steam.
 
 **State:** tested on a PC with stand-ins for Steam and the game. Wargroove starts by the same route on a handheld, but unmodded. Not yet tried

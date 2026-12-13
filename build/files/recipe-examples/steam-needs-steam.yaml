@@ -2,7 +2,8 @@
 # names steam_api64.dll. Steam then starts the game, but Droidipelago's copy of it, with the mods; Steam's own stays as it is.
 # Steam needs a launch option for that, which Droidipelago adds after asking. Players start the game from Droidipelago.
 #
-# Tried on a PC with stand-ins for Steam and the game only, not yet with a real game on a handheld.
+# Tried on an AYN Thor (12 Dec 2026) with Gravity Circuit, which closes at once without Steam: Steam started Droidipelago's
+# copy, the game ran and its mod joined the room. The game uses Steam's own saves, which Steam Cloud syncs.
 # Copy this file into Droidipelago/recipes, name it after the game (mygame.yaml starts with GAME=mygame) and change it.
 
 recipe: 1

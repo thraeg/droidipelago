@@ -1,7 +1,8 @@
 # A Windows game that is not on Steam: a free one, or one the player bought without copy protection. DroidDeck's Proton
 # runs it. (If it has a Linux version too, use linux-game.yaml: that needs less space and memory.)
 #
-# Tried on a PC with stand-ins for Proton and the game only, not yet with a real game on a handheld.
+# Tried on an AYN Thor (12 Dec 2026) with ChecksFinder's Windows build from its GitHub release: downloaded, checked, started
+# under Proton with a Windows user folder of its own, and joined a room.
 # Copy this file into Droidipelago/recipes, name it after the game (mygame.yaml starts with GAME=mygame) and change it.
 
 recipe: 1
