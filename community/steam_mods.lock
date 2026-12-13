@@ -4,7 +4,7 @@
 #
 # <game> <kind> <name> <version> <sha256> <url>
 #   game: the recipe (build/files/recipes/<game>.yaml) that names the mod with "pinned:" and says where it goes
-#   kind: used by tools/check-community-updates.py only (api, hkmod, smapi or svmod)
+#   kind: used by tools/check-community-updates.py only (api, hkmod, smapi, svmod, or ghmod: a file of a GitHub release)
 #
 # Hollow Knight: the Modding API and the Archipelago mod with its dependencies, as hk-modding/modlinks lists
 # them (ApiLinks.xml, ModLinks.xml). They need the game's 1.5.78.11833 Steam branch ("Previous version").
@@ -20,3 +20,9 @@ hollowknight hkmod Vasi 2.0.0.0 b93fa7ecdf40d5f91f942acfd31cd2a5243551720c96e18d
 # world has no functional changes from that one).
 stardew smapi SMAPI 4.5.2 dd01ddca7b566bfe0d3b3d2d03833496abc56c53da976241f2ab443f5484acc4 https://github.com/Pathoschild/SMAPI/releases/download/4.5.2/SMAPI-4.5.2-installer.zip
 stardew svmod StardewArchipelago 7.4.28 93eec68e844714ce453c1f8e1acebbf5222765b43cf8a074d085d149ec39c75d https://github.com/agilbert1412/StardewArchipelago/releases/download/7.4.28/StardewArchipelago.7.4.28.zip
+#
+# One Step From Eden: Surreptitious1's client mod (WTFPL), for the OSFE world 0.1.0 (its own repository, not in Archipelago).
+onestepfromeden ghmod Archipelago 0.1.0 1da568c74600d4c00a52d3c3a6183bc442c30acc9233230e56edec35e8abdb71 https://github.com/Surreptitious1/OSFE-Archipelago-Client-Mod/releases/download/v0.1.0/OSFE_Archipelago_Client.zip
+#
+# Caves of Qud: lonesurv1vor's mod (GPL v3), for the cavesofqud world of the same release. The repository is archived.
+cavesofqud ghmod Archipelago 0.7.0 9a2771929067224220c4c073ca854facce0ec6d664edf87eb319447b2f041456 https://github.com/lonesurv1vor/CavesOfQudArchipelagoRandomizer/releases/download/v0.7.0/CavesOfQudArchipelagoRandomizer.zip

@@ -47,14 +47,44 @@ it does not know the field); changing what a field means does. A higher number t
 
 ## What is data and what is code
 
-`kind:` picks a pattern, and the code for the pattern does the work. Fields fill in what differs. There are six kinds:
-`bundled`, `linux-download`, `steam-linux`, `steam-windows`, `steam-starts` and `archipelago`.
+`kind:` picks a pattern, and the code for the pattern does the work. Fields fill in what differs. There are seven kinds:
+`bundled`, `linux-download`, `windows-download`, `steam-linux`, `steam-windows`, `steam-starts` and `archipelago`.
 
 Two clients are code with a name (`client: undertale`, `client: wargroove`): they replace parts of Archipelago's client
 in memory, which no set of fields could describe. Any other game uses the text client, or a client component of its world.
 
 A new field is worth adding when a second game needs it. Until then a game that does not fit is a reason to extend a
 pattern in code, not to add a way around it.
+
+## Builds, versions and where the game comes from
+
+Asked for by the maintainer on 12 December 2026, after someone new to the project had written six recipes:
+
+- **The author states the build and the version, not the player.** The build is the kind. The version is `game_version`, with a way to
+  see it in a file. A wrong one is named on screen, with how to get the right one. Where Steam can supply it (a build or a
+  beta), Droidipelago offers to switch Steam, for Windows builds as well as Linux ones.
+- **A version that cannot be read is said, not refused.** Only a version that is there and differs stops the start: a file without
+  a version number says nothing about the game.
+- **The world's version is said, not enforced.** Mods go with a version of the Archipelago world, but what counts is the world the room was
+  made with, which nothing on the handheld shows before the game joins.
+- **One recipe for Steam and for other shops** (`own_copy`), so mods and settings are not written twice. The copy in `roms` comes
+  first, because someone put it there on purpose. It gets the Wine prefix with the game's Steam number, so that saves and Proton's
+  fixes for the game are the same.
+- **`windows-download`** came out of that: without Steam, a Windows game is a folder or an archive and a prefix. Its prefix number is
+  made from the recipe's name, above 2^31, as Steam numbers games that are added to it by hand.
+- **`needs_steam` is a property of Steam's copy**, not a kind. Steam has to start such a game itself, so `steam_wrap.sh`, the launch
+  option Wargroove already used, swaps the program in Steam's command for the one in Droidipelago's copy. If it finds nothing to swap, it
+  shows a message: starting the unmodded game without a word would be worse.
+
+- **`separate_saves`** came with the first community recipes that ship: One Step From Eden's mod unlocks everything in the save
+  it meets, and Caves of Qud's mod sits in the settings folder, where a link would make the game started from Steam modded too.
+  A Wine prefix of the copy's own (numbered as for `windows-download`) solves both without any game-specific code. Its costs
+  are said in the guide: an empty save, no Steam Cloud, about 1 GB. It cannot go with `needs_steam`, because Steam picks the
+  prefix of a game it starts. For a Linux version it would need a home folder of its own, which is not built.
+
+Room is left for, and not built: mod loaders that replace a Windows file (a `native_dlls` list for Proton; never free environment
+variables), a patch that is a download of its own (`patches: with:` naming a mod), changing one value in an INI file
+(`update_ini`), `needs_steam` for Linux builds, and taking links out of a game's settings folder when it ends.
 
 ## A recipe is not trusted
 
@@ -91,7 +121,9 @@ What cannot work, and how it is told apart:
 
 | | Found by |
 |---|---|
-| A Windows program with Steam's copy protection, in a `steam-windows` recipe | a `.bind` section in the program |
+| A Windows program with Steam's copy protection, in a recipe without `needs_steam` | a `.bind` section in the program |
+| The Linux build where the Windows one is needed, or the reverse | the programs in the game's folder |
+| Another version of the game | `game_version`, and the patches' `original_sha256` |
 | Anti-cheat | Easy Anti-Cheat or BattlEye files in the game's folder |
 | A Linux program for ARM, or a Windows one in a Linux recipe | the program's header |
 | A Linux program built for a newer C library than the device's | the version names in the program |
@@ -105,5 +137,8 @@ What cannot work, and how it is told apart:
 | Old launcher against new on made-up files, for every game: commands, environment, libraries, settings files, modded copies | The same, apart from how the APQuest client is called and who may run Hollow Knight's program file (now marked as a program) |
 | A game that is not built in | A made-up one, in the no-ROM tests: from a player's recipe to joining a room. A real one, ChecksFinder 2.0.9, by hand on PC (Debian 11 chroot): downloaded by its recipe, checked with `CHECK=1`, started, joined a local room and got an item. Its room has to be typed in, because it keeps it in a binary file |
 | On a handheld (AYN Thor, DroidDeck 0.8.0, Proton 11-14.6, 12 Dec 2026, a private room) | **Work:** Meritous, APQuest, Hollow Knight, Stardew Valley, Undertale and Wargroove started from their recipes and joined. Items arrived in Meritous, Hollow Knight, Stardew Valley and Undertale. APQuest sent a check, which reached Hollow Knight. Wargroove's client joined; its campaign was not played. **Asking and messages:** a player's recipe asks first and again after a change, `CHECK=1` says yes or no, and a misspelt field and an unknown game give full-screen messages. **Partly:** ChecksFinder, see its example. **Not tested:** DOOM, DOOM II, Heretic, VVVVVV and Aquaria from recipes |
+| Builds, versions, `own_copy`, `windows-download`, `needs_steam`, `unpack: no`, patches from an added `.apworld` (12 Dec 2026) | Built, and tested on PC with made-up games and stand-ins for Steam and Proton (`tools/test-recipes.py`, and the no-ROM case `recipe-windows-game`). **Not tested on a handheld** |
+| `openttd.yaml`, `onestepfromeden.yaml`, `cavesofqud.yaml` shipped (12 Dec 2026), from those recipes | The game and mod downloads and checksums checked on PC. Changed from the tried versions: `separate_saves` for the two Steam games, OpenTTD's `archipelago.cfg` changed in place. Those changes are tested on PC with made-up games only |
+| Recipes written by someone new to the project, AYN Thor, 12 Dec 2026 | OpenTTD, One Step From Eden and Caves of Qud started, joined, got an item and sent a check. Gravity Circuit stopped while starting, most likely because it needs Steam. Gato Roboto and shapez were refused; both reasons (a patch in an added `.apworld`, a mod that is one file) are gone since, but neither was tried again |
 | Undertale ended 3 seconds after its start on DroidDeck 0.8.0, before recipes too | Fixed: `setsid` forks there and returns at once, which looked like the end of the game. The game's own session now reports its end (`Droidipelago.sh`) |
 | ROM, disc and patch routing | Still `case` branches, with `game_routes.py` checked against them. See REFACTOR-PLAN.md |

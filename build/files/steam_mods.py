@@ -10,11 +10,11 @@ launch_option writes a game's launch option into Steam's per-account settings
 the file backed up first. steam_setup writes into Steam's own files what the player would otherwise choose by hand, so
 that Steam downloads the right build by itself at its next start (pcgame.py asks first: these are the player's settings):
   - config/config.vdf, CompatToolMapping: the game runs with "Linux x86 (FEX)" (internal name droiddeck-fex), so Steam
-    downloads the Linux build;
+    downloads the Linux build; for a game's Windows build, that entry is taken out again (DroidDeck's Proton is the default);
   - not installed: a seed install record, steamapps/appmanifest_<appid>.acf, that tells Steam the game is to be installed
     (StateFlags 1026) with high priority (AutoUpdateBehavior 2), on the branch the mods need;
   - installed on the wrong branch: BetaKey and AutoUpdateBehavior 2 in its install record (without the priority, Steam
-    schedules the switch days later).
+    schedules the switch days later). The branch "public" is the game's normal version: BetaKey is taken out.
 Both files are backed up first into <work folder>/steam-backup. Tested on DroidDeck's Steam (docs/PC-GAMES.md); neither
 file is a documented interface.
 
@@ -354,8 +354,23 @@ def set_compat_tool(cfg_text, appid):
     return cfg_text[:m.end()] + entry + body + cfg_text[end:]
 
 
+def unset_compat_tool(cfg_text, appid):
+    """config.vdf without the game's COMPAT_TOOL entry, so that Steam takes the Windows build again. Another tool the player
+    chose for it (a Proton) stays."""
+    m = re.search(r'\n(\t+)"CompatToolMapping"\n\1\{', cfg_text)
+    if not m:
+        return cfg_text
+    ind = m.group(1)
+    end = cfg_text.find(f"\n{ind}}}", m.end())
+    if end < 0:
+        raise Fail("steam-layout", "CompatToolMapping is not closed")
+    body = re.sub(r'\n%s\t"%s"\n%s\t\{\n(.*?)\n%s\t\}' % (ind, appid, ind, ind),
+                  lambda e: "" if f'"{COMPAT_TOOL}"' in e.group(1) else e.group(0), cfg_text[m.end():end], flags=re.S)
+    return cfg_text[:m.end()] + body + cfg_text[end:]
+
+
 def set_manifest_keys(acf_text, branch):
-    """An install record with AutoUpdateBehavior 2 and, when branch is set, UserConfig's BetaKey = branch."""
+    """An install record with AutoUpdateBehavior 2 and, when branch is set, UserConfig's BetaKey = branch ("public": none)."""
     top = re.compile(r'\n\t"AutoUpdateBehavior"\t\t"[^"]*"')
     if top.search(acf_text):
         acf_text = top.sub('\n\t"AutoUpdateBehavior"\t\t"2"', acf_text)
@@ -367,7 +382,9 @@ def set_manifest_keys(acf_text, branch):
         m = re.search(r'(\n\t"UserConfig"\n\t\{)(.*?)(\n\t\})', acf_text, re.S)
         if not m:
             raise Fail("steam-layout", "install record's UserConfig is not as expected")
-        body = re.sub(r'\n\t\t"BetaKey"\t\t"[^"]*"', "", m.group(2)) + f'\n\t\t"BetaKey"\t\t"{branch}"'
+        body = re.sub(r'\n\t\t"BetaKey"\t\t"[^"]*"', "", m.group(2))
+        if branch != "public":
+            body += f'\n\t\t"BetaKey"\t\t"{branch}"'
         acf_text = acf_text[:m.start(2)] + body + acf_text[m.end(2):]
     return acf_text
 
@@ -386,13 +403,13 @@ def seed_manifest(appid, folder, branch, language):
              f'\t"name"\t\t"{folder}"', '\t"StateFlags"\t\t"1026"',
              f'\t"installdir"\t\t"{folder}"', '\t"AutoUpdateBehavior"\t\t"2"',
              '\t"UserConfig"', "\t{", f'\t\t"language"\t\t"{language}"']
-    if branch:
+    if branch and branch != "public":
         lines.append(f'\t\t"BetaKey"\t\t"{branch}"')
     return "\n".join(lines + ["\t}", "}", ""])
 
 
-def steam_setup(appid, folder, branch, work):
-    """Sets Steam up to download the Linux build of a game (see the top of this file), on branch when that is not "".
+def steam_setup(appid, folder, branch, work, windows=False):
+    """Sets Steam up to download the Linux (or Windows) build of a game (see the top of this file), on branch when that is not "".
     folder is the game's folder name in steamapps/common. Returns what was done."""
     running = steam_running()
     if running:
@@ -406,14 +423,14 @@ def steam_setup(appid, folder, branch, work):
     except Fail:
         inst = None
     # Work out every change before writing any, so a layout problem leaves both files as they were.
-    new_cfg = set_compat_tool(open(cfg, encoding="utf-8", errors="replace").read(), appid)
+    new_cfg = (unset_compat_tool if windows else set_compat_tool)(open(cfg, encoding="utf-8", errors="replace").read(), appid)
     # (a game file can name a library on an SD card; the seed goes to Steam's own folder, internal storage)
     if inst:
         acf = next(os.path.join(l, "steamapps", f"appmanifest_{appid}.acf") for l in libraries()
                    if os.path.isfile(os.path.join(l, "steamapps", f"appmanifest_{appid}.acf")))
         new_acf = set_manifest_keys(open(acf, encoding="utf-8", errors="replace").read(), branch)
         what = (f"{folder} switched to branch {branch}" if branch
-                else f"{folder} set to the Linux build")
+                else f"{folder} set to the {'Windows' if windows else 'Linux'} build")
     else:
         acf = os.path.join(roots[0], "steamapps", f"appmanifest_{appid}.acf")
         new_acf = seed_manifest(appid, folder, branch, steam_language(roots[0]))
@@ -424,11 +441,13 @@ def steam_setup(appid, folder, branch, work):
         log(f"== Steam is already set up for {folder} ({appid})")
         return f"OK {what}"
     log(f"== setting Steam up for {folder} ({appid})")
-    backup(cfg, work)
-    if os.path.isfile(acf):
+    if new_cfg != old_cfg:
+        backup(cfg, work)
+    if old_acf is not None:
         backup(acf, work)
-    write_atomic(cfg, new_cfg)
-    log(f"   {cfg}: {appid} runs with {COMPAT_TOOL}")
+    if new_cfg != old_cfg:
+        write_atomic(cfg, new_cfg)
+        log(f"   {cfg}: {appid} runs with {'the default Proton' if windows else COMPAT_TOOL}")
     os.makedirs(os.path.dirname(acf), exist_ok=True)
     write_atomic(acf, new_acf)
     log(f"   {acf}: {what}")

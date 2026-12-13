@@ -1,0 +1,37 @@
+# One game, from Steam or from another shop. The mods and settings are written once, for both.
+# With Steam, Droidipelago offers to have the right version installed. Without it, the player puts their own copy in
+# Droidipelago/roms: a copy without copy protection, as GOG and itch.io sell them. When that copy is there, it is used.
+#
+# Copy this file into Droidipelago/recipes, name it after the game (mygame.yaml starts with GAME=mygame) and change it.
+
+recipe: 1
+name: My Game
+kind: steam-windows               # for both copies: the Windows version (steam-linux: the Linux one)
+
+steam:
+  app_id: 123456                  # the number in the game's address in the Steam store
+  folder: My Game                 # its folder in steamapps/common
+  program: MyGame.exe
+
+own_copy:
+  name: My Game                   # the folder Droidipelago/roms/My Game, or My Game.zip (a Linux game: only .zip or .tar.gz)
+  #program: bin/MyGame.exe        # only when that copy has its program in another place
+  message: On GOG, take the offline installer for version 1.2, install it on a PC and copy the folder it made.
+
+game_version:                     # checked in both
+  version: "1.2"
+  file: MyGame.exe
+  #how_to_get: ...                # what to tell the player when the version is wrong, if Steam cannot help
+
+mods:
+  - name: Archipelago
+    version: "1.0"
+    url: https://github.com/someone/mygame-archipelago/releases/download/v1.0/mod.zip
+    sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+
+files:
+  - write: "{own}/archipelago.ini"
+    when: always
+    text: |
+      server={address}
+      slot={slot}

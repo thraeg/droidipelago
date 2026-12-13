@@ -9,6 +9,16 @@ steam:
   folder: Stardew Valley
   program: StardewModdingAPI     # (SMAPI, the mod loader, starts the game)
 
+# Archipelago's setup guide asks for this version, which is the one Steam installs by itself. Not checked: nobody has looked
+# yet which file shows it. (SMAPI, below, has its own check for a game that is too old for it.)
+game_version:
+  version: "1.6"
+
+# StardewArchipelago 7.x goes with the 7.x world, which Archipelago 0.6.8 has.
+world:
+  file: stardew_valley
+  version: 7.x
+
 # The versions and checksums are in community/steam_mods.lock.
 mods:
   # SMAPI's installer has each system's files in a zip of their own. Unpacking that one and copying the game's deps.json

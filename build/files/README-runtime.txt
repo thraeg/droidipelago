@@ -47,6 +47,8 @@ WHAT THIS IS
                           DroidDeck; Droidipelago adds the Archipelago mods (see below).
                           Undertale (experimental), the Windows version, the same way, and
                           Wargroove (experimental), started through Steam.
+                          New, tried for a few minutes only: One Step From Eden and Caves of
+                          Qud from your Steam library, and OpenTTD (free, downloaded).
   Not yet:        other systems.
   Each game played so far, and what it needs (a particular ROM version, say), is listed at
       https://github.com/thraeg/droidipelago/blob/main/docs/COMPATIBILITY.md
@@ -255,6 +257,30 @@ WHERE YOUR FILES GO
     Wargroove explains it). When you quit Wargroove, Steam closes too.
     The messages, the companion page and the tracker do not run for Wargroove yet. Its logs are in
     Droidipelago/logs/Wargroove (named after your text file).
+
+  OpenTTD, One Step From Eden and Caves of Qud (new, experimental)
+    Each was tried on an AYN Thor for a few minutes, in a room on the handheld: it joined the room,
+    an item arrived and a check was sent. Long play, sleep and rooms on archipelago.gg are untried.
+    Their Archipelago parts are made by other people (links in the recipes, in the runtime's recipes
+    folder) and downloaded from their projects' pages the first time. You also need each game's
+    .apworld from the same page to make the room; on the handheld it is not needed.
+    Create a text file in Droidipelago/patches, as for the games above, with  GAME=openttd ,
+    GAME=onestepfromeden  or  GAME=cavesofqud , and  SLOT=  and  SERVER= .
+    OpenTTD: a free version of OpenTTD with Archipelago built in, downloaded by Droidipelago (23 MB);
+      nothing to install. Your room is filled in: in the main menu, choose Archipelago, then
+      Connect. It is played with the touch screen; the buttons do nothing.
+    One Step From Eden and Caves of Qud: the Windows versions, from your Steam library, as Undertale
+      above (Steam need not be running). Droidipelago's copy keeps its own saves and settings, so
+      your saves in Steam are not touched, and the game started from Steam stays the normal game.
+      That also means the first start is a new game, and these saves are not in Steam Cloud. They
+      are in ~/.local/share/Steam/steamapps/compatdata, in the folder with the long number that
+      launcher.log names, which takes about 1 GB.
+    One Step From Eden: in the game, choose Mods, then INSTALL MODS; then Options, ARCHIPELAGO, type
+      the room's address, your name and the password; then CONNECT in the main menu. The mod
+      unlocks every character in the saves it is used with (these are Droidipelago's own).
+    Caves of Qud: the game asks once whether to allow script mods: say yes, and it restarts. The
+      mod asks for the room when you make a new character. Typing needs DroidDeck's on-screen
+      keyboard.
 
   Other PC games: with a recipe (experimental)
     A recipe is a small text file that tells Droidipelago how to start a PC game it does not know. If

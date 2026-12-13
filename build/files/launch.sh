@@ -237,7 +237,7 @@ pcgame() {  # pcgame find|prepare [options]
     case "$k" in
       ARG) PG_ARGS+=("$v") ;;
       ENV) PG_ENV+=("$v") ;;
-      ID|TITLE|KIND|MEMORY|PARTS|CLIENT|COMPONENT|APPID|DATA|PROGRAM|FOLDER|WAIT|ONE_CORE|STRICT|USER|GAMEDIR|TELL|STOP|STOP_TITLE|STOP_OK|ASK|ASK_ID)
+      ID|TITLE|KIND|MEMORY|PARTS|CLIENT|COMPONENT|APPID|DATA|PROGRAM|FOLDER|WAIT|ONE_CORE|STRICT|USER|GAMEDIR|TELL|STARTS|STOP|STOP_TITLE|STOP_OK|ASK|ASK_ID)
         printf -v "PG_$k" %s "$v" ;;
     esac
   done < "$out"
@@ -271,7 +271,7 @@ ps2_folder() {
 
 # ---- a PC game: which recipe it is, and what it needs. What is wrong is shown further down, after the start-up check.
 PG_ID=; PG_TITLE=; PG_KIND=; PG_MEMORY=; PG_PARTS=; PG_CLIENT=text; PG_COMPONENT=; PG_APPID=; PG_DATA=; PG_PROGRAM=; PG_FOLDER=
-PG_WAIT=1; PG_ONE_CORE=; PG_STRICT=; PG_USER=; PG_GAMEDIR=; PG_TELL=; PG_STOP=
+PG_WAIT=1; PG_ONE_CORE=; PG_STRICT=; PG_USER=; PG_GAMEDIR=; PG_TELL=; PG_STARTS=; PG_STOP=
 PG_CHECK=()
 if [ -n "$PCGAME" ]; then
   # CHECK=1 in the game file: do everything up to the start and say how it went, without starting the game.
@@ -507,8 +507,8 @@ fi
 # own, or a component of the game's world.
 [ -n "$PCGAME" ] && { CLIENT=$PG_CLIENT; EMU=pcgame; [ "$PG_CLIENT" = component ] && CLIENT=pccomponent; }
 # Only a Windows game under Proton uses the starter Droidipelago.sh keeps waiting.
-[ "$PG_KIND" = steam-windows ] || drop_proton
-[ "$PG_KIND" != steam-starts ] || [ "$SERVER" != local ] || stop_early "$(basename "$GAMEFILE")
+case "$PG_KIND:$PG_STARTS" in steam-windows:|windows-download:) ;; *) drop_proton ;; esac
+[ "$PG_STARTS" != steam ] || [ "$SERVER" != local ] || stop_early "$(basename "$GAMEFILE")
 
 SERVER=local (a room on this device) does not work for $PG_TITLE: the room would stop when Steam opens. Use a room on archipelago.gg or another computer."
 # Which Archipelago client the game uses: SNES games go through SNI, everything else here is BizHawk Client.
@@ -597,12 +597,15 @@ fi
 # game. DroidDeck ends this session then, so everything after that is the wrapper's: it starts the client under FEX with
 # its commands from logs/client.in, logs to this game's logs folder and copies the logs to Droidipelago/logs, and stops the
 # client when the game ends.
-if [ "$PG_KIND" = steam-starts ]; then
+# A recipe with needs_steam: yes has a copy of its own (PROGRAM), which the wrapper starts in place of Steam's.
+if [ "$PG_STARTS" = steam ]; then
   STEAMWORK=${XDG_DATA_HOME:-$HOME/.local/share}/archipelago-android/steam
   STEAMLAUNCH=$(command -v droiddeck-steam-launch 2>/dev/null || ls /usr/local/bin/droiddeck-steam-launch 2>/dev/null)
   {
     echo "CLIENT=$PG_CLIENT"; echo "SERVER=$SERVER"; echo "SLOT=$SLOT"; echo "PASSWORD=${PASSWORD:-}"; echo "LOGS=$LOGS"
     echo "PFXUSER=$PG_USER"; echo "GAMEDIR=$PG_GAMEDIR"; echo "COPYTO=${SHARED:+$SHARED/logs/$NAME}"; echo "MADE=$(date +%s)"
+    echo "COMPONENT=$PG_COMPONENT"; echo "PROGRAM=$PG_PROGRAM"
+    for a in "${PG_ARGS[@]}"; do echo "ARG=$a"; done
   } > "$STEAMWORK/$PG_ID.request.new" && mv -f "$STEAMWORK/$PG_ID.request.new" "$STEAMWORK/$PG_ID.request"
   rm -f "$STEAMWORK/$PG_ID.request.used"
   echo "== request for steam_wrap.sh written; handing over to Steam ($STEAMLAUNCH bigpicture $PG_APPID)"
@@ -914,7 +917,8 @@ reconnect() {
       reconnect "no sign of a new connection since waking"
       SAY_AFTER=$(wc -l < "$LOGS/client.log")
     elif [ "$SAY_AFTER" -ge 0 ] && [ "${OK:-0}" -gt "$SAY_AFTER" ]; then
-      echo "== connected to the room ($SERVER)" | tee -a "$LOGS/client.log"
+      if [ "$EMU:$CLIENT" = pcgame:text ]; then echo "== Archipelago's text client is in the room ($SERVER); the game joins by itself"
+      else echo "== connected to the room ($SERVER)"; fi | tee -a "$LOGS/client.log"
       SAY_AFTER=-1
     fi
     SLEPT_AT=0

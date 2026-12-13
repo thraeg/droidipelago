@@ -125,7 +125,7 @@ while True:                                   # shrink the text until the whole 
     body_f = font(size)
     lines = wrap(d, text, body_f, W - 2 * margin)
     step = int(size * 1.35)
-    if len(lines) * step <= H - int(H * (0.45 if ask else 0.60 if progress else 0.30)) or size <= 12:
+    if len(lines) * step <= H - int(H * (0.52 if ask else 0.60 if progress else 0.30)) or size <= 12:
         break
     size -= 2
 y = int(H * 0.08)

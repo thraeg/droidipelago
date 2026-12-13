@@ -58,6 +58,9 @@ check("compat tool: the game mapped to droiddeck-fex", '"367520"\n\t\t\t\t\t{\n\
 check("compat tool: another game's entry kept", '"413150"' in out and "proton_8" in out)
 check("compat tool: the rest of the file kept", out.endswith('\t\t\t\t}\n\t\t\t\t"other"\t\t"1"\n\t\t\t}\n\t\t}\n\t}\n}\n'))
 check("compat tool: applying it twice changes nothing more", steam_mods.set_compat_tool(out, "367520") == out)
+check("compat tool: taken out again, the other game's kept", '"367520"' not in steam_mods.unset_compat_tool(out, "367520")
+      and "proton_8" in steam_mods.unset_compat_tool(out, "367520"))
+check("compat tool: a Proton the player chose stays", steam_mods.unset_compat_tool(CFG, "367520") == CFG)
 bare = '"InstallConfigStore"\n{\n\t"Software"\n\t{\n\t\t"Valve"\n\t\t{\n\t\t\t"Steam"\n\t\t\t{\n\t\t\t\t"x"\t\t"1"\n\t\t\t}\n\t\t}\n\t}\n}\n'
 out = steam_mods.set_compat_tool(bare, "413150")
 check("compat tool: section added when there is none", '"CompatToolMapping"' in out and '"droiddeck-fex"' in out and '"x"\t\t"1"' in out, out)
@@ -73,6 +76,8 @@ out = steam_mods.set_manifest_keys(ACF, "1.5.78.11833")
 check("manifest: AutoUpdateBehavior 2", '\n\t"AutoUpdateBehavior"\t\t"2"' in out and '"AutoUpdateBehavior"\t\t"0"' not in out, out)
 check("manifest: BetaKey replaced, language kept", out.count('"BetaKey"') == 1 and '"BetaKey"\t\t"1.5.78.11833"' in out
       and '"language"\t\t"english"' in out, out)
+out = steam_mods.set_manifest_keys(ACF.replace('"public"', '"old"'), "public")
+check("manifest: the normal version has no BetaKey", "BetaKey" not in out and '"language"\t\t"english"' in out, out)
 out = steam_mods.set_manifest_keys('"AppState"\n{\n\t"appid"\t\t"413150"\n\t"UserConfig"\n\t{\n\t}\n}\n', "")
 check("manifest: AutoUpdateBehavior added, no branch given", '\t"AutoUpdateBehavior"\t\t"2"\n\t"UserConfig"' in out
       and "BetaKey" not in out, out)

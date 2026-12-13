@@ -1,4 +1,4 @@
-# A free game with a Linux version, made for Archipelago or with it built in.
+# A free game with a Linux version, made for Archipelago or with it built in. (Only a Windows version: windows-game.yaml.)
 # Copy this file into Droidipelago/recipes, name it after the game (mygame.yaml starts with GAME=mygame) and change it.
 # Text after a # is a comment. A value with { or : in it must be in quotes.
 

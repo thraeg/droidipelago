@@ -1,4 +1,5 @@
-# A Steam game with a Linux version, and mods that come as zip files. Steam's own copy is never changed: Droidipelago
+# The Linux version of a Steam game, and mods that come as zip files. DroidDeck's Steam installs the Windows version unless
+# the player chooses "Linux x86 (FEX)"; Droidipelago offers to do that. Steam's own copy is never changed: Droidipelago
 # makes a modded copy beside it.
 # Copy this file into Droidipelago/recipes, name it after the game (mygame.yaml starts with GAME=mygame) and change it.
 # Text after a # is a comment. A value with { or : in it must be in quotes.
@@ -10,9 +11,9 @@ memory_mb: 2000                   # free memory it needs; the player is warned w
 
 steam:
   app_id: 123456                  # the number in the game's address in the Steam store
-  folder: My Game                 # its folder in steamapps/common
+  folder: My Game                 # its folder in steamapps/common; needed for the offer to set Steam up
   program: MyGame.x86_64          # what to start: the game, or a mod loader that a mod below brings
-  #branch: previous-version       # only if the mods need one of the game's Steam betas
+  #branch: previous-version       # only if the mods need one of the game's Steam betas: see steam-older-version.yaml
 
 # What the mods change in place must be a real copy; everything else is linked to Steam's, to save space.
 copy_whole:

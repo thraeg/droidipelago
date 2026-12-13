@@ -14,10 +14,13 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
+import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -408,7 +411,7 @@ data_win = b"original data " * 50
 ut = a_steam_game(391540, "Undertale", {"UNDERTALE.exe": "MZ", "data.win": data_win, "steam_api.dll": "s", "mus/a.ogg": "a"})
 put(os.path.join(APP, "archipelago/worlds/undertale/data/patch.bsdiff"), bsdiff4.diff(data_win, b"patched"))
 a = run("prepare", "undertale")
-check("Undertale: another version is refused", "needs the Windows version of Undertale (1.08)" in a.get("STOP", ""), a)
+check("Undertale: another version is refused", "need version 1.08 of the game" in a.get("STOP", ""), a)
 p = os.path.join(APP, "recipes/undertale.yaml")
 text = open(p).read()
 put(p, text.replace("b718f8223a5bb31979ffeed10be6140c857b882fc0d0462b89d6287ae38c81c7", sha(data_win)))
@@ -441,6 +444,335 @@ a_steam_game(99, "Locked", {"Locked.exe": pe, "EasyAntiCheat/x": "x"})
 own("locked.yaml", "recipe: 1\nname: Locked\nkind: steam-windows\nsteam:\n  app_id: 99\n  program: Locked.exe\n")
 a = run("prepare", "locked", "--answer", "recipe=yes")
 check("cannot run: Steam's copy protection and anti-cheat", "copy protection" in a.get("STOP", "") and "Easy Anti-Cheat" in a["STOP"], a)
+
+# ---------------------------------------------------------------- builds, versions, Steam, and a copy from another shop
+def pe_file(version=()):
+    """A stand-in for a Windows program, with a version number in its properties."""
+    out = b"MZ" + b"\0" * 58 + (64).to_bytes(4, "little") + b"PE\0\0" + b"\0" * 64
+    if version:
+        a, b, c_, d = (*version, 0, 0, 0)[:4]
+        out += b"\xbd\x04\xef\xfe\0\0\1\0" + b"".join(n.to_bytes(2, "little") for n in (b, a, d, c_, b, a, d, c_)) + b"\0" * 32
+    return out
+
+
+for found, wanted, ok in (("1.6.15.24356", "1.6", True), ("1.60.1", "1.6", False), ("1.6", "1.6.x", True), ("1.6.0.0", "1.6", True),
+                          ("7.4.25", "7.x", True), ("8.0.1", "7", False), ("v1.2.2", "1.2.2", True), ("1.2", "1.2.0", True),
+                          ("1.2", "1.2.1", False)):
+    check(f"version {found} for {wanted}", recipe.version_fits(found, wanted) == ok)
+V = os.path.join(W, "versions")
+put(V + "/a.exe", pe_file((1, 2, 2)))
+put(V + "/far.dll", pe_file()[:70] + b"\0" * ((1 << 20) - 75) + pe_file((2, 0))[132:])       # (across the reader's blocks)
+put(V + "/none.exe", pe_file())
+put(V + "/text", b"\0" * ((1 << 20) - 3) + b"v1.2.2 beta")
+put(V + "/wide", "v1.2.2".encode("utf-16-le"))
+check("a program's version number", recipe.version_numbers(V + "/a.exe") == ["1.2.2.0"], recipe.version_numbers(V + "/a.exe"))
+check("a version number across two blocks", recipe.version_numbers(V + "/far.dll") == ["2.0.0.0"], recipe.version_numbers(V + "/far.dll"))
+for want, fit in (({"file": "a.exe", "version": "1.2"}, "yes"), ({"file": "a.exe", "version": "1.3"}, "no"), ({"version": "1.3"}, "unknown"),
+                  ({"file": "none.exe", "version": "1.3"}, "unknown"), ({"file": "gone", "version": "1.3"}, "no"),
+                  ({"file": "text", "contains": "v1.2.2", "version": "b"}, "yes"), ({"file": "wide", "contains": "v1.2.2", "version": "b"}, "yes"),
+                  ({"file": "text", "contains": "v1.2.3", "version": "b"}, "no"),
+                  ({"file": "wide", "sha256": recipe.List([recipe.Text("0" * 64), recipe.Text(sha("v1.2.2".encode("utf-16-le")).upper())])}, "yes")):
+    check(f"version_here {sorted(want.items(), key=str)}"[:90], recipe.version_here(want, V)[0] == fit, recipe.version_here(want, V))
+check("build_of: Windows", recipe.build_of(V) == "windows")
+put(V + "/sub/game.x86_64", elf())
+check("build_of: a Linux game with a .exe of its own (C#)", recipe.build_of(V) == "linux")
+
+WIN = """recipe: 1
+name: Win Game
+kind: steam-windows
+steam:
+  app_id: 4242
+  folder: Win Game
+  program: Win.exe
+"""
+for name, text, words in [
+    ("needs_steam for Linux", WIN.replace("windows", "linux") + "  needs_steam: yes\n", "only works for a game's Windows version"),
+    ("tell_player without needs_steam", WIN + "tell_player: x\n", "needs  needs_steam: yes"),
+    ("a version in words without a way to see it", WIN + "game_version:\n  version: Gold\n  file: Win.exe\n", "add \"contains:\" or \"sha256:\""),
+    ("contains without a file", WIN + "game_version:\n  version: Gold\n  contains: x\n", "needs a \"file:\""),
+    ("a newest download", GOOD.replace("example.com/a.zip", "example.com/x/releases/latest/download/a.zip"), "which changes"),
+    ("a loose Linux folder", GOOD.split("download:")[0] + "needs:\n  folder: X\n  message: x\nprogram: run\n", "loose Linux program"),
+    ("steam-starts for a player's game", WIN.replace("steam-windows", "steam-starts"), "needs_steam: yes"),
+    ("a mod that is one file", WIN + f"mods:\n  - name: M\n    url: https://example.com/m.js\n    sha256: '{'1' * 64}'\n", "unpack: no"),
+    ("a 7z mod", WIN + f"mods:\n  - name: M\n    url: https://example.com/m.7z\n    sha256: '{'1' * 64}'\n", "only .zip mods"),
+    ("unpack: no without a file name", WIN + f"mods:\n  - name: M\n    url: https://example.com/a/\n    sha256: '{'1' * 64}'\n    unpack: no\n",
+     "file's name"),
+    ("unpack: no and a folder to keep", WIN + f"mods:\n  - name: M\n    url: https://example.com/a.js\n    sha256: '{'1' * 64}'\n    unpack: no\n"
+     "    keep_top_folder: yes\n", "means nothing"),
+    ("environment for a Windows game", WIN + "start:\n  environment:\n    WINEDLLOVERRIDES: x\n", "not something"),
+    ("own_copy in another kind", GOOD + "own_copy:\n  name: X\n", "cannot have \"own_copy\""),
+]:
+    got = wrong(text)
+    check(f"refused: {name}", any(words in t for _, t in got), got)
+got = wrong(GOOD + "start:\n  arguments:\n    - {slot}\n  one_cor: yes\nprogam: x\n")
+check("one {slot} without quotes does not hide the other mistakes", len(got) == 3 and "in quotes" in got[0][1], got)
+check("a player is not offered bundled", "bundled" not in wrong(GOOD.replace("linux-download", "windows"))[0][1])
+
+# ---- Steam has another build or version than the recipe needs
+CFG = os.path.join(STEAM, "config/config.vdf")
+T = '"InstallConfigStore"\n{\n\t"Software"\n\t{\n\t\t"Valve"\n\t\t{\n\t\t\t"Steam"\n\t\t\t{\n\t\t\t\t"CompatToolMapping"\n\t\t\t\t{\n%s' \
+    '\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n'
+put(CFG, T % '\t\t\t\t\t"4242"\n\t\t\t\t\t{\n\t\t\t\t\t\t"name"\t\t"droiddeck-fex"\n\t\t\t\t\t}\n\t\t\t\t\t"5"\n\t\t\t\t\t{\n\t\t\t\t\t\t"name"\t\t"p"\n\t\t\t\t\t}\n')
+ACF = os.path.join(STEAM, "steamapps/appmanifest_4242.acf")
+own("wingame.yaml", WIN + '  branch: "1.2"\n  branch_name: 1.2 - Old\ngame_version:\n  version: "1.2"\n  file: Win.exe\n')
+YES = ("--answer", "recipe=yes")
+a = run("prepare", "wingame", *YES)
+check("Windows, not installed: offers it on the right beta", a.get("ASK_ID") == "steam-setup" and "the Windows version, on the 1.2 version" in a["ASK"], a)
+a = run("prepare", "wingame", "--answer", "steam-setup=yes")
+check("... and Steam is set up", a.get("STOP_OK") == "1" and "start Win Game once from Steam" in a["STOP"] and '"BetaKey"\t\t"1.2"' in open(ACF).read()
+      and "droiddeck-fex" not in open(CFG).read() and '"5"' in open(CFG).read(), a)
+os.makedirs(os.path.join(STEAM, "steamapps/common/Win Game"))
+check("Steam is still downloading", "not finished downloading" in run("prepare", "wingame").get("STOP", ""))
+a_steam_game(4242, "Win Game", {"Win.exe": pe_file((1, 3))})
+a = run("prepare", "wingame", "--answer", "steam-setup=no")
+check("Windows: the wrong beta, by hand", "choose \"1.2 - Old\"" in a.get("STOP", ""), a)
+check("Windows: the wrong beta, offered", "switch Win Game to that version" in run("prepare", "wingame").get("ASK", ""))
+a_steam_game(4242, "Win Game", {"Win.exe": pe_file((1, 3))}, branch="1.2")
+a = run("prepare", "wingame")
+check("the right beta with another version in it", "need version 1.2 of the game" in a.get("STOP", "") and "it is 1.3.0.0" in a["STOP"], a)
+win = a_steam_game(4242, "Win Game", {"Win.exe": pe_file((1, 2, 7))}, branch="1.2")
+a = run("prepare", "wingame")
+check("the right version starts", a.get("PROGRAM", "").endswith("steam/wingame/Win.exe") and "has 1.2.7.0" in a["log"], a)
+own("wingame.yaml", WIN + 'game_version:\n  version: "1.3"\n  file: Win.exe\n  how_to_get: Ask Steam for 1.3.\n')
+a = run("prepare", "wingame", *YES)
+check("on a beta the recipe does not name: back to the normal version", "normal version" in a.get("ASK", ""), a)
+a = run("prepare", "wingame", "--answer", "steam-setup=yes")
+check("... which takes the beta out", a.get("STOP_OK") == "1" and "BetaKey" not in open(ACF).read(), a)
+a_steam_game(4242, "Win Game", {"Win.exe": pe_file((1, 2, 7))})
+check("how_to_get is shown", "Ask Steam for 1.3." in run("prepare", "wingame").get("STOP", ""))
+own("wingame.yaml", WIN.replace("steam-windows", "steam-linux").replace("Win.exe", "modloader") + "game_version:\n  version: 1.2\n"
+    f"mods:\n  - name: M\n    url: https://example.com/M\n    sha256: '{mod('', 'M', {'modloader': elf()})[4]}'\n")
+a = run("prepare", "wingame", *YES)
+check("the Windows build where the Linux one is needed, though a mod brings the program", "needs the Linux version" in a.get("ASK", ""), a)
+a = run("prepare", "wingame", "--answer", "steam-setup=no")
+check("... by hand", "choose \"Linux x86 (FEX)\"" in a.get("STOP", "") and "version of Win Game (1.2)" in a["STOP"], a)
+run("prepare", "wingame", "--answer", "steam-setup=yes")
+check("... set up", "droiddeck-fex" in open(CFG).read())
+
+# ---- the same game from another shop
+OWN = WIN + """own_copy:
+  name: Win Game
+  program: bin/Win.exe
+  message: GOG has it.
+game_version:
+  version: "1.2"
+  file: data.txt
+  contains: v1.2
+files:
+  - write: "{copy}/room.ini"
+    when: always
+    text: "{address}"
+start:
+  arguments: [-slot, "{slot}"]
+"""
+own("wingame.yaml", OWN)
+shutil.rmtree(win)
+a = run("prepare", "wingame", *YES)
+check("not in Steam: both ways are offered", "Without Steam" in a.get("ASK", "") and "GOG has it." in a["ASK"] and "version 1.2" in a["ASK"], a)
+mine = os.path.join(SHARED, "roms/win game")
+put(mine + "/Win Game/bin/Win.exe", pe_file())
+put(mine + "/Win Game/data.txt", "v1.2")
+before = tree(mine)
+a = run("prepare", "wingame", slot="A\nB")
+c = os.path.join(BASE, "games/wingame")
+check("a folder in roms is used, without Steam", a.get("PROGRAM") == c + "/bin/Win.exe" and open(c + "/room.ini").read() == "archipelago.gg:12345"
+      and a["ARG"] == ["-slot", "A B"] and a["USER"].endswith("compatdata/4242/pfx/drive_c/users/steamuser"), a)
+check("the player's folder is not changed", tree(mine) == before)
+check("the copy is kept", "up to date" in run("prepare", "wingame")["log"])
+put(mine + "/Win Game/data.txt", "v1.3")
+a = run("prepare", "wingame")
+check("another version in roms", "need version 1.2" in a.get("STOP", "") and "Replace win game in Droidipelago/roms" in a["STOP"]
+      and "Steam copy instead" in a["STOP"], a)
+shutil.rmtree(mine)
+put(os.path.join(SHARED, "roms/WIN GAME.ZIP"), a_zip({"Win Game/bin/Win.exe": pe_file(), "Win Game/data.txt": "v1.2"}))
+a = run("prepare", "wingame")
+check("a zip in roms is used", a.get("PROGRAM") == c + "/bin/Win.exe" and "WIN GAME.ZIP" in a["log"], a)
+put(os.path.join(SHARED, "roms/WIN GAME.ZIP"), a_zip({"run": elf()}))
+a = run("prepare", "wingame")
+check("the Linux version in a zip where Windows is needed", "needs the Windows version" in a.get("STOP", "") and "It is the Linux version" in a["STOP"], a)
+os.remove(os.path.join(SHARED, "roms/WIN GAME.ZIP"))
+check("ROM= names a copy that is not there", "ROM= line names other" in run("find", "wingame", rom="other").get("STOP", ""))
+own("wingame.yaml", OWN.replace("steam-windows", "steam-linux"))
+put(mine + "/bin/Win.exe", elf())
+check("a loose Linux folder: zip it", "one zip file instead" in run("find", "wingame").get("STOP", ""))
+shutil.rmtree(mine)
+
+# ---- a Windows game that Steam does not know
+DOWNLOADS["https://example.com/free.zip"] = free = a_zip({"Free.exe": pe_file(), "AP.json": "{}"})
+FREE = f"recipe: 1\nname: Free\nkind: windows-download\ndownload:\n  url: https://example.com/free.zip\n  sha256: {sha(free)}\nprogram: Free.exe\n"
+own("free.yaml", FREE + "files:\n  - update_json: '{copy}/AP.json'\n    set: {server: '{address}'}\n"
+    "  - write: '{windows_user}/AppData/x.txt'\n    text: x\n")
+a, f = run("prepare", "free", *YES), run("find", "free")
+check("windows-download: copy, settings and a prefix of its own", a.get("PROGRAM", "").endswith("games/free/Free.exe") and
+      2 ** 31 <= int(f["APPID"]) < 2 ** 32 and f"compatdata/{f['APPID']}/pfx" in a["USER"] and os.path.isfile(a["USER"] + "/AppData/x.txt"), (a, f))
+os.environ["AP_PROTON_PID"] = ""
+check("windows-download: outside DroidDeck", "is a game for Windows" in run("find", "free").get("STOP", ""))
+os.environ["AP_PROTON_PID"] = "1"
+
+# ---- a game that needs Steam: Steam starts Droidipelago's copy (steam_wrap.sh, below)
+NEEDS = WIN + "  needs_steam: yes\nown_copy:\n  name: Win Game\ntell_player: Press Archipelago.\n" + \
+    f"mods:\n  - name: M\n    url: https://example.com/a/mod%40b.js\n    sha256: '{sha(b'js')}'\n    unpack: no\n    into: mods\n" + \
+    "files:\n  - write: '{copy}/room.ini'\n    text: '{slot}'\nstart:\n  arguments: ['-slot', '{slot}']\n"
+DOWNLOADS["https://example.com/a/mod%40b.js"] = b"js"
+own("wingame.yaml", NEEDS)
+win = a_steam_game(4242, "Win Game", {"Win.exe": pe_file(), "other/Launcher.exe": pe_file()})
+check("needs_steam: never started", "has not been started on this device yet" in run("prepare", "wingame", *YES).get("STOP", ""))
+os.makedirs(os.path.join(STEAM, "steamapps/compatdata/4242/pfx/drive_c/users/steamuser"))
+a = run("prepare", "wingame")
+check("needs_steam: asks for the launch option", a.get("ASK_ID") == "launch-option", a)
+a = run("prepare", "wingame", "--answer", "launch-option=yes")
+c = os.path.join(BASE, "steam/wingame")
+check("needs_steam: ready", run("find", "wingame")["STARTS"] == "steam" and a.get("PROGRAM") == c + "/Win.exe" and a["GAMEDIR"] == win
+      and a["TELL"] == "Press Archipelago." and a["ARG"] == ["-slot", "Some Player"], a)
+os.environ["AP_PROTON_PID"] = ""                       # (the launcher stops the Proton starter for a game Steam starts)
+check("needs_steam: prepared without the Proton starter", run("prepare", "wingame").get("PROGRAM") == c + "/Win.exe")
+os.environ["AP_PROTON_PID"] = "1"
+check("a mod that stays one file", open(c + "/mods/mod@b.js").read() == "js" and "-> mods/mod@b.js" in a["log"], a)
+put(os.path.join(SHARED, "roms/Win Game/Win.exe"), pe_file())
+check("needs_steam does not hold for a copy from another shop", run("find", "wingame")["STARTS"] == "")
+shutil.rmtree(os.path.join(SHARED, "roms/Win Game"))
+a_steam_game(99, "Locked", {"Locked.exe": pe})
+shutil.rmtree(os.path.join(STEAM, "steamapps/common/Locked/EasyAntiCheat"))
+a = run("prepare", "locked")
+check("Steam's copy protection: what the recipe needs", "needs_steam: yes" in a.get("STOP", ""), a)
+
+# steam_wrap.sh with stand-ins for FEX, the runtime's Python, Proton and the game
+RTW = os.path.join(W, "wrap/runtime")
+shutil.copy(os.path.join(FILES, "steam_wrap.sh"), put(os.path.join(RTW, "steam_wrap.sh"), ""))
+os.chmod(os.path.join(RTW, "steam_wrap.sh"), 0o755)
+fex = put(os.path.join(W, "wrap/fex"), '#!/bin/bash\nwhile [ "$1" != -- ]; do shift; done; shift\nprintf "%s|" "$AP_SLOT" "${@:2}" >> "' + W
+          + '/wrap/client"\nexec sleep 60\n', 0o755)
+put(os.path.join(RTW, "runtime/python/bin/python3"), "#!/bin/sh\n", 0o755)
+os.makedirs(os.path.join(RTW, "archipelago"))
+os.makedirs(os.path.join(W, "wrap/logs"))
+proton = put(os.path.join(W, "wrap/proton"), '#!/bin/bash\n{ pwd; printf "%s\\n" "$@"; } > "' + W + '/wrap/game"\nsleep 1\nexit 7\n', 0o755)
+
+
+def wrapped(client="text", component="", program=c + "/Win.exe", command=(win + "/other/Launcher.exe", "-steam")):
+    for n in ("client", "game"):
+        if os.path.exists(os.path.join(W, "wrap", n)):
+            os.remove(os.path.join(W, "wrap", n))
+    put(os.path.join(W, "wrap/steam/wingame.request"), "".join(f"{k}={v}\n" for k, v in (
+        ("CLIENT", client), ("SERVER", "a.gg:1"), ("SLOT", "Some Player"), ("PASSWORD", ""), ("LOGS", W + "/wrap/logs"), ("PFXUSER", W),
+        ("GAMEDIR", win), ("COPYTO", ""), ("MADE", int(time.time())), ("COMPONENT", component), ("PROGRAM", program), ("ARG", "-slot"),
+        ("ARG", "$(x) y"))))
+    rc = subprocess.run([os.path.join(RTW, "steam_wrap.sh"), "wingame", proton, "waitforexitandrun", *command], timeout=60,
+                        env={**os.environ, "AP_TEST_FEXRUN": fex}).returncode
+    return rc, *(open(os.path.join(W, "wrap", n)).read() if os.path.exists(os.path.join(W, "wrap", n)) else "" for n in ("game", "client"))
+
+
+rc_, game, client = wrapped()
+check("steam_wrap: Steam starts the copy, in its folder, with the recipe's arguments", rc_ == 7 and game.split("\n")[:-1] ==
+      [c, "waitforexitandrun", c + "/Win.exe", "-steam", "-slot", "$(x) y"], (rc_, game))
+check("steam_wrap: the text client beside it", client.startswith("Some Player|CommonClient.py|--connect|a.gg:1|--nogui|"), client)
+check("steam_wrap: a component of the world", "run_client.py|--component|My Client|--connect" in wrapped("component", "My Client")[2])
+rc_, game, client = wrapped(client="wargroove", program="")
+check("steam_wrap: a steam-starts game as before", win + "/other/Launcher.exe" in game and c not in game and f"proton_client.py|wargroove|{W}|{win}|--connect" in client, (game, client))
+put(os.path.join(W, "wrap/fex"), open(fex).read().replace("sleep 60", "true"), 0o755)
+rc_, game, client = wrapped(command=("/nowhere/Game.exe",))
+check("steam_wrap: no program to replace gives a message, not the unmodded game", rc_ == 1 and not game and "msgbox.py" in client, (rc_, game, client))
+subprocess.run([os.path.join(RTW, "steam_wrap.sh"), "wingame", proton, "run", win + "/Win.exe"], timeout=60, env={**os.environ, "AP_TEST_FEXRUN": fex})
+check("steam_wrap: started from Steam itself, the game is the normal one", win + "/Win.exe" in open(W + "/wrap/game").read())
+
+# ---- separate_saves: the copy gets a Wine prefix of its own, so Steam's saves and settings folder stay out of it
+own("wingame.yaml", WIN + "  separate_saves: yes\nfiles:\n  - link: '{windows_user}/AppData/m'\n    to: '{copy}/Win.exe'\n")
+a_steam_game(4242, "Win Game", {"Win.exe": pe_file()})
+f, a = run("find", "wingame"), run("prepare", "wingame", *YES)
+check("separate_saves: a prefix of its own, and the link goes there", 2 ** 31 <= int(f["APPID"]) < 2 ** 32
+      and f"compatdata/{f['APPID']}/pfx" in a.get("USER", "") and os.path.islink(a["USER"] + "/AppData/m")
+      and not os.path.lexists(os.path.join(STEAM, "steamapps/compatdata/4242/pfx/drive_c/users/steamuser/AppData/m")), (f, a))
+for text, words in ((WIN + "  separate_saves: yes\n  needs_steam: yes\n", "Steam decides"),
+                    (WIN.replace("steam-windows", "steam-linux") + "  separate_saves: yes\n", "only works for a game's Windows")):
+    check(f"refused: separate_saves ({words})", any(words in t for _, t in wrong(text)), wrong(text))
+
+# ---- OpenTTD's recipe: the room changes in archipelago.cfg, and what the game added to the file stays
+DOWNLOADS["https://example.com/ottd.zip"] = ottd = a_zip({"openttd-x/openttd": elf()})
+text = open(os.path.join(FILES, "recipes/openttd.yaml"), encoding="utf-8").read()
+text = re.sub(r"(?m)^also:.*\n", "", re.sub(r"url: \S+", "url: https://example.com/ottd.zip", re.sub(r"sha256: \w+", f"sha256: {sha(ottd)}", text)))
+own("ottd2.yaml", text)
+a = run("prepare", "ottd2", *YES, slot="First")
+cfg = os.path.join(os.path.dirname(a["ARG"][1]), "archipelago.cfg")
+check("OpenTTD: the settings, and -c", a["ARG"][0] == "-c" and open(cfg).read() == "[archipelago]\nserver = archipelago.gg:12345\nslot = First\npassword = \n"
+      and "fullscreen = true" in open(a["ARG"][1]).read(), (a, open(cfg).read()))
+put(cfg, open(cfg).read().replace("password = \n", "password = old\nuuid = 0123abcd\n"))
+run("prepare", "ottd2", slot="Second", password="pw", server="other.example:38281")
+check("OpenTTD: a new room changes the three values, and the game's own id stays", open(cfg).read() ==
+      "[archipelago]\nserver = other.example:38281\nslot = Second\npassword = pw\nuuid = 0123abcd\n", open(cfg).read())
+
+# ---- the shipped One Step From Eden and Caves of Qud, with made-up copies of the games and mods
+lock([mod("cavesofqud", "Archipelago", {"CavesOfQudArchipelagoRandomizer/manifest.json": "{}"})])
+a_steam_game(333640, "Caves of Qud", {"CoQ.exe": pe_file(), "CoQ_Data/x": "x"})
+a = run("prepare", "cavesofqud")
+m = os.path.join(a.get("USER", "?"), "AppData/LocalLow/Freehold Games/CavesOfQud/Mods/CavesOfQudArchipelagoRandomizer")
+check("Caves of Qud: the mod is linked in the copy's own settings folder only", os.path.isfile(m + "/manifest.json")
+      and "/compatdata/333640/" not in a["USER"], a)
+lock([mod("onestepfromeden", "Archipelago", {"OSFE_Data/Managed/AP.dll": "ap", "OSFE_Data/StreamingAssets/Mods/osfe_archi/a.dll": "a"})])
+osfe = a_steam_game(960690, "One Step From Eden", {"OSFE.exe": pe_file(), "OSFE_Data/Managed/Assembly-CSharp.dll": "game",
+                                                  "OSFE_Data/StreamingAssets/Mods/readme.txt": "r"})
+a = run("prepare", "onestepfromeden")
+c = os.path.join(BASE, "steam/onestepfromeden")
+check("One Step From Eden: the mod in real copies of the folders the game changes, and saves of its own", a.get("PROGRAM") == c + "/OSFE.exe"
+      and open(c + "/OSFE_Data/Managed/AP.dll").read() == "ap" and not os.path.islink(c + "/OSFE_Data/Managed/Assembly-CSharp.dll")
+      and os.path.isfile(c + "/OSFE_Data/StreamingAssets/Mods/osfe_archi/a.dll") and "/compatdata/960690/" not in a["USER"]
+      and not os.path.exists(osfe + "/OSFE_Data/Managed/AP.dll"), a)
+
+# ---- a patch and a client from an .apworld the player added
+gm = a_steam_game(77, "Gm", {"Gm.exe": pe_file(), "data.win": data_win})
+GM = f"recipe: 1\nname: Gm\nkind: steam-windows\nsteam:\n  app_id: 77\n  program: Gm.exe\npatches:\n  - file: data.win\n" \
+     f"    with: gm/data/patch.bsdiff\n    original_sha256: {sha(data_win)}\nworld:\n  file: gm\n  version: 2.x\nclient:\n  component: Gm Client\n"
+own("gm.yaml", GM)
+a = run("prepare", "gm", *YES)
+check("a patch whose .apworld is missing", "needs the file gm.apworld" in a.get("STOP", "") and "newer" not in a["STOP"], a)
+put(os.path.join(SHARED, "apworlds/GM.apworld"), a_zip({"gm/data/x": "x", "gm/archipelago.json": '{"world_version": "2.1.0"}'}))
+check("an .apworld without the patch", "has no data/patch.bsdiff in it" in run("prepare", "gm").get("STOP", ""))
+put(os.path.join(SHARED, "apworlds/GM.apworld"), a_zip({"gm/data/patch.bsdiff": bsdiff4.diff(data_win, b"patched"),
+                                                       "gm/archipelago.json": '{"world_version": "2.1.0"}'}))
+a = run("prepare", "gm")
+check("a patch from an added .apworld", a.get("PROGRAM") and open(BASE + "/steam/gm/data.win", "rb").read() == b"patched"
+      and "the one here is 2.1.0" in a["log"] and "may not work" not in a["log"], a)
+own("gm.yaml", GM.replace("2.x", "3"))
+a = run("prepare", "gm", *YES, "--check", name="gm")
+check("another version of the world is said, not refused", a.get("STOP_TITLE") == "Ready to try" and "May not work: this recipe is made for version 3" in a["STOP"], a)
+check("a game file named like the game does not hide file names in the report", "<name>" not in
+      open(os.path.join(SHARED, "logs/gm/recipe-check.txt")).read())
+
+# ---- recipe.py on the command line
+def line(*args, net=None):
+    """(exit code, what it printed). net: {address: bytes} in place of the internet."""
+    real, recipe.fetch = recipe.fetch, lambda url, out=None: ((out.write(net[url]) if out else 0), (sha(net[url]), len(net[url])))[1]
+    out, sys.stdout = sys.stdout, io.StringIO()
+    try:
+        return recipe.main(list(args)), sys.stdout.getvalue()
+    finally:
+        recipe.fetch, sys.stdout = real, out
+
+
+R = os.path.join(W, "r.yaml")
+put(R, WIN + f"mods:\n  - name: M\n    url: https://example.com/m.zip\n    sha256: '{sha(b'js')}'\n")
+os.makedirs(os.path.join(W, "empty"))
+code, text = line("check", R, "--game-folder", os.path.join(W, "empty"))
+check("checker: an empty folder is not fine", "Win.exe is not in the game's folder" in text and "Nothing speaks against" not in text, text)
+code, text = line("check", R, "--download", net={"https://example.com/m.zip": b"js"})
+check("checker: a mod that is no zip", code == 1 and "CANNOT WORK: this mod is not a .zip" in text, text)
+code, text = line("check", R, "--game-folder", V)
+check("checker: the Linux version where Windows is needed", code == 1 and "this is the game's Linux version" in text, text)
+two = a_zip({"top/a.dll": "x", "top/b/c": "y"})
+for keep, words in (("no", "goes into Mods: a.dll, b/"), ("yes", "goes into Mods: top/")):
+    put(R, WIN + f"mods:\n  - name: M\n    url: https://example.com/m.zip\n    sha256: {sha(two)}\n    into: Mods\n    keep_top_folder: {keep}\n")
+    text = line("check", R, "--download", net={"https://example.com/m.zip": two})[1]
+    check(f"checker: says where a mod goes (keep_top_folder: {keep})", words in text, text)
+for data, program, words in ((a_zip({"x/run": pe_file()}), "run", "is a Windows program. Use  kind: windows-download"),
+                             (a_zip({"x/run.sh": "x"}), "run", "run is not in it. It has: run.sh"), (b"#!", "run", "not a .zip or tar"),
+                             (a_zip({"x/run": elf()}), "run", "fine: run is in it")):
+    put(R, GOOD.replace("0" * 64, sha(data)))
+    text = line("check", R, "--download", net={"https://example.com/a.zip": data})[1]
+    check(f"checker: looks inside a download: {words}", words in text, text)
+put(R, GOOD)
+code, text = line("check", R)
+check("checker: a placeholder checksum", code == 1 and "placeholder" in text, text)
+code, text = line("sha256", R)
+check("checker: the checksum of a file", code == 0 and text == f"sha256: {sha(GOOD.encode())}\n", text)
+check("checker: http and a missing file are explained", "https://" in line("sha256", "http://x/y")[1] and "could not be read" in line("sha256", "/no")[1])
 
 # ---------------------------------------------------------------- the games in the runtime
 for prog in ("meritous/meritous", "apdoom/crispy-doom", "apdoom/crispy-heretic", "v6ap/VVVVVV", "aquaria/aquaria_randomizer"):

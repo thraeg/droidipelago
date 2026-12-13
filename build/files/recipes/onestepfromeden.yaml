@@ -1,0 +1,31 @@
+# One Step From Eden with Surreptitious1's Archipelago mod (WTFPL), on the Windows version, which DroidDeck's Steam installs.
+# https://github.com/Surreptitious1/OSFE-Archipelago-Client-Mod  The world: https://github.com/Surreptitious1/OSFE-APWorld
+# The mod is downloaded on the handheld from its release page; nothing of it is in Droidipelago. Its version and checksum are in
+# community/steam_mods.lock.
+#
+# Tried on an AYN Thor on 12 December 2026, for a few minutes in a room on the handheld: it joined, an item arrived and a
+# check was sent. Long play, sleep and archipelago.gg are untried. That was with Steam's saves; separate_saves is untried.
+#
+# The mod unlocks every character, loadout and cosmetic in the save it is used with, so Droidipelago's copy keeps saves of its
+# own (separate_saves): the player's saves in Steam stay as they were.
+# In the game: Mods, INSTALL MODS, then Options, ARCHIPELAGO for the room, then CONNECT.
+recipe: 1
+name: One Step From Eden
+also: [osfe]
+kind: steam-windows
+memory_mb: 2000
+
+steam:
+  app_id: 960690
+  folder: One Step From Eden
+  program: OSFE.exe
+  separate_saves: yes
+
+# The game changes these folders when it installs mods, so they are real copies, not links to Steam's files.
+copy_whole:
+  - OSFE_Data/Managed
+  - OSFE_Data/StreamingAssets/Mods
+
+mods:
+  - pinned: Archipelago
+    keep_top_folder: yes             # (the zip has OSFE_Data at its top, which goes into the game's folder)

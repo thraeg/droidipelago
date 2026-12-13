@@ -172,6 +172,10 @@ to check.
 | Windows game, guide silent on Linux | A Hat in Time, Blasphemous, Bomb Rush Cyberfunk, DLC Quest, Hylics 2, Inscryption, Kingdom Hearts, Kingdom Hearts 2, Lingo, The Messenger, Muse Dash, Noita, Overcooked! 2, Raft, Risk of Rain 2, Satisfactory, A Short Hike, The Witness |
 | Windows only per guide | Civilization VI, Choo-Choo Charles |
 
+Not in this catalog, which lists Archipelago 0.6.8's own worlds: community worlds that ship as recipes. OpenTTD (a free Linux
+game with Archipelago built in), One Step From Eden and Caves of Qud (Windows versions from Steam, with mods) were tried briefly
+on an AYN Thor ([COMPATIBILITY.md](COMPATIBILITY.md#steam-games-from-the-players-own-copy)).
+
 4 + 4 + 8 + 18 + 2 = the 36 PC games.
 
 Things that cut across the kinds:

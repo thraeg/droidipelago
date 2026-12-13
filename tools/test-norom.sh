@@ -811,12 +811,83 @@ if want_own recipe-game-starts; then
   rm -f "$S"/recipes/*.yaml "$S/patches/MyGame.txt" "$S/roms/mygame.zip" "$W/mygame/seconds"
   record recipe-game-starts "a game only a player's recipe knows joins a room" "$WHY"
 fi
+# A Windows game of a Steam recipe, from a copy the player put in roms and with no Steam here, under a stand-in for
+# DroidDeck's Proton. Then the same without a Proton, with the wrong version, and by way of Steam (needs_steam) up to the
+# handover. Droidipelago.sh starts its Proton loop on ARM only, so a stand-in uname says aarch64 to it, and a stand-in
+# droiddeck-fex runs the launcher directly, without the stand-in uname. What the case makes outside the test's folder is moved
+# into that folder at the end.
+if want_own recipe-windows-game; then
+  echo; echo "######## recipe-windows-game. a Windows game from the player's own copy"
+  WHY=; R=$W/wingame; PR=/usr/local/bin/droiddeck-proton-run; SL=/usr/local/bin/droiddeck-steam-launch; ST=/root/.local/share/Steam
+  FX=/usr/local/bin/droiddeck-fex
+  mkdir -p "$R/before" "$R/after" "$R/bin"; mv "$S"/patches/* "$S"/roms/* "$R/before/" 2>/dev/null
+  MYWIN="$S/roms/My Windows Game"; mkdir -p "$MYWIN/bin"; LOG=$D/MyWin/logs/launcher.log
+  cat > "$S/recipes/mywin.yaml" <<'EOF'
+recipe: 1
+name: My Windows Game
+kind: steam-windows
+steam:
+  app_id: 987654
+  folder: My Windows Game
+  program: Game.exe
+own_copy:
+  name: My Windows Game
+  program: bin/Game.exe
+game_version:
+  version: "1.2"
+  file: version.txt
+  contains: v1.2
+files:
+  - write: "{copy}/room.ini"
+    when: always
+    text: "{address}"
+start:
+  arguments: ["-slot", "{slot}"]
+EOF
+  printf 'MZ' > "$MYWIN/bin/Game.exe"; echo v1.2 > "$MYWIN/version.txt"
+  printf 'SLOT=Tester\nSERVER=127.0.0.1:38283\nGAME=mywin\n' > "$S/patches/MyWin.txt"
+  win_start() {  # win_start [VARIABLE=value]
+    env -i DISPLAY="${DISPLAY:-}" HOME=/root PATH="$R/bin:/usr/local/bin:/usr/bin:/bin" TERM=xterm AP_SELFTEST=300 AP_SELFTEST_ANSWER=yes "$@" \
+      bash -c 'cd -P '"$APPDIR"' && timeout 200 bash ./Droidipelago.sh' > "$W/out.txt" 2>&1
+    RC=$?; N=$((N + 1)); echo "launcher exit=$RC"; cp "$W/out.txt" "$R/out.$N"; cp "$LOG" "$R/log.$N" 2>/dev/null; cp "$D/MyWin/logs/pcgame.log" "$R/pcg.$N" 2>/dev/null
+  }; N=0
+  if [ -e "$PR" ] || [ -e "$SL" ] || [ -e "$ST" ] || [ -e "$FX" ]; then WHY=" a DroidDeck or a Steam is here already;"; else
+    printf '#!/bin/sh\n[ "$1" = -m ] && { echo aarch64; exit 0; }\nexec /bin/uname "$@"\n' > "$R/bin/uname"
+    printf '#!/bin/bash\nwhile [ "$1" != -- ]; do shift; done; shift\nexport PATH=/usr/local/bin:/usr/bin:/bin\nexec "$@"\n' > "$FX"
+    chmod 755 "$R/bin/uname" "$FX"
+    printf '#!/bin/bash\n{ printf "%%s|" "$@"; cat "${3%%/bin/Game.exe}/room.ini"; } > %s/ran\nsleep 24\n' "$R" > "$PR"; chmod 755 "$PR"
+    win_start; cat "$R/ran" 2>/dev/null; echo
+    [ "$RC" = 0 ] || WHY="$WHY exit code $RC, expected 0;"
+    [ "$(cat "$R/ran" 2>/dev/null)" = "--prefix|987654|$D/games/mywin/bin/Game.exe|-slot|Tester|127.0.0.1:38283" ] || WHY="$WHY Proton was not called as expected;"
+    grep -q '^!! ' "$LOG" 2>/dev/null && WHY="$WHY launcher.log has a problem line: $(grep -m1 '^!! ' "$LOG" | cut -c1-120);"
+    printf '#!/bin/bash\necho "droiddeck-proton-run: no Proton is installed yet; open Steam once and it is downloaded for you"\nexit 69\n' > "$PR"
+    win_start; grep -q 'has not downloaded what it needs to run those' "$LOG" 2>/dev/null || WHY="$WHY no Proton gave no message;"
+    echo v1.3 > "$MYWIN/version.txt"
+    win_start; grep -q 'need version 1.2 of the game' "$LOG" 2>/dev/null || WHY="$WHY the wrong version gave no message;"
+    # needs_steam: a made-up Steam that has the game, and a stand-in for DroidDeck's starter of Steam
+    mv "$MYWIN" "$R/after/own"
+    mkdir -p "$ST/steamapps/common/My Windows Game" "$ST/steamapps/compatdata/987654/pfx/drive_c/users/steamuser" "$ST/userdata/1/config"
+    printf 'MZ' > "$ST/steamapps/common/My Windows Game/Game.exe"; echo v1.2 > "$ST/steamapps/common/My Windows Game/version.txt"
+    printf '"AppState"\n{\n\t"installdir"\t\t"My Windows Game"\n\t"buildid"\t\t"1"\n\t"StateFlags"\t\t"4"\n}\n' > "$ST/steamapps/appmanifest_987654.acf"
+    printf '"UserLocalConfigStore"\n{\n"Software"\n{\n"Valve"\n{\n"Steam"\n{\n"apps"\n{\n}\n}\n}\n}\n}\n' > "$ST/userdata/1/config/localconfig.vdf"
+    sed -i 's/^  program: Game.exe/&\n  needs_steam: yes/' "$S/recipes/mywin.yaml"
+    printf '#!/bin/bash\necho "$@" > %s/steam\n' "$R" > "$SL"; chmod 755 "$SL"
+    win_start DD_LAUNCH_DIR="$R"; cat "$D/steam/mywin.request" 2>/dev/null
+    [ "$(cat "$R/steam" 2>/dev/null)" = "bigpicture 987654" ] || WHY="$WHY Steam was not asked to start the game;"
+    grep -q 'steam_wrap.sh mywin %command%' "$ST/userdata/1/config/localconfig.vdf" || WHY="$WHY the launch option is missing;"
+    { grep -qx "PROGRAM=$D/steam/mywin/Game.exe" "$D/steam/mywin.request" && grep -qx 'CLIENT=text' "$D/steam/mywin.request" &&
+      grep -qx 'ARG=Tester' "$D/steam/mywin.request"; } 2>/dev/null || WHY="$WHY the request for steam_wrap.sh is not right;"
+    mv "$PR" "$SL" "$ST" "$FX" "$R/after/"
+  fi
+  mv "$S/recipes/mywin.yaml" "$S/patches/MyWin.txt" "$R/after/"
+  record recipe-windows-game "a Windows game from the player's own copy, and by way of Steam" "$WHY"
+fi
 }
 
 # The happy path: APQuest (a game inside Archipelago, no game data needed) joins a solo multiworld hosted here.
 # Passes when the launcher's text client and the game's own client have both joined the room, the companion page
 # answers, and the game ends without any message once it is closed.
-if want_own apquest-happy-path || want recipe-game-starts; then
+if want_own apquest-happy-path || want recipe-game-starts || want recipe-windows-game; then
   echo; echo "######## apquest-happy-path. APQuest joins a room hosted here"
   rm -rf "$S"/patches/* "$S/logs" "$S/settings.conf"; WHY=
   AQ=$W/aq; mkdir -p "$AQ/players" "$AQ/out"

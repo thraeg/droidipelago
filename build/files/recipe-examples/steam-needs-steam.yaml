@@ -1,0 +1,36 @@
+# A Windows game that only runs while Steam is running: started without it, it closes again or stops with an error that
+# names steam_api64.dll. Steam then starts the game, but Droidipelago's copy of it, with the mods; Steam's own stays as it is.
+# Steam needs a launch option for that, which Droidipelago adds after asking. Players start the game from Droidipelago.
+#
+# Tried on a PC with stand-ins for Steam and the game only, not yet with a real game on a handheld.
+# Copy this file into Droidipelago/recipes, name it after the game (mygame.yaml starts with GAME=mygame) and change it.
+
+recipe: 1
+name: My Game
+kind: steam-windows
+
+steam:
+  app_id: 123456                  # the number in the game's address in the Steam store
+  folder: My Game                 # its folder in steamapps/common
+  program: MyGame.exe             # what is started, also when Steam would start another program of the game
+  needs_steam: yes
+
+mods:
+  - name: Archipelago
+    version: "1.0"
+    url: https://github.com/someone/mygame-archipelago/releases/download/v1.0/archipelago.js
+    sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+    into: mods
+    unpack: no                    # the mod is this one file, not a zip to unpack
+
+# Shown just before Steam opens.
+tell_player: In the game, choose Archipelago in the main menu. The room is filled in.
+
+files:
+  - write: "{copy}/archipelago.ini"
+    when: always
+    text: |
+      [connection]
+      server={address}
+      slot={slot}
+      password={password}

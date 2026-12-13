@@ -11,10 +11,11 @@ name), PCG_SERVER, PCG_SLOT, PCG_PASSWORD, STEAM_SETUP.
 
 The answer file holds key, value, key, value, ... each ended by a NUL byte; launch.sh reads it into variables it has
 named itself and never runs any of it. Keys: ID TITLE KIND MEMORY PARTS CLIENT COMPONENT APPID DATA PROGRAM FOLDER WAIT
-ONE_CORE STRICT USER GAMEDIR TELL; ARG and ENV (repeated); STOP (a message that ends the start) with STOP_TITLE and
+ONE_CORE STRICT USER GAMEDIR TELL STARTS ("steam": Steam starts the game, not the launcher); ARG and ENV (repeated); STOP (a message that ends the start) with STOP_TITLE and
 STOP_OK (it is not a failure); ASK (a question) with ASK_ID. What was done goes to standard output, for the log.
 """
 import fnmatch
+import hashlib
 import json
 import os
 import re
@@ -25,6 +26,7 @@ import tarfile
 import time
 import traceback
 import zipfile
+import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))     # (helpers run with -I)
 import aputil  # noqa: E402
@@ -101,6 +103,9 @@ class Game:
         self.steam = self.r.get("steam") or {}
         self.start = self.r.get("start") or {}
         self.needed = self.copy = self.gamedir = self.user = self.program = ""
+        self.windows = self.kind in rc.WINDOWS_KINDS
+        self.needs_steam = rc.is_yes(self.steam.get("needs_steam"))
+        self.version = self.r.get("game_version") or ({"version": self.steam["version"]} if "version" in self.steam else {})
 
     def unknown(self, own, shipped):
         games = {}
@@ -134,13 +139,28 @@ class Game:
         self.put("CLIENT", self.client)
         if self.client == "component":
             self.put("COMPONENT", self.r.get("client")["component"])
-        self.put("APPID", self.steam.get("app_id", ""))
+        self.put("APPID", self.appid)
         say(f"recipe {self.id} ({'your own, from Droidipelago/recipes' if self.whose == 'own' else 'from Droidipelago'}): "
             f"{self.title}, {rc.KINDS[self.kind]}")
         self.in_droiddeck()
         self.find_needed()
         if self.needed:
             self.put("DATA", self.needed)
+        self.put("STARTS", self.starts)
+
+    @property
+    def appid(self):
+        """The number of the game's Wine prefix (droiddeck-proton-run --prefix), which is its Steam number when it has one: so
+        a copy from another shop has the saves Steam's copy has. Others get one as Steam gives to games added to it by hand, and
+        so does a Steam game with  separate_saves: yes , whose copy then has a Windows user folder of its own."""
+        if "app_id" in self.steam and not rc.is_yes(self.steam.get("separate_saves")):
+            return str(self.steam["app_id"])
+        return str(zlib.crc32(("droidipelago " + self.id).encode()) | 0x80000000) if self.windows else ""
+
+    @property
+    def starts(self):
+        """Who starts the game: "steam" for one that needs Steam, unless the player brought a copy that does not."""
+        return "steam" if self.kind == "steam-starts" or self.needs_steam and not self.needed else ""
 
     def in_droiddeck(self):
         """The Steam kinds need something only DroidDeck has."""
@@ -150,15 +170,22 @@ class Game:
             raise Stop(f"{t} is a Steam game: Droidipelago starts it inside DroidDeck, from your own copy installed by Steam there. "
                        "Start Droidipelago from DroidDeck to play it.")
         request = os.environ.get("AP_PROTON_REQ", "")
-        if self.kind == "steam-windows" and not (os.environ.get("AP_PROTON_PID") and request and os.path.isdir(request)):
+        if self.kind == "windows-download" and not (os.environ.get("AP_PROTON_PID") and request and os.path.isdir(request)):
+            raise Stop(f"{t} is a game for Windows: Droidipelago starts it inside DroidDeck. Start Droidipelago from DroidDeck to play it. "
+                       f"{old}")
+        # (Steam starts a game that needs it, and the launcher stops the Proton starter then.)
+        if self.kind == "steam-windows" and self.starts != "steam" and not (os.environ.get("AP_PROTON_PID") and request
+                                                                           and os.path.isdir(request)):
             raise Stop(f"{t} is a Steam game for Windows: Droidipelago starts it inside DroidDeck, from your own copy installed by "
                        f"Steam there. Start Droidipelago from DroidDeck to play it. {old}")
-        if self.kind == "steam-starts" and not (tool("droiddeck-steam-launch") and os.environ.get("DD_LAUNCH_DIR")):
+        if (self.kind == "steam-starts" or self.needs_steam) and not (tool("droiddeck-steam-launch") and os.environ.get("DD_LAUNCH_DIR")):
             raise Stop(f"{t} is a Steam game for Windows: Droidipelago starts it through DroidDeck's Steam, from your own copy "
                        f"installed there. Start Droidipelago from DroidDeck to play it. {old}")
 
     def find_needed(self):
-        """The file or folder the player copies in (needs:), in any upper or lower case. ROM= names another."""
+        """The file or folder the player copies in (needs:, own_copy:), in any upper or lower case. ROM= names another."""
+        if self.r.get("own_copy"):
+            self.find_own_copy()
         needs = self.r.get("needs")
         if not needs:
             return
@@ -180,6 +207,40 @@ class Game:
                 return
         raise Stop(rc.fill(str(needs["message"]), {"wanted": want}))
 
+    def find_own_copy(self):
+        """A copy of a Steam game from another shop: a folder or an archive in roms. When there is one, it is used, and Steam is
+        not looked at. Only an archive for a Linux game (see rc.LOOSE_LINUX)."""
+        name = env("ROM") or str(self.r.get("own_copy")["name"])
+        name = os.path.basename(name.replace("\\", "/").rstrip("/")) or name
+        base = next((name[:-len(e)] for e in rc.ARCHIVES if name.lower().endswith(e)), name)
+        folder = ""
+        for place in (os.path.join(self.shared, "roms"), self.shared):
+            for n in dict.fromkeys((name, *(base + e for e in rc.ARCHIVES))):
+                self.needed = any_case(place, n, os.path.isfile) or ""
+                if self.needed.lower().endswith(rc.ARCHIVES):
+                    return
+            folder = folder or any_case(place, base, os.path.isdir) or ""
+        self.needed = folder
+        if folder and not self.windows:
+            at = os.path.basename(folder)
+            raise Stop(f"Droidipelago found the folder {at} with your copy of {self.title}. This game's Linux version has to be one zip "
+                       f"file instead: put the folder into {at}.zip on a PC, copy that to Droidipelago/roms, and delete the folder here. "
+                       "(DroidDeck does not start Droidipelago correctly with a loose Linux program in its folder.)")
+        if env("ROM") and not folder:
+            raise Stop(f"The game file's ROM= line names {name}, which is not in Droidipelago/roms as a folder or a zip file. Put your "
+                       f"copy of {self.title} there, or take the ROM= line out.")
+
+    def own_copy_hint(self):
+        """How to use a copy from another shop, for the messages when Steam has no usable one; "" when the recipe has no such way."""
+        own = self.r.get("own_copy")
+        if not own:
+            return ""
+        version = f" (version {self.version['version']})" if self.version else ""
+        what = (f"the game's installed folder, named {own['name']}, or {own['name']}.zip" if self.windows
+                else f"its Linux version in one file, {own['name']}.zip")
+        return (f"\n\nWithout Steam: a copy from another shop, without copy protection, works too{version}. Put {what}, in "
+                "Droidipelago/roms." + (f" {own['message']}" if "message" in own else ""))
+
     # ---- prepare
     def prepare(self):
         self.in_droiddeck()
@@ -189,10 +250,12 @@ class Game:
         self.own = os.path.join(self.data, str(self.start.get("folder", "game")))
         if not self.check:
             os.makedirs(self.own, exist_ok=True)
-        if self.kind == "steam-starts":
+        self.about_world()
+        if self.starts == "steam":
             self.put("USER", self.user)
             self.put("GAMEDIR", self.gamedir)
             self.put("TELL", self.r.get("tell_player", ""))
+        if self.kind == "steam-starts":
             return
         self.values = self.room_values()
         for step in self.r.get("files") or []:
@@ -237,79 +300,158 @@ class Game:
         pass
 
     def prepare_linux_download(self):
+        self.copied_in(self.r.get("program"))
+
+    def prepare_windows_download(self):
+        self.copied_in(self.r.get("program"))
+        self.own_prefix()
+
+    def prepare_steam_linux(self):
+        self.any_copy()
+
+    def prepare_steam_windows(self):
+        self.any_copy()
+        if self.starts == "steam":
+            self.ready_for_steam(os.path.join(self.base, "steam"))
+        else:
+            self.own_prefix()
+
+    def any_copy(self):
+        """A Steam game: from the player's copy from another shop when there is one, else from Steam's."""
+        if self.needed:
+            own = self.r.get("own_copy")
+            self.copied_in(own.get("program", self.steam["program"]), rc.list_of(own, "must_have"))
+            return
+        work = os.path.join(self.base, "steam")
+        inst = self.install(work)
+        self.copy = os.path.join(work, self.id)
+        program = str(self.steam["program"])
+        self.build(lambda tmp: self.link_game(inst["folder"], tmp, program), json.dumps([inst["folder"], inst["buildid"]]), work,
+                   program, f" from Steam build {inst['buildid']}")
+
+    def own_prefix(self):
+        """The Windows user folder in the prefix that droiddeck-proton-run --prefix <number> uses, which for a game with a Steam
+        number is Steam's own one. Proton's user is always steamuser."""
+        root = os.environ.get("STEAM_COMPAT_CLIENT_INSTALL_PATH") or os.path.expanduser("~/.local/share/Steam")
+        self.user = os.path.join(root, "steamapps/compatdata", self.appid, "pfx/drive_c/users/steamuser")
+        self.put("USER", self.user)
+        say(f"{self.title}: its Windows files are in Steam's compatdata folder {self.appid}")
+
+    def copied_in(self, program, must_have=()):
+        """A game from an archive or a folder: a download, or what the player put in roms."""
+        program = str(program)
         work = os.path.join(self.base, "games")
         self.copy = os.path.join(work, self.id)
         d = self.r.get("download")
-        if d:
+        folder, what = self.needed if os.path.isdir(self.needed) else "", None
+        if self.needed:
+            self.note(f"{self.title}: from the copy in roms, {os.path.basename(self.needed)}")
+        if folder:
+            # (A folder in a folder, as unpacking a zip often leaves it.)
+            inside = os.listdir(folder)
+            if len(inside) == 1 and os.path.isdir(os.path.join(folder, inside[0])) and not program.startswith(inside[0] + "/"):
+                folder = os.path.join(folder, inside[0])
+            self.fits(folder, program, must_have)
+            stamp = json.dumps([folder, fingerprint(folder)])
+        elif d:
             what = dict(name=self.id, version=str(d.get("version", "")), sha256=str(d["sha256"]).lower(), url=str(d["url"]))
             stamp = what["sha256"]
         else:
             st = os.stat(self.needed)
-            what, stamp = None, f"{os.path.basename(self.needed)} {st.st_size} {int(st.st_mtime)}"
+            stamp = f"{os.path.basename(self.needed)} {st.st_size} {int(st.st_mtime)}"
 
         def start(tmp):
+            if folder:
+                self.link_game(folder, tmp, program)
+                return
             os.makedirs(tmp)
             unpack_archive(self.fetch(what, work) if what else self.needed, tmp)
-        self.build(start, stamp, work)
-        self.program = path_of(self.copy, str(self.r.get("program")))
-        self.look(str(self.r.get("program")))
+            self.fits(tmp, program, must_have)
+        self.build(start, stamp, work, program)
 
-    def prepare_steam_linux(self):
-        self.steam_copy()
+    def link_game(self, folder, tmp, program):
+        """tmp becomes a folder of links to the game in folder, with real copies of what the recipe names (copy_whole)."""
+        whole = [str(x) for x in rc.list_of(self.r.tree, "copy_whole")]
+        if not self.windows and program not in whole and os.path.isfile(path_of(folder, program)):
+            whole.append(program)                      # (a linked program would look for its data in Steam's install)
+        real = {"/".join(w.split("/")[:n]) for w in whole for n in range(1, w.count("/") + 1)}
+        dirs = {w for w in whole if os.path.isdir(path_of(folder, w))}
+        sm.link_copy(folder, tmp, real, dirs, set(whole) - dirs)
 
-    def prepare_steam_windows(self):
-        self.steam_copy()
-        # Steam's Wine prefix for the game (droiddeck-proton-run --prefix <app id> uses this folder); Proton's user is
-        # always steamuser.
-        root = os.environ.get("STEAM_COMPAT_CLIENT_INSTALL_PATH") or os.path.expanduser("~/.local/share/Steam")
-        self.user = os.path.join(root, "steamapps/compatdata", str(self.steam["app_id"]), "pfx/drive_c/users/steamuser")
-        self.put("USER", self.user)
+    def patch_data(self, name):
+        """The bytes of a patch in an Archipelago world: one that comes with Archipelago, or an .apworld the player added."""
+        world, _, rest = name.partition("/")
+        try:
+            with open(path_of(os.path.join(self.app, "archipelago/worlds"), name), "rb") as f:
+                return f.read()
+        except OSError:
+            pass
+        added = self.added_world(world)
+        if not added:
+            raise Stop(f"{self.title} needs the file {world}.apworld, which has the patch for the game in it. Get it from the game's "
+                       "Archipelago page, or from whoever made the room, and put it in the Droidipelago/apworlds folder. " + AGAIN)
+        try:
+            with zipfile.ZipFile(added) as z:
+                inside = next((n for n in z.namelist() if n.lower() == name.lower()), None)
+                if inside:
+                    return z.read(inside)
+        except (zipfile.BadZipFile, OSError, RuntimeError):
+            raise Stop(f"{os.path.basename(added)} in Droidipelago/apworlds is damaged or incomplete. Get it again and replace it.")
+        raise Stop(f"{os.path.basename(added)} in Droidipelago/apworlds has no {rest} in it, which {self.title}'s recipe needs. It may be "
+                   "another version of that file than the recipe was made for: ask whoever wrote the recipe which one it needs.")
 
-    def steam_copy(self):
-        work = os.path.join(self.base, "steam")
-        inst = self.install(work)
-        self.copy = os.path.join(work, self.id)
-        patches = [(p, os.path.join(self.app, "archipelago/worlds", *str(p["with"]).split("/"))) for p in self.r.get("patches") or []]
-        for p, f in patches:
-            if not os.path.isfile(f):
-                raise Stop(f"The patch {p['with']} for {self.title} is not in this copy of Archipelago. Download Droidipelago again (a "
-                           "newer version).")
-        stamp = json.dumps([inst["folder"], inst["buildid"], [sm.sha256(f) for _, f in patches]])
+    def added_world(self, name):
+        return any_case(os.path.join(self.shared, "apworlds"), name + ".apworld", os.path.isfile)
 
-        def start(tmp):
-            originals = []
-            for p, f in patches:                       # (before anything is copied)
-                src = path_of(inst["folder"], str(p["file"]))
-                if not os.path.isfile(src) or sm.sha256(src) != str(p["original_sha256"]).lower():
-                    self.wrong_build(f"({p['file']} is not the file the patch is made for)")
-                originals.append(src)
-            whole = [str(x) for x in rc.list_of(self.r.tree, "copy_whole")]
-            program = str(self.steam["program"])
-            if self.kind == "steam-linux" and program not in whole and os.path.isfile(path_of(inst["folder"], program)):
-                whole.append(program)                  # (a linked program would look for its data in Steam's install)
-            real = {"/".join(w.split("/")[:n]) for w in whole for n in range(1, w.count("/") + 1)}
-            dirs = {w for w in whole if os.path.isdir(path_of(inst["folder"], w))}
-            sm.link_copy(inst["folder"], tmp, real, dirs, set(whole) - dirs)
-            for (p, f), src in zip(patches, originals):
-                import bsdiff4
-                with open(src, "rb") as a, open(f, "rb") as b:
-                    write_real(tmp, str(p["file"]), bsdiff4.patch(a.read(), b.read()))
-        self.build(start, stamp, work, f" from Steam build {inst['buildid']}")
-        self.program = path_of(self.copy, str(self.steam["program"]))
-        self.look(str(self.steam["program"]))
+    def about_world(self):
+        """world: is its .apworld here, and is it the version the mods are made for? The room decides in the end (it was made
+        with someone else's copy of the world), so another version is only said."""
+        world = self.r.get("world")
+        if not world:
+            return
+        name, want, have = str(world["file"]), str(world.get("version", "")), None
+        ships = os.path.join(self.app, "archipelago/worlds", name)
+        there, added = os.path.isdir(ships), self.added_world(name)
+        try:
+            if there:
+                with open(os.path.join(ships, "archipelago.json"), encoding="utf-8") as f:
+                    have = json.load(f).get("world_version")
+            elif added:
+                with zipfile.ZipFile(added) as z:
+                    have = json.loads(z.read(f"{name}/archipelago.json")).get("world_version")
+        except (OSError, ValueError, KeyError, AttributeError, RuntimeError, zipfile.BadZipFile):
+            pass
+        if not there and not added and (self.client == "component" or self.kind == "archipelago"):
+            raise Stop(f"{self.title} needs the file {name}.apworld. Get it from the game's Archipelago page, or from whoever made the "
+                       "room, and put it in the Droidipelago/apworlds folder. " + AGAIN)
+        if want:
+            have = have if isinstance(have, str) else ""
+            self.note(f"made for version {want} of the Archipelago world {name}" + (f"; the one here is {have}" if have else ""))
+            if have and not rc.version_fits(have, want):
+                self.note(f"may not work: this recipe is made for version {want} of the Archipelago world {name}, and the one on this "
+                          f"device is {have}. What counts is the one the room was made with.")
 
-    def build(self, start, stamp, work, where=""):
+    def build(self, start, stamp, work, program, where=""):
         """The game's own copy in self.copy: start(tmp) makes it, then the recipe's mods and changes go in. Kept until what it
         is made from changes. It appears under its name only when it is complete."""
+        self.program = path_of(self.copy, program)
+        self.make(start, stamp, work, program, where)
+        self.look(program)
+
+    def make(self, start, stamp, work, program, where):
         t = self.r.tree
-        program = str(self.r.get("program") or self.steam.get("program"))
-        parts = {k: t[k] for k in ("mods", "copy_whole", "copy_files", "remove", "patches") if k in t}
+        parts = {k: t[k] for k in ("mods", "copy_whole", "copy_files", "remove", "patches", "game_version") if k in t}
+        patches = [(p, self.patch_data(str(p["with"]))) for p in t.get("patches") or []]
+        stamp = [stamp, [hashlib.sha256(data).hexdigest() for _, data in patches]]
         mods = [(m, self.mod_source(m)) for m in self.r.get("mods") or []]
         stamp = json.dumps([stamp, program, parts, [src for _, src in mods]], sort_keys=True)
         try:
             with open(os.path.join(self.copy, STAMP), encoding="utf-8") as f:
                 if f.read() == stamp:
                     self.note(f"{self.title}: its copy is up to date")
+                    with open(os.path.join(self.copy, STAMP + ".txt"), encoding="utf-8") as was:
+                        for x in was.read().splitlines():     # (where its mods went, for the check's report)
+                            self.note(x)
                     return
         except OSError:
             pass
@@ -319,14 +461,27 @@ class Game:
         shutil.rmtree(tmp, ignore_errors=True)
         os.makedirs(work, exist_ok=True)
         start(tmp)
+        before = len(self.notes)
+        for p, data in patches:                          # (fits() has looked at the file)
+            import bsdiff4
+            with open(path_of(tmp, str(p["file"])), "rb") as f:
+                write_real(tmp, str(p["file"]), bsdiff4.patch(f.read(), data))
         for m, src, archive in archives:
             into = str(m.get("into", "")).rstrip("/")
+            if "unpack" in m and not rc.is_yes(m["unpack"]):
+                name = "/".join(x for x in (into, rc.file_name(src["url"])) if x)
+                with open(archive, "rb") as f:
+                    write_real(tmp, name, f.read())
+                self.note(f"   {src['name']} {src['version']}".rstrip() + f" -> {name}")
+                continue
             with opened(archive, str(m["archive_inside"]) if "archive_inside" in m else "", self.title) as zf:
                 top = sm.common_top(zf)
                 if rc.is_yes(m.get("keep_top_folder")):
                     into = "/".join(x for x in (into, top.rstrip("/") or src["name"]) if x)
                 unpack_zip(zf, tmp, into, top)
-            self.note(f"   {src['name']} {src['version']}".rstrip())
+                went = rc.first_parts([n[len(top):] for n in (i.filename.replace("\\", "/") for i in zf.infolist()) if n[-1:] != "/"])
+            # (Said so that a mod that landed in the wrong place can be seen in the check's report.)
+            self.note(f"   {src['name']} {src['version']}".rstrip() + f" -> {into or 'the top folder'}: {went}")
         for pair in self.r.get("copy_files") or []:
             src = path_of(tmp, str(pair["from"]))
             if not os.path.isfile(src):
@@ -342,17 +497,18 @@ class Game:
                 shutil.rmtree(p)
         if not os.path.isfile(path_of(tmp, program)):
             raise Stop(f"The copy of {self.title} has no program named {program}.")
-        if self.kind != "steam-windows" and not os.path.islink(path_of(tmp, program)):
+        if not self.windows and not os.path.islink(path_of(tmp, program)):
             os.chmod(path_of(tmp, program), 0o755)
         # Started without the Steam client, a Steam build asks Steam to restart it (SteamAPI_RestartAppIfNecessary) unless
         # steam_appid.txt names the game; with it, the game runs without Steam's overlay and achievements.
-        if self.kind == "steam-linux" and not os.path.exists(os.path.join(tmp, "steam_appid.txt")):
+        if self.kind == "steam-linux" and not self.needed and not os.path.exists(os.path.join(tmp, "steam_appid.txt")):
             write_real(tmp, "steam_appid.txt", (str(self.steam["app_id"]) + "\n").encode())
         for pattern in rc.list_of(t, "keep_files"):
             for rel in matching(self.copy, str(pattern).split("/")):
                 with open(path_of(self.copy, rel), "rb") as f:
                     write_real(tmp, rel, f.read())
                 self.note(f"   kept {rel}")
+        write_real(tmp, STAMP + ".txt", "\n".join(self.notes[before:]).encode("utf-8", "surrogateescape"))
         write_real(tmp, STAMP, stamp.encode())
         shutil.rmtree(self.copy, ignore_errors=True)
         os.rename(tmp, self.copy)
@@ -379,69 +535,141 @@ class Game:
                        "projects' own pages the first time, so the device needs the internet once. Check the connection and start the "
                        f"game file again.\n\n{e.detail}")
 
-    # ---- Steam: is the game there, in the right version?
+    # ---- is it the right build and version of the game? If not: which one is needed, and how to get it
+    def fits(self, folder, program, must_have=()):
+        """Stops when folder has another build or version of the game than the recipe is for."""
+        build = rc.build_of(folder)
+        if not os.path.exists(path_of(folder, program)) and build == ("linux" if self.windows else "windows"):
+            self.wrong_build(f"(It is the {build.capitalize()} version.)")
+        have = [str(x) for x in must_have]
+        if not self.r.get("mods"):                       # (a mod can bring the program)
+            have.append(program)
+        for f in have:
+            if not os.path.exists(path_of(folder, f)):
+                self.wrong_build(f"(It has no {f}.)")
+        for p in self.r.get("patches") or []:
+            if rc.version_here({"file": p["file"], "sha256": p["original_sha256"]}, folder)[0] == "no":
+                self.wrong_version(f"its {p['file']} is not the file the patch is made for")
+        if self.version:
+            fit, found = rc.version_here(self.version, folder)
+            if fit == "no":
+                self.wrong_version(found)
+            self.note(f"{self.title}: needs version {self.version['version']}, "
+                      + ("which was not checked" + (f" ({found})" if found else "") if fit == "unknown" else f"has {found or 'it'}"))
+
     def install(self, work):
+        """Steam's copy of the game, in the right build and version. If not: offers to set Steam up, or says what to do."""
         t, steam = self.title, self.steam
+        branch = str(steam.get("branch", ""))
         try:
             inst = sm.find_install(str(steam["app_id"]))
         except sm.Fail:
-            if self.kind == "steam-linux":
-                self.offer_setup(work, "install")
+            self.offer_setup(work, "install")
+            beta = f" Then choose \"{steam.get('branch_name', branch)}\" under Properties, Betas." if branch not in ("", "public") else ""
+            if not self.windows:
                 raise Stop(f"{t} is not installed in DroidDeck's Steam on this device. In DroidDeck, open Steam, install {t} from your "
-                           "library (on internal storage) and set it to run with \"Linux x86 (FEX)\" (Properties, Compatibility). " + AGAIN)
+                           f"library (on internal storage) and set it to run with \"Linux x86 (FEX)\" (Properties, Compatibility).{beta} "
+                           + AGAIN + self.own_copy_hint())
             raise Stop(f"{t} is not installed in DroidDeck's Steam on this device. In DroidDeck, open Steam, install {t} from your library "
-                       "(on internal storage), start it once from Steam to its first screen, then close it and Steam. " + AGAIN)
+                       f"(on internal storage), start it once from Steam to its first screen, then close it and Steam.{beta} " + AGAIN
+                       + self.own_copy_hint())
+        self.inst = inst
         self.note(f"{t}: Steam build {inst['buildid']}, branch {inst['branch']}")
-        branch = str(steam.get("branch", ""))
+        if inst["state"].isdigit() and not int(inst["state"]) & 4:         # (4: fully installed, whatever else is still to come)
+            raise Stop(f"Steam has not finished downloading {t}. In DroidDeck, open Steam and leave it open until {t} is ready (you can "
+                       "watch it under Downloads). Then close Steam. " + AGAIN)
         if branch and inst["branch"] != branch:
             unity = sm.unity_version(path_of(inst["folder"], str(steam.get("unity_data", ""))))
             if not ("or_unity" in steam and unity.startswith(str(steam["or_unity"]))):
-                self.offer_setup(work, "switch")
-                raise Stop(f"{t}'s Archipelago mods need the game's {branch} version, which Steam offers as a beta. In DroidDeck's Steam: "
-                           f"{t}, Properties, Betas, choose \"{steam.get('branch_name', branch)}\" and let Steam download it. " + AGAIN)
-        have = [str(x) for x in rc.list_of(steam, "must_have")]
-        if not self.r.get("mods"):                       # (a mod can bring the program)
-            have.append(str(steam["program"]))
-        for f in have:
-            if not os.path.exists(path_of(inst["folder"], f)):
-                self.wrong_build(f"(no {f})")
+                self.switch_branch(work, branch)
+        self.fits(inst["folder"], str(steam["program"]), rc.list_of(steam, "must_have"))
         self.gamedir = inst["folder"]
         return inst
 
-    def wrong_build(self, detail):
+    def switch_branch(self, work, branch):
+        self.offer_setup(work, "switch", branch)
         t = self.title
-        version = f" ({self.steam['version']})" if "version" in self.steam else ""
-        linux = self.kind == "steam-linux"
-        raise Stop(f"Droidipelago needs the {'Linux' if linux else 'Windows'} version of {t}{version}, and this is not it. In DroidDeck's "
-                   f"Steam: {t}, Properties, Compatibility: "
-                   + ("choose \"Linux x86 (FEX)\"" if linux else "leave it on DroidDeck's Proton (not \"Linux x86 (FEX)\")")
-                   + f", and let Steam download that version. {AGAIN}\n\n{detail}")
+        if branch == "public":
+            raise Stop(f"{t} is set to one of its betas in Steam ({self.inst['branch']}), and Archipelago needs its normal version. In "
+                       f"DroidDeck's Steam: {t}, Properties, Betas, choose \"None\" and let Steam download it. {AGAIN}{self.own_copy_hint()}")
+        raise Stop(f"{t}'s Archipelago mods need the game's {branch} version, which Steam offers as a beta. In DroidDeck's Steam: "
+                   f"{t}, Properties, Betas, choose \"{self.steam.get('branch_name', branch)}\" and let Steam download it. {AGAIN}"
+                   f"{self.own_copy_hint()}")
 
-    def offer_setup(self, work, what):
-        """Offers to set Steam up so that it downloads the right build by itself (steam_mods.steam_setup): these are the
-        player's own Steam settings, so only after a yes. STEAM_SETUP=0 in settings.conf turns the offer off."""
-        t, branch, folder = self.title, str(self.steam.get("branch", "")), str(self.steam.get("folder", ""))
+    def replace_copy(self, what):
+        """What to do when the copy in roms, or the recipe's own download, is not the right one."""
+        if not self.needed:
+            return self.ask_writer("another one")
+        return (f"Replace {os.path.basename(self.needed)} in Droidipelago/roms with {what}: the game's installed files, not its installer. "
+                + AGAIN + ("\n\nTo use your Steam copy instead, take the one in roms out of there." if self.steam else ""))
+
+    def ask_writer(self, what):
+        return (f"Look for a newer Droidipelago, whose recipe may take {what}." if self.whose == "shipped"
+                else f"Ask whoever wrote the recipe for one that takes {what}.")
+
+    def wrong_build(self, detail):
+        t, linux = self.title, not self.windows
+        version = f" ({self.version['version']})" if self.version else ""
+        needs = f"Droidipelago needs the {'Linux' if linux else 'Windows'} version of {t}{version}, and this is not it."
+        if self.needed or not self.steam:
+            raise Stop(f"{needs} {self.replace_copy('that version')}\n\n{detail}")
+        self.offer_setup(os.path.join(self.base, "steam"), "build")
+        raise Stop(f"{needs} In DroidDeck's Steam: {t}, Properties, Compatibility: "
+                   + ("choose \"Linux x86 (FEX)\"" if linux else "leave it on DroidDeck's Proton (not \"Linux x86 (FEX)\")")
+                   + f", and let Steam download that version. {AGAIN}{self.own_copy_hint()}\n\n{detail}")
+
+    def wrong_version(self, found):
+        t, want = self.title, self.version
+        what = f"version {want['version']}" if want else "another version"
+        text = (f"The Archipelago mods for {t} need {what} of the game, and this is not it: "
+                + (f"it is {found}." if found[:1].isdigit() else f"{found}."))
+        how = f"{want['how_to_get']} " if "how_to_get" in want else ""
+        if self.needed or not self.steam:
+            raise Stop(f"{text}\n\n{how}{self.replace_copy(what)}")
+        branch = str(self.steam.get("branch", "public"))
+        if self.inst["branch"] != branch and "or_unity" not in self.steam:
+            self.note(text)
+            self.switch_branch(os.path.join(self.base, "steam"), branch)
+        raise Stop(f"{text}\n\n" + (how or "If Steam has an update for it waiting, open Steam in DroidDeck and let it finish. If not, Steam has "
+                                    f"no simple way to get another version. {self.ask_writer('the version you have')} ")
+                   + AGAIN + self.own_copy_hint())
+
+    def offer_setup(self, work, what, branch=None):
+        """Offers to set Steam up so that it downloads the right build and version by itself (steam_mods.steam_setup): these are
+        the player's own Steam settings, so only after a yes. STEAM_SETUP=0 in settings.conf turns the offer off."""
+        t, folder = self.title, str(self.steam.get("folder", ""))
+        branch = str(self.steam.get("branch", "")) if branch is None else branch
         answer = self.answers.get("steam-setup")
         if os.environ.get("STEAM_SETUP", "1") == "0" or answer == "no" or not folder:
             return
         if answer != "yes":
             changes = f"This changes {t}'s settings in your Steam (a copy of the old ones is kept)."
+            build = "the Windows version" if self.windows else "the Linux version (\"Linux x86 (FEX)\")"
+            beta = branch not in ("", "public")
             if what == "install":
                 raise Ask("steam-setup", f"{t} is not installed in DroidDeck's Steam on this device.\n\nDroidipelago can set Steam up to "
-                          "install it for you: on internal storage, as the Linux version (\"Linux x86 (FEX)\")"
-                          + (f", on the {branch} version the mods need" if branch else "")
-                          + f". Steam then downloads it the next time you open Steam. You need to own {t} on Steam.\n\n{changes} Set it up?")
+                          f"install it for you: on internal storage, as {build}" + (f", on the {branch} version the mods need" if beta else "")
+                          + f". Steam then downloads it the next time you open Steam. You need to own {t} on Steam.{self.own_copy_hint()}"
+                          f"\n\n{changes} Set it up?")
+            if what == "build":
+                raise Ask("steam-setup", f"Archipelago needs {build} of {t}, and Steam has installed another one.\n\nDroidipelago can "
+                          f"switch it for you. Steam then downloads that version the next time you open Steam.\n\n{changes} Switch it?")
+            if not beta:
+                raise Ask("steam-setup", f"{t} is set to one of its betas in Steam ({self.inst['branch']}), and Archipelago needs its normal "
+                          "version.\n\nDroidipelago can switch it back for you. Steam then downloads it the next time you open Steam.\n\n"
+                          f"{changes} Switch it?")
             raise Ask("steam-setup", f"{t}'s Archipelago mods need the game's {branch} version, which Steam offers as a beta.\n\n"
-                      f"Droidipelago can switch {t} to that version for you (and to \"Linux x86 (FEX)\"). Steam then downloads it the next "
-                      f"time you open Steam.\n\n{changes} Switch it?")
+                      f"Droidipelago can switch {t} to that version for you" + ("" if self.windows else " (and to \"Linux x86 (FEX)\")")
+                      + f". Steam then downloads it the next time you open Steam.\n\n{changes} Switch it?")
         try:
-            say(sm.steam_setup(str(self.steam["app_id"]), folder, branch, work))
+            say(sm.steam_setup(str(self.steam["app_id"]), folder, branch, work, self.windows))
         except sm.Fail as e:
             say(f"Steam set-up did not work ({e.code} {e.detail}); falling back to the manual steps")
             self.steam_first(e)
             return
+        once = f" When it is there, start {t} once from Steam, to its first screen, and close it." if self.windows and what == "install" else ""
         raise Stop(f"Done: Steam is set up for {t}. Now open Steam in DroidDeck and leave it open until {t} has finished downloading (it "
-                   "starts by itself; you can watch it under Downloads). Then close Steam and start this game file again.",
+                   f"starts by itself; you can watch it under Downloads).{once} Then close Steam and start this game file again.",
                    "Steam is set up", ok=True)
 
     def steam_first(self, e):
@@ -453,10 +681,14 @@ class Game:
                        "then start this game file again.")
 
     def prepare_steam_starts(self):
-        """Steam starts the game through steam_wrap.sh: the install, its Wine prefix and the launch option."""
-        t, work, appid = self.title, os.path.join(self.base, "steam"), str(self.steam["app_id"])
+        work = os.path.join(self.base, "steam")
         os.makedirs(work, exist_ok=True)
-        inst = self.install(work)
+        self.install(work)
+        self.ready_for_steam(work)
+
+    def ready_for_steam(self, work):
+        """Steam starts the game through steam_wrap.sh: its Wine prefix and the launch option."""
+        t, appid, inst = self.title, str(self.steam["app_id"]), self.inst
         # The prefix Proton made at the game's first start, in the same library as the game
         lib = os.path.dirname(os.path.dirname(os.path.dirname(inst["folder"])))
         self.user = os.path.join(lib, "steamapps/compatdata", appid, "pfx/drive_c/users/steamuser")
@@ -547,6 +779,8 @@ class Game:
                 raise Stop(f"The recipe starts {os.path.basename(target)} from {step['start_from']}, which is not there.")
         for r in step.get("replace") or []:
             pattern = "[^\r\n]*?".join(re.escape(p) for p in str(r["find"]).split("*"))
+            if pattern.endswith("*?"):                   # (a * at the end is the rest of the line)
+                pattern = pattern[:-1]
             new = self.fill(r["with"])
             text = re.sub(pattern, lambda m: new, text)
         save(target, text)
@@ -592,7 +826,8 @@ class Game:
             args = args + rc.list_of(self.start, "password_arguments")
         self.put("PROGRAM", self.start["component"] if self.kind == "archipelago" else self.program)
         for a in args:
-            self.put("ARG", self.fill(a))
+            # (Those of a Windows game go through a file with one to a line.)
+            self.put("ARG", " ".join(self.fill(a).splitlines()) if self.windows else self.fill(a))
         for k, v in (self.start.get("environment") or {}).items():
             self.put("ENV", f"{k}={self.fill(v)}")
         self.put("FOLDER", os.path.dirname(self.program) if self.copy else self.own)
@@ -605,8 +840,8 @@ class Game:
         # (Droidipelago's own games were tried on a handheld. Looking takes a while, so only for others and in a check.)
         if self.whose == "shipped" and not self.check:
             return
-        looks = rc.look_at_game(self.copy, program, self.kind, glibc_here())
-        if self.kind != "steam-windows":
+        looks = rc.look_at_game(self.copy, program, self.kind, glibc_here(), self.starts == "steam")
+        if not self.windows:
             missing = [n for n in rc.libraries_needed(path_of(self.copy, program)) if not library_here(n, self.copy)]
             if missing:
                 looks.append(("maybe", f"{program} needs system files that were not found: {', '.join(missing[:6])}. They must come "
@@ -824,14 +1059,28 @@ def unpack_archive(path, root):
 
 # ---------------------------------------------------------------- the check's report
 
-def private(text):
-    """text without anything that says who or where the player is."""
+def fingerprint(folder):
+    """A value that changes when a file in folder or in the folders right below it does: a copy in roms has no build number."""
+    h = hashlib.sha256()
+    for d, dirs, names in os.walk(folder):
+        dirs.sort()
+        if d != folder:
+            dirs[:] = []
+        for n in sorted(names):
+            st = os.stat(os.path.join(d, n))
+            h.update(f"{os.path.relpath(os.path.join(d, n), folder)} {st.st_size} {int(st.st_mtime)}\n".encode("utf-8", "surrogateescape"))
+    return h.hexdigest()
+
+
+def private(text, ident=""):
+    """text without anything that says who or where the player is. ident: the game's id."""
     for var, name in (("DATA", "<game data>"), ("APP", "<runtime>"), ("BASE", "<Droidipelago data>"), ("SHARED", "Droidipelago")):
         if len(env(var)) > 1:
             text = text.replace(env(var), name)
     home = os.path.expanduser("~")
     text = text.replace(home, "~") if len(home) > 1 else text
-    for var in ("SERVER", "PASSWORD", "FILE", "NAME", "SLOT"):
+    # (A game file named after its game says nothing about the player, and taking that out would hide the game's file names.)
+    for var in ("SERVER", "PASSWORD", *(() if ident and rc.game_id(env("NAME")) == ident else ("FILE", "NAME")), "SLOT"):
         for v in {env(var), env(var).split("://")[-1]}:
             if len(v) > 2:
                 text = re.sub(r"(?<!\w)" + re.escape(v) + r"(?!\w)", f"<{var.lower()}>", text)
@@ -847,9 +1096,9 @@ def report(game, verdict, text, value):
     else:
         lines.append(f"Game: GAME={value}")
     g = glibc_here()
-    lines += [f"System: C library {g[0]}.{g[1]}" if g else "System: unknown", f"Result: {verdict}", "", private(text)]
+    lines += [f"System: C library {g[0]}.{g[1]}" if g else "System: unknown", f"Result: {verdict}", "", private(text, game.id if game else "")]
     if game and game.notes:
-        lines += ["", "What was done:"] + ["  " + private(n) for n in game.notes]
+        lines += ["", "What was done:"] + ["  " + private(n, game.id) for n in game.notes]
     folder = os.path.join(env("SHARED"), "logs", env("NAME"))
     try:
         for d in (os.path.dirname(folder), folder):      # (one level at a time: see launch.sh, sync_logs)
@@ -884,7 +1133,8 @@ def main(argv):
         out = game.out
         if check and act == "prepare":
             out = checked(game, True, f"{game.title}: the recipe is fine, and everything it needs is here.\n\nTo play, take the CHECK=1 "
-                          "line out of the game file and start it again. Only that shows whether the game really runs.", value)
+                          "line out of the game file and start it again. Only that shows whether the game really runs."
+                          + "".join(f"\n\n{n[0].upper()}{n[1:]}" for n in game.notes if n.startswith("may not work: ")), value)
     except Ask as e:
         out = [("ASK", e.text), ("ASK_ID", e.ident)]
     except Stop as e:

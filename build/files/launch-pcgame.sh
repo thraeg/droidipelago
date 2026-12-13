@@ -21,13 +21,14 @@ steam-linux|linux-download)
   # without them the game's window aborts in Gamescope's Vulkan layer.
   GAME_LIBS=$(printf '%s' "$LD_LIBRARY_PATH" | tr ':' '\n' | grep -v "^$APP/" | paste -sd:); GAME_PRELOAD=
   ;;
-steam-windows)
+steam-windows|windows-download)
   # A Windows game (the copy pcgame.py made), started under DroidDeck's Proton by Droidipelago.sh's native loop:
   # droiddeck-proton-run cannot be started from here, under translation. proton_game stands in for the game's process:
   # it hands the start over and waits for the game to end.
   proton_game() {
     rm -f "$AP_PROTON_REQ/pid" "$AP_PROTON_REQ/rc" "$AP_PROTON_REQ/stop"
-    printf 'PREFIX=%s\nEXE=%s\nLOG=%s\n' "$PG_APPID" "$PG_PROGRAM" "$LOGS/game.log" > "$AP_PROTON_REQ/go.tmp" &&
+    { printf 'PREFIX=%s\nEXE=%s\nLOG=%s\n' "$PG_APPID" "$PG_PROGRAM" "$LOGS/game.log"
+      for a in "${PG_ARGS[@]}"; do printf 'ARG=%s\n' "$a"; done; } > "$AP_PROTON_REQ/go.tmp" &&
       mv "$AP_PROTON_REQ/go.tmp" "$AP_PROTON_REQ/go"
     # Stopped from here (the player closed Droidipelago's side first): the loop stops the game.
     trap 'touch "$AP_PROTON_REQ/stop"; exit 143' TERM INT
@@ -47,7 +48,8 @@ archipelago)
 esac
 # FEX's full memory-ordering emulation (TSO), for games that crash or hang without it.
 [ "$PG_STRICT" = 1 ] && export FEX_TSOENABLED=1 FEX_VECTORTSOENABLED=1 FEX_MEMCPYSETTSOENABLED=1 FEX_HALFBARRIERTSOENABLED=1 FEX_X87REDUCEDPRECISION=0
-if [ "$PG_KIND" != steam-windows ]; then
+WINDOWS=; case "$PG_KIND" in steam-windows|windows-download) WINDOWS=1 ;; esac
+if [ -z "$WINDOWS" ]; then
   GAME_CMD+=("${PG_ARGS[@]}")
   # (env sets the recipe's variables as data; recipe.py refuses those that would change which code runs.)
   [ "${#PG_ENV[@]}" = 0 ] || GAME_CMD=(env "${PG_ENV[@]}" "${GAME_CMD[@]}")
@@ -75,7 +77,7 @@ while :; do
   ATTEMPT=$((ATTEMPT + 1)); STARTED=$(date +%s)
   # (Its output line by line, for the log, through coreutils' stdbuf helper, in runtime/lib; not
   # for the Steam games, which start through droiddeck-fex, a script for DroidDeck's own native Python.)
-  if [ "$PG_KIND" = steam-windows ]; then
+  if [ -n "$WINDOWS" ]; then
     ( "${GAME_CMD[@]}" ) >> "$LOGS/launcher-proton.log" 2>&1 &     # (the game's own output goes to game.log)
   else
     LD_LIBRARY_PATH="$GAME_LIBS" LD_PRELOAD=${GAME_PRELOAD-$APP/runtime/lib/libstdbuf.so} _STDBUF_O=L "${GAME_CMD[@]}" > "$LOGS/game.log" 2>&1 &
@@ -94,18 +96,25 @@ while :; do
 
 Archipelago has no \"$PG_PROGRAM\". It comes with the game's .apworld file: put that in the Droidipelago/apworlds folder. If it is there, the name in the recipe may be wrong."
   fi
+  if [ "$RC" = 69 ] && [ -n "$WINDOWS" ] && grep -q 'no Proton is installed' "$LOGS/game.log" 2>/dev/null; then
+    stop_early "$GAME_NAME is a Windows game, and DroidDeck has not downloaded what it needs to run those (Proton) yet. In DroidDeck, open Steam once and sign in, wait until its downloads have finished, then close it and start this game file again."
+  fi
   if [ "$RC" != 0 ] && [ "$RAN" -lt 30 ]; then
+    # (Steam's library for games, or the Lua one some use, in the log of a crash: most often a game that found no Steam.)
+    HINT=; [ -n "$WINDOWS" ] && grep -qi 'steam_api\|SteamAPI\|luasteam' "$LOGS/game.log" 2>/dev/null && HINT="It may need Steam to be running. If so, whoever wrote its recipe can add  needs_steam: yes .
+
+"
     stop_early "$GAME_NAME stopped while starting (exit code $RC).
 
-See Droidipelago/logs/$NAME/game.log, and launcher.log next to it."
+${HINT}See Droidipelago/logs/$NAME/game.log, and launcher.log next to it."
   fi
   # Closed again at once without an error: what a game does that insists on being started by Steam, and without this
   # the player would be back at the home screen with no reason. (Proton alone takes several seconds to start.)
-  case "$PG_KIND" in steam-windows) QUICK=20 ;; steam-linux|linux-download) QUICK=8 ;; *) QUICK=0 ;; esac
+  case "$PG_KIND" in steam-windows|windows-download) QUICK=20 ;; steam-linux|linux-download) QUICK=8 ;; *) QUICK=0 ;; esac
   if [ "$RC" = 0 ] && [ "$RAN" -lt "$QUICK" ]; then
     stop_early "$GAME_NAME closed again right after it started, without an error.
 
-If you closed it yourself, all is well. If not, it may only work when Steam starts it, and then it cannot be played from here.
+If you closed it yourself, all is well. If not, it may only work when Steam starts it. Whoever wrote its recipe can then add  needs_steam: yes  (for a game's Windows version).
 
 See Droidipelago/logs/$NAME/game.log."
   fi

@@ -20,12 +20,16 @@ USING A RECIPE SOMEONE GAVE YOU
 4. Because of the CHECK=1 line, the game is made ready but not started, and the screen says what was found. When it
    says "Ready to try", take the CHECK=1 line out and start again.
 
+For a Steam game, start the game once from Steam, to its first screen, before step 3, and close it and Steam again. Some
+recipes also take a copy from another shop: the screen says so, and where to put it.
+
 If something is wrong, the same text is in Droidipelago/logs/<your file's name>/recipe-check.txt, without your name,
 your room or your password. Send it to whoever wrote the recipe.
 
 WRITING ONE
 
-The examples folder has one commented example for each kind of game, and checksfinder.yaml, a finished one. Copy the
+The examples folder has commented examples (linux-game, windows-game, steam-linux-game, steam-windows-game,
+steam-older-version, steam-needs-steam, steam-or-own-copy, archipelago-game) and checksfinder.yaml, a finished one. Copy the
 one that fits into this folder, give it the game's name, and change it. The full guide, and a checker for your PC, are in docs/RECIPES.md at
 https://github.com/thraeg/droidipelago
 
