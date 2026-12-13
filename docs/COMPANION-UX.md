@@ -170,11 +170,12 @@ Fantasy Mystic Quest: the games whose ROM is made on the game's own site). The P
 "PC games"; `launch.sh`) use `GAME=` instead, and players had to write that file by hand from `README.txt`.
 
 The form now starts with "Which game": "A game played from its ROM" (shows the ROM list as before) or one of
-Meritous, DOOM, DOOM II, Heretic, VVVVVV, Aquaria, APQuest, Hollow Knight (Steam) and Stardew Valley (Steam), the
-names `launch.sh` accepts. Each choice says what the player adds in `roms` and whether it is already there
+Meritous, DOOM, DOOM II, Heretic, VVVVVV, Aquaria, APQuest, Hollow Knight, Stardew Valley, Undertale, Wargroove,
+OpenTTD, One Step From Eden and Caves of Qud, the games Droidipelago ships recipes for. Each choice says what the player adds in `roms` and whether it is already there
 (`DOOM.WAD`, `data.zip`, the `Aquaria` folder, ...). The file it writes is `<slot> - <game>.txt` with `GAME=`,
-`SLOT=`, `SERVER=` and optional `ROOM=` and `PASSWORD=`, and it is set to play next. When a new PC game joins
-`launch.sh`, add it to `Screens.PC_GAMES` too.
+`SLOT=`, `SERVER=` and optional `ROOM=` and `PASSWORD=`, and it is set to play next. When a recipe joins
+`build/files/recipes/`, add its row to `Screens.PC_GAMES` too, until the app reads the list from the recipes
+(REFACTOR-PLAN.md, step C); `tools/test-recipes.py` fails when a shipped recipe has no row.
 
 ## 6. Layout changes after trying it on the Thor
 

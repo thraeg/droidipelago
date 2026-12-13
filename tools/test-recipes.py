@@ -117,6 +117,13 @@ for path in sorted(glob.glob(os.path.join(FILES, "recipes", "*.yaml"))):
         check(f"quick() agrees with the reader on {r.id}", recipe.quick(path) == (r.name, [str(x) for x in recipe.list_of(r.tree, "also")]))
     except recipe.Problems as e:
         check(f"shipped recipe {os.path.basename(path)}", False, e.items)
+# The companion's game file form lists the PC games by hand (Screens.PC_GAMES) until it reads the recipes.
+with open(os.path.join(HERE, "..", "companion", "src", "org", "droidipelago", "companion", "Screens.java"), encoding="utf-8") as f:
+    screens = f.read()
+listed = set(re.findall(r'^\s*\{"([a-z0-9]+)", "', screens.split("PC_GAMES = {", 1)[1].split("};", 1)[0], re.M))
+shipped = {os.path.basename(p)[:-5] for p in glob.glob(os.path.join(FILES, "recipes", "*.yaml"))}
+check("the companion's PC_GAMES lists every shipped recipe", shipped <= listed, sorted(shipped - listed))
+check("the companion's PC_GAMES lists only shipped recipes", listed <= shipped, sorted(listed - shipped))
 examples = sorted(glob.glob(os.path.join(FILES, "recipe-examples", "*.yaml")))
 check("there are examples", len(examples) >= 4)
 for path in examples:
