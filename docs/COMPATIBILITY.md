@@ -105,7 +105,7 @@ three-check sweep above:
 ## Nintendo 3DS: in the Azahar app (experimental)
 
 - **A Link Between Worlds** (community game, USA version): played on the AYN Thor in the stock Azahar app, with a
-  local room rather than one on archipelago.gg. It sent a check, items showed up in the game, and it ran at 59.8 fps.
+  local room, and in a room on archipelago.gg. It sent a check, items showed up in the game, and it ran at 59.8 fps.
   It ran for 40 minutes and rejoined after the handheld slept, once DroidDeck's play button was tapped.
   Not tried: long active play. Details are in
   [NATIVE-EMULATORS.md](NATIVE-EMULATORS.md#what-ships-for-3ds).

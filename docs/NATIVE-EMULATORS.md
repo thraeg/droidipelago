@@ -673,13 +673,18 @@ What it showed, and what was changed:
   B, Start and Select were used in the game, as events sent to the controller's device over adb. Azahar keeps the
   mapping outside `config.ini`.
 
-**Not tested:** a room on archipelago.gg, long active play, the buttons pressed by hand, DroidDeck's Background behavior set to Never, and
+**A room on archipelago.gg (12 Dec 2026, evening)**, same handheld, runtime `f08810ac124a9e7d`: a fresh two-player
+test multiworld uploaded to the website. The game was patched, joined the room, and on a new file Ravio's Gift was sent
+from the game while an item sent by the other slot arrived (the counter went from 20 to 120). 59.8 frames a second. Android
+closed two idle apps for memory as the DroidDeck session started; Azahar and the session were not affected.
+
+**Not tested:** long active play, the buttons pressed by hand, DroidDeck's Background behavior set to Never, and
 any other handheld.
 
 ## Next steps
 
-1. **3DS:** the route ships and was played on the Thor ("What ships for 3DS"). Left: a room on
-   archipelago.gg, long active play and a second handheld.
+1. **3DS:** the route ships and was played on the Thor ("What ships for 3DS"). Left: long active play and a
+   second handheld.
 2. **Dolphin with the patch:**
    - Upstream pull request: [dolphin-emu/dolphin#15106](https://github.com/dolphin-emu/dolphin/pull/15106)
      (opened 11 Dec 2026). Review asked for `poll()` in place of `select()`;
