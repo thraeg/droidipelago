@@ -8,10 +8,19 @@ Azahar lays over the player's own game from load/mods in its user folder. So the
 - "install", called by launch.sh at every start: puts that mod into Azahar's user folder, unless it is there already.
   Azahar has room for one mod per game, so this is also what switches between two rooms.
 
-    python azahar.py install <mod .zip> <shared folder> [AZAHAR_FOLDER setting, already resolved]
+A game whose randomized game only a desktop program can make (Mario & Luigi: Dream Team, made by Pi'illomizer) has
+no patch file: a game file names it (GAME=dreamteam), and the player copies the mod made on a computer into
+Droidipelago/mods/3ds, as a folder named after the title id or a .zip of it. "find" picks it out, and "install" puts
+it in Azahar's folder the same way.
+
+    python azahar.py install <mod .zip or folder> <shared folder> [AZAHAR_FOLDER setting, already resolved] [room]
+    python azahar.py find <game file's GAME= value> <mods/3ds folder>
     python azahar.py watch <game> <client log> <state file> <stop file>
 
-"install" prints "folder: ...", "rpc: on|off|unknown", "mod: new|same", or a line starting with "!! " for the player.
+"install" prints "folder: ...", "rpc: on|off|unknown", "copying: <MB>" before a large copy, "mod: new|same",
+"other room: <room>" when the same mod was put there for another room before, or a line starting with "!! " for the
+player. "find" prints "game: <name>", "mod: <path>" and "client: <its names in Archipelago's launcher>", or a "!! "
+line.
 "watch" keeps the state file up to date while the game is played (see watch()).
 """
 import glob
@@ -33,6 +42,16 @@ GAMES = {
     "A Link Between Worlds": {
         "titles": ("00040000000EC300",),
         "wanted": "The Legend of Zelda: A Link Between Worlds, the North American (USA) version",
+        "up": "Emulator connected!", "down": ("Lost connection to game", "Connecting to game...")},
+    # No patch file: the mod is made on a computer (game_file: the GAME= value; find()). Its client is in Pi'illomizer's
+    # mldt.apworld, and in mldtclient.apworld, a newer copy of it labelled "Nightly Version" (used first when both are
+    # there). The client and the randomizer know the USA and European versions (Japan and Korea have no memory map).
+    "Mario and Luigi Dream Team": {
+        "titles": ("00040000000D5A00", "00040000000D9000"),
+        "wanted": "Mario & Luigi: Dream Team, the North American (USA) or European version",
+        "title": "Mario & Luigi: Dream Team", "game_file": "dreamteam",
+        "client": ("Mario & Luigi Dream Team Client. Nightly Version", "Mario & Luigi Dream Team Client"),
+        "apworld": "mldt.apworld",
         "up": "Emulator connected!", "down": ("Lost connection to game", "Connecting to game...")},
 }
 # 3DS games that cannot be told by the RPC port in their code. Samus Returns' mod, made by its own patcher, stops
@@ -124,8 +143,11 @@ def mod(patch, meta, rom_setting, sources, outdir, die):
     """Print the lines launch.sh reads and end (through die) with the mod's path, or with a "!!" message.
     rom_setting: the (group, field, type) of the world's setting for the player's game."""
     game = meta["game"]
+    if game in GAMES and "game_file" in GAMES[game]:
+        die(f"!! {game} has no patch file: its randomized game is made on a computer. See Nintendo 3DS in the player "
+            "guide, README.txt.")
     if game not in GAMES:
-        die(f"!! {game} is a 3DS game, which Droidipelago cannot play yet. The only 3DS game it can play so far is "
+        die(f"!! {game} is a 3DS game, which Droidipelago cannot play yet. The 3DS games it can play so far are "
             f"{' and '.join(GAMES)}.")
     rom, title = find_game(game, sources, die)
     print(f"base rom: {os.path.basename(rom)} (3DS, {title})", flush=True)
@@ -181,6 +203,71 @@ def cleanup():
         shutil.rmtree(folder, ignore_errors=True)
 
 
+# ---- a mod made on a computer, in Droidipelago/mods/3ds
+def find(name, mods):
+    """The mod for the game a game file names (GAME=): a folder named after the title id, or a .zip of it, in mods.
+    Pi'illomizer names the folder <title id>-ap0x0 when one of that name is there already: that is taken too."""
+    game, info = next(((g, i) for g, i in GAMES.items() if i.get("game_file") == name), (None, None))
+    if not game:
+        return f"!! GAME={name} is not a 3DS game Droidipelago knows."
+    print(f"game: {game}")
+    title = info["title"]
+    found = []
+    for entry in sorted(os.listdir(mods)) if os.path.isdir(mods) else []:
+        stem, end = os.path.splitext(entry)
+        if end.lower() != ".zip":
+            stem = entry
+        for t in info["titles"]:
+            if stem.upper() == t or stem.upper().startswith(t + "-"):
+                path = os.path.join(mods, entry)
+                found.append((stem.upper() == t, os.path.getmtime(path), path, t))
+    for _, _, path, _ in found:
+        print(f"candidate: {os.path.basename(path)}")
+    if not found:
+        return (f"!! The randomized game for {title} was not found. It is made on a computer with Pi'illomizer, from this "
+                "room's .bin file. Copy the folder it makes, named " + " or ".join(info["titles"]) + ", into "
+                "Droidipelago/mods/3ds (a .zip of the folder will do too). The player guide, README.txt, tells how "
+                "(Nintendo 3DS). Then start this again.")
+    found.sort(reverse=True)                     # (the folder with the exact name first, then the newest)
+    path = found[0][2]
+    if os.path.isdir(path) and not has_mod(path):
+        return (f"!! {os.path.basename(path)} in Droidipelago/mods/3ds is not a whole mod: it should hold the folders "
+                "RomFS and ExeFS that Pi'illomizer made. Copy the whole folder again, then start this again.")
+    if not any(info["client"][-1].encode() in read() for files in gamecube._sources() for n, read in files
+               if n.endswith("__init__.py")):
+        return (f"!! {title}'s Archipelago client is not installed. Put {info['apworld']}, from Pi'illomizer's download, "
+                "in the Droidipelago/apworlds folder, then start this again.")
+    print(f"mod: {path}")
+    print(f"client: {'|'.join(info['client'])}")
+    return None
+
+
+def has_mod(folder):
+    """Whether a folder holds a mod's romfs or exefs folder (any case), or code.bin."""
+    return any(e.lower() in ("romfs", "exefs", "code.bin") for e in os.listdir(folder))
+
+
+def lower_parts(mod):
+    """Azahar looks for romfs and exefs in lower case. Pi'illomizer writes RomFS and ExeFS, which Windows does not mind
+    and Azahar for Android may well (it reads its folder through Android's document storage)."""
+    for e in os.listdir(mod):
+        if e.lower() in ("romfs", "exefs") and e != e.lower():
+            os.rename(os.path.join(mod, e), os.path.join(mod, e + ".tmp"))
+            os.rename(os.path.join(mod, e + ".tmp"), os.path.join(mod, e.lower()))
+
+
+def source_stamp(made):
+    """What tells one mod from another: for a folder its files' number, total size and newest change."""
+    if not os.path.isdir(made):
+        return f"{os.path.basename(made)} {os.path.getsize(made)} {os.stat(made).st_mtime_ns}"
+    count = size = newest = 0
+    for root, _, files in os.walk(made):
+        for f in files:
+            st = os.stat(os.path.join(root, f))
+            count, size, newest = count + 1, size + st.st_size, max(newest, st.st_mtime_ns)
+    return f"{os.path.basename(made)} {count} {size} {newest}"
+
+
 # ---- Azahar's user folder: the one the player chose when Azahar was first opened, anywhere in shared storage
 def user_folders(shared):
     """Azahar's user folders found in shared storage, the one used last first."""
@@ -220,7 +307,7 @@ def rpc_switch(folder):
     return "on" if values and values[-1].lower() in ("1", "true") else "off"          # (off is Azahar's default)
 
 
-def install(made, shared, folder=""):
+def install(made, shared, folder="", room=""):
     if folder:
         if not is_user_folder(folder):
             return ("!! The folder AZAHAR_FOLDER names is not Azahar's user folder. That is the folder you chose when you first "
@@ -238,34 +325,63 @@ def install(made, shared, folder=""):
         folder = folders[0]
     print(f"folder: {folder}")
     print(f"rpc: {rpc_switch(folder)}")
-    with zipfile.ZipFile(made) as z:
-        title = z.namelist()[0].split("/")[0]
-        stamp = f"{os.path.basename(made)} {os.path.getsize(made)} {os.stat(made).st_mtime_ns}"
-        mods = folder
-        for part in ("load", "mods"):
-            mods = os.path.join(mods, part)
-            if not os.path.isdir(mods):
-                os.mkdir(mods)
-        target = os.path.join(mods, title)
-        note = os.path.join(target, MARK)
-        try:
-            with open(note, encoding="utf-8") as f:
-                ours = f.read()
-        except OSError:
-            ours = None
-        if ours is not None and f"\n{stamp}\n" in ours:
-            print("mod: same")
-            return None
+    stamp = source_stamp(made)
+    if os.path.isdir(made):                      # a mod made on a computer, as a folder (find())
+        title = os.path.basename(made).upper()[:16]
+        need = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(made) for f in fs) + (32 << 20)
+        z = None
+    else:
+        z = zipfile.ZipFile(made)
+        names = [n for n in z.namelist() if not n.endswith("/")]
+        top = {n.split("/")[0] for n in names}
+        # (A Link Between Worlds' patcher puts the title id folder in the .zip; a player's .zip of a mod folder may
+        # have it under another name, or hold romfs and exefs at the top.)
+        first = top.pop() if len(top) == 1 and all("/" in n for n in names) else ""
+        first = "" if first.lower() in ("romfs", "exefs") else first
+        title = (first or os.path.splitext(os.path.basename(made))[0]).upper()[:16]
         need = sum(i.file_size for i in z.infolist()) + (32 << 20)
-        if shutil.disk_usage(folder).free < need:
-            return (f"!! There is not enough free space for the randomized game: it needs {need >> 20} MB in Azahar's folder. "
-                    "Free up some space, then start this again.")
-        new = target + ".new"
-        shutil.rmtree(new, ignore_errors=True)
-        z.extractall(new)
+    mods = folder
+    for part in ("load", "mods"):
+        mods = os.path.join(mods, part)
+        if not os.path.isdir(mods):
+            os.mkdir(mods)
+    target = os.path.join(mods, title)
+    note = os.path.join(target, MARK)
+    try:
+        with open(note, encoding="utf-8") as f:
+            ours = f.read()
+    except OSError:
+        ours = None
+    if ours is not None and f"\n{stamp}\n" in ours:
+        was = re.findall(r"^room: (.*)$", ours, re.M)
+        if room and was and was[-1] != room:
+            print(f"other room: {was[-1]}")          # (said once: the room it is for now is noted)
+            with open(note, "a", encoding="utf-8", newline="\n") as f:
+                f.write(f"room: {room}\n")
+        print("mod: same")
+        return None
+    if shutil.disk_usage(folder).free < need:
+        return (f"!! There is not enough free space for the randomized game: it needs {need >> 20} MB in Azahar's folder. "
+                "Free up some space, then start this again.")
+    new = target + ".new"
+    shutil.rmtree(new, ignore_errors=True)
+    if need > 100 << 20:
+        print(f"copying: {need >> 20}", flush=True)
+    if z is None:
+        shutil.copytree(made, os.path.join(new, title))
+    else:
+        with z:
+            if first:
+                z.extractall(new)
+                if first != title:
+                    os.rename(os.path.join(new, first), os.path.join(new, title))
+            else:
+                z.extractall(os.path.join(new, title))
+    lower_parts(os.path.join(new, title))
     with open(os.path.join(new, title, MARK), "w", encoding="utf-8", newline="\n") as f:
         f.write("Made by Droidipelago (unofficial): the randomized game of one Archipelago room, which Azahar plays in place of\n"
-                f"your own copy. Delete this folder ({title}) to play your own copy without Archipelago.\n{stamp}\n")
+                f"your own copy. Delete this folder ({title}) to play your own copy without Archipelago.\n{stamp}\n"
+                + (f"room: {room}\n" if room else ""))
     if ours is not None:
         shutil.rmtree(target)
     elif os.path.isdir(target):                  # a mod of the player's own: kept, under a name Azahar does not read
@@ -384,6 +500,11 @@ if __name__ == "__main__":
     if what == "watch":
         make_room()
         watch(*args)
+    elif what == "find":
+        problem = find(*args)
+        if problem:
+            print(problem)
+            sys.exit(1)
     elif what == "install":
         try:
             problem = install(*args)

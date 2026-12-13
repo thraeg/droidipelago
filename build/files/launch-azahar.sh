@@ -18,6 +18,13 @@ if [ "$AZ_RPC" != on ]; then
 
 "
 fi
+# A mod made on a computer (GAME=dreamteam) belongs to one room, and nothing tells whether it is this room's: when the
+# one in Droidipelago/mods/3ds is the very one played before with another room or slot, the player is asked to check.
+if [ -n "${AZ_OTHER:-}" ]; then
+  FIRST="${FIRST}Check first: the randomized game in Droidipelago/mods/3ds has not changed since you played it with another room or name ($AZ_OTHER). Each room needs its own, made with Pi'illomizer from that room's .bin file. If this is a new room, make it again and replace the folder; if it is the same room, carry on.
+
+"
+fi
 CLOSE=; [ "$AZ_MOD" = new ] && CLOSE=" If Azahar was already open, close it completely first (swipe it away in the list of recent apps), or it starts the game without the room's changes."
 GUIDE="${FIRST}Your randomized game is ready in Azahar's folder. Droidipelago stays connected to the room while you play.
 
