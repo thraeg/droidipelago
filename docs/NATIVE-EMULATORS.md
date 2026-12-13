@@ -739,6 +739,14 @@ client chose the USA process, matched the code header and joined the room as the
 pretended by writing the game's state bytes over RPC (the intro was not played), a location bit set in memory reached
 the room as a check, and an item sent by the other slot was written into the game's item slot. Playing to a real
 check in the game was left for the handheld.
+
+Tested on the AYN Thor (12 Dec 2026), on this branch's build with a local room through `adb reverse` and the same
+mod made on the PC: the game file (`GAME=dreamteam`) found the folder in `mods/3ds` and installed it with lowercase
+`romfs`/`exefs` (888 MB, about 15 s on internal storage). Azahar for Android loaded it (the changed bytes read back
+over RPC), the client matched the USA header and joined the room, and with the same state writes as on PC (from the
+Thor's own Python) a location bit reached the room as a check and an item sent by the other slot was written into the
+item slot. DroidDeck's session stayed alive and no app was killed for memory. Playing the intro to a real check is
+still not done.
 `tools/test-azahar.py` and the `dt-` cases of `tools/test-norom.sh` cover finding, installing and the messages with a
 made-up mod.
 
