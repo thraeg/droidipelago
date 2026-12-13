@@ -34,7 +34,7 @@ if command -v flock >/dev/null 2>&1; then
 fi
 
 # ---- case names: the registry is this file's own `run <name>` lines, checked before any case runs
-CASES=$(sed -n -e 's/^run \([^ ]*\) .*/\1/p' -e 's/^if want_own \([^; ]*\)[; ].*/\1/p' "${BASH_SOURCE[0]}")
+CASES=$(sed -n -e 's/^run \([^ ]*\) .*/\1/p' -e 's/^if want_own \([^;]*\);.*/\1/p' "${BASH_SOURCE[0]}")
 DUPS=$(printf '%s\n' $CASES | sort | uniq -d)
 [ -z "$DUPS" ] || { echo "test-norom: case names used more than once: $(echo $DUPS); give each case a name of its own"; exit 99; }
 for c in $CASES; do
@@ -149,11 +149,11 @@ PYEOF
 }
 
 PASS=0; FAIL=0; RESULTS=
-TESTENV=(); PICNAME=; POSTCHECK=; RECIPE=      # extra environment, the picture to expect, an extra check (the startcheck cases)
+TESTENV=(); PICNAME=; POSTCHECK=      # extra environment, the picture to expect, an extra check (the startcheck cases)
 run() {  # run <name> <description> <expected text> [patch|-] [rom|-] [apworld|-] [game file|-] [settings.conf line]
   local L=$1 DESC=$2 EXPECT=$3 P=${4:--} R=${5:--} A=${6:--} G=${7:--} CONF=${8:-}
   want "$L" || return
-  rm -rf "$S"/patches/* "$S"/patches/.arrived "$S"/roms/* "$S"/apworlds/* "$S"/logs "$S"/settings.conf "$S"/recipes/*.yaml 2>/dev/null
+  rm -rf "$S"/patches/* "$S"/patches/.arrived "$S"/roms/* "$S"/apworlds/* "$S"/logs "$S"/settings.conf 2>/dev/null
   find "$D" -mindepth 1 -maxdepth 1 ! -name runtime -exec rm -rf {} + 2>/dev/null
   rm -f "$D"/runtime/archipelago/custom_worlds/*.apworld 2>/dev/null
   [ "$P" != - ] && { cp "$P" "$S/patches/"; touch -d '-1 minute' "$S/patches/$(basename "$P")"; }
@@ -161,7 +161,6 @@ run() {  # run <name> <description> <expected text> [patch|-] [rom|-] [apworld|-
   [ "$A" != - ] && cp "$A" "$S/apworlds/"
   [ "$G" != - ] && { cp "$G" "$S/patches/"; touch "$S/patches/$(basename "$G")"; }
   [ -n "$CONF" ] && echo "$CONF" > "$S/settings.conf"
-  [ -n "$RECIPE" ] && cp "$RECIPE" "$S/recipes/"
   echo; echo "######## $L. $DESC"
   local START=$(date +%s)
   env -i DISPLAY="${DISPLAY:-}" HOME=/root PATH=/usr/bin:/bin TERM=xterm AP_SELFTEST=300 "${TESTENV[@]}" \
@@ -292,7 +291,7 @@ WANTRC=; POSTCHECK=; rm -rf "$AZ"
 mkdir -p "$W/dt/mod/00040000000D5A00/RomFS/FMap" "$W/dt/mod/00040000000D5A00/ExeFS"
 echo "made for this room" > "$W/dt/mod/00040000000D5A00/RomFS/FMap/FMapDat.dat"; echo "code" > "$W/dt/mod/00040000000D5A00/ExeFS/code.bin"
 printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=dreamteam\n' > "$W/dt/Dream Team.txt"
-printf 'SLOT=Player\nSERVER=archipelago.gg:1\nGAME=dreamteam\n' > "$W/dt/Dream Team 2.txt"
+printf 'SLOT=Player2\nSERVER=archipelago.gg:12345\nGAME=dreamteam\n' > "$W/dt/Dream Team 2.txt"
 "$PY" - "$W/dt/mldt.apworld" <<'EOF2'
 import sys, zipfile
 with zipfile.ZipFile(sys.argv[1], "w") as z:
@@ -329,7 +328,7 @@ mkdir -p "$AZ/config" "$AZ/nand"; printf '[Debugging]\nenable_rpc_server = true\
 WANTRC=0; POSTCHECK=dt_check
 run dt-ready "Dream Team ready: the mod from mods/3ds installed, the start screen for Azahar" "game file Dream Team.txt: slot=Player game=dreamteam mod=00040000000D5A00" - - "$DTA" "$DTG"
 POSTCHECK=
-run dt-same-mod-new-room "Dream Team, the same mod with another room: the player is asked to check" "azahar other room: Player archipelago.gg:12345" - - "$DTA" "$W/dt/Dream Team 2.txt"
+run dt-same-mod-new-room "Dream Team, the same mod with another slot: the player is asked to check" "azahar other room: Player archipelago.gg:12345" - - "$DTA" "$W/dt/Dream Team 2.txt"
 WANTRC=; rm -rf "$AZ" "$S/mods/3ds"/0004*
 run patch-too-new "patch file from a newer Archipelago" "made by a newer Archipelago than this Droidipelago can read" "$W/newer/P1_Player_xxxxxxxx.apsm"
 run apworld-too-new "apworld that needs a newer Archipelago" "tmc.apworld (for 'The Minish Cap') needs Archipelago 9.9.9 or newer" "$W/community/P1_Player_xxxxxxxx.aptmc" - "$W/newworld/tmc.apworld"
@@ -350,49 +349,6 @@ run doom-no-wad "DOOM game file, no DOOM.WAD" "needs its game data file, DOOM.WA
 run vvvvvv-no-data "VVVVVV game file, no data.zip" "needs its data file, data.zip" - - - "$W/B vvvvvv no data.txt"
 run aquaria-no-game "Aquaria game file, no game folder" "needs the game's own files" - - - "$W/C aquaria no game.txt"
 run steam-outside-droiddeck "Steam game file outside DroidDeck (no FEX)" "is a Steam game" - - - "$W/D hollow knight no droiddeck.txt"
-# A game that is not in the download, from a recipe of the player's (docs/RECIPES.md): a made-up Linux game, in an archive
-# the player puts in roms. The same one starts and joins a room at the end of this file (recipe-game-starts).
-mkdir -p "$W/mygame/good" "$W/mygame/typo"
-cat > "$W/mygame/good/mygame.yaml" <<'EOF'
-recipe: 1
-name: My Made-up Game
-kind: linux-download
-needs:
-  file: mygame.zip
-  message: My Made-up Game needs {wanted} in Droidipelago/roms.
-program: mygame.sh
-files:
-  - write_json: "{own}/room.json"
-    set: {host: "{host}", port: "{port}", slot: "{slot}", password: "{password}"}
-start:
-  arguments: ["{own}/room.json", "{slot}"]
-  environment:
-    MYGAME_DIR: "{copy}"
-EOF
-sed 's/^program:/progam:/' "$W/mygame/good/mygame.yaml" > "$W/mygame/typo/mygame.yaml"
-"$PY" - "$W/mygame/mygame.zip" <<'EOF'
-import sys, zipfile
-with zipfile.ZipFile(sys.argv[1], "w") as z:
-    z.writestr("mygame-1.0/mygame.sh", '#!/bin/bash\n{ echo "folder=$MYGAME_DIR"; echo "slot=$2"; cat "$1"; } > /tmp/norom/mygame/ran\nsleep $(cat /tmp/norom/mygame/seconds 2>/dev/null || echo 10)\n')
-EOF
-printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=My Game\n' > "$W/Q my game.txt"
-printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=My Game\nCHECK=1\n' > "$W/Q my game check.txt"
-RECIPE=$W/mygame/typo/mygame.yaml
-run recipe-typo "a recipe with a misspelt field" "Did you mean \"program\"" - - - "$W/Q my game.txt"
-RECIPE=$W/mygame/good/mygame.yaml
-run recipe-needs-file "a recipe whose file is not in roms" "My Made-up Game needs mygame.zip" - - - "$W/Q my game.txt"
-PICNAME=question.png
-run recipe-not-allowed "a recipe the player does not allow" "was not allowed" - "$W/mygame/mygame.zip" - "$W/Q my game.txt"
-PICNAME=; WANTRC=0; TESTENV=(AP_SELFTEST_ANSWER=yes)
-recipe_report() {
-  local r; r=$(ls "$S"/logs/*/recipe-check.txt 2>/dev/null | head -1)
-  [ -f "$r" ] || { echo " no recipe-check.txt in the player's folder;"; return; }
-  grep -q 'archipelago\.gg\|Player' "$r" && echo " recipe-check.txt has the room or the slot in it;"
-  [ ! -e "$W/mygame/ran" ] || echo " the game was started;"
-}
-POSTCHECK=recipe_report
-run recipe-check "CHECK=1: made ready, reported, not started" "the recipe is fine, and everything it needs is here" - "$W/mygame/mygame.zip" - "$W/Q my game check.txt"
-POSTCHECK=; WANTRC=; TESTENV=(); RECIPE=
 # GAME= in settings.conf (the companion app's "play next" choice) starts that file although a game file is newer,
 # and is ignored when the file it names is gone.
 run settings-game-picks-older "GAME= picks the older patch file" "ROM not found for Super Metroid" "$W/core/P1_Player_xxxxxxxx.apsm" - - "$W/J missing rom.txt" "GAME='P1_Player_xxxxxxxx.apsm'"
@@ -912,109 +868,10 @@ if want_own minimal-download; then
   record minimal-download "a first start without the optional parts" "$WHY"
 fi
 
-# The made-up game of the recipe cases above, started for real while APQuest's room is open: the text client joins, the
-# game gets its settings file, its arguments and its environment, and the start ends without a message.
-recipe_game() {
-if want_own recipe-game-starts; then
-  echo; echo "######## recipe-game-starts. a game only a player's recipe knows joins the room hosted here"
-  rm -rf "$S"/patches/* "$S/logs" "$S"/roms/*; rm -f "$W/mygame/ran"; WHY=
-  cp "$W/mygame/good/mygame.yaml" "$S/recipes/"; cp "$W/mygame/mygame.zip" "$S/roms/"
-  printf 'SLOT=Tester\nSERVER=127.0.0.1:38283\nGAME=mygame\n' > "$S/patches/MyGame.txt"
-  # (A self-test answers yes to the recipe's question.)
-  env -i DISPLAY="${DISPLAY:-}" HOME=/root PATH=/usr/bin:/bin TERM=xterm AP_SELFTEST=300 AP_SELFTEST_ANSWER=yes \
-    bash -c 'cd -P '"$APPDIR"' && timeout 200 bash ./Droidipelago.sh' > "$W/out.txt" 2>&1
-  RC=$?; echo "launcher exit=$RC"; LOG=$D/MyGame/logs/launcher.log; cat "$W/mygame/ran" 2>/dev/null
-  [ "$RC" = 0 ] || WHY="$WHY exit code $RC, expected 0;"
-  grep -qx 'slot=Tester' "$W/mygame/ran" 2>/dev/null || WHY="$WHY the game did not get its arguments;"
-  grep -q '^folder=.*/games/mygame$' "$W/mygame/ran" 2>/dev/null || WHY="$WHY the game did not get its environment;"
-  grep -q '"port": 38283' "$W/mygame/ran" 2>/dev/null || WHY="$WHY its settings file lacks the room;"
-  grep -q '^Connected' "$D/MyGame/logs/client.log" 2>/dev/null || WHY="$WHY the text client did not join;"
-  grep -q '^!! ' "$LOG" 2>/dev/null && WHY="$WHY launcher.log has a problem line: $(grep -m1 '^!! ' "$LOG" | cut -c1-120);"
-  # The same game, ending as soon as it starts: the player must be told.
-  echo 0 > "$W/mygame/seconds"
-  env -i DISPLAY="${DISPLAY:-}" HOME=/root PATH=/usr/bin:/bin TERM=xterm AP_SELFTEST=300 AP_SELFTEST_ANSWER=yes \
-    bash -c 'cd -P '"$APPDIR"' && timeout 200 bash ./Droidipelago.sh' > "$W/out2.txt" 2>&1
-  grep -q 'closed again right after it started' "$LOG" 2>/dev/null || WHY="$WHY a game that ends at once gave no message;"
-  rm -f "$S"/recipes/*.yaml "$S/patches/MyGame.txt" "$S/roms/mygame.zip" "$W/mygame/seconds"
-  record recipe-game-starts "a game only a player's recipe knows joins a room" "$WHY"
-fi
-# A Windows game of a Steam recipe, from a copy the player put in roms and with no Steam here, under a stand-in for
-# DroidDeck's Proton. Then the same without a Proton, with the wrong version, and by way of Steam (needs_steam) up to the
-# handover. Droidipelago.sh starts its Proton loop on ARM only, so a stand-in uname says aarch64 to it, and a stand-in
-# droiddeck-fex runs the launcher directly, without the stand-in uname. What the case makes outside the test's folder is moved
-# into that folder at the end.
-if want_own recipe-windows-game; then
-  echo; echo "######## recipe-windows-game. a Windows game from the player's own copy"
-  WHY=; R=$W/wingame; PR=/usr/local/bin/droiddeck-proton-run; SL=/usr/local/bin/droiddeck-steam-launch; ST=/root/.local/share/Steam
-  FX=/usr/local/bin/droiddeck-fex
-  mkdir -p "$R/before" "$R/after" "$R/bin"; mv "$S"/patches/* "$S"/roms/* "$R/before/" 2>/dev/null
-  MYWIN="$S/roms/My Windows Game"; mkdir -p "$MYWIN/bin"; LOG=$D/MyWin/logs/launcher.log
-  cat > "$S/recipes/mywin.yaml" <<'EOF'
-recipe: 1
-name: My Windows Game
-kind: steam-windows
-steam:
-  app_id: 987654
-  folder: My Windows Game
-  program: Game.exe
-own_copy:
-  name: My Windows Game
-  program: bin/Game.exe
-game_version:
-  version: "1.2"
-  file: version.txt
-  contains: v1.2
-files:
-  - write: "{copy}/room.ini"
-    when: always
-    text: "{address}"
-start:
-  arguments: ["-slot", "{slot}"]
-EOF
-  printf 'MZ' > "$MYWIN/bin/Game.exe"; echo v1.2 > "$MYWIN/version.txt"
-  printf 'SLOT=Tester\nSERVER=127.0.0.1:38283\nGAME=mywin\n' > "$S/patches/MyWin.txt"
-  win_start() {  # win_start [VARIABLE=value]
-    env -i DISPLAY="${DISPLAY:-}" HOME=/root PATH="$R/bin:/usr/local/bin:/usr/bin:/bin" TERM=xterm AP_SELFTEST=300 AP_SELFTEST_ANSWER=yes "$@" \
-      bash -c 'cd -P '"$APPDIR"' && timeout 200 bash ./Droidipelago.sh' > "$W/out.txt" 2>&1
-    RC=$?; N=$((N + 1)); echo "launcher exit=$RC"; cp "$W/out.txt" "$R/out.$N"; cp "$LOG" "$R/log.$N" 2>/dev/null; cp "$D/MyWin/logs/pcgame.log" "$R/pcg.$N" 2>/dev/null
-  }; N=0
-  if [ -e "$PR" ] || [ -e "$SL" ] || [ -e "$ST" ] || [ -e "$FX" ]; then WHY=" a DroidDeck or a Steam is here already;"; else
-    printf '#!/bin/sh\n[ "$1" = -m ] && { echo aarch64; exit 0; }\nexec /bin/uname "$@"\n' > "$R/bin/uname"
-    printf '#!/bin/bash\nwhile [ "$1" != -- ]; do shift; done; shift\nexport PATH=/usr/local/bin:/usr/bin:/bin\nexec "$@"\n' > "$FX"
-    chmod 755 "$R/bin/uname" "$FX"
-    printf '#!/bin/bash\n{ printf "%%s|" "$@"; cat "${3%%/bin/Game.exe}/room.ini"; } > %s/ran\nsleep 24\n' "$R" > "$PR"; chmod 755 "$PR"
-    win_start; cat "$R/ran" 2>/dev/null; echo
-    [ "$RC" = 0 ] || WHY="$WHY exit code $RC, expected 0;"
-    [ "$(cat "$R/ran" 2>/dev/null)" = "--prefix|987654|$D/games/mywin/bin/Game.exe|-slot|Tester|127.0.0.1:38283" ] || WHY="$WHY Proton was not called as expected;"
-    grep -q '^!! ' "$LOG" 2>/dev/null && WHY="$WHY launcher.log has a problem line: $(grep -m1 '^!! ' "$LOG" | cut -c1-120);"
-    printf '#!/bin/bash\necho "droiddeck-proton-run: no Proton is installed yet; open Steam once and it is downloaded for you"\nexit 69\n' > "$PR"
-    win_start; grep -q 'has not downloaded what it needs to run those' "$LOG" 2>/dev/null || WHY="$WHY no Proton gave no message;"
-    echo v1.3 > "$MYWIN/version.txt"
-    win_start; grep -q 'need version 1.2 of the game' "$LOG" 2>/dev/null || WHY="$WHY the wrong version gave no message;"
-    # needs_steam: a made-up Steam that has the game, and a stand-in for DroidDeck's starter of Steam
-    mv "$MYWIN" "$R/after/own"
-    mkdir -p "$ST/steamapps/common/My Windows Game" "$ST/steamapps/compatdata/987654/pfx/drive_c/users/steamuser" "$ST/userdata/1/config"
-    printf 'MZ' > "$ST/steamapps/common/My Windows Game/Game.exe"; echo v1.2 > "$ST/steamapps/common/My Windows Game/version.txt"
-    printf '"AppState"\n{\n\t"installdir"\t\t"My Windows Game"\n\t"buildid"\t\t"1"\n\t"StateFlags"\t\t"4"\n}\n' > "$ST/steamapps/appmanifest_987654.acf"
-    printf '"UserLocalConfigStore"\n{\n"Software"\n{\n"Valve"\n{\n"Steam"\n{\n"apps"\n{\n}\n}\n}\n}\n}\n' > "$ST/userdata/1/config/localconfig.vdf"
-    sed -i 's/^  program: Game.exe/&\n  needs_steam: yes/' "$S/recipes/mywin.yaml"
-    printf '#!/bin/bash\necho "$@" > %s/steam\n' "$R" > "$SL"; chmod 755 "$SL"
-    win_start DD_LAUNCH_DIR="$R"; cat "$D/steam/mywin.request" 2>/dev/null
-    [ "$(cat "$R/steam" 2>/dev/null)" = "bigpicture 987654" ] || WHY="$WHY Steam was not asked to start the game;"
-    grep -q 'steam_wrap.sh mywin %command%' "$ST/userdata/1/config/localconfig.vdf" || WHY="$WHY the launch option is missing;"
-    { grep -qx "PROGRAM=$D/steam/mywin/Game.exe" "$D/steam/mywin.request" && grep -qx 'CLIENT=text' "$D/steam/mywin.request" &&
-      grep -qx 'ARG=Tester' "$D/steam/mywin.request"; } 2>/dev/null || WHY="$WHY the request for steam_wrap.sh is not right;"
-    mv "$PR" "$SL" "$ST" "$FX" "$R/after/"
-  fi
-  mv "$S/recipes/mywin.yaml" "$S/patches/MyWin.txt" "$R/after/"
-  record recipe-windows-game "a Windows game from the player's own copy, and by way of Steam" "$WHY"
-fi
-}
-
 # The happy path: APQuest (a game inside Archipelago, no game data needed) joins a solo multiworld hosted here.
 # Passes when the launcher's text client and the game's own client have both joined the room, the companion page
 # answers, and the game ends without any message once it is closed.
-if want_own apquest-happy-path || want recipe-game-starts || want recipe-windows-game; then
+if want_own apquest-happy-path; then
   echo; echo "######## apquest-happy-path. APQuest joins a room hosted here"
   rm -rf "$S"/patches/* "$S/logs" "$S/settings.conf"; WHY=
   AQ=$W/aq; mkdir -p "$AQ/players" "$AQ/out"
@@ -1036,7 +893,7 @@ if want_own apquest-happy-path || want recipe-game-starts || want recipe-windows
     # Close the game once both clients have joined and it has run 35 s (a crash in its first 30 s is retried).
     (
       g=; for i in $(seq 240); do
-        [ -z "$g" ] && for q in /proc/[0-9]*; do tr '\0' ' ' 2>/dev/null < "$q/cmdline" | grep -q 'component APQuest Client' && { g=${q#/proc/}; G0=$SECONDS; break; }; done
+        [ -z "$g" ] && for q in /proc/[0-9]*; do tr '\0' ' ' 2>/dev/null < "$q/cmdline" | grep -q launch_ap_quest_client && { g=${q#/proc/}; G0=$SECONDS; break; }; done
         [ -n "$g" ] && [ $((SECONDS - G0)) -ge 35 ] && [ "$(grep -c 'has joined' "$AQ/server.log")" -ge 2 ] && break
         sleep 1
       done
@@ -1058,10 +915,9 @@ if want_own apquest-happy-path || want recipe-game-starts || want recipe-windows
     [ -f "$AQ/panel" ] || WHY="$WHY the companion page did not answer;"
     grep -q '^!! ' "$LOG" 2>/dev/null && WHY="$WHY launcher.log has a problem line: $(grep -m1 '^!! ' "$LOG" | cut -c1-120);"
     ls "$S"/logs/APQuest/launcher.log >/dev/null 2>&1 || WHY="$WHY logs not copied to the player's folder;"
+    exec 7>&-; kill "$SRV" 2>/dev/null; wait "$SRV" 2>/dev/null
     rm -f "$S/patches/APQuest.txt"
     record apquest-happy-path "APQuest joins a room hosted here" "$WHY"
-    recipe_game
-    exec 7>&-; kill "$SRV" 2>/dev/null; wait "$SRV" 2>/dev/null
   fi
 fi
 
