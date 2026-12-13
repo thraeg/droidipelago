@@ -2,8 +2,7 @@
 # DroidDeck, and the player starts it from Azahar's own game list: their own copy, over which Azahar lays the mod that
 # launch.sh has already put in Azahar's user folder (azahar.py install; AZ_FOLDER, AZ_RPC and AZ_MOD come from it).
 # The Archipelago client, started by launch.sh, keeps trying the game on 127.0.0.1 until it is there. As with ARMSX2
-# and Dolphin, a window here shows what to do and stays open: DroidDeck needs a window to keep the session in
-# picture-in-picture, and closing it is how the player ends the session.
+# and Dolphin, the screen and the end of the session are launch.sh's (app_selftest, app_screen).
 #
 # How Azahar behaves decides what the player is told (docs/NATIVE-EMULATORS.md):
 # - Its "RPC server", which the client needs, is a switch in its settings, off by default. It is read from
@@ -34,10 +33,7 @@ GUIDE="${FIRST}Your randomized game is ready in Azahar's folder. Droidipelago st
 4. After the handheld has been asleep, DroidDeck is paused. Open it, tap its play button, press Home and go back to Azahar.
 
 To do without the small window, set DroidDeck's Background behavior to Never (Steam tab > Options > Session); step 1 is then not needed. More help: Nintendo 3DS in the player guide, README.txt."
-if [ -n "${AP_SELFTEST:-}" ]; then
-  "$PY" "$APP/msgbox.py" --seconds 2 --title "Play $GTITLE in Azahar" --png "$LOGS/message.png" "$GUIDE" 2>&1 | grep '^msgbox'
-  exit 0
-fi
+app_selftest Azahar
 # Memory for Azahar, which Android otherwise finds by closing DroidDeck's session. Before the screen that tells the
 # player to open Azahar; it takes a few seconds.
 "$PY" "$APP/free_memory.py" 2>&1 | sed 's/^/== /'
@@ -77,15 +73,4 @@ PIDS+=($!)
   done
 ) &
 PIDS+=($!)
-"$PY" "$APP/msgbox.py" --seconds 0 --title "Play $GTITLE in Azahar" --foot "To stop playing, come back to this screen and tap it or press a key." "$GUIDE" > "$LOGS/msgbox.log" 2>&1 &
-GUIDE_PID=$!
-PIDS+=("$GUIDE_PID")
-wait "$GUIDE_PID"
-if grep -q '^msgbox: closed by' "$LOGS/msgbox.log"; then
-  echo "== the player closed the Azahar screen; stopping"
-else
-  # No display for the window: keep the client running until DroidDeck ends the session.
-  echo "== could not show the Azahar screen ($(tail -1 "$LOGS/msgbox.log")); the client keeps running"
-  while [ ! -f "$LOGS/.stop" ]; do nap 30; done
-fi
-exit 0
+app_screen Azahar

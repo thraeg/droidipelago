@@ -29,6 +29,7 @@ FILES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", 
 sys.path.insert(0, FILES)
 import ap_tracker  # noqa: E402
 import aputil  # noqa: E402
+import ps2  # noqa: E402
 import steam_mods  # noqa: E402
 
 passed = failed = 0
@@ -345,6 +346,45 @@ with tempfile.TemporaryDirectory() as logs:
             p.wait(5)
         except subprocess.TimeoutExpired:
             p.kill()
+
+# ---- ps2.py: a PS2 disc from the player's .iso and a patch file of token writes, on a made-up disc and world
+with tempfile.TemporaryDirectory() as t:
+    import hashlib
+    import types
+    roms, out = os.path.join(t, "roms"), os.path.join(t, "out")
+    os.makedirs(roms); os.makedirs(out)
+    base = bytes(range(256)) * 64
+    open(os.path.join(roms, "other.iso"), "wb").write(b"x" * 100)
+    open(os.path.join(roms, "game.iso"), "wb").write(base)
+    tokens = (4).to_bytes(4, "little")
+    for kind, off, data in ((0, 10, b"AB"), (5, 20, b"\xff"), (2, 30, (3).to_bytes(4, "little") + b"\x07"),
+                            (1, 40, (2).to_bytes(4, "little") + (10).to_bytes(4, "little"))):
+        tokens += bytes([kind]) + off.to_bytes(4, "little") + len(data).to_bytes(4, "little") + data
+    patch = os.path.join(t, "P1_Player.aprac2")
+    meta = {"game": "Made-up PS2 Game", "result_file_ending": ".iso", "procedure": [["apply_tokens", ["token_data.bin"]]],
+            "base_checksum": hashlib.md5(base).hexdigest()}
+    with zipfile.ZipFile(patch, "w") as z:
+        z.writestr("token_data.bin", tokens)
+    ended = []
+
+    def die(msg, code=1):
+        ended.append((msg, code))
+        raise SystemExit
+    ps2.world_has_pine = lambda world: True              # (the made-up world has no worlds.<name> package)
+    printed = io.StringIO()
+    try:
+        from contextlib import redirect_stdout
+        with redirect_stdout(printed):
+            ps2.disc(patch, meta, types.SimpleNamespace(), None, [roms], out, die)
+    except SystemExit:
+        pass
+    want = bytearray(base); want[10:12] = b"AB"; want[20] ^= 0xFF; want[30:33] = b"\x07" * 3; want[40:42] = want[10:12]
+    made = ended[0][0] if ended and ended[0][1] == 0 else ""
+    check("ps2: the disc is the player's with the token writes", made.endswith("P1_Player.iso") and os.path.isfile(made)
+          and open(made, "rb").read() == bytes(want), ended)
+    check("ps2: the launcher is told ARMSX2", "emulator: armsx2" in printed.getvalue(), printed.getvalue())
+    check("ps2: makes_disc goes by the manifest", ps2.makes_disc(meta) and ps2.makes_disc({"result_file_ending": ".ISO"})
+          and not ps2.makes_disc({"result_file_ending": ".gba"}))
 
 print(f"helpers: {passed} passed, {failed} failed")
 sys.exit(failed)

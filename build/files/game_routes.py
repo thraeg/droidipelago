@@ -84,13 +84,13 @@ PATCH_ENDINGS = {
 }
 
 # ---- what a patch file makes (its manifest's result_file_ending), when that decides the emulator. Keys:
-#   emulator      the emulator ("armsx2": the Android PS2 app; patch_any.py makes the disc and records the route).
+#   emulator      the emulator ("armsx2": the Android PS2 app; app_emulator.py decides, ps2.py makes the disc).
 #   client        the Archipelago client ("component": the world's own client component).
 PATCH_RESULTS = {
     ".iso": {"emulator": "armsx2", "client": "component"},
 }
 # The exception, whatever the patch file makes: a game whose world uses one of these Python modules to reach its
-# emulator (gamecube.py looks for it in the world's files). Same keys.
+# emulator (gamecube.py looks for it in the world's files; app_emulator.py goes by that first). Same keys.
 WORLD_MODULES = {
     "dolphin_memory_engine": {"emulator": "dolphin", "client": "component"},
 }

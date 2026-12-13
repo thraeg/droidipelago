@@ -256,6 +256,16 @@ pcgame_stop() {
 
 $PG_STOP"
 }
+# Disc games, played from a disc image in an Android emulator app (app_emulator.py says which app): the setting that
+# names the folder the disc goes to (DISC_SET), and its folder in Droidipelago/patched_games when the setting is not
+# there (DISC_DIR). Empty for any other game. (3DS games make a mod, not a disc: AZAHAR_FOLDER, below.)
+disc_place() {
+  case "$1" in
+    armsx2) DISC_SET=PS2_FOLDER; DISC_DIR=ps2 ;;
+    dolphin) DISC_SET=GC_FOLDER; DISC_DIR=gamecube ;;
+    *) DISC_SET=; DISC_DIR= ;;
+  esac
+}
 # The folder a PS2_FOLDER, GC_FOLDER, N3DS_FOLDER or AZAHAR_FOLDER setting names, as this session sees it, if it exists and can be written to. Players
 # copy the place a file manager shows: a path from the top of internal storage ("ROMs/ps2", with or without
 # "Internal storage/" in front) or a full path ("/storage/XXXX-XXXX/ROMs/ps2" on an SD card).
@@ -415,11 +425,8 @@ elif [ -n "$PATCH" ]; then
   # the player made on a computer (.own) is not one: it stays where the player put it, and is never deleted.
   # It is made again when PS2_FOLDER (GC_FOLDER) now names another folder than the one it is in (or one that is
   # missing, so that the message about it is shown).
-  REDO=0; MADEDISC=; DISC_SET=
-  case "$(cat "$DATA/rom/.emulator" 2>/dev/null)" in
-    armsx2) DISC_SET=PS2_FOLDER; WANTDIR=$SHARED/patched_games/ps2 ;;
-    dolphin) DISC_SET=GC_FOLDER; WANTDIR=$SHARED/patched_games/gamecube ;;
-  esac
+  REDO=0; MADEDISC=
+  disc_place "$(cat "$DATA/rom/.emulator" 2>/dev/null)"; WANTDIR=$SHARED/patched_games/$DISC_DIR
   if [ -n "$DISC_SET" ] && [ -f "$ROM" ] && [ "$(cat "$DATA/rom/.own" 2>/dev/null)" != 1 ]; then
     MADEDISC=$ROM
     [ -n "${!DISC_SET:-}" ] && WANTDIR=$(disc_folder "${!DISC_SET}")
@@ -435,16 +442,12 @@ elif [ -n "$PATCH" ]; then
     # 3DS games are played in Azahar from the player's own file, which is 1 to 4 GB and which Azahar may list in another
     # folder already: N3DS_FOLDER names that folder, so no second copy is needed (azahar.py).
     N3DSDIR=$([ -n "${N3DS_FOLDER:-}" ] && disc_folder "$N3DS_FOLDER") && ROMDIRS="$ROMDIRS:$N3DSDIR"
-    # A patch file that makes a disc image (.iso: PS2 games) is played in ARMSX2, an Android app, which can
-    # only open the disc in shared storage: it goes to the folder PS2_FOLDER names (one ARMSX2 already lists,
-    # say), or else Droidipelago/patched_games/ps2. Copying a disc takes minutes, so the player is told what is happening.
-    # (The patch file's manifest says what it makes; patch_any.py decides whether the game's client can reach
-    # ARMSX2.) A GameCube game, one whose client talks to Dolphin, is played in Dolphin for Android, and its disc
-    # goes to the folder GC_FOLDER names, or else Droidipelago/patched_games/gamecube (gamecube.py).
-    OUTDIR=$DATA/rom; DISC_NOTE=; DISC_SET=
-    MAKES=$("$PY" -c 'import json, sys, zipfile; print(json.loads(zipfile.ZipFile(sys.argv[1]).read("archipelago.json")).get("result_file_ending") or "")' "$PATCH" 2>/dev/null | grep '^\.' | tail -1)
-    [ "$(echo "$MAKES" | tr 'A-Z' 'a-z')" = .iso ] && { DISC_SET=PS2_FOLDER; DISC_DIR=ps2; }
-    if ( cd "$AP" && "$PY" "$APP/gamecube.py" "$PATCH" ) > /dev/null 2>&1; then DISC_SET=GC_FOLDER; DISC_DIR=gamecube; fi
+    # A disc game (PS2 in ARMSX2, GameCube in Dolphin) is played in an Android app, which can only open the disc in
+    # shared storage: it goes to the folder PS2_FOLDER (GC_FOLDER) names, one the app already lists, say, or else
+    # Droidipelago/patched_games/ps2 (gamecube). Making a disc takes minutes, so the player is told what is happening.
+    # app_emulator.py says which app, from the patch file's manifest and the world's files; patch_any.py goes by it too.
+    OUTDIR=$DATA/rom; DISC_NOTE=
+    disc_place "$( cd "$AP" && "$PY" "$APP/app_emulator.py" "$PATCH" 2>/dev/null | tail -1 )"
     if [ -n "$DISC_SET" ]; then
       [ -n "$SHARED" ] || stop_early "$(basename "$PATCH")
 
@@ -532,24 +535,21 @@ case "$(echo "${PATCH:-}" | tr 'A-Z' 'a-z')" in
   *.apzl) [ -n "$CLIENT" ] || CLIENT=zillion; BRIDGE_CORE=genesis_plus_gx ;;
   *.apgl) [ -n "$CLIENT" ] || CLIENT=gl ;;
 esac
-# Disc games (PS2): the game runs in ARMSX2 for Android, outside DroidDeck, and the game's own client (the one
-# its world registers for the patch file) reaches it over PINE (launch-armsx2.sh). patch_any.py chose this
-# route when it made the disc; the .iso must not send the game to the PlayStation bridge.
-if [ -n "$PATCH" ] && [ "$(cat "$DATA/rom/.emulator" 2>/dev/null)" = armsx2 ]; then
-  CLIENT=component; BRIDGE_CORE=; EMU=armsx2; GTITLE=$(cat "$DATA/rom/.game" 2>/dev/null)
-fi
-# GameCube games are the same, in Dolphin for Android, which the client reaches through Dolphin's GDB stub
-# (launch-dolphin.sh).
-if [ -n "$PATCH" ] && [ "$(cat "$DATA/rom/.emulator" 2>/dev/null)" = dolphin ]; then
-  CLIENT=component; BRIDGE_CORE=; EMU=dolphin; GTITLE=$(cat "$DATA/rom/.game" 2>/dev/null)
-fi
-# 3DS games are played in Azahar for Android (launch-azahar.sh), from the player's own file. What patch_any.py made is
-# a mod that Azahar lays over it: it goes into Azahar's user folder, at every start, because that has room for one mod
-# per game and another room's may be there (azahar.py install).
-# A mod made on a computer (MODGAME) goes in the same way.
-if { [ -n "$PATCH" ] && [ "$(cat "$DATA/rom/.emulator" 2>/dev/null)" = azahar ]; } || [ -n "$MODGAME" ]; then
-  CLIENT=component; BRIDGE_CORE=; EMU=azahar; GTITLE=$(cat "$DATA/rom/.game" 2>/dev/null)
-  [ -n "$MODGAME" ] && GTITLE=$(sed -n 's/^game: //p' "$LOGS/azahar-find.log")
+# Games played in an Android emulator app, outside DroidDeck, with the game's own client (the one its world registers
+# for the patch file): PS2 games in ARMSX2, reached over PINE (launch-armsx2.sh); GameCube games in Dolphin, through
+# its GDB stub (launch-dolphin.sh); 3DS games in Azahar, through its RPC server (launch-azahar.sh). patch_any.py chose
+# the app when it made the game (.emulator); a PS2 .iso must not go to the PlayStation bridge. A 3DS mod made on a
+# computer (MODGAME) has no patch file and goes to Azahar.
+APP_EMU=; [ -n "$PATCH" ] && APP_EMU=$(cat "$DATA/rom/.emulator" 2>/dev/null); [ -n "$MODGAME" ] && APP_EMU=azahar
+case "$APP_EMU" in
+  armsx2|dolphin|azahar)
+    CLIENT=component; BRIDGE_CORE=; EMU=$APP_EMU; GTITLE=$(cat "$DATA/rom/.game" 2>/dev/null)
+    [ -n "$MODGAME" ] && GTITLE=$(sed -n 's/^game: //p' "$LOGS/azahar-find.log") ;;
+esac
+# What patch_any.py made for a 3DS game is a mod that Azahar lays over the player's own file: it goes into Azahar's
+# user folder, at every start, because that has room for one mod per game and another room's may be there (azahar.py
+# install). A mod made on a computer goes in the same way.
+if [ "$APP_EMU" = azahar ]; then
   AZ_FOLDER=
   if [ -n "${AZAHAR_FOLDER:-}" ]; then
     AZ_FOLDER=$(disc_folder "$AZAHAR_FOLDER")
@@ -1146,9 +1146,36 @@ port_where() {
 if [ "$EMU" = retroarch ]; then . "$APP/launch-retroarch.sh"; fi
 if [ "$EMU" = snes9x ]; then . "$APP/launch-snes9x.sh"; fi
 if [ "$EMU" = pcgame ]; then . "$APP/launch-pcgame.sh"; fi
-if [ "$EMU" = armsx2 ]; then . "$APP/launch-armsx2.sh"; fi
-if [ "$EMU" = dolphin ]; then . "$APP/launch-dolphin.sh"; fi
-if [ "$EMU" = azahar ]; then . "$APP/launch-azahar.sh"; fi
+# Games in an Android emulator app (ARMSX2, Dolphin, Azahar): the game runs outside DroidDeck and the player starts it
+# from the app's own list. Each launch-<app>.sh writes GUIDE, what the player is to do, and watches the connection; the
+# two helpers here are what they share. A window that stays open shows GUIDE: DroidDeck needs a window to keep the
+# session in picture-in-picture, and closing it is how the player ends the session.
+# app_selftest <app>: in the no-ROM tests, the screen as a picture, and the end.
+app_selftest() {
+  [ -n "${AP_SELFTEST:-}" ] || return 0
+  "$PY" "$APP/msgbox.py" --seconds 2 --title "Play $GTITLE in $1" --png "$LOGS/message.png" "$GUIDE" 2>&1 | grep '^msgbox'
+  exit 0
+}
+# app_screen <app>: shows GUIDE until the player closes it (the end of the session), or, with no display for it, keeps
+# the client running until DroidDeck ends the session.
+app_screen() {
+  "$PY" "$APP/msgbox.py" --seconds 0 --title "Play ${GTITLE:-this game} in $1" --foot "To stop playing, come back to this screen and tap it or press a key." "$GUIDE" > "$LOGS/msgbox.log" 2>&1 &
+  GUIDE_PID=$!
+  PIDS+=("$GUIDE_PID")
+  wait "$GUIDE_PID"
+  if grep -q '^msgbox: closed by' "$LOGS/msgbox.log"; then
+    echo "== the player closed the $1 screen; stopping"
+  else
+    echo "== could not show the $1 screen ($(tail -1 "$LOGS/msgbox.log")); the client keeps running"
+    while [ ! -f "$LOGS/.stop" ]; do nap 30; done
+  fi
+  exit 0
+}
+case "$EMU" in
+  armsx2) . "$APP/launch-armsx2.sh" ;;
+  dolphin) . "$APP/launch-dolphin.sh" ;;
+  azahar) . "$APP/launch-azahar.sh" ;;
+esac
 
 # ---- BizHawk settings: created once, then BizHawk keeps them (controller remaps etc. persist)
 CFG=$DATA/bizhawk/config.ini

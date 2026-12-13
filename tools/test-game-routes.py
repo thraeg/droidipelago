@@ -103,12 +103,27 @@ for e, v in PATCH.items():
 # start and the launcher stops it when the game is not an SNES one.
 if "\nSNES=1\n" not in start:
     problems.append("Droidipelago.sh no longer readies the native SNI for every start (SNES=1)")
+# Games in an Android emulator app: app_emulator.py names the app, and launch.sh's one branch for those apps sends the
+# game there with the world's own client.
+app_arm = re.search(r'^case "\$APP_EMU" in\n  ([a-z0-9|]+)\)\n    (CLIENT=\w+); BRIDGE_CORE=; EMU=\$APP_EMU;', launch, re.M)
+app_emus, app_client = (app_arm.group(1).split("|"), app_arm.group(2)) if app_arm else ([], "")
+if not app_arm:
+    problems.append("launch.sh has no branch for the emulator apps (case \"$APP_EMU\")")
+
+
+def to_app(what, v):
+    if f'return "{v["emulator"]}"' not in read("app_emulator.py"):
+        problems.append(f"app_emulator.py does not send {what} to {v['emulator']}")
+    if app_arm and (v["emulator"] not in app_emus or app_client != f"CLIENT={v['client']}"):
+        problems.append(f"launch.sh does not send {what} to {v['emulator']} with client {v['client']}")
+
+
 for e, v in gr.PATCH_RESULTS.items():
-    if f"= {e} ]" not in launch or f"EMU={v['emulator']}" not in launch or f"CLIENT={v['client']}" not in launch:
-        problems.append(f"launch.sh does not send a patch that makes {e} to {v['emulator']} with client {v['client']}")
+    to_app(f"a patch that makes {e}", v)
+    if f'RESULT = "{e}"' not in read("ps2.py"):
+        problems.append(f"ps2.py does not take patch files that make {e}")
 for m, v in gr.WORLD_MODULES.items():
-    if f'= {v["emulator"]} ]' not in launch or f"CLIENT={v['client']}; BRIDGE_CORE=; EMU={v['emulator']};" not in launch:
-        problems.append(f"launch.sh does not send a game that uses {m} to {v['emulator']} with client {v['client']}")
+    to_app(f"a game that uses {m}", v)
     if m not in read("gamecube.py"):
         problems.append(f"gamecube.py does not look for {m}")
 with open(os.path.join(os.path.dirname(HERE), "companion", "src", "org", "droidipelago", "companion", "Catalog.java"),
@@ -118,8 +133,7 @@ with open(os.path.join(os.path.dirname(HERE), "companion", "src", "org", "droidi
           encoding="utf-8") as fh:
     screens = re.search(r"PC_GAMES = \{(.*?)\n    \};", fh.read(), re.S).group(1)
 for g, v in gr.AZAHAR_GAMES.items():
-    if f'= {v["emulator"]} ]' not in launch or f"CLIENT={v['client']}; BRIDGE_CORE=; EMU={v['emulator']};" not in launch:
-        problems.append(f"launch.sh does not send {g} to {v['emulator']} with client {v['client']}")
+    to_app(g, v)
     if f'    "{g}": {{' not in read("azahar.py"):
         problems.append(f"azahar.py does not know {g}")
     if f'"{g}"' not in companion:

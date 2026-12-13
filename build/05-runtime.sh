@@ -182,11 +182,11 @@ cp "$HERE/files/launch.sh" "$HERE/files/readconf.sh" "$OUT/"
 cp "$HERE/files/hidewin.py" "$OUT/hidewin.py"
 cp "$HERE/files/apmenu.lua" "$OUT/apmenu.lua"
 cp "$HERE/files/ap-console.sh" "$OUT/ap-console.sh"; chmod +x "$OUT/ap-console.sh"
-cp "$HERE/files/patch_any.py" "$HERE/files/rom_match.py" "$HERE/files/run_client.py" "$OUT/"
+cp "$HERE/files/patch_any.py" "$HERE/files/app_emulator.py" "$HERE/files/rom_match.py" "$HERE/files/run_client.py" "$OUT/"
 cp "$HERE/files/launch-retroarch.sh" "$HERE/files/launch-retroarch-android.sh" "$OUT/"
 cp "$HERE/files/launch-snes9x.sh" "$OUT/launch-snes9x.sh"
 cp "$HERE/files/launch-pcgame.sh" "$OUT/launch-pcgame.sh"
-cp "$HERE/files/launch-armsx2.sh" "$OUT/launch-armsx2.sh"
+cp "$HERE/files/launch-armsx2.sh" "$HERE/files/ps2.py" "$OUT/"
 # PS2 games: makes the worlds' PINE client use loopback TCP to reach ARMSX2 (launch.sh, CLIENT=component)
 mkdir -p "$OUT/pine_tcp"; cp "$HERE/files/pine_tcp/sitecustomize.py" "$OUT/pine_tcp/"
 # GameCube games in Dolphin: the disc maker, the start screen, and the stand-in for the dolphin_memory_engine module

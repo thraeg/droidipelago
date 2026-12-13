@@ -2,8 +2,8 @@
 # emulator, outside DroidDeck: nothing in the DroidDeck session can start it with the disc loaded (an intent
 # does not boot a disc; docs/CONSOLES-TUNING.md, part 2), so the player starts it from ARMSX2's own game list.
 # The Archipelago client, started by launch.sh, keeps trying ARMSX2's PINE server on 127.0.0.1:28011 until the
-# game is running. This shows the player what to do, in a window that stays open: DroidDeck needs a window to
-# keep the session in picture-in-picture, and closing it is how the player ends the session.
+# game is running. This writes what the player is to do and watches the connection; the screen and the end of the
+# session are launch.sh's (app_selftest, app_screen).
 #
 # Three settings outside Droidipelago must be right, once (the player guide explains each):
 # - ARMSX2: PINE on (port 28011), and RetroAchievements Hardcore mode off (Hardcore closes PINE when a game
@@ -22,10 +22,7 @@ GUIDE="Your game disc is ready: $DISC, in the $WHERE folder. Droidipelago stays 
 3. After the handheld has been asleep, DroidDeck is paused. Open it, tap its play button, press Home and go back to ARMSX2.
 
 Before your first game, in ARMSX2's settings: turn PINE on (port 28011) and turn RetroAchievements Hardcore mode off. To do without the small window, set DroidDeck's Background behavior to Never (Steam tab > Options > Session); step 1 is then not needed."
-if [ -n "${AP_SELFTEST:-}" ]; then
-  "$PY" "$APP/msgbox.py" --seconds 2 --title "Play $GTITLE in ARMSX2" --png "$LOGS/message.png" "$GUIDE" 2>&1 | grep '^msgbox'
-  exit 0
-fi
+app_selftest ARMSX2
 # The player has no client window: when the client has not reached ARMSX2 for three minutes of play time
 # (the clock is not used, since DroidDeck may stop everything for a while), one line on the companion page
 # says what to check. Said again after the next connection is lost. The state comes from the PINE shim
@@ -43,15 +40,4 @@ fi
   done
 ) &
 PIDS+=($!)
-"$PY" "$APP/msgbox.py" --seconds 0 --title "Play ${GTITLE:-this game} in ARMSX2" --foot "To stop playing, come back to this screen and tap it or press a key." "$GUIDE" > "$LOGS/msgbox.log" 2>&1 &
-GUIDE_PID=$!
-PIDS+=("$GUIDE_PID")
-wait "$GUIDE_PID"
-if grep -q '^msgbox: closed by' "$LOGS/msgbox.log"; then
-  echo "== the player closed the ARMSX2 screen; stopping"
-else
-  # No display for the window: keep the client running until DroidDeck ends the session.
-  echo "== could not show the ARMSX2 screen ($(tail -1 "$LOGS/msgbox.log")); the client keeps running"
-  while [ ! -f "$LOGS/.stop" ]; do nap 30; done
-fi
-exit 0
+app_screen ARMSX2
