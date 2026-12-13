@@ -98,6 +98,9 @@ if [ -n "$GAMEFILE" ]; then
   v=$(gf ROOM); [ -n "$v" ] && ROOM=$v
 fi
 PCGAME=; [ -n "$GAMEFILE" ] && PCGAME=$(gf GAME | tr 'A-Z' 'a-z' | tr -d ' ')
+# A 3DS game whose randomized game is made on a computer, not from a patch file: the mod is in Droidipelago/mods/3ds
+# (azahar.py find), and the game is played in Azahar (launch-azahar.sh). Not a PC game.
+MODGAME=; case "$PCGAME" in dreamteam) MODGAME=$PCGAME; PCGAME= ;; esac
 
 # ---- saves and logs live outside the package so removing/updating the app keeps them
 DATA=${XDG_DATA_HOME:-$HOME/.local/share}/archipelago-android/$NAME
@@ -579,12 +582,24 @@ $SOUT" ;;
 APQuest is not in this copy of Droidipelago's runtime. Download Droidipelago again (a newer version) and replace the whole Droidipelago folder, keeping your own patches and roms folders." ;;
     *) stop_early "$(basename "$GAMEFILE")
 
-GAME=$(gf GAME) is not a game Droidipelago can start this way. The games that use a GAME= line are: Meritous (GAME=meritous), DOOM (GAME=doom), DOOM II (GAME=doom2), Heretic (GAME=heretic), VVVVVV (GAME=vvvvvv), Aquaria (GAME=aquaria), APQuest (GAME=apquest), and from your own Steam copy in DroidDeck Hollow Knight (GAME=hollowknight), Stardew Valley (GAME=stardew), Undertale (GAME=undertale) and Wargroove (GAME=wargroove)." ;;
+GAME=$(gf GAME) is not a game Droidipelago can start this way. The games that use a GAME= line are: Meritous (GAME=meritous), DOOM (GAME=doom), DOOM II (GAME=doom2), Heretic (GAME=heretic), VVVVVV (GAME=vvvvvv), Aquaria (GAME=aquaria), APQuest (GAME=apquest), Mario & Luigi: Dream Team from a mod made on a computer (GAME=dreamteam), and from your own Steam copy in DroidDeck Hollow Knight (GAME=hollowknight), Stardew Valley (GAME=stardew), Undertale (GAME=undertale) and Wargroove (GAME=wargroove)." ;;
   esac
   [ -n "$SLOT" ] || stop_early "$(basename "$GAMEFILE")
 
 This game file needs a line  SLOT=<your name>  with your name in the room (the slot name from your settings file)."
   echo "== game file $(basename "$GAMEFILE"): slot=$SLOT game=$PCGAME${IWAD:+ data=$(basename "$IWAD")}"
+elif [ -n "$MODGAME" ]; then
+  # The mod made on a computer: ROM is its folder (or .zip) in Droidipelago/mods/3ds; the Azahar block below installs it.
+  mkdir "$SHARED/mods" 2>/dev/null; mkdir "$SHARED/mods/3ds" 2>/dev/null      # (a folder from before it was in the download)
+  ( cd "$AP" && "$PY" "$APP/azahar.py" find "$MODGAME" "$SHARED/mods/3ds" ) > "$LOGS/azahar-find.log" 2>&1 ||
+    stop_early "$(basename "$GAMEFILE")
+
+$(grep '^!!' "$LOGS/azahar-find.log" | tail -1 | sed 's/^!! //' | grep . || echo "The randomized game could not be looked for in Droidipelago/mods/3ds. See Droidipelago/logs/$NAME/azahar-find.log.")"
+  ROM=$(sed -n 's/^mod: //p' "$LOGS/azahar-find.log"); MODCLIENT=$(sed -n 's/^client: //p' "$LOGS/azahar-find.log")
+  [ -n "$SLOT" ] || stop_early "$(basename "$GAMEFILE")
+
+This game file needs a line  SLOT=<your name>  with your name in the room (the slot name from your settings file)."
+  echo "== game file $(basename "$GAMEFILE"): slot=$SLOT game=$MODGAME mod=$(basename "$ROM")"
 elif [ -n "$GAMEFILE" ]; then
   # No patching: the ROM named in the game file is played as it is.
   WANT=$(gf ROM)
@@ -694,7 +709,7 @@ $WHY"
 else
   ROM=
 fi
-if [ -z "$PCGAME" ] && { [ -z "$ROM" ] || [ ! -f "$ROM" ]; }; then
+if [ -z "$PCGAME" ] && { [ -z "$ROM" ] || [ ! -e "$ROM" ]; }; then
   stop_early "No Archipelago patch file was found.
 
 Download your patch file from the room page (the Download Patch File link next to your name) and put it in the Droidipelago/patches folder, then start this again."
@@ -733,8 +748,10 @@ fi
 # 3DS games are played in Azahar for Android (launch-azahar.sh), from the player's own file. What patch_any.py made is
 # a mod that Azahar lays over it: it goes into Azahar's user folder, at every start, because that has room for one mod
 # per game and another room's may be there (azahar.py install).
-if [ -n "$PATCH" ] && [ "$(cat "$DATA/rom/.emulator" 2>/dev/null)" = azahar ]; then
+# A mod made on a computer (MODGAME) goes in the same way.
+if { [ -n "$PATCH" ] && [ "$(cat "$DATA/rom/.emulator" 2>/dev/null)" = azahar ]; } || [ -n "$MODGAME" ]; then
   CLIENT=component; BRIDGE_CORE=; EMU=azahar; GTITLE=$(cat "$DATA/rom/.game" 2>/dev/null)
+  [ -n "$MODGAME" ] && GTITLE=$(sed -n 's/^game: //p' "$LOGS/azahar-find.log")
   AZ_FOLDER=
   if [ -n "${AZAHAR_FOLDER:-}" ]; then
     AZ_FOLDER=$(disc_folder "$AZAHAR_FOLDER")
@@ -742,11 +759,24 @@ if [ -n "$PATCH" ] && [ "$(cat "$DATA/rom/.emulator" 2>/dev/null)" = azahar ]; t
 
 This folder (from settings.conf, or this game's .conf file) was not found, or Droidipelago cannot write to it. It should be Azahar's user folder, the one you chose when you first opened Azahar, written as its place from the top of the handheld's internal storage, such as  AZAHAR_FOLDER=azahar , or as a full path, such as  AZAHAR_FOLDER=/storage/XXXX-XXXX/azahar  on an SD card. Or remove the line to let Droidipelago look for the folder."
   fi
-  "$PY" "$APP/azahar.py" install "$ROM" "$SHARED" "$AZ_FOLDER" > "$LOGS/azahar-install.log" 2>&1 ||
-    stop_early "$(basename "$PATCH")
+  # A mod made on a computer is the size of the game (Pi'illomizer copies all of it): the player is told while it is copied.
+  "$PY" "$APP/azahar.py" install "$ROM" "$SHARED" "$AZ_FOLDER" "${MODGAME:+$SLOT ${ROOM:-$SERVER}}" > "$LOGS/azahar-install.log" 2>&1 &
+  AZ_PID=$!; AZ_NOTE=
+  while kill -0 "$AZ_PID" 2>/dev/null; do
+    if [ -z "$AZ_NOTE" ] && [ -z "${AP_SELFTEST:-}" ] && grep -q '^copying:' "$LOGS/azahar-install.log"; then
+      "$PY" "$APP/msgbox.py" --seconds 0 --title "Copying your randomized game" "Droidipelago is copying the randomized game for this room ($(sed -n 's/^copying: //p' "$LOGS/azahar-install.log") MB) into Azahar's folder. This takes a minute or two, and happens again only when the game in Droidipelago/mods/3ds changes. Please wait." > /dev/null 2>&1 &
+      AZ_NOTE=$!
+    fi
+    sleep 1
+  done
+  wait "$AZ_PID"; AZ_RC=$?
+  [ -n "$AZ_NOTE" ] && kill "$AZ_NOTE" 2>/dev/null
+  [ "$AZ_RC" = 0 ] ||
+    stop_early "$(basename "${PATCH:-$GAMEFILE}")
 
 $(grep '^!!' "$LOGS/azahar-install.log" | tail -1 | sed 's/^!! //' | grep . || echo "The randomized game could not be put in Azahar's folder. See Droidipelago/logs/$NAME/azahar-install.log.")"
-  grep -E '^(folder|rpc|mod|kept):' "$LOGS/azahar-install.log" | sed 's/^/azahar /'
+  grep -E '^(folder|rpc|mod|kept|copying|other room):' "$LOGS/azahar-install.log" | sed 's/^/azahar /'
+  AZ_OTHER=$(sed -n 's/^other room: //p' "$LOGS/azahar-install.log")
   AZ_FOLDER=$(sed -n 's/^folder: //p' "$LOGS/azahar-install.log"); AZ_RPC=$(sed -n 's/^rpc: //p' "$LOGS/azahar-install.log")
   AZ_MOD=$(sed -n 's/^mod: //p' "$LOGS/azahar-install.log")
 fi
@@ -993,6 +1023,7 @@ fi
 # through its GDB stub, on loopback TCP too. The 3DS client reaches Azahar by itself (its RPC server, UDP).
 if [ "$CLIENT" = component ]; then
   CLIENT_CMD=("$APP/run_client.py" "$PATCH")
+  [ -n "$MODGAME" ] && CLIENT_CMD=("$APP/run_client.py" --component "$MODCLIENT")   # (no patch file: by its name)
   if [ "$EMU" = dolphin ]; then
     CLIENT_NAME="${GTITLE:-disc game} client (Dolphin's GDB stub)"
     rm -f "$LOGS/dolphin.state"; export DROIDIPELAGO_DOLPHIN_STATE="$LOGS/dolphin.state" PYTHONPATH="$APP/dme_shim${PYTHONPATH:+:$PYTHONPATH}"
@@ -1107,7 +1138,7 @@ fi
     # run_client.py exits 3 when no installed world has a client for the patch file: starting it again
     # would not change that.
     if [ "$CLIENT" = component ] && [ "$rc" = 3 ]; then
-      echo "== no Archipelago client claims this patch file; check that its game's .apworld is in Droidipelago/apworlds" >> "$LOGS/client.log"
+      echo "== no Archipelago client claims this $([ -n "$MODGAME" ] && echo game || echo "patch file"); check that its game's .apworld is in Droidipelago/apworlds" >> "$LOGS/client.log"
       break
     fi
     [ -f "$LOGS/.stop" ] || { echo "== client exited, restarting" >> "$LOGS/client.log"; sleep 2; }

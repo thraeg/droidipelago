@@ -92,9 +92,15 @@ PATCH_RESULTS = {
 WORLD_MODULES = {
     "dolphin_memory_engine": {"emulator": "dolphin", "client": "component"},
 }
-# 3DS games, by the game's name in Archipelago (azahar.py, GAMES). Same keys.
+# 3DS games, by the game's name in Archipelago (azahar.py, GAMES). Same keys, and
+#   game_file     the game has no patch file: a game file names it with this GAME= value, and the randomized game is
+#                 a mod made on a computer, in Droidipelago/mods/3ds (launch.sh's MODGAME).
+#   component     the client by its name in Archipelago's launcher ("A|B": the first that is installed).
 AZAHAR_GAMES = {
     "A Link Between Worlds": {"emulator": "azahar", "client": "component"},
+    "Mario and Luigi Dream Team": {"emulator": "azahar", "client": "component", "game_file": "dreamteam",
+                                   "component": "Mario & Luigi Dream Team Client. Nightly Version|"
+                                                "Mario & Luigi Dream Team Client"},
 }
 
 # ---- PC games started by a game file's GAME= line (lower case, spaces removed). Keys of an entry:
@@ -169,6 +175,7 @@ def parts_file():
     out += [f"result {e} {v['emulator']}" for e, v in PATCH_RESULTS.items()]
     for g, v in PC_GAMES.items():
         out += [" ".join(["game", n, *v.get("parts", [])]) for n in [g, *v.get("aliases", [])]]
+    out += [f"game {v['game_file']}" for v in AZAHAR_GAMES.values() if "game_file" in v]      # (Azahar is an app: no part)
     return "\n".join(out) + "\n"
 
 
@@ -189,6 +196,9 @@ def route(rom=None, patch=None, pcgame=None):
     """What the table says about one game, as the launcher's variable names. Mirrors launch.sh's choices of
     BRIDGE_CORE, CLIENT, NEEDS_SNES9X, CONNECTOR_LUA and BIZSYS, without settings.conf overrides."""
     out = {}
+    mod = [v for v in AZAHAR_GAMES.values() if v.get("game_file") == (pcgame or "").lower().replace(" ", "")]
+    if mod:
+        return dict(CLIENT=mod[0]["client"], EMU=mod[0]["emulator"], MEMORY_MB=str(DEFAULT_MEMORY_MB))
     if pcgame:
         game, entry = pc_game(pcgame)
         out.update(PCGAME=game or "", CLIENT=(entry or {}).get("client", "text"), EMU="pcgame")

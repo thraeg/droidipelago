@@ -46,7 +46,7 @@ final class Catalog {
     };
 
     /** Community games played in Azahar, the 3DS emulator app (azahar.py, GAMES; tools/test-game-routes.py checks). */
-    private static final String[] AZAHAR_NAMES = {"A Link Between Worlds"};
+    private static final String[] AZAHAR_NAMES = {"A Link Between Worlds", "Mario and Luigi Dream Team"};
 
     /** Why a core game cannot be played with Droidipelago, for the ones a player may well try. */
     private static final Map<String, String> NOT_HERE = new HashMap<>();

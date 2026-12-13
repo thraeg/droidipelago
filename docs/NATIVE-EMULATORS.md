@@ -215,7 +215,7 @@ Read and, where it says so, run on 11 Dec 2026. Every one of these ends in a Lay
 |---|---|---|---|
 | A Link Between Worlds | randomsalience/albw-archipelago 0.3.6 (GPL-2.0), `.apalbw` | RPC: tries version 2, then 1. Finds title 0x00040000000EC300 in the process list, then reads and writes in that process. | a patch class registered with Archipelago; its native patcher (x86-64 Linux included) writes a .zip with the mod: 407 files, 33 MB. Needs the decrypted USA game. **Runs: see "What ships for 3DS".** |
 | Metroid: Samus Returns | lilDavid/AP-SamusReturns 0.4.0 (GPL-3.0), `.apmsr` | no RPC: the mod itself listens on **TCP 42069** inside the game | a registered patch class that writes the folder (USA or European game). **Stops Azahar 2127.1** (below). |
-| Mario & Luigi: Dream Team | Nepply/APMLDTClient 3.1 (GPL-3.0) | RPC, the same code as ALBW | made by a separate desktop program, Pi'illomizer, from an extracted dump. The mod would have to come from a computer. |
+| Mario & Luigi: Dream Team | Nepply/APMLDTClient 3.1 (GPL-3.0) | RPC, the same code as ALBW | made by a separate desktop program, Pi'illomizer, from an extracted dump. The mod comes from a computer ("Mario & Luigi: Dream Team: a mod made on a computer", below). |
 | Kirby: Planet Robobot | WindChill404 0.0.3 (no licence) | RPC, version 1 only | `.apkr` |
 | Miitopia | Chesyon/miipelago (GPL-3.0, work in progress, no release) | RPC, version 1 only | not made yet |
 
@@ -698,6 +698,57 @@ closed two idle apps for memory as the DroidDeck session started; Azahar and the
 
 **Not tested:** long active play, the buttons pressed by hand, DroidDeck's Background behavior set to Never, and
 any other handheld.
+
+### Mario & Luigi: Dream Team: a mod made on a computer
+
+Dream Team has no patch file. The world (Pi'illomizer's `mldt.apworld`, 0.1.4; `world_version` 0.1.3) writes a
+`AP_<seed>_P<n>_<name>.bin` into the multiworld's .zip, and Pi'illomizer, a desktop program, makes the mod from that
+and a dump of the game (RomFS plus ExeFS/code.bin). So the player makes it on a computer and copies it over:
+
+- **A game file names the game**: `GAME=dreamteam` with `SLOT=`, `SERVER=` and optionally `ROOM=`. In `launch.sh` that
+  sets `MODGAME` (and clears `PCGAME`: it is not a PC game). The value and the client's names are in `azahar.py`'s
+  `GAMES` (`game_file`, `client`) and in `game_routes.py`'s `AZAHAR_GAMES`.
+- **The mod is in `Droidipelago/mods/3ds`**, a folder named after the title id (`00040000000D5A00` USA,
+  `00040000000D9000` Europe) or a .zip of it (with the folder in it, or RomFS and ExeFS at the top). `azahar.py find`
+  takes the folder of exactly that name first, then the newest, which also takes `00040000000D5A00-ap0x0`, the name
+  Pi'illomizer gives when the folder exists already. `mods/` is meant to hold other systems' mods later.
+- **Installing it** is the same `azahar.py install` as for ALBW: it replaces an earlier room's mod and keeps the
+  player's own as `.kept1`. Pi'illomizer writes `RomFS` and `ExeFS`; Azahar looks for `romfs/` and `exefs/`
+  (`ncch_container.cpp`), which Windows does not mind and Azahar for Android, reading through document storage, may
+  well, so the copy is renamed to lower case. The player's folder in `mods/3ds` is left as it is.
+- **The mod is the size of the game**: Pi'illomizer copies the whole dump and changes only what it needs (858 MB, of
+  which 9 files, `code.bin`, `FEvent.dat`, `FMapDat.dat` and the `FMes` files, differed in the test). The install copies it all,
+  with a screen while it does (it prints `copying:` above 100 MB). Copying only the changed files would need the
+  player's own game to compare with, or Pi'illomizer to write only those.
+- **Nothing ties the mod to the room**: the client checks only the game's code header, not the seed. So the install
+  notes in `droidipelago.txt` which slot and room (or server) the mod was put there for; when the very same folder
+  comes back with another one, the start screen asks the player to check, once.
+- **The client is found by its name** (`run_client.py --component "A|B"`), since it registers no patch file:
+  "Mario & Luigi Dream Team Client. Nightly Version" (`mldtclient.apworld`, Nepply/APMLDTClient 3.1, a newer copy) if
+  installed, else "Mario & Luigi Dream Team Client" (in `mldt.apworld`; the released 0.1.4 file has it, beside a
+  BizHawk client for 3DS that is not used here). Both read the slot name from Archipelago's usual question, which
+  `AP_SLOT` answers. `azahar.py find` stops with a message when no installed world registers the client.
+- `GAME=meritous`'s branch, the PC games' `case`, is untouched; the branch for `MODGAME` sits beside it.
+
+Tested on PC (12 Dec 2026): a two-player local room (Dream Team and APQuest) generated with the released
+`mldt.apworld` 0.1.4 on the runtime's Archipelago 0.6.8; the game dumped from a USA cartridge copy (Rev 1, code.bin
+version 1.1); Pi'illomizer 0.1.4 from source with its default settings and the room's .bin, 52 seconds; the folder in
+portable desktop Azahar 2127.1 on Windows; the client started with `run_client.py --component` in a Linux session,
+with Azahar's RPC packets relayed. Azahar ran the mod (the changed `code.bin` bytes read back from memory over RPC), the
+client chose the USA process, matched the code header and joined the room as the slot. With a loaded save file
+pretended by writing the game's state bytes over RPC (the intro was not played), a location bit set in memory reached
+the room as a check, and an item sent by the other slot was written into the game's item slot. Playing to a real
+check in the game was left for the handheld.
+
+Tested on the AYN Thor (12 Dec 2026), on this branch's build with a local room through `adb reverse` and the same
+mod made on the PC: the game file (`GAME=dreamteam`) found the folder in `mods/3ds` and installed it with lowercase
+`romfs`/`exefs` (888 MB, about 15 s on internal storage). Azahar for Android loaded it (the changed bytes read back
+over RPC), the client matched the USA header and joined the room, and with the same state writes as on PC (from the
+Thor's own Python) a location bit reached the room as a check and an item sent by the other slot was written into the
+item slot. DroidDeck's session stayed alive and no app was killed for memory. Playing the intro to a real check is
+still not done.
+`tools/test-azahar.py` and the `dt-` cases of `tools/test-norom.sh` cover finding, installing and the messages with a
+made-up mod.
 
 ## Next steps
 

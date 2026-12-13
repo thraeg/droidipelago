@@ -41,8 +41,9 @@ WHAT THIS IS
                           multiworld on a handheld; DS may be slow). PlayStation 2: Ratchet & Clank 2,
                           played in the ARMSX2 app (see "PlayStation 2" below). GameCube: Metroid
                           Prime, played in the Dolphin app (see "GameCube games" below).
-                          Nintendo 3DS: A Link Between Worlds, played in the Azahar app (see
-                          "Nintendo 3DS" below).
+                          Nintendo 3DS: A Link Between Worlds, and Mario & Luigi: Dream Team from a
+                          mod made on a computer, played in the Azahar app (see "Nintendo 3DS"
+                          below).
   PC games:               Meritous, which comes with Droidipelago (no ROM needed; see "Meritous"
                           below), and APQuest, which is part of Archipelago itself; DOOM, DOOM II,
                           Heretic, VVVVVV and Aquaria, with your own game data (see below).
@@ -492,7 +493,8 @@ NINTENDO 3DS: A LINK BETWEEN WORLDS IN AZAHAR (EXPERIMENTAL)
 
   3DS games run in Azahar, the Android 3DS emulator. Install it from Google Play or from Azahar's own
   download page: version 2126 or newer. Droidipelago runs the Archipelago client, which talks to Azahar
-  while you play. The Legend of Zelda: A Link Between Worlds is the only 3DS game that works so far.
+  while you play. The 3DS games that work so far are The Legend of Zelda: A Link Between Worlds, below,
+  and Mario & Luigi: Dream Team (see the next part).
 
   You need:
     - the patch file from the room (.apalbw) in Droidipelago/patches, and the game's .apworld in
@@ -544,6 +546,51 @@ NINTENDO 3DS: A LINK BETWEEN WORLDS IN AZAHAR (EXPERIMENTAL)
 
   Your saves are Azahar's, as with any 3DS game; Droidipelago/saves does not hold them. All rooms, and the
   game without Archipelago, share the same three save files in the game.
+
+
+NINTENDO 3DS: MARIO & LUIGI: DREAM TEAM (EXPERIMENTAL)
+------------------------------------------------------
+
+  Dream Team has no patch file. Its randomized game is made on a computer by Pi'illomizer, the game's
+  randomizer, from a .bin file that the room's multiworld holds for each Dream Team player. You copy what
+  it makes to the handheld, and a game file tells Droidipelago which room to join. Azahar is set up as
+  for A Link Between Worlds (see "Once, before you first play" above).
+
+  On a computer, once for each room:
+    1. Get Pi'illomizer and mldt.apworld from Pi'illomizer's download page (MnL-Modding/Piillomizer on
+       GitHub). The room must be made with that .apworld.
+    2. Get your .bin file: AP_..._P<number>_<your name>.bin, in the multiworld's .zip (whoever made the
+       room has it).
+    3. Dump your own game with GodMode9 on a 3DS, as Pi'illomizer's guide tells: a folder holding RomFS
+       and ExeFS (with code.bin in it). The North American (USA) and European versions work.
+    4. In Pi'illomizer, click Open Dump and choose that folder, then Generate AP, and choose the .bin.
+       It makes a folder named 00040000000D5A00 (00040000000D9000 for the European version) beside your
+       dump, about 860 MB. If it is named 00040000000D5A00-ap0x0, that is fine too.
+
+  On the handheld:
+    - Copy that folder into Droidipelago/mods/3ds. A .zip of the folder will do too. Keep one there: when
+      there are several, Droidipelago takes the one named exactly after the game, then the newest.
+    - Put mldt.apworld in Droidipelago/apworlds. (mldtclient.apworld, a newer copy of its client, may go
+      there too; Droidipelago then uses that one.)
+    - Make a game file in Droidipelago/patches, a text file named DreamTeam.txt, say, holding:
+          GAME=dreamteam
+          SLOT=YourName
+          SERVER=archipelago.gg:12345
+      and, for a room on archipelago.gg, its page:  ROOM=https://archipelago.gg/room/xxxxxxxx
+      Or make it in the companion app: "A game without a patch file", then "As a PC game", then
+      Mario & Luigi: Dream Team.
+    - Your own copy of the game must be in Azahar's game list, as for any 3DS game. Droidipelago does not
+      read it.
+
+  Each time, as for A Link Between Worlds above (steps 2 to 5). At the first start with a new folder,
+  Droidipelago copies it into Azahar's user folder, which takes a minute or two and needs about 900 MB
+  free there; after that it is copied again only when the folder in mods/3ds changes. Close Azahar
+  completely before starting the game, so that it sees the new changes.
+
+  Each room needs its own folder, made from that room's .bin: a folder from another room starts, but
+  sends and receives the wrong things. When the folder in mods/3ds is the same one you played with
+  another room or name, Droidipelago's screen says so. Nothing else can tell, so replace the folder
+  whenever you start a new room.
 
 
 YOUR SAVES

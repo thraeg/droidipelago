@@ -1,6 +1,7 @@
 """Start the Archipelago client that a world registers for this patch file.
 
 usage (run from the Archipelago folder): python run_client.py <patch file> [client options: --connect ... --nogui]
+                                         python run_client.py --component <name in Archipelago's launcher> [options]
 
 Worlds register their client with Archipelago's launcher as a Component whose file_identifier recognises
 their patch files (a community world's .apworld does this too). This finds the client component that
@@ -11,6 +12,9 @@ takes a list of them (*args): some clients (A Link Between Worlds, The Wind Wake
 otherwise start without the room's address. Those that take one optional argument expect a room link there, so they
 get none.
 
+A game with no patch file names its client instead (--component), as Archipelago's launcher lists it; "A|B" takes the
+first of the names that an installed world registers (Mario & Luigi: Dream Team's client comes in two .apworlds).
+
 Clients of GameCube games also get stay_in_room(), those of 3DS games read_game_again() (both below).
 """
 import contextvars
@@ -18,8 +22,9 @@ import inspect
 import os
 import sys
 
-patch = os.path.abspath(sys.argv[1])
-sys.argv = ["client"] + sys.argv[2:]
+name = sys.argv[2] if sys.argv[1] == "--component" else ""
+patch = "" if name else os.path.abspath(sys.argv[1])
+sys.argv = ["client"] + sys.argv[3 if name else 2:]
 os.environ["AP_CLIENT_INPROCESS"] = "1"
 sys.path.insert(0, os.getcwd())
 
@@ -99,7 +104,14 @@ def read_game_again():
     CommonClient.CommonContext.__init__ = new_init
 
 
-found = [c for c in components if c.type == Type.CLIENT and c.func and c.handles_file(patch)]
+if name:
+    found = [c for n in name.split("|") for c in components if c.func and c.display_name.lower() == n.lower()][:1]
+    if not found:
+        known = ", ".join(sorted(c.display_name for c in components if c.type == Type.CLIENT))
+        print(f"!! Archipelago has no component named {name}. Its clients are: {known}", flush=True)
+        sys.exit(3)
+else:
+    found = [c for c in components if c.type == Type.CLIENT and c.func and c.handles_file(patch)]
 if not found:
     print(f"!! No Archipelago client is registered for {os.path.basename(patch)}.", flush=True)
     sys.exit(3)

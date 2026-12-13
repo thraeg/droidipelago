@@ -162,6 +162,70 @@ def installing(top, made):
     check("AZAHAR_FOLDER names another folder", "is not Azahar's user folder" in quiet(azahar.install, made, shared, shared)[0])
 
 
+def made_on_a_computer(top):
+    """GAME=dreamteam: a made-up Pi'illomizer folder (RomFS and ExeFS, as it writes them) in mods/3ds."""
+    DT = "00040000000D5A00"
+    mods = os.path.join(top, "dt", "Droidipelago", "mods", "3ds")
+    worlds = os.path.join(top, "dt", "ap", "custom_worlds")
+    os.makedirs(mods)
+    os.makedirs(worlds)
+    here = os.getcwd()
+    os.chdir(os.path.dirname(worlds))           # (find() reads the installed worlds from Archipelago's folder)
+    try:
+        problem, said = quiet(azahar.find, "dreamteam", mods)
+        check("no mod in mods/3ds", "was not found" in (problem or "") and DT in problem, problem)
+        write(os.path.join(mods, "00040000000EC300", "romfs", "x"), b"another game's")
+        write(os.path.join(mods, DT + "-ap0x0", "notes.txt"), b"not a mod")
+        problem, _ = quiet(azahar.find, "dreamteam", mods)
+        check("a folder without RomFS or ExeFS", "is not a whole mod" in (problem or ""), problem)
+        mod = os.path.join(mods, DT)
+        write(os.path.join(mod, "RomFS", "FMap", "FMapDat.dat"), b"room 1 map")
+        write(os.path.join(mod, "ExeFS", "code.bin"), b"room 1 code")
+        problem, _ = quiet(azahar.find, "dreamteam", mods)
+        check("its client is not installed", "mldt.apworld" in (problem or ""), problem)
+        with zipfile.ZipFile(os.path.join(worlds, "mldt.apworld"), "w") as z:
+            z.writestr("mldt/__init__.py", 'Component("Mario & Luigi Dream Team Client", func=launch_client)')
+        problem, said = quiet(azahar.find, "dreamteam", mods)
+        check("the folder named after the title id, before the -ap0x0 one", problem is None
+              and f"mod: {mod}" in said and "client: Mario & Luigi Dream Team Client. Nightly Version|" in said, f"{problem} {said}")
+        check("another 3DS game's GAME= value", "not a 3DS game" in quiet(azahar.find, "albw", mods)[0])
+    finally:
+        os.chdir(here)
+    shared = os.path.dirname(mods)
+    user = os.path.join(top, "dt", "azahar")
+    write(os.path.join(user, "config", "config.ini"), b"[Debugging]\nenable_rpc_server = true\n")
+    os.mkdir(os.path.join(user, "gpu_drivers"))
+    target = os.path.join(user, "load", "mods", DT)
+    problem, said = quiet(azahar.install, mod, shared, user, "YourName localhost:38281")
+    check("a folder goes in, RomFS and ExeFS in lower case", problem is None and "mod: new" in said
+          and sorted(os.listdir(target)) == ["droidipelago.txt", "exefs", "romfs"]
+          and read(os.path.join(target, "romfs", "FMap", "FMapDat.dat")) == b"room 1 map", f"{problem} {said}")
+    problem, said = quiet(azahar.install, mod, shared, user, "YourName localhost:38281")
+    check("the same folder, the same room", "mod: same" in said and "other room" not in said, said)
+    problem, said = quiet(azahar.install, mod, shared, user, "YourName archipelago.gg:12345")
+    check("the same folder for another room is said", "other room: YourName localhost:38281" in said and "mod: same" in said, said)
+    problem, said = quiet(azahar.install, mod, shared, user, "YourName archipelago.gg:12345")
+    check("... once", "other room" not in said, said)
+    write(os.path.join(mod, "RomFS", "FMap", "FMapDat.dat"), b"room 2 map, longer")
+    problem, said = quiet(azahar.install, mod, shared, user, "YourName archipelago.gg:12345")
+    check("a changed folder replaces it", "mod: new" in said and not os.path.exists(target + ".kept1")
+          and read(os.path.join(target, "romfs", "FMap", "FMapDat.dat")) == b"room 2 map, longer", said)
+    packed = os.path.join(mods, DT + ".zip")
+    with zipfile.ZipFile(packed, "w") as z:      # (a .zip of the folder's contents, RomFS at the top)
+        z.writestr("RomFS/FMap/FMapDat.dat", b"room 3")
+        z.writestr("ExeFS/code.bin", b"room 3 code")
+    problem, said = quiet(azahar.install, packed, shared, user, "YourName room3")
+    check("a .zip of the folder's contents", problem is None and "mod: new" in said
+          and read(os.path.join(target, "exefs", "code.bin")) == b"room 3 code", f"{problem} {said}")
+    with zipfile.ZipFile(packed, "w") as z:      # (a .zip of the folder itself, under Pi'illomizer's other name)
+        z.writestr(DT + "-ap0x0/RomFS/a", b"room 4")
+    problem, said = quiet(azahar.install, packed, shared, user, "YourName room4")
+    check("a .zip of the folder itself", problem is None and read(os.path.join(target, "romfs", "a")) == b"room 4",
+          f"{problem} {said} {os.listdir(os.path.dirname(target))}")
+    (text, code), _ = quiet(azahar.mod, "x.bin", {"game": "Mario and Luigi Dream Team"}, None, [], top, die)
+    check("Dream Team has no patch file", code == 1 and "made on a computer" in text, text)
+
+
 def watching(top):
     check("Azahar not there", azahar.running(port=9) is None)
     fake = test_native_probes.FakeAzahar()
@@ -251,6 +315,7 @@ def rejoining():
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as top:
     games(top)
     installing(top, making(top))
+    made_on_a_computer(top)
     watching(top)
     rejoining()
     time.sleep(0.3)
