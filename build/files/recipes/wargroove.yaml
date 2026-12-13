@@ -1,0 +1,13 @@
+recipe: 1
+name: Wargroove
+kind: steam-starts               # its program carries Steam's copy protection
+
+steam:
+  app_id: 607050
+  program: win64_bin/wargroove64.exe
+
+client: wargroove                # puts its mod and campaign in place, and passes files to and from the game
+
+tell_player: >-
+  If Steam asks which way to start Wargroove, choose "Play Wargroove" (and "Don't ask again" if you like). In the game,
+  start the Archipelago campaign.

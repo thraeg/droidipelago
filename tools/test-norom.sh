@@ -891,9 +891,11 @@ if want_own apquest-happy-path; then
     SRV=$!; exec 7> "$AQ/srv.in"
     printf 'SLOT=Tester\nSERVER=127.0.0.1:38283\nGAME=apquest\n' > "$S/patches/APQuest.txt"
     # Close the game once both clients have joined and it has run 35 s (a crash in its first 30 s is retried).
+    # The game is run_client.py starting the "APQuest Client" component in its own process; the brackets keep grep from
+    # finding its own command line.
     (
       g=; for i in $(seq 240); do
-        [ -z "$g" ] && for q in /proc/[0-9]*; do tr '\0' ' ' 2>/dev/null < "$q/cmdline" | grep -q launch_ap_quest_client && { g=${q#/proc/}; G0=$SECONDS; break; }; done
+        [ -z "$g" ] && for q in /proc/[0-9]*; do tr '\0' ' ' 2>/dev/null < "$q/cmdline" | grep -qE 'run_client[.]py --component APQuest|launch_ap_quest_clien[t]' && { g=${q#/proc/}; G0=$SECONDS; break; }; done
         [ -n "$g" ] && [ $((SECONDS - G0)) -ge 35 ] && [ "$(grep -c 'has joined' "$AQ/server.log")" -ge 2 ] && break
         sleep 1
       done

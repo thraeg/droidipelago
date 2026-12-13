@@ -1,0 +1,31 @@
+# A Windows game that is not on Steam: a free one, or one the player bought without copy protection. DroidDeck's Proton
+# runs it. (If it has a Linux version too, use linux-game.yaml: that needs less space and memory.)
+#
+# Tried on an AYN Thor (12 Dec 2026) with ChecksFinder's Windows build from its GitHub release: downloaded, checked, started
+# under Proton with a Windows user folder of its own, and joined a room.
+# Copy this file into Droidipelago/recipes, name it after the game (mygame.yaml starts with GAME=mygame) and change it.
+
+recipe: 1
+name: My Game
+kind: windows-download
+
+# Where the game is, and its checksum:  python recipe.py sha256 <address>
+download:
+  url: https://github.com/someone/mygame/releases/download/v1.0/mygame-windows.zip
+  version: "1.0"
+  sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+
+# Or, for a game that others may not pass on: the player puts it in Droidipelago/roms, as a folder or as an archive.
+# Take out download: above and use this.
+#needs:
+#  folder: My Game                # or:  file: mygame-windows.zip
+#  message: My Game needs its installed folder, {wanted}, in Droidipelago/roms.
+
+program: MyGame.exe               # inside the archive or folder, without the one folder everything may be in
+
+files:
+  - update_json: "{copy}/AP.json"
+    set:
+      server: "{address}"
+      slot: "{slot}"
+      password: "{password}"

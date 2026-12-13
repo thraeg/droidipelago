@@ -1,0 +1,21 @@
+# A game that is a client of its own: its .apworld adds a button to Archipelago's launcher, and what opens is the game.
+# The player puts the .apworld in Droidipelago/apworlds.
+# Copy this file into Droidipelago/recipes, name it after the game (mygame.yaml starts with GAME=mygame) and change it.
+# Text after a # is a comment. A value with { or : in it must be in quotes.
+
+recipe: 1
+name: My Game
+kind: archipelago
+
+start:
+  component: My Game Client       # exactly as on the button in Archipelago's launcher
+  arguments:                      # what the client takes; these are the usual ones
+    - --connect
+    - "{address_as_given}"
+    - --name
+    - "{slot}"
+  password_arguments:
+    - --password
+    - "{password}"
+  environment:
+    KCFG_GRAPHICS_FULLSCREEN: auto      # full screen, for clients made with Kivy

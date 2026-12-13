@@ -498,6 +498,11 @@ final class Screens {
         {"dreamteam", "Mario & Luigi: Dream Team (3DS, in Azahar)", "", "Its randomized game is made on a computer with Pi'illomizer: copy that folder into Droidipelago/mods/3ds, and put mldt.apworld in apworlds. See Nintendo 3DS in the player guide.", "Mario and Luigi Dream Team"},
         {"hollowknight", "Hollow Knight (Steam)", "", "From your own copy in DroidDeck's Steam; Droidipelago helps set it up.", "Hollow Knight"},
         {"stardew", "Stardew Valley (Steam)", "", "From your own copy in DroidDeck's Steam; Droidipelago helps set it up.", "Stardew Valley"},
+        {"undertale", "Undertale (Steam)", "", "The Windows version, from your own copy in DroidDeck's Steam.", "Undertale"},
+        {"wargroove", "Wargroove (Steam)", "", "The Windows version, from your own copy in DroidDeck's Steam, which starts it.", "Wargroove"},
+        {"openttd", "OpenTTD", "", "Free: downloaded the first time you play it. Add the world's .apworld to Droidipelago.", "OpenTTD"},
+        {"onestepfromeden", "One Step From Eden (Steam)", "", "The Windows version, from your own copy in DroidDeck's Steam, with its own saves. Add the world's .apworld.", "One Step From Eden"},
+        {"cavesofqud", "Caves of Qud (Steam)", "", "The Windows version, from your own copy in DroidDeck's Steam, with its own saves. Add the world's .apworld.", "Caves of Qud"},
     };
 
     static final class AddData {

@@ -1,0 +1,35 @@
+# A Steam game whose mods need an older version that the game's makers keep as a "beta" in Steam (Hollow Knight is one).
+# Droidipelago checks which version is installed. When it is another one, it offers to switch Steam to the right one.
+# Copy this file into Droidipelago/recipes, name it after the game (mygame.yaml starts with GAME=mygame) and change it.
+# Text after a # is a comment. A value with { or : in it must be in quotes.
+
+recipe: 1
+name: My Game
+kind: steam-windows               # the Windows version; steam-linux for the Linux one. All of this works for both
+
+steam:
+  app_id: 123456                  # the number in the game's address in the Steam store
+  folder: My Game                 # its folder in steamapps/common; needed for the offer to set Steam up
+  program: MyGame.exe
+  branch: "1.5"                   # the beta's name as Steam keeps it ("public" is the game's normal version)
+  branch_name: 1.5 - Previous version       # the same as the player sees it in Steam: Properties, Betas
+
+# Which version the mods need, and how to see that it is there.
+game_version:
+  version: "1.5"                  # 1.5 fits 1.5.0 and 1.5.78, not 1.50
+  file: MyGame.exe                # its version number: right-click the file in Windows, Properties, Details
+  # When that number is missing or is not the game's (a Unity game's .exe has Unity's), use one of these instead:
+  #contains: "v1.5.78"            # text that is in the file, such as MyGame_Data/globalgamemanagers
+  #sha256: "..."                  # or the file's checksum:  python recipe.py sha256 <file>
+
+mods:
+  - name: Archipelago
+    version: 7.4.28
+    url: https://github.com/someone/mygame-archipelago/releases/download/7.4.28/mod.zip
+    sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+    into: Mods
+
+# Which version of the Archipelago world the mod above goes with. Players are told when theirs differs.
+world:
+  file: mygame                    # the .apworld file's name, without .apworld
+  version: 7.x

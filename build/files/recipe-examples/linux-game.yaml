@@ -1,0 +1,42 @@
+# A free game with a Linux version, made for Archipelago or with it built in. (Only a Windows version: windows-game.yaml.)
+# Copy this file into Droidipelago/recipes, name it after the game (mygame.yaml starts with GAME=mygame) and change it.
+# Text after a # is a comment. A value with { or : in it must be in quotes.
+
+recipe: 1                         # always 1
+name: My Game                     # as players should see it
+kind: linux-download
+
+# Where the game is, and the checksum that makes sure every player gets the file you tried.
+# On a PC, this prints the checksum:  python recipe.py sha256 <address>
+download:
+  url: https://github.com/someone/mygame/releases/download/v1.0/mygame-linux.zip
+  version: "1.0"
+  sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+
+# Or, for a game that may not be downloaded by others: the player puts the archive in Droidipelago/roms.
+# Take out download: above and use this.
+#needs:
+#  file: mygame-linux.zip
+#  message: My Game needs {wanted}, the Linux download from its page. Put it in the Droidipelago/roms folder.
+
+# The program to start, inside the archive. (If everything in the archive is in one folder, leave that folder out.)
+program: MyGame.x86_64
+
+# Only if the game reads its connection from a file. Others take it as arguments, below, or ask for it in a menu.
+files:
+  - update_json: "{copy}/settings.json"
+    set:
+      host: "{host}"
+      port: "{port}"
+      slot: "{slot}"
+      password: "{password}"
+
+start:
+  arguments:
+    - --server
+    - "{address}"
+    - --name
+    - "{slot}"
+  password_arguments:             # added only when the room has a password
+    - --password
+    - "{password}"

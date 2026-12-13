@@ -161,6 +161,10 @@ are stored uncompressed in `Droidipelago.zip`, so one is read out of it with HTT
 The `part-` cases and `minimal-download` in `tools/test-norom.sh` cover the launcher's side against a server on
 127.0.0.1.
 
+A test copy like this is started by a small script that sets `XDG_DATA_HOME` and runs `Droidipelago.sh`. Keep that script in a
+folder of its own, never in or beside the data folder: DroidDeck looks at the programs near what it is asked to run, finds the
+unpacked x86 runtime there, runs the script itself under FEX, and the session stops at "Getting the desktop ready".
+
 Tested on the AYN Thor on 11 and 12 December 2026 (DroidDeck 0.8.0, build `3e6874f`), in a copy of a v0.6-test install with
 a data folder of its own (`XDG_DATA_HOME`), a room on the PC, and a server on the PC in place of the release page:
 
@@ -375,8 +379,8 @@ What `build.sh` does:
    system with `donor-setup.sh` applied: the `build` image (where the build runs, `DONOR=` empty) or the
    `$APCHROOT/bullseye` chroot (`04-chroot.sh`).
 4. Checks: `tools/test-game-routes.py --strict` (`build/files/game_routes.py`, the routing table the launcher
-   does not read yet, agrees with the launcher's `case` branches; a game added to one and not the other fails
-   the build), `tools/check-zip.py` (one `Droidipelago` folder with the expected files, `layers.txt` and every
+   does not read yet, agrees with the launcher's `case` branches; a file ending added to one and not the other fails
+   the build), `tools/test-recipes.py` (PC games' recipes, docs/RECIPES.md), `tools/check-zip.py` (one `Droidipelago` folder with the expected files, `layers.txt` and every
    layer archive it names, and no ELF file outside those archives; with `--ref <zip>` the file list, archives
    compared by layer name, and `Droidipelago.sh`/`README.txt` against an earlier build), `tools/check-private.sh` (see below), and `tools/test-norom.sh`.
 5. `tools/test-norom.sh` runs the unpacked download in a clean Debian 11 system (`clean-setup.sh`: the `clean`

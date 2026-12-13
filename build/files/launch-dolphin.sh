@@ -1,9 +1,8 @@
 # Sourced by launch.sh for GameCube games (EMU=dolphin). The game runs in Dolphin, the Android GameCube emulator,
 # outside DroidDeck, and the player starts it from Dolphin's own game list. The Archipelago client, started by
 # launch.sh, keeps trying Dolphin's GDB stub on 127.0.0.1:2345 until the game is there (dme_shim/, in place of
-# the dolphin_memory_engine module the clients use). As with ARMSX2 (launch-armsx2.sh), a window here shows what
-# to do and stays open: DroidDeck needs a window to keep the session in picture-in-picture, and closing it is how
-# the player ends the session.
+# the dolphin_memory_engine module the clients use). As with ARMSX2, the screen and the end of the session are
+# launch.sh's (app_selftest, app_screen).
 #
 # How Dolphin's stub behaves decides what the player is told (docs/NATIVE-EMULATORS.md):
 # - It is turned on by GDBPort in Dolphin's settings, which the app has no page for. With it on, Dolphin holds
@@ -37,10 +36,7 @@ GUIDE="Your game disc is ready: $DISC, in the $WHERE folder. Droidipelago stays 
 3. After the handheld has been asleep, DroidDeck is paused. Open it, tap its play button, press Home and go back to Dolphin.
 
 Before the first time: copy $INI from Droidipelago/patched_games/gamecube into Dolphin's GameSettings folder, and add the $WHERE folder to Dolphin (see GAMECUBE in the player guide, README.txt). To do without the small window, set DroidDeck's Background behavior to Never (Steam tab > Options > Session); step 1 is then not needed."
-if [ -n "${AP_SELFTEST:-}" ]; then
-  "$PY" "$APP/msgbox.py" --seconds 2 --title "Play $GTITLE in Dolphin" --png "$LOGS/message.png" "$GUIDE" 2>&1 | grep '^msgbox'
-  exit 0
-fi
+app_selftest Dolphin
 # Memory for Dolphin, which Android otherwise finds by closing DroidDeck's session. Before the screen that tells the
 # player to open Dolphin; it takes a few seconds.
 "$PY" "$APP/free_memory.py" 2>&1 | sed 's/^/== /'
@@ -67,15 +63,4 @@ fi
   done
 ) &
 PIDS+=($!)
-"$PY" "$APP/msgbox.py" --seconds 0 --title "Play ${GTITLE:-this game} in Dolphin" --foot "To stop playing, come back to this screen and tap it or press a key." "$GUIDE" > "$LOGS/msgbox.log" 2>&1 &
-GUIDE_PID=$!
-PIDS+=("$GUIDE_PID")
-wait "$GUIDE_PID"
-if grep -q '^msgbox: closed by' "$LOGS/msgbox.log"; then
-  echo "== the player closed the Dolphin screen; stopping"
-else
-  # No display for the window: keep the client running until DroidDeck ends the session.
-  echo "== could not show the Dolphin screen ($(tail -1 "$LOGS/msgbox.log")); the client keeps running"
-  while [ ! -f "$LOGS/.stop" ]; do nap 30; done
-fi
-exit 0
+app_screen Dolphin

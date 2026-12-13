@@ -396,7 +396,8 @@ what to do.
   `file_identifier` claims the patch file (R&C2: `SuffixIdentifier(".aprac2")`), and carries a
   `pcsx2_interface` package (`pine.py`), the PINE code the PS2 worlds share. Nothing states "PS2" outright; an
   `.iso` result from a world with PINE is taken to mean a PS2 disc for ARMSX2.
-- **The disc.** `patch_any.py`: for a patch that makes an `.iso`, it first checks that the world has
+- **The disc.** `ps2.py`, called by `patch_any.py` (since 13 Dec 2026; it was inside `patch_any.py` before): for a patch
+  that makes an `.iso`, it first checks that the world has
   `pcsx2_interface.pine` (otherwise a message says the game's client cannot reach ARMSX2, before anything is
   copied), then finds the player's disc among the `.iso` files in `Droidipelago/roms` by the manifest's md5,
   copies it and makes the token writes in place, with no world code and no reading the disc into memory. It
@@ -417,6 +418,8 @@ what to do.
   `--title`, `--foot` and `--seconds 0` for no time limit) telling the player to press Home, open ARMSX2 and
   start the named disc, with the once-only settings (PINE on, Hardcore off, optionally Background behavior
   Never). The screen is also the window DroidDeck needs for picture-in-picture; tapping it ends the session.
+  (Since 13 Dec 2026 that screen and the session's end are `app_selftest` and `app_screen` in `launch.sh`, which
+  `launch-dolphin.sh` and `launch-azahar.sh` use too.)
 - **Player guide:** a PlayStation 2 section in `README-runtime.txt`; README and COMPATIBILITY.md list it as
   experimental.
 - **Limits.** A PS2 world whose patch is not a list of token writes (its own patcher, xdelta and so on) is

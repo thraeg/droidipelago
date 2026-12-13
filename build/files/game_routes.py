@@ -1,17 +1,18 @@
 """Which client, emulator and core each kind of game uses: one table instead of case branches in several scripts.
 
-NOT USED YET. Today these decisions are `case` branches in launch.sh, launch-retroarch.sh, launch-pcgame.sh and
-Droidipelago.sh, and this file is not in the download (05-runtime.sh copies build/files one by one). It holds
+NOT USED YET. Today these decisions are `case` branches in launch.sh, launch-retroarch.sh and Droidipelago.sh, and this file is not in the download (05-runtime.sh copies build/files one by one). It holds
 the same facts as those branches, and tools/test-game-routes.py (run by build/build.sh) lists every place the
 two disagree (and fails on them with --strict), so the table can replace the branches later without changing
 what any game does. See
 docs/REFACTOR-PLAN.md, step "Game routing table".
 
+PC games are not here: each has a recipe (recipes/, docs/RECIPES.md).
+
 A new game that only needs a row here (a patch file ending with its own client, a ROM ending on a known core)
 should, once the launcher reads this table, need no change to the launcher.
 
 usage:
-    python3 game_routes.py shell [--rom FILE] [--patch FILE] [--pcgame NAME]
+    python3 game_routes.py shell [--rom FILE] [--patch FILE]
         prints shell assignments (BRIDGE_CORE=..., CLIENT=..., ...) for what the table says about that game
     python3 game_routes.py snes-patch-endings
         prints the patch file endings of SNES games (for the native SNI start in Droidipelago.sh)
@@ -19,6 +20,7 @@ usage:
         prints runtime/parts.txt: the optional parts each game needs (05-runtime.sh puts it in the download)
 """
 import os
+import re
 import shlex
 import sys
 
@@ -82,13 +84,13 @@ PATCH_ENDINGS = {
 }
 
 # ---- what a patch file makes (its manifest's result_file_ending), when that decides the emulator. Keys:
-#   emulator      the emulator ("armsx2": the Android PS2 app; patch_any.py makes the disc and records the route).
+#   emulator      the emulator ("armsx2": the Android PS2 app; app_emulator.py decides, ps2.py makes the disc).
 #   client        the Archipelago client ("component": the world's own client component).
 PATCH_RESULTS = {
     ".iso": {"emulator": "armsx2", "client": "component"},
 }
 # The exception, whatever the patch file makes: a game whose world uses one of these Python modules to reach its
-# emulator (gamecube.py looks for it in the world's files). Same keys.
+# emulator (gamecube.py looks for it in the world's files; app_emulator.py goes by that first). Same keys.
 WORLD_MODULES = {
     "dolphin_memory_engine": {"emulator": "dolphin", "client": "component"},
 }
@@ -103,40 +105,7 @@ AZAHAR_GAMES = {
                                                 "Mario & Luigi Dream Team Client"},
 }
 
-# ---- PC games started by a game file's GAME= line (lower case, spaces removed). Keys of an entry:
-#   aliases       other GAME= values that mean this game.
-#   title         the name in messages.
-#   program       the game's program in the runtime (launch.sh's PCPROG).
-#   parts         the optional parts of the runtime it needs (PARTS below).
-#   in_archipelago  a folder inside the runtime's Archipelago that must exist instead (APQuest).
-#   data_file     the file from the player's own copy, looked for in roms (any case); ROM= names another.
-#   data_folder   a folder from the player's own copy, looked for in roms; ROM= names another.
-#   steam         True: the player's own Steam copy in DroidDeck, prepared by steam_mods.py.
-#   windows       True: the Windows build, run by Proton in Steam's prefix (docs/STEAM-WINDOWS.md).
-#   steam_appid   the game's Steam app id, where the launcher needs it.
-#   client        the Archipelago client beside the game, when not the text client ("text").
-#   memory_mb     free memory needed at the start (the start-up check), when not DEFAULT_MEMORY_MB.
-DEFAULT_MEMORY_MB = 1000
-PC_GAMES = {
-    "meritous": {"title": "Meritous", "program": "meritous/meritous", "parts": ["pcgames", "meritous"]},
-    "doom": {"title": "The Ultimate DOOM", "program": "apdoom/crispy-doom", "data_file": "DOOM.WAD",
-             "parts": ["pcgames", "apdoom"]},
-    "doom2": {"title": "DOOM II", "program": "apdoom/crispy-doom", "data_file": "DOOM2.WAD",
-              "parts": ["pcgames", "apdoom"]},
-    "heretic": {"title": "Heretic", "program": "apdoom/crispy-doom", "data_file": "HERETIC.WAD",
-                "parts": ["pcgames", "apdoom"]},
-    "vvvvvv": {"title": "VVVVVV", "aliases": ["v6"], "program": "v6ap/VVVVVV", "data_file": "data.zip",
-               "parts": ["pcgames", "v6ap"]},
-    "aquaria": {"title": "Aquaria", "program": "aquaria/aquaria_randomizer", "data_folder": "Aquaria",
-                "parts": ["pcgames", "aquaria"]},
-    "hollowknight": {"title": "Hollow Knight", "aliases": ["hk"], "steam": True, "memory_mb": 2800},
-    "stardew": {"title": "Stardew Valley", "aliases": ["stardewvalley", "sdv"], "steam": True, "memory_mb": 2800},
-    "undertale": {"title": "Undertale", "steam": True, "windows": True, "steam_appid": 391540, "client": "undertale"},
-    # Steam starts Wargroove; the runtime's steam_wrap.sh starts its client beside it.
-    "wargroove": {"title": "Wargroove", "steam": True, "windows": True, "steam_appid": 607050,
-                  "program": "steam_wrap.sh"},
-    "apquest": {"title": "APQuest", "in_archipelago": "worlds/apquest/client"},
-}
+DEFAULT_MEMORY_MB = 1000          # free memory needed at the start (the start-up check)
 
 
 # ---- the parts of the runtime a game needs that are optional (not in the small download; build/layers.py marks
@@ -153,6 +122,20 @@ PARTS = {                                           # part: (its name, what it i
     "aquaria": ("the Aquaria randomizer", ""),
 }
 EMULATOR_PARTS = {"bizhawk": ["bizhawk"], "retroarch": ["retroarch"], "snes9x": ["snes9x"], "armsx2": []}
+
+
+def pc_games():
+    """[(GAME= names, parts)] of the PC games, from their recipes. (Read line by line, as recipe.quick does: the build
+    system's Python has no YAML reader. tools/test-recipes.py checks that this says what the real reader says.)"""
+    folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "recipes")
+    out = []
+    for f in sorted(os.listdir(folder)):
+        if f.endswith(".yaml"):
+            with open(os.path.join(folder, f), encoding="utf-8") as r:
+                lines = dict(re.findall(r"^(also|parts): *\[([^\]]*)\]", r.read(), re.M))
+            also, parts = (re.findall(r"[\w-]+", lines.get(k, "")) for k in ("also", "parts"))
+            out.append(([f[:-5], *also], parts))
+    return out
 
 
 def parts_file():
@@ -173,8 +156,8 @@ def parts_file():
                "retroarch" if v.get("client") in ("zillion", "gl") else "bizhawk")
         out.append(" ".join(["patch", e, emu] + ([v["client_exe"].split("/")[0]] if "client_exe" in v else [])))
     out += [f"result {e} {v['emulator']}" for e, v in PATCH_RESULTS.items()]
-    for g, v in PC_GAMES.items():
-        out += [" ".join(["game", n, *v.get("parts", [])]) for n in [g, *v.get("aliases", [])]]
+    for names, parts in pc_games():
+        out += [" ".join(["game", n, *parts]) for n in names]
     out += [f"game {v['game_file']}" for v in AZAHAR_GAMES.values() if "game_file" in v]      # (Azahar is an app: no part)
     return "\n".join(out) + "\n"
 
@@ -183,28 +166,13 @@ def ending(path):
     return os.path.splitext(path or "")[1].lower()
 
 
-def pc_game(name):
-    """(canonical name, entry) for a GAME= value, or (None, None)."""
-    key = (name or "").lower().replace(" ", "")
-    for game, entry in PC_GAMES.items():
-        if key == game or key in entry.get("aliases", ()):
-            return game, entry
-    return None, None
-
-
-def route(rom=None, patch=None, pcgame=None):
+def route(rom=None, patch=None, game=None):
     """What the table says about one game, as the launcher's variable names. Mirrors launch.sh's choices of
     BRIDGE_CORE, CLIENT, NEEDS_SNES9X, CONNECTOR_LUA and BIZSYS, without settings.conf overrides."""
     out = {}
-    mod = [v for v in AZAHAR_GAMES.values() if v.get("game_file") == (pcgame or "").lower().replace(" ", "")]
+    mod = [v for v in AZAHAR_GAMES.values() if v.get("game_file") == (game or "").lower().replace(" ", "")]
     if mod:
         return dict(CLIENT=mod[0]["client"], EMU=mod[0]["emulator"], MEMORY_MB=str(DEFAULT_MEMORY_MB))
-    if pcgame:
-        game, entry = pc_game(pcgame)
-        out.update(PCGAME=game or "", CLIENT=(entry or {}).get("client", "text"), EMU="pcgame")
-        if entry:
-            out["MEMORY_MB"] = str(entry.get("memory_mb", DEFAULT_MEMORY_MB))
-        return out
     r = ROM_ENDINGS.get(ending(rom), {})
     p = PATCH_ENDINGS.get(ending(patch), {})
     if r.get("unsupported"):
@@ -231,7 +199,7 @@ def main(argv):
         return 0
     if argv[:1] == ["shell"]:
         opts = dict(zip(argv[1::2], argv[2::2]))
-        for k, v in route(opts.get("--rom"), opts.get("--patch"), opts.get("--pcgame")).items():
+        for k, v in route(opts.get("--rom"), opts.get("--patch")).items():
             print(f"{k}={shlex.quote(v)}")
         return 0
     print(__doc__.split("usage:", 1)[1].rstrip(), file=sys.stderr)

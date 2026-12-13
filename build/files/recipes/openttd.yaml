@@ -1,0 +1,51 @@
+# OpenTTD Archipelago: a version of OpenTTD with Archipelago built in, by sixfold-origami (GPL v2, as OpenTTD).
+# https://github.com/sixfold-origami/openttd-archipelago-randomizer  Its .apworld is on the same release page.
+# Downloaded on the handheld from that page; nothing of it is in Droidipelago.
+#
+# Tried on an AYN Thor on 12 December 2026, for a few minutes in a room on the handheld: it joined, an item arrived and a
+# check was sent. Long play, sleep and archipelago.gg are untried. The shipped recipe was tried there the same day, with a room
+# hosted on a PC: it downloaded and joined, an item arrived, a shop purchase sent a check, and after a restart with a changed
+# password archipelago.cfg had the new password and still the game's own uuid.
+#
+# The room is filled in: in the main menu, Archipelago, then Connect. It is a mouse game: use the touch screen.
+recipe: 1
+name: OpenTTD
+also: [ottd]
+kind: linux-download
+memory_mb: 1000                   # (not measured)
+
+download:
+  url: https://github.com/sixfold-origami/openttd-archipelago-randomizer/releases/download/v0.0.2/openttd-archipelago-0.0.2-linux-x86_64.tar.xz
+  version: 0.0.2
+  sha256: 63444045170b30a44a66c5bf08095203569aeeebe0620d02ae3f5b264093b48f
+
+program: openttd
+
+# The game's settings and saves are in {own} (Droidipelago's data folder for this game), because of -c below.
+files:
+  - write: "{own}/archipelago.cfg"     # the first time
+    text: |
+      [archipelago]
+      server = {address}
+      slot = {slot}
+      password = {password}
+  - write: "{own}/archipelago.cfg"     # each time after that: the room, and the game's own id in the file stays
+    start_from: "{own}/archipelago.cfg"
+    when: always
+    replace:
+      - find: "server = *"
+        with: "server = {address}"
+      - find: "slot = *"
+        with: "slot = {slot}"
+      - find: "password = *"
+        with: "password = {password}"
+  - write: "{own}/openttd.cfg"         # only the first time: full screen, in the handheld's size
+    text: |
+      [misc]
+      fullscreen = true
+      resolution = {screen_width},{screen_height}
+
+start:
+  arguments:
+    - -c                              # OpenTTD keeps its settings and saves in the folder of this file
+    - "{own}/openttd.cfg"

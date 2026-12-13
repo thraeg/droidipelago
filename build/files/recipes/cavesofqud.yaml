@@ -1,0 +1,34 @@
+# Caves of Qud with lonesurv1vor's Archipelago mod (GPL v3), on the Windows version, which DroidDeck's Steam installs.
+# https://github.com/lonesurv1vor/CavesOfQudArchipelagoRandomizer  Its .apworld is on the same release page.
+# The mod is downloaded on the handheld from its release page; nothing of it is in Droidipelago. Its version and checksum are in
+# community/steam_mods.lock.
+#
+# Tried on an AYN Thor on 12 December 2026, for a few minutes in a room on the handheld: it joined and an item arrived. The
+# check was sent after a debug command gave the character experience. Long play, sleep and archipelago.gg are untried. That was
+# with Steam's saves. The shipped recipe, with saves of its own, was tried there the same day (FEX r24, a room hosted on a PC):
+# the mod was linked into the copy's own settings folder, the script-mod question came up, a new character asked for the room,
+# an item arrived and experience from the game's wish prompt sent checks. Steam's own prefix for the game stayed untouched.
+#
+# The game reads mods from its settings folder. Droidipelago's copy has saves and settings of its own (separate_saves), so the
+# mod is linked there only, and the game started from Steam stays unmodded, with the player's saves.
+# The game asks once before it allows script mods, and restarts. The mod asks for the room when a new character is made.
+recipe: 1
+name: Caves of Qud
+also: [qud, coq]
+kind: steam-windows
+memory_mb: 3000
+
+steam:
+  app_id: 333640
+  folder: Caves of Qud
+  program: CoQ.exe
+  separate_saves: yes
+
+mods:
+  - pinned: Archipelago
+    into: ArchipelagoMods
+    keep_top_folder: yes
+
+files:
+  - link: "{windows_user}/AppData/LocalLow/Freehold Games/CavesOfQud/Mods/CavesOfQudArchipelagoRandomizer"
+    to: "{copy}/ArchipelagoMods/CavesOfQudArchipelagoRandomizer"

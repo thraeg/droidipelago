@@ -1,0 +1,21 @@
+recipe: 1
+name: Meritous
+kind: bundled
+parts: [pcgames, meritous]
+program: meritous/meritous
+
+# It reads its settings, its save (SaveAP.sav) and its data (dat) from the folder it runs in.
+files:
+  - link: "{own}/dat"
+    to: "{program_folder}/dat"
+  - write_json: "{own}/meritous-ap.json"
+    when: always
+    set:
+      ap-enable: true
+      server: "{host_as_given}"         # (it puts ws:// in front of an address without one)
+      port: "{port}"
+      password: "{password}"
+      slotname: "{slot}"
+
+start:
+  folder: meritous

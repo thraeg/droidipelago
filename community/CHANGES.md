@@ -3,6 +3,14 @@
 One entry per snapshot, newest first: what moved, what was checked and on what (docs/COMMUNITY-SNAPSHOTS.md,
 "Updating a snapshot"). The release notes of the Droidipelago release that ships a snapshot name it.
 
+## 2026.12.12
+
+- Steam mods: the Archipelago mods for One Step From Eden (0.1.0) and Caves of Qud (0.7.0), for the two recipes added
+  with this snapshot. Each is its project's newest release; the sha256 is the one GitHub lists for the file, and the
+  download was checked against it on PC.
+- Checked on PC: `tools/test-recipes.py`. The mods themselves were tried on an AYN Thor on 2026-12-12 with recipes that
+  differ a little from the shipped ones (docs/RECIPES-DESIGN.md, "State").
+
 ## 2026.12.11
 
 - PopTracker packs: Devil May Cry 3 0.4.0, Pokemon Crystal 12.2.0 and Toy Story 2 4.0.2 (each released on

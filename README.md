@@ -31,7 +31,8 @@ Some PC games work with Droidipelago too: Meritous, APQuest, DOOM, DOOM II, Here
 your own copy of the game's data (none for Meritous and APQuest) and a small text file instead of a patch file; the PC games
 section of [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) says what goes where, and `README.txt` in the
 download has the details. Hollow Knight and Stardew Valley can be played from your own copy in DroidDeck's
-Steam: Droidipelago adds the Archipelago mods to a copy of the game of its own.
+Steam: Droidipelago adds the Archipelago mods to a copy of the game of its own. One Step From Eden, Caves of Qud
+and OpenTTD (a free download) are new and have been tried only briefly.
 
 Tested on an AYN Thor and an Odin 2 Portal, both on Android 13. These are early test builds: expect rough edges,
 and please report what you find.

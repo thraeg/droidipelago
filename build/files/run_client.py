@@ -105,6 +105,8 @@ def read_game_again():
 
 
 if name:
+    # The name as the launcher shows it (a PC game's recipe names its client this way, client: component); "A|B" takes the
+    # first of the names that Archipelago has (a world's nightly client and its released one, say).
     found = [c for n in name.split("|") for c in components if c.func and c.display_name.lower() == n.lower()][:1]
     if not found:
         known = ", ".join(sorted(c.display_name for c in components if c.type == Type.CLIENT))
@@ -112,9 +114,9 @@ if name:
         sys.exit(3)
 else:
     found = [c for c in components if c.type == Type.CLIENT and c.func and c.handles_file(patch)]
-if not found:
-    print(f"!! No Archipelago client is registered for {os.path.basename(patch)}.", flush=True)
-    sys.exit(3)
+    if not found:
+        print(f"!! No Archipelago client is registered for {os.path.basename(patch)}.", flush=True)
+        sys.exit(3)
 print(f"run_client: {found[0].display_name}", flush=True)
 # (As Archipelago's launcher does for the clients it starts: a client with no log of its own would print nothing.)
 Utils.init_logging("".join(c for c in found[0].display_name if c.isalnum()), exception_logger="Client")

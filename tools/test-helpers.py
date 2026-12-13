@@ -28,6 +28,8 @@ import zipfile
 FILES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "files")
 sys.path.insert(0, FILES)
 import ap_tracker  # noqa: E402
+import aputil  # noqa: E402
+import ps2  # noqa: E402
 import steam_mods  # noqa: E402
 
 passed = failed = 0
@@ -57,6 +59,9 @@ check("compat tool: the game mapped to droiddeck-fex", '"367520"\n\t\t\t\t\t{\n\
 check("compat tool: another game's entry kept", '"413150"' in out and "proton_8" in out)
 check("compat tool: the rest of the file kept", out.endswith('\t\t\t\t}\n\t\t\t\t"other"\t\t"1"\n\t\t\t}\n\t\t}\n\t}\n}\n'))
 check("compat tool: applying it twice changes nothing more", steam_mods.set_compat_tool(out, "367520") == out)
+check("compat tool: taken out again, the other game's kept", '"367520"' not in steam_mods.unset_compat_tool(out, "367520")
+      and "proton_8" in steam_mods.unset_compat_tool(out, "367520"))
+check("compat tool: a Proton the player chose stays", steam_mods.unset_compat_tool(CFG, "367520") == CFG)
 bare = '"InstallConfigStore"\n{\n\t"Software"\n\t{\n\t\t"Valve"\n\t\t{\n\t\t\t"Steam"\n\t\t\t{\n\t\t\t\t"x"\t\t"1"\n\t\t\t}\n\t\t}\n\t}\n}\n'
 out = steam_mods.set_compat_tool(bare, "413150")
 check("compat tool: section added when there is none", '"CompatToolMapping"' in out and '"droiddeck-fex"' in out and '"x"\t\t"1"' in out, out)
@@ -72,12 +77,14 @@ out = steam_mods.set_manifest_keys(ACF, "1.5.78.11833")
 check("manifest: AutoUpdateBehavior 2", '\n\t"AutoUpdateBehavior"\t\t"2"' in out and '"AutoUpdateBehavior"\t\t"0"' not in out, out)
 check("manifest: BetaKey replaced, language kept", out.count('"BetaKey"') == 1 and '"BetaKey"\t\t"1.5.78.11833"' in out
       and '"language"\t\t"english"' in out, out)
+out = steam_mods.set_manifest_keys(ACF.replace('"public"', '"old"'), "public")
+check("manifest: the normal version has no BetaKey", "BetaKey" not in out and '"language"\t\t"english"' in out, out)
 out = steam_mods.set_manifest_keys('"AppState"\n{\n\t"appid"\t\t"413150"\n\t"UserConfig"\n\t{\n\t}\n}\n', "")
 check("manifest: AutoUpdateBehavior added, no branch given", '\t"AutoUpdateBehavior"\t\t"2"\n\t"UserConfig"' in out
       and "BetaKey" not in out, out)
 for server, want in (("archipelago.gg:12345", ("archipelago.gg", 12345)), ("wss://archipelago.gg:12345", ("archipelago.gg", 12345)),
                      ("localhost", ("localhost", 38281)), ("host:port", ("host:port", 38281))):
-    check(f"split_server {server}", steam_mods.split_server(server) == want, repr(steam_mods.split_server(server)))
+    check(f"split_server {server}", aputil.split_server(server) == want, repr(aputil.split_server(server)))
 
 # ---------------------------------------------------------------- ap_tracker
 m = ap_tracker.parse_manifest(b'\xef\xbb\xbf{\n // a comment\n "name": "x // not a comment", /* block */\n'
@@ -339,6 +346,45 @@ with tempfile.TemporaryDirectory() as logs:
             p.wait(5)
         except subprocess.TimeoutExpired:
             p.kill()
+
+# ---- ps2.py: a PS2 disc from the player's .iso and a patch file of token writes, on a made-up disc and world
+with tempfile.TemporaryDirectory() as t:
+    import hashlib
+    import types
+    roms, out = os.path.join(t, "roms"), os.path.join(t, "out")
+    os.makedirs(roms); os.makedirs(out)
+    base = bytes(range(256)) * 64
+    open(os.path.join(roms, "other.iso"), "wb").write(b"x" * 100)
+    open(os.path.join(roms, "game.iso"), "wb").write(base)
+    tokens = (4).to_bytes(4, "little")
+    for kind, off, data in ((0, 10, b"AB"), (5, 20, b"\xff"), (2, 30, (3).to_bytes(4, "little") + b"\x07"),
+                            (1, 40, (2).to_bytes(4, "little") + (10).to_bytes(4, "little"))):
+        tokens += bytes([kind]) + off.to_bytes(4, "little") + len(data).to_bytes(4, "little") + data
+    patch = os.path.join(t, "P1_Player.aprac2")
+    meta = {"game": "Made-up PS2 Game", "result_file_ending": ".iso", "procedure": [["apply_tokens", ["token_data.bin"]]],
+            "base_checksum": hashlib.md5(base).hexdigest()}
+    with zipfile.ZipFile(patch, "w") as z:
+        z.writestr("token_data.bin", tokens)
+    ended = []
+
+    def die(msg, code=1):
+        ended.append((msg, code))
+        raise SystemExit
+    ps2.world_has_pine = lambda world: True              # (the made-up world has no worlds.<name> package)
+    printed = io.StringIO()
+    try:
+        from contextlib import redirect_stdout
+        with redirect_stdout(printed):
+            ps2.disc(patch, meta, types.SimpleNamespace(), None, [roms], out, die)
+    except SystemExit:
+        pass
+    want = bytearray(base); want[10:12] = b"AB"; want[20] ^= 0xFF; want[30:33] = b"\x07" * 3; want[40:42] = want[10:12]
+    made = ended[0][0] if ended and ended[0][1] == 0 else ""
+    check("ps2: the disc is the player's with the token writes", made.endswith("P1_Player.iso") and os.path.isfile(made)
+          and open(made, "rb").read() == bytes(want), ended)
+    check("ps2: the launcher is told ARMSX2", "emulator: armsx2" in printed.getvalue(), printed.getvalue())
+    check("ps2: makes_disc goes by the manifest", ps2.makes_disc(meta) and ps2.makes_disc({"result_file_ending": ".ISO"})
+          and not ps2.makes_disc({"result_file_ending": ".gba"}))
 
 print(f"helpers: {passed} passed, {failed} failed")
 sys.exit(failed)

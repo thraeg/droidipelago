@@ -2,9 +2,7 @@
 
 A game is one of these when its Archipelago world talks to Dolphin, which shows in its code: it uses the
 `dolphin_memory_engine` module (bridge/dme_shim stands in for it). This is looked up in the world's own files, so
-the launcher can ask before anything of Archipelago is loaded:
-
-    python gamecube.py <patch file>        (from the Archipelago folder; exit code 0: a Dolphin game)
+the launcher can ask before anything of Archipelago is loaded (uses_dolphin, through app_emulator.py).
 
 patch_any.py calls disc() for such a patch file. The player's original disc is in Droidipelago/roms, and the disc
 changed for the room goes to the output folder (Droidipelago/patched_games/gamecube, or GC_FOLDER), as for PS2 games. A disc there
@@ -24,7 +22,6 @@ import hashlib
 import importlib
 import importlib.util
 import inspect
-import json
 import logging
 import os
 import pkgutil
@@ -362,10 +359,3 @@ class _Memory:
             finally:
                 os.close(fd)
 
-
-if __name__ == "__main__":
-    try:
-        wanted_game = json.loads(zipfile.ZipFile(sys.argv[1]).read("archipelago.json"))["game"]
-    except Exception:
-        sys.exit(1)
-    sys.exit(0 if uses_dolphin(wanted_game) else 1)

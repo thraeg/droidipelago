@@ -101,6 +101,16 @@ three-check sweep above:
 - **Undertale and Wargroove** (their Windows versions, under DroidDeck's Proton; experimental): tested on an
   Odin 2 Portal. Undertale started, joined the room and received an item; Wargroove was played by hand and four
   checks reached the room ([STEAM-WINDOWS.md](STEAM-WINDOWS.md)).
+- **One Step From Eden and Caves of Qud** (their Windows versions, under DroidDeck's Proton; experimental), and
+  **OpenTTD** (OpenTTD Archipelago, a free Linux download): recipes written by someone new to the project, using
+  community mods that Droidipelago downloads from their projects. Each ran for a few minutes on an AYN Thor on
+  12 Dec 2026, in a room on the handheld: it joined, an item arrived and a check was sent (in Caves of Qud
+  after a debug command gave the character experience). Long play, sleep and archipelago.gg are untested.
+  The shipped recipes (One Step From Eden and Caves of Qud with saves of their own, `separate_saves`; OpenTTD
+  changing its `archipelago.cfg` instead of rewriting it) were tried again on the same Thor the same day, with a room
+  hosted on a PC: each joined, received an item and sent a check, and Steam's own saves for the two Steam games were
+  left alone. One Step From Eden needed `steam_appid.txt` in its copy, which Droidipelago now writes for
+  `separate_saves`; one of its four starts crashed under FEX and the next was fine.
 
 ## Nintendo 3DS: in the Azahar app (experimental)
 

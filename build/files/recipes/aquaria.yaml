@@ -1,0 +1,48 @@
+recipe: 1
+name: Aquaria
+kind: bundled
+parts: [pcgames, aquaria]
+program: aquaria/aquaria_randomizer
+
+needs:
+  folder: Aquaria
+  must_have: [data, gfx]
+  message: >-
+    Aquaria needs the game's own files from your copy of the game (Steam, GOG or Humble). Copy the whole game folder,
+    the one with the data, gfx, mus and sfx folders in it, into the Droidipelago/roms folder and name it {wanted}.
+
+# The randomizer runs in a folder that looks like an Aquaria game folder: everything in the player's own copy linked in,
+# with the randomizer's files beside it, which it lays over the game's own.
+files:
+  - link_everything_in: "{needed}"
+    into: "{own}"
+    except: [randomizer_files, usersettings.xml, cacert.pem, aquaria_randomizer]
+  - link: "{own}/randomizer_files"
+    to: "{program_folder}/randomizer_files"
+  - link: "{own}/cacert.pem"
+    to: "{program_folder}/cacert.pem"
+  # Full screen at the screen's own size, with the pad on. Set the first time, and again while the settings still hold
+  # its own default size, which draws in a corner of a handheld's screen; a size chosen in its options stays.
+  - write: "{home}/.Aquaria_Randomizer/preferences/usersettings.xml"
+    when: missing
+    or_when_it_has: 'resx="800" resy="600"'
+    start_from: "{program_folder}/usersettings.xml"
+    replace:
+      - find: 'resx="*"'
+        with: 'resx="{screen_width}"'
+      - find: 'resy="*"'
+        with: 'resy="{screen_height}"'
+      - find: 'full="*"'
+        with: 'full="1"'
+      - find: '<JoystickEnabled on="*"'
+        with: '<JoystickEnabled on="1"'
+
+start:
+  arguments:
+    - --name
+    - "{slot}"
+    - --server
+    - "{address}"
+  password_arguments: [--password, "{password}"]
+  environment:
+    AQUARIA_DATA_PATH: "{own}"         # (without it, the game reads its data from the folder its program is in)

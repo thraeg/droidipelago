@@ -1,0 +1,31 @@
+recipe: 1
+name: Undertale
+kind: steam-windows
+
+steam:
+  app_id: 391540
+  program: UNDERTALE.exe
+  version: "1.08"
+  must_have: [data.win]
+
+# What the Undertale client's /auto_patch does: the game's data patched with the world's own patch, and no
+# steam_api.dll, so that it runs without Steam.
+patches:
+  - file: data.win
+    with: undertale/data/patch.bsdiff
+    original_sha256: b718f8223a5bb31979ffeed10be6140c857b882fc0d0462b89d6287ae38c81c7
+remove:
+  - steam_api.dll
+
+# The patched game reads which sprites to draw the player with from this file, and stops on entering the first room
+# without it.
+files:
+  - write: "{copy}/Custom Sprites/Which Character.txt"
+    when: missing
+    text: |-
+      // Put the folder name of the sprites you want to play as, make sure it is the only line other than this one.
+      frisk
+
+client: undertale                # the game has no connection of its own: this client passes files to and from it
+start:
+  wait_for_room: no

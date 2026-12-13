@@ -1,0 +1,49 @@
+# The Windows version of a Steam game, run by DroidDeck's Proton without Steam. DroidDeck's Steam installs the Windows
+# version by itself, also when the game has a Linux one. Try it on a PC first: close Steam and start the program from its
+# folder. A game that does not start then needs steam-needs-steam.yaml. More examples: steam-older-version.yaml,
+# steam-or-own-copy.yaml.
+# Mod loaders that need a replaced Windows file (BepInEx with winhttp.dll, for example) do not work yet.
+# Copy this file into Droidipelago/recipes, name it after the game (mygame.yaml starts with GAME=mygame) and change it.
+# Text after a # is a comment. A value with { or : in it must be in quotes.
+
+recipe: 1
+name: My Game
+kind: steam-windows
+
+steam:
+  app_id: 123456                  # the number in the game's address in the Steam store
+  folder: My Game                 # its folder in steamapps/common (in Steam: Manage, Browse local files)
+  program: MyGame.exe             # what to start, in that folder
+
+# Only if the mods need a certain version. See steam-older-version.yaml.
+#game_version:
+#  version: "1.2"
+#  file: MyGame.exe
+
+mods:
+  - name: Archipelago
+    version: "1.0"
+    url: https://github.com/someone/mygame-archipelago/releases/download/v1.0/mod.zip
+    sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+
+#remove:
+#  - steam_api.dll                # a few games only start without Steam when this is gone; most stop without it
+
+# {windows_user} is the C:\users\steamuser folder the game sees. Steam's own copy uses the same one, so the player's real
+# saves are in it: write only files of the mod there.
+files:
+  - write: "{windows_user}/AppData/Local/MyGame/archipelago.ini"
+    when: always                  # or: missing, to write it only the first time
+    text: |
+      [connection]
+      server={address}
+      slot={slot}
+      password={password}
+
+# A mod that belongs in that folder: unpack it in the copy (into: ap-mod, above), then link to it from there.
+#  - link: "{windows_user}/AppData/Local/MyGame/mods/archipelago"
+#    to: "{copy}/ap-mod"
+
+# When the game does not talk to the room itself, name the client that its .apworld adds to Archipelago's launcher:
+#client:
+#  component: My Game Client

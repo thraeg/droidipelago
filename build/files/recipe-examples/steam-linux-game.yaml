@@ -1,0 +1,49 @@
+# The Linux version of a Steam game, and mods that come as zip files. DroidDeck's Steam installs the Windows version unless
+# the player chooses "Linux x86 (FEX)"; Droidipelago offers to do that. Steam's own copy is never changed: Droidipelago
+# makes a modded copy beside it.
+# Copy this file into Droidipelago/recipes, name it after the game (mygame.yaml starts with GAME=mygame) and change it.
+# Text after a # is a comment. A value with { or : in it must be in quotes.
+
+recipe: 1
+name: My Game
+kind: steam-linux
+memory_mb: 2000                   # free memory it needs; the player is warned when there is less
+
+steam:
+  app_id: 123456                  # the number in the game's address in the Steam store
+  folder: My Game                 # its folder in steamapps/common; needed for the offer to set Steam up
+  program: MyGame.x86_64          # what to start: the game, or a mod loader that a mod below brings
+  #branch: previous-version       # only if the mods need one of the game's Steam betas: see steam-older-version.yaml
+
+# What the mods change in place must be a real copy; everything else is linked to Steam's, to save space.
+copy_whole:
+  - MyGame_Data/Managed
+
+mods:
+  - name: ModLoader
+    version: "1.0"
+    url: https://github.com/someone/modloader/releases/download/v1.0/modloader-linux.zip
+    sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+    into: MyGame_Data/Managed     # without this line: the top of the game's folder
+  - name: Archipelago
+    version: "1.0"
+    url: https://github.com/someone/mygame-archipelago/releases/download/v1.0/Archipelago.zip
+    sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+    into: Mods
+    keep_top_folder: yes          # Mods/<the folder in the zip>/..., not its contents alone
+
+keep_files:
+  - Mods/*/config.json            # kept when the copy is built again after an update
+
+# Only if the mod reads its connection from a file. Look for where it saves what you type into its menu.
+files:
+  - update_json: "{copy}/Mods/Archipelago/connection.json"
+    set:
+      address: "{host}"
+      port: "{port}"
+      slot: "{slot}"
+      password: "{password}"
+
+start:
+  strict_memory: yes              # for Unity and other C# games: slower, but their mods crash without it
+  #one_core: yes                  # try this when the game hangs while its mods load

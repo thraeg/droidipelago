@@ -103,12 +103,27 @@ for e, v in PATCH.items():
 # start and the launcher stops it when the game is not an SNES one.
 if "\nSNES=1\n" not in start:
     problems.append("Droidipelago.sh no longer readies the native SNI for every start (SNES=1)")
+# Games in an Android emulator app: app_emulator.py names the app, and launch.sh's one branch for those apps sends the
+# game there with the world's own client.
+app_arm = re.search(r'^case "\$APP_EMU" in\n  ([a-z0-9|]+)\)\n    (CLIENT=\w+); BRIDGE_CORE=; EMU=\$APP_EMU;', launch, re.M)
+app_emus, app_client = (app_arm.group(1).split("|"), app_arm.group(2)) if app_arm else ([], "")
+if not app_arm:
+    problems.append("launch.sh has no branch for the emulator apps (case \"$APP_EMU\")")
+
+
+def to_app(what, v):
+    if f'return "{v["emulator"]}"' not in read("app_emulator.py"):
+        problems.append(f"app_emulator.py does not send {what} to {v['emulator']}")
+    if app_arm and (v["emulator"] not in app_emus or app_client != f"CLIENT={v['client']}"):
+        problems.append(f"launch.sh does not send {what} to {v['emulator']} with client {v['client']}")
+
+
 for e, v in gr.PATCH_RESULTS.items():
-    if f"= {e} ]" not in launch or f"EMU={v['emulator']}" not in launch or f"CLIENT={v['client']}" not in launch:
-        problems.append(f"launch.sh does not send a patch that makes {e} to {v['emulator']} with client {v['client']}")
+    to_app(f"a patch that makes {e}", v)
+    if f'RESULT = "{e}"' not in read("ps2.py"):
+        problems.append(f"ps2.py does not take patch files that make {e}")
 for m, v in gr.WORLD_MODULES.items():
-    if f'= {v["emulator"]} ]' not in launch or f"CLIENT={v['client']}; BRIDGE_CORE=; EMU={v['emulator']};" not in launch:
-        problems.append(f"launch.sh does not send a game that uses {m} to {v['emulator']} with client {v['client']}")
+    to_app(f"a game that uses {m}", v)
     if m not in read("gamecube.py"):
         problems.append(f"gamecube.py does not look for {m}")
 with open(os.path.join(os.path.dirname(HERE), "companion", "src", "org", "droidipelago", "companion", "Catalog.java"),
@@ -118,8 +133,7 @@ with open(os.path.join(os.path.dirname(HERE), "companion", "src", "org", "droidi
           encoding="utf-8") as fh:
     screens = re.search(r"PC_GAMES = \{(.*?)\n    \};", fh.read(), re.S).group(1)
 for g, v in gr.AZAHAR_GAMES.items():
-    if f'= {v["emulator"]} ]' not in launch or f"CLIENT={v['client']}; BRIDGE_CORE=; EMU={v['emulator']};" not in launch:
-        problems.append(f"launch.sh does not send {g} to {v['emulator']} with client {v['client']}")
+    to_app(g, v)
     if f'    "{g}": {{' not in read("azahar.py"):
         problems.append(f"azahar.py does not know {g}")
     if f'"{g}"' not in companion:
@@ -136,60 +150,26 @@ for g, v in gr.AZAHAR_GAMES.items():
             problems.append(f"azahar.py's client names for {g} are not {names}")
         if f'{{"{v["game_file"]}", ' not in screens:
             problems.append(f"the Companion (Screens.java, PC_GAMES) does not list GAME={v['game_file']}")
-        if f"(GAME={v['game_file']})" not in launch:
-            problems.append(f"launch.sh's list of GAME= values does not name GAME={v['game_file']}")
+        if f"(GAME={v['game_file']})" not in read("pcgame.py"):
+            problems.append(f"pcgame.py's list of GAME= values (an unknown game) does not name GAME={v['game_file']}")
 for e, v in PATCH.items():
     for core, opts in v.get("core_options", {}).items():
         for k, val in opts.items():
             if f"/{core}" not in retroarch or f'{k} = "{val}"' not in retroarch:
                 problems.append(f"{e}: launch-retroarch.sh does not set {core} option {k} = \"{val}\"")
 
-# ---- PC games (launch.sh's case "$PCGAME" in the game section)
-section = launch.split('if [ -n "$PCGAME" ]; then', 1)[1].split("\nelif ", 1)[0]
-labels = set()
-for m in re.finditer(r"^    ([a-z0-9|]+)\)", section, re.M):
-    labels.update(m.group(1).split("|"))
-expect("GAME= names launch.sh accepts", labels,
-       {n for g, v in gr.PC_GAMES.items() for n in [g, *v.get("aliases", [])]})
-programs = set(re.findall(r'\[ -x "\$APP/([^"]+)" \]', section)) | set(re.findall(r"\bPCPROG=([\w/-]+)", section))
-expect("PC game programs launch.sh looks for", programs, {v["program"] for v in gr.PC_GAMES.values() if "program" in v})
-# ---- the optional parts each game needs (launch.sh's PARTS=, runtime/parts.txt for the companion)
+# ---- the optional parts each game needs (launch.sh's PARTS=, a PC game's recipe, runtime/parts.txt for the companion)
 block = launch.split("\nPARTS=\n", 1)[1].split("\nGET_PARTS=", 1)[0]
 parts = {}
 for m in re.finditer(r'(?:^|in )\s*([a-z0-9|*.]+)\) (?:\[[^\]]*\] \|\| )?PARTS=("[^"]*"|\w+)', block, re.M):
     for n in m.group(1).split("|"):
         parts[n] = m.group(2).strip('"').replace("$PARTS ", "").split()
-expect("optional parts by emulator, PC game and patch ending (launch.sh PARTS)", parts,
-       {**{e: v for e, v in gr.EMULATOR_PARTS.items() if v}, **{g: v["parts"] for g, v in gr.PC_GAMES.items() if "parts" in v},
-        **{"*" + e: [v["client_exe"].split("/")[0]] for e, v in PATCH.items() if "client_exe" in v}})
+expect("optional parts by emulator and patch ending (launch.sh PARTS)", parts,
+       {**{e: v for e, v in gr.EMULATOR_PARTS.items() if v}, **{"*" + e: [v["client_exe"].split("/")[0]] for e, v in PATCH.items() if "client_exe" in v}})
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "build"))
 import layers                              # noqa: E402
 expect("optional layers (build/layers.py OPTIONAL) and parts with a name (game_routes.py PARTS)", set(layers.OPTIONAL), set(gr.PARTS))
-expect("parts that games use", {p for v in parts.values() for p in v}, set(gr.PARTS))
-
-wads = dict(re.findall(r"(\w+)\) IWADNAME=([\w.]+)", section))
-for g, v in gr.PC_GAMES.items():
-    if v.get("data_file", "").endswith(".WAD") and wads.get(g) != v["data_file"]:
-        problems.append(f"{g}: launch.sh's IWADNAME is {wads.get(g)}, the table says {v['data_file']}")
-for g, v in gr.PC_GAMES.items():
-    if "data_folder" in v and "WANT=${WANT:-%s}" % v["data_folder"] not in section:
-        problems.append(f"{g}: launch.sh does not look for the folder {v['data_folder']}")
-    if v.get("data_file") == "data.zip" and "${WANT:-data.zip}" not in section:
-        problems.append(f"{g}: launch.sh does not look for data.zip")
-    if "in_archipelago" in v and f'$AP/{v["in_archipelago"]}' not in section:
-        problems.append(f"{g}: launch.sh does not check $AP/{v['in_archipelago']}")
-    if "steam_appid" in v and str(v["steam_appid"]) not in launch:
-        problems.append(f"{g}: launch.sh does not use Steam app id {v['steam_appid']}")
-pc_clients = dict(re.findall(r'\[ "\$PCGAME" = (\w+) \] && CLIENT=(\w+)', launch))
-expect("PC games with a client other than the text client (launch.sh)", pc_clients,
-       {g: v["client"] for g, v in gr.PC_GAMES.items() if "client" in v})
-need = {}
-for m in re.finditer(r"^\s*([a-z0-9|*]+)\) SC_NEED=(\d+)", launch, re.M):
-    for n in m.group(1).split("|"):
-        need[n] = int(m.group(2))
-expect("free memory needed by game (launch.sh SC_NEED)", need,
-       {**{n: v["memory_mb"] for g, v in gr.PC_GAMES.items() if "memory_mb" in v
-           for n in [g, *v.get("aliases", [])]}, "*": gr.DEFAULT_MEMORY_MB})
+expect("parts that games use", {p for v in [*parts.values(), *(p for _, p in gr.pc_games())] for p in v}, set(gr.PARTS))
 
 # ---- the table's own answers for a few games, as launch.sh decides them today
 for args, want in [
@@ -202,10 +182,7 @@ for args, want in [
     (dict(rom="x.gba", patch="x.aptmc"), dict(CLIENT="bizhawk", BIZSYS="GBA")),
     (dict(rom="x.nes", patch="x.aptloz"), dict(CLIENT="bizhawk", CONNECTOR_LUA="connector_tloz.lua")),
     (dict(rom="x.PCE"), dict(UNSUPPORTED="1")),
-    (dict(pcgame="Hollow Knight"), dict(PCGAME="hollowknight", CLIENT="text", MEMORY_MB="2800")),
-    (dict(pcgame="v6"), dict(PCGAME="vvvvvv", MEMORY_MB="1000")),
-    (dict(pcgame="Undertale"), dict(PCGAME="undertale", CLIENT="undertale")),
-    (dict(pcgame="dreamteam"), dict(CLIENT="component", EMU="azahar")),
+    (dict(game="dreamteam"), dict(CLIENT="component", EMU="azahar")),
 ]:
     got = gr.route(**args)
     for k, v in want.items():

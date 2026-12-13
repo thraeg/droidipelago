@@ -358,6 +358,7 @@ FEXRUN=/usr/local/bin/droiddeck-fex
 SNES=1
 if [ "$SNES" = 1 ]; then
   if [ -x "$RT/sni/sni-arm64" ]; then
+    rm -f /tmp/ap-sni-[0-9]*.log                # (earlier sessions'; DroidDeck keeps its /tmp)
     export AP_SNI_LOG=/tmp/ap-sni-$$.log
     # SNI must not probe the emulator while it is still loading the game (that can crash RetroArch), so it
     # waits here until the launcher creates the "go" file, or two minutes at most. It finds RetroArch on its
@@ -419,7 +420,7 @@ if [ -x "$NATPY" ] && "$NATPY" -c 'import sys, http.server, socket; sys.exit(sys
   export AP_NATIVE_PID=$!
   echo "== native helpers waiting to start (pid $AP_NATIVE_PID)"
 fi
-# Windows games from the player's Steam library (Undertale) run under DroidDeck's Proton, which is started by
+# Windows games (Undertale from the player's Steam library, or one a recipe names) run under DroidDeck's Proton, which is started by
 # droiddeck-proton-run: a script for the device's own Python that starts the ARM64 Proton. A program under
 # translation cannot start a native one, so the launcher cannot run it; this loop runs it for the launcher
 # (docs/STEAM-WINDOWS.md). It waits for a request in $AP_PROTON_REQ/go (key=value lines, read as data, never
@@ -432,23 +433,31 @@ if [ -x "$PROTONRUN" ]; then
   PROTON_FOR=$$               # becomes the launcher's PID through exec below
   ( unset DBUS_SESSION_BUS_ADDRESS
     until [ -f "$AP_PROTON_REQ/go" ]; do kill -0 "$PROTON_FOR" 2>/dev/null || exit 0; sleep 1; done
-    PREFIX=; EXE=; LOG=
+    PREFIX=; EXE=; LOG=; ARGS=()
     while IFS='=' read -r k v; do
-      case "$k" in PREFIX) PREFIX=$v ;; EXE) EXE=$v ;; LOG) LOG=$v ;; esac
+      case "$k" in PREFIX) PREFIX=$v ;; EXE) EXE=$v ;; LOG) LOG=$v ;; ARG) ARGS+=("$v") ;; esac
     done < "$AP_PROTON_REQ/go"
     case "$PREFIX" in ""|*[!0-9]*) echo "bad prefix '$PREFIX'"; echo 2 > "$AP_PROTON_REQ/rc"; exit 0 ;; esac
     [ -f "$EXE" ] || { echo "no program '$EXE'"; echo 2 > "$AP_PROTON_REQ/rc"; exit 0; }
     [ -n "$LOG" ] && [ -d "$(dirname "$LOG")" ] || LOG=/tmp/ap-proton-game-$$.log
-    # In a session of its own, so that stopping it reaches Wine's processes too.
-    setsid "$PROTONRUN" --prefix "$PREFIX" "$EXE" > "$LOG" 2>&1 &
-    GAME=$!; echo "$GAME" > "$AP_PROTON_REQ/pid"
+    # In a session of its own, so that stopping it reaches Wine's processes too. The shell inside that session says
+    # which process it is and how the game ended: setsid itself sometimes forks and returns at once (it did on DroidDeck
+    # 0.8.0), and its exit then looked like the game's.
+    rm -f "$AP_PROTON_REQ/game" "$AP_PROTON_REQ/ended"
+    setsid /bin/bash -c 'r=$1; shift; echo "$$" > "$r/game.tmp"; mv "$r/game.tmp" "$r/game"
+      "$@"; echo "$?" > "$r/ended.tmp"; mv "$r/ended.tmp" "$r/ended"' game "$AP_PROTON_REQ" \
+      "$PROTONRUN" --prefix "$PREFIX" "$EXE" "${ARGS[@]}" > "$LOG" 2>&1 &
+    n=0; until [ -f "$AP_PROTON_REQ/game" ] || [ "$n" -ge 15 ]; do sleep 1; n=$((n + 1)); done
+    GAME=$(cat "$AP_PROTON_REQ/game" 2>/dev/null)
+    [ -n "$GAME" ] || { echo "the game's own session did not start"; echo 70 > "$AP_PROTON_REQ/rc"; exit 0; }
+    echo "$GAME" > "$AP_PROTON_REQ/pid"
     while kill -0 "$GAME" 2>/dev/null; do
       if [ -f "$AP_PROTON_REQ/stop" ] || ! kill -0 "$PROTON_FOR" 2>/dev/null; then
         kill -TERM -- -"$GAME" 2>/dev/null; sleep 5; kill -KILL -- -"$GAME" 2>/dev/null; break
       fi
       sleep 1
     done
-    wait "$GAME"; echo "$?" > "$AP_PROTON_REQ/rc.tmp"; mv "$AP_PROTON_REQ/rc.tmp" "$AP_PROTON_REQ/rc"
+    cat "$AP_PROTON_REQ/ended" > "$AP_PROTON_REQ/rc.tmp" 2>/dev/null || echo 143 > "$AP_PROTON_REQ/rc.tmp"; mv "$AP_PROTON_REQ/rc.tmp" "$AP_PROTON_REQ/rc"
     # (Left for the launcher to read; the next start clears it.)
   ) > "/tmp/ap-proton-$$.log" 2>&1 &
   export AP_PROTON_PID=$!

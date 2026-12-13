@@ -1,0 +1,56 @@
+recipe: 1
+name: Hollow Knight
+also: [hk]
+kind: steam-linux
+memory_mb: 2800                  # (about 2.4 GB measured, with its graphics memory)
+
+steam:
+  app_id: 367520
+  folder: Hollow Knight
+  program: hollow_knight.x86_64
+  # The mods need this version. It was built with Unity 2020; the later ones, with Unity 6, do not work with the mods.
+  branch: 1.5.78.11833
+  branch_name: 1.5.78.11833 - Previous version
+  or_unity: "2020."
+  unity_data: hollow_knight_Data
+
+copy_whole:
+  - hollow_knight.x86_64
+  - hollow_knight_Data/Managed
+
+# The versions and checksums are in community/steam_mods.lock.
+mods:
+  - pinned: ModdingAPI
+    into: hollow_knight_Data/Managed
+  - pinned: Archipelago
+    into: hollow_knight_Data/Managed/Mods/Archipelago
+  - pinned: ItemChanger
+    into: hollow_knight_Data/Managed/Mods/ItemChanger
+  - pinned: MenuChanger
+    into: hollow_knight_Data/Managed/Mods/MenuChanger
+  - pinned: Benchwarp
+    into: hollow_knight_Data/Managed/Mods/Benchwarp
+  - pinned: QoL
+    into: hollow_knight_Data/Managed/Mods/QoL
+  - pinned: Vasi
+    into: hollow_knight_Data/Managed/Mods/Vasi
+
+# The Archipelago mod's connection menu starts filled in. The mod keeps a save's own details in the save, so this changes
+# only what a new save starts with. (It blanks the password in this file itself when it saves it.)
+files:
+  - update_json: "{unity_settings}/Team Cherry/Hollow Knight/ArchipelagoMod.GlobalSettings.json"
+    set:
+      MenuConnectionDetails:
+        ServerUrl: "{host}"
+        ServerPort: "{port}"
+        SlotName: "{slot}"
+        ServerPassword: "{password}"
+    set_if_missing:
+      EnableGifting: true
+
+start:
+  # Mono games need this: without it MonoMod crashes or hangs while the mods load.
+  strict_memory: yes
+  # The Modding API caches its reflection data on several threads at once, which hangs the start most times under
+  # translation. On one core it loads every time and still runs at the screen's 120 fps on the Thor.
+  one_core: yes
