@@ -920,7 +920,7 @@ final class NewGame {
         s.background(() -> {
             try {
                 writeGameConf(f, g, key, value);
-                a.runOnUiThread(() -> { if (!a.isFinishing()) saved.run(); });
+                a.ui(saved);
             } catch (IOException | RuntimeException e) {
                 s.toast("Could not save " + g.confName() + ": " + e.getMessage());
             }
@@ -976,9 +976,7 @@ final class NewGame {
             }
             T x = r;
             String m = err;
-            a.runOnUiThread(() -> {
-                if (!a.isFinishing()) done.accept(x, m);
-            });
+            a.ui(() -> done.accept(x, m));
         }, "droidipelago-newgame").start();
     }
 
