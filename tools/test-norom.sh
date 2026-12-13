@@ -292,7 +292,7 @@ WANTRC=; POSTCHECK=; rm -rf "$AZ"
 mkdir -p "$W/dt/mod/00040000000D5A00/RomFS/FMap" "$W/dt/mod/00040000000D5A00/ExeFS"
 echo "made for this room" > "$W/dt/mod/00040000000D5A00/RomFS/FMap/FMapDat.dat"; echo "code" > "$W/dt/mod/00040000000D5A00/ExeFS/code.bin"
 printf 'SLOT=Player\nSERVER=archipelago.gg:12345\nGAME=dreamteam\n' > "$W/dt/Dream Team.txt"
-printf 'SLOT=Player\nSERVER=archipelago.gg:23456\nGAME=dreamteam\n' > "$W/dt/Dream Team 2.txt"
+printf 'SLOT=Player\nSERVER=archipelago.gg:1\nGAME=dreamteam\n' > "$W/dt/Dream Team 2.txt"
 "$PY" - "$W/dt/mldt.apworld" <<'EOF2'
 import sys, zipfile
 with zipfile.ZipFile(sys.argv[1], "w") as z:
