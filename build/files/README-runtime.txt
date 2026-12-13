@@ -41,6 +41,8 @@ WHAT THIS IS
                           multiworld on a handheld; DS may be slow). PlayStation 2: Ratchet & Clank 2,
                           played in the ARMSX2 app (see "PlayStation 2" below). GameCube: Metroid
                           Prime, played in the Dolphin app (see "GameCube games" below).
+                          Nintendo 3DS: A Link Between Worlds, played in the Azahar app (see
+                          "Nintendo 3DS" below).
   PC games:               Meritous, which comes with Droidipelago (no ROM needed; see "Meritous"
                           below), and APQuest, which is part of Archipelago itself; DOOM, DOOM II,
                           Heretic, VVVVVV and Aquaria, with your own game data (see below).
@@ -485,6 +487,65 @@ GAMECUBE GAMES IN DOLPHIN (EXPERIMENTAL)
   show up in the game's menu too: start a new room in an empty slot, and do not continue an old one there.
 
 
+NINTENDO 3DS: A LINK BETWEEN WORLDS IN AZAHAR (EXPERIMENTAL)
+------------------------------------------------------------
+
+  3DS games run in Azahar, the Android 3DS emulator. Install it from Google Play or from Azahar's own
+  download page: version 2126 or newer. Droidipelago runs the Archipelago client, which talks to Azahar
+  while you play. The Legend of Zelda: A Link Between Worlds is the only 3DS game that works so far.
+
+  You need:
+    - the patch file from the room (.apalbw) in Droidipelago/patches, and the game's .apworld in
+      Droidipelago/apworlds (it is a community game). Use the .apworld the room was made with, 0.3.6 or
+      newer if you can: older ones may not know how to talk to the newest Azahar.
+    - your own copy of the game, the North American (USA) version, as a decrypted .3ds or .cci file. A
+      .cia, an encrypted or a compressed (.zcci) copy does not work. The same file is used by Azahar and
+      by Droidipelago, and it is never changed. If it is in a folder Azahar already lists, leave it there
+      and name that folder in Droidipelago/settings.conf, for example
+          N3DS_FOLDER=ROMs/3ds
+      or its full path for a folder on an SD card, for example  N3DS_FOLDER=/storage/XXXX-XXXX/ROMs/3ds .
+      Otherwise put it in Droidipelago/roms and choose that folder as Azahar's games folder.
+
+  Once, before you first play:
+    - Open Azahar. It asks you to choose a user folder: make a new folder for it in internal storage,
+      named azahar, say. Droidipelago finds it by itself and puts the room's changes to the game there. If
+      it says it cannot find the folder, name it in Droidipelago/settings.conf:  AZAHAR_FOLDER=azahar
+    - In Azahar, open Settings, then Debug, and turn on Enable RPC Server. This is how the client talks
+      to the game. Droidipelago's screen reminds you when it is off.
+    - To play with the handheld's own buttons, open Settings, then Gamepad, in Azahar, tap Auto-Map
+      Controller and press the button it asks for. That sets all of them.
+    - Set the language to English in Azahar's system settings: this randomizer must be played in English.
+    - Decide how DroidDeck keeps running behind Azahar: in a small window each time, or always
+      (see "Keep DroidDeck running behind another app" below).
+
+  Each time:
+    1. Open the Droidipelago tile as usual. With a new patch file it makes the room's changes first, which
+       needs about 400 MB of free space while it works.
+    2. A screen then tells you what to do. Press Home: DroidDeck shrinks to a small window and keeps
+       running; leave it open. If it covers the game's buttons, drag it partly off the side of the
+       screen; do not close it. (With Background behavior set to Never, you can skip this step.)
+    3. Open Azahar and start your own copy of the game from its list. With a new room, close Azahar
+       completely first (swipe it away in the list of recent apps): it notices the room's changes only
+       when it is opened afresh. If Azahar or DroidDeck closes by itself just after the game starts,
+       Android was short of memory: start the game again, or open the Droidipelago tile again.
+    4. For a new room, start a new file in the game. A file from another room does not work.
+    5. To stop, save and close the game in Azahar, go back to DroidDeck and tap the Droidipelago screen.
+
+  You can close the game and start it again while Droidipelago runs: it connects again by itself, and
+  items that came in the meantime arrive once you are back in your saved file. If items
+  stop arriving, DroidDeck is probably paused, as it is each time the handheld has been asleep: go back
+  to it, tap its play button if it shows one, press Home so that it shrinks to its small window, and
+  open Azahar again.
+
+  The room's changes are a folder, 00040000000EC300, in load/mods in Azahar's user folder. While it is
+  there, your copy of the game starts as the room's game. To play it without Archipelago, delete that
+  folder; Droidipelago puts it back the next time you start the room. If you had changes of your own there,
+  Droidipelago keeps them beside it, in a folder whose name ends in .kept1 .
+
+  Your saves are Azahar's, as with any 3DS game; Droidipelago/saves does not hold them. All rooms, and the
+  game without Archipelago, share the same three save files in the game.
+
+
 YOUR SAVES
 ----------
 
@@ -785,8 +846,8 @@ EXPERIMENTAL: PLAY IN THE RETROARCH APP INSTEAD
 KEEP DROIDDECK RUNNING BEHIND ANOTHER APP
 -----------------------------------------
 
-  For games played in another app (ARMSX2, Dolphin or the RetroArch app), DroidDeck still runs the part that
-  is connected to the room. Normally DroidDeck pauses when another app comes to the front. While it is
+  For games played in another app (ARMSX2, Dolphin, Azahar or the RetroArch app), DroidDeck still runs the
+  part that is connected to the room. Normally DroidDeck pauses when another app comes to the front. While it is
   paused, no items arrive and your checks are not sent. Use one of these two ways to keep it running:
 
     - The small window, each time: once Droidipelago's screen says what to do next, press Home.
@@ -846,6 +907,8 @@ IF SOMETHING GOES WRONG
                               crash (the logs get much longer)
       PS2_FOLDER=ROMs/ps2     where to put the PS2 game disc Droidipelago makes (see "PlayStation 2")
       GC_FOLDER=ROMs/gc       where to put the GameCube game disc Droidipelago makes (see "GameCube games")
+      N3DS_FOLDER=ROMs/3ds    where your own 3DS games are, if not in Droidipelago/roms (see "Nintendo 3DS")
+      AZAHAR_FOLDER=azahar    Azahar's user folder, if Droidipelago does not find it (see "Nintendo 3DS")
       RETROARCH=android       play the games that run in RetroArch in the RetroArch app instead
                               (experimental; see "Play in the RetroArch app instead")
 

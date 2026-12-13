@@ -221,7 +221,7 @@ ask_player() {
   "$PY" "$APP/msgbox.py" --ask --seconds 180 "$*" > "$LOGS/msgbox.log" 2>&1
   local rc=$?; grep '^msgbox: answer' "$LOGS/msgbox.log"; return $rc
 }
-# The folder a PS2_FOLDER or GC_FOLDER setting names, as this session sees it, if it exists and can be written to. Players
+# The folder a PS2_FOLDER, GC_FOLDER, N3DS_FOLDER or AZAHAR_FOLDER setting names, as this session sees it, if it exists and can be written to. Players
 # copy the place a file manager shows: a path from the top of internal storage ("ROMs/ps2", with or without
 # "Internal storage/" in front) or a full path ("/storage/XXXX-XXXX/ROMs/ps2" on an SD card).
 disc_folder() {
@@ -619,6 +619,9 @@ elif [ -n "$PATCH" ]; then
     # The disc made before (MADEDISC: for an earlier patch file, or in the folder named then) is removed once the
     # folder for the new one is known to be good (below): each is 1.4 to 4 GB.
     ROMDIRS="$SHARED/roms:$SHARED"
+    # 3DS games are played in Azahar from the player's own file, which is 1 to 4 GB and which Azahar may list in another
+    # folder already: N3DS_FOLDER names that folder, so no second copy is needed (azahar.py).
+    N3DSDIR=$([ -n "${N3DS_FOLDER:-}" ] && disc_folder "$N3DS_FOLDER") && ROMDIRS="$ROMDIRS:$N3DSDIR"
     # A patch file that makes a disc image (.iso: PS2 games) is played in ARMSX2, an Android app, which can
     # only open the disc in shared storage: it goes to the folder PS2_FOLDER names (one ARMSX2 already lists,
     # say), or else Droidipelago/patched_games/ps2. Copying a disc takes minutes, so the player is told what is happening.
@@ -666,6 +669,9 @@ This folder (from settings.conf, or this game's .conf file) was not found, or Dr
         *"ROM not found"*) WHY="$WHY
 
 Put your own copy of that game in the Droidipelago/roms folder (the file name does not matter and a zip is fine), then start this again." ;;
+        "3DS game not found"*) [ -z "${N3DS_FOLDER:-}" ] || [ -n "$N3DSDIR" ] || WHY="$WHY
+
+The folder in the line N3DS_FOLDER=$N3DS_FOLDER was not found." ;;
         "") WHY="The patch file could not be applied. See Droidipelago/logs/$NAME/patch.log." ;;
       esac
       stop_early "$(basename "$PATCH")
@@ -723,6 +729,26 @@ fi
 # (launch-dolphin.sh).
 if [ -n "$PATCH" ] && [ "$(cat "$DATA/rom/.emulator" 2>/dev/null)" = dolphin ]; then
   CLIENT=component; BRIDGE_CORE=; EMU=dolphin; GTITLE=$(cat "$DATA/rom/.game" 2>/dev/null)
+fi
+# 3DS games are played in Azahar for Android (launch-azahar.sh), from the player's own file. What patch_any.py made is
+# a mod that Azahar lays over it: it goes into Azahar's user folder, at every start, because that has room for one mod
+# per game and another room's may be there (azahar.py install).
+if [ -n "$PATCH" ] && [ "$(cat "$DATA/rom/.emulator" 2>/dev/null)" = azahar ]; then
+  CLIENT=component; BRIDGE_CORE=; EMU=azahar; GTITLE=$(cat "$DATA/rom/.game" 2>/dev/null)
+  AZ_FOLDER=
+  if [ -n "${AZAHAR_FOLDER:-}" ]; then
+    AZ_FOLDER=$(disc_folder "$AZAHAR_FOLDER")
+    [ -n "$AZ_FOLDER" ] || stop_early "AZAHAR_FOLDER=$AZAHAR_FOLDER
+
+This folder (from settings.conf, or this game's .conf file) was not found, or Droidipelago cannot write to it. It should be Azahar's user folder, the one you chose when you first opened Azahar, written as its place from the top of the handheld's internal storage, such as  AZAHAR_FOLDER=azahar , or as a full path, such as  AZAHAR_FOLDER=/storage/XXXX-XXXX/azahar  on an SD card. Or remove the line to let Droidipelago look for the folder."
+  fi
+  "$PY" "$APP/azahar.py" install "$ROM" "$SHARED" "$AZ_FOLDER" > "$LOGS/azahar-install.log" 2>&1 ||
+    stop_early "$(basename "$PATCH")
+
+$(grep '^!!' "$LOGS/azahar-install.log" | tail -1 | sed 's/^!! //' | grep . || echo "The randomized game could not be put in Azahar's folder. See Droidipelago/logs/$NAME/azahar-install.log.")"
+  grep -E '^(folder|rpc|mod|kept):' "$LOGS/azahar-install.log" | sed 's/^/azahar /'
+  AZ_FOLDER=$(sed -n 's/^folder: //p' "$LOGS/azahar-install.log"); AZ_RPC=$(sed -n 's/^rpc: //p' "$LOGS/azahar-install.log")
+  AZ_MOD=$(sed -n 's/^mod: //p' "$LOGS/azahar-install.log")
 fi
 # A PC game joins the room itself; Archipelago's text client joins the same slot beside it, for the companion
 # page (messages, hints, chat) and the room-connection loop below.
@@ -964,12 +990,15 @@ fi
 # the emulator over PINE, which ARMSX2 serves on loopback TCP. The PS2 worlds' PINE code uses TCP only on Windows;
 # the runtime's sitecustomize.py (pine_tcp/) makes it take that branch here, without changing the .apworld. A
 # GameCube game's client uses the dolphin_memory_engine module; the one in dme_shim/ reaches Dolphin for Android
-# through its GDB stub, on loopback TCP too.
+# through its GDB stub, on loopback TCP too. The 3DS client reaches Azahar by itself (its RPC server, UDP).
 if [ "$CLIENT" = component ]; then
   CLIENT_CMD=("$APP/run_client.py" "$PATCH")
   if [ "$EMU" = dolphin ]; then
     CLIENT_NAME="${GTITLE:-disc game} client (Dolphin's GDB stub)"
     rm -f "$LOGS/dolphin.state"; export DROIDIPELAGO_DOLPHIN_STATE="$LOGS/dolphin.state" PYTHONPATH="$APP/dme_shim${PYTHONPATH:+:$PYTHONPATH}"
+  elif [ "$EMU" = azahar ]; then
+    CLIENT_NAME="${GTITLE:-3DS game} client (Azahar)"
+    export DROIDIPELAGO_AZAHAR=1            # (run_client.py: read_game_again)
   else
     CLIENT_NAME="${GTITLE:-disc game} client (ARMSX2 over PINE)"
     rm -f "$LOGS/pine.state"; export DROIDIPELAGO_PINE_TCP=1 DROIDIPELAGO_PINE_STATE="$LOGS/pine.state" PYTHONPATH="$APP/pine_tcp${PYTHONPATH:+:$PYTHONPATH}"
@@ -1001,6 +1030,10 @@ elif [ "$CLIENT" = sni ]; then
   ( cd "$APP/sni" && unset DBUS_SESSION_BUS_ADDRESS && SNI_USB2SNES_LISTEN_ADDRS=127.0.0.1:23074 SNI_GRPC_LISTEN_HOST=127.0.0.1       exec ./sni ) > "$LOGS/sni.log" 2>&1 &
   PIDS+=($!)
 fi
+
+# A Link Between Worlds' .apworld unpacks 75 MB into the temporary folder whenever Archipelago is loaded, for any game,
+# and a client that is stopped leaves it there: remove what earlier starts left.
+rm -rf "${TMPDIR:-/tmp}"/albwrandomizer* 2>/dev/null
 
 # ---- Archipelago client (restarted if it dies while the emulator is still open)
 # It reads commands from this pipe, which must never hit EOF:  echo '!hint Roc Wing' > .../logs/client.in
@@ -1270,6 +1303,7 @@ if [ "$EMU" = snes9x ]; then . "$APP/launch-snes9x.sh"; fi
 if [ "$EMU" = pcgame ]; then . "$APP/launch-pcgame.sh"; fi
 if [ "$EMU" = armsx2 ]; then . "$APP/launch-armsx2.sh"; fi
 if [ "$EMU" = dolphin ]; then . "$APP/launch-dolphin.sh"; fi
+if [ "$EMU" = azahar ]; then . "$APP/launch-azahar.sh"; fi
 
 # ---- BizHawk settings: created once, then BizHawk keeps them (controller remaps etc. persist)
 CFG=$DATA/bizhawk/config.ini

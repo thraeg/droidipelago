@@ -11,7 +11,7 @@ takes a list of them (*args): some clients (A Link Between Worlds, The Wind Wake
 otherwise start without the room's address. Those that take one optional argument expect a room link there, so they
 get none.
 
-Clients of GameCube games also get stay_in_room() (below).
+Clients of GameCube games also get stay_in_room(), those of 3DS games read_game_again() (both below).
 """
 import contextvars
 import inspect
@@ -75,6 +75,30 @@ def stay_in_room():
     CommonClient.ClientCommandProcessor.commands["disconnect"] = new_command
 
 
+def read_game_again():
+    """Lets a client for Azahar join its room again after the connection to the room was lost.
+
+    The A Link Between Worlds client takes the player's name from the game, once, when it finds the game. Archipelago
+    forgets the name whenever the connection to the room ends or cannot be made (reset_server_state()), and the client
+    then waits for the name for good: a room that was still starting, or a handheld that slept, left the player in a
+    game that neither sent nor received anything. So each time the room asks who is playing, the client is made to look
+    for the game anew, and reads the name from it."""
+    import CommonClient
+    init = CommonClient.CommonContext.__init__
+
+    def new_init(self, *args, **kwargs):
+        init(self, *args, **kwargs)
+        answer = self.server_auth
+
+        async def new_server_auth(*a, **k):
+            if not self.auth and getattr(self, "interface_connected", False):
+                self.show_citra_connect_message = True           # (so that the log tells when the game is not there)
+                self.interface_connected = False
+            await answer(*a, **k)
+        self.server_auth = new_server_auth
+    CommonClient.CommonContext.__init__ = new_init
+
+
 found = [c for c in components if c.type == Type.CLIENT and c.func and c.handles_file(patch)]
 if not found:
     print(f"!! No Archipelago client is registered for {os.path.basename(patch)}.", flush=True)
@@ -84,5 +108,7 @@ print(f"run_client: {found[0].display_name}", flush=True)
 Utils.init_logging("".join(c for c in found[0].display_name if c.isalnum()), exception_logger="Client")
 if os.environ.get("DROIDIPELAGO_DOLPHIN_STATE"):          # set by launch.sh for games played in Dolphin
     stay_in_room()
+if os.environ.get("DROIDIPELAGO_AZAHAR"):                 # the same, for games played in Azahar
+    read_game_again()
 takes_list = any(p.kind is p.VAR_POSITIONAL for p in inspect.signature(found[0].func).parameters.values())
 found[0].func(*(sys.argv[1:] if takes_list else ()))

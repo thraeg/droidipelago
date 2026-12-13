@@ -960,6 +960,14 @@ final class Screens {
             "Where Droidipelago puts the GameCube game disc it makes, for Dolphin to open: a folder Dolphin already lists, such"
                 + " as ROMs/gc (from the top of internal storage) or /storage/XXXX-XXXX/ROMs/gc on an SD card. Empty: the"
                 + " Droidipelago/patched_games/gamecube folder.", TEXT_OPT, false),
+        new Opt("N3DS_FOLDER", "", "Folder with your 3DS games",
+            "Where your own 3DS games are, if not in Droidipelago/roms: the folder Azahar lists, such as ROMs/3ds (from the top"
+                + " of internal storage) or /storage/XXXX-XXXX/ROMs/3ds on an SD card. Droidipelago only reads them.",
+            TEXT_OPT, false),
+        new Opt("AZAHAR_FOLDER", "", "Azahar's user folder",
+            "The folder you chose when you first opened Azahar, the 3DS emulator. Droidipelago puts the room's changes to a 3DS"
+                + " game there. Empty: Droidipelago looks for it. Set it if it is not found, such as azahar (from the top of"
+                + " internal storage) or /storage/XXXX-XXXX/azahar on an SD card.", TEXT_OPT, false),
         sw("AP_PANEL", "1", "Game page for this app",
             "While a game runs, its messages, hints, chat and tracker appear in the Running tab. Off: nothing appears there."),
         sw("TRACKER", "1", "Map and item tracker (PopTracker)",

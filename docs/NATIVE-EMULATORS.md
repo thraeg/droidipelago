@@ -159,7 +159,7 @@ maintainer's own discs (6 Dec 2026):
 3. DS through RetroArch for Android.
 4. A WatermelonDS fork, only if RetroArch's melonDS DS turns out too slow or wrong on the handheld.
 
-**First proof of concept: 3DS.** On the Thor, switch on "Enable RPC Server" in Azahar's settings and start any
+**First proof of concept: 3DS** (done 11 Dec 2026: it works, see "What ships for 3DS"). On the Thor, switch on "Enable RPC Server" in Azahar's settings and start any
 3DS game. In the DroidDeck session, run `python3 bridge/azahar_probe.py --read 0x00100000 16`. If it prints
 the protocol version and a process list, UDP loopback between the apps works, and the ALBW and Dream Team
 clients will connect.
@@ -206,14 +206,24 @@ DSZeldaClient). Mario & Luigi: Bowser's Inside Story is at the research stage. T
 `ra_bridge.py`'s NDS table already covers exactly these domains, and it passed its self-test on melonDS DS,
 DeSmuME and melonDS (`bridge/README.md`).
 
-### 3DS: all working clients use the Citra/Azahar RPC
+### 3DS: the clients use the Citra/Azahar RPC, except Samus Returns
 
-| Game | World | Protocol |
-|---|---|---|
-| A Link Between Worlds | randomsalience/albw-archipelago (GPL-2.0) | Tries version 2, then version 1. Uses ProcessList and SetGetProcess to select title 0x00040000000EC300, then reads and writes in the game process. |
-| Mario & Luigi: Dream Team | Nepply/APMLDTClient (GPL-3.0) | Same code as ALBW |
-| Kirby: Planet Robobot | WindChill404 (no licence) | Version 1 only. Built for the ALBW CTRPluginFramework plugin on a real 3DS; its code also mentions Azahar. |
-| Miitopia | Chesyon/miipelago (GPL-3.0, work in progress) | Version 1 only |
+Read and, where it says so, run on 11 Dec 2026. Every one of these ends in a LayeredFS folder for
+`load/mods/<title id>`, which Azahar lays over the player's own, unchanged game.
+
+| Game | World | How the client reaches the game | How the patch becomes a mod |
+|---|---|---|---|
+| A Link Between Worlds | randomsalience/albw-archipelago 0.3.6 (GPL-2.0), `.apalbw` | RPC: tries version 2, then 1. Finds title 0x00040000000EC300 in the process list, then reads and writes in that process. | a patch class registered with Archipelago; its native patcher (x86-64 Linux included) writes a .zip with the mod: 407 files, 33 MB. Needs the decrypted USA game. **Runs: see "What ships for 3DS".** |
+| Metroid: Samus Returns | lilDavid/AP-SamusReturns 0.4.0 (GPL-3.0), `.apmsr` | no RPC: the mod itself listens on **TCP 42069** inside the game | a registered patch class that writes the folder (USA or European game). **Stops Azahar 2127.1** (below). |
+| Mario & Luigi: Dream Team | Nepply/APMLDTClient 3.1 (GPL-3.0) | RPC, the same code as ALBW | made by a separate desktop program, Pi'illomizer, from an extracted dump. The mod would have to come from a computer. |
+| Kirby: Planet Robobot | WindChill404 0.0.3 (no licence) | RPC, version 1 only | `.apkr` |
+| Miitopia | Chesyon/miipelago (GPL-3.0, work in progress, no release) | RPC, version 1 only | not made yet |
+
+**Samus Returns does not start.** With the mod, desktop Azahar 2127.1 (Windows) ends a second or two into the game,
+every time, with "Read from unknown GPU address"; without the mod the game runs. It is not how Droidipelago
+installs it: what the world's own patcher writes, copied in by hand, does the same. It made no difference to turn
+off New 3DS mode or the CPU JIT, or to leave out `exheader.bin` or any one kind of file. It ran with `code.bin` alone,
+and with everything but `romfs/maps`. Not reported upstream, and not tried with an older Azahar.
 
 **Version trap:** Azahar 2127 raised the RPC version to 2. It answers a packet of any other version with an
 **empty reply**, which was seen on 2127.1: a read comes back with no bytes, rather than timing out. Azahar
@@ -249,15 +259,13 @@ small translator.
 **The Droidipelago side:**
 
 - The 3DS clients are plain Python Archipelago clients. They can run in the session as the PS2 client does, and
-  they need no bridge: `127.0.0.1:45987` reaches Azahar if UDP loopback between apps works, which is the one
-  thing to check first (`bridge/azahar_probe.py`).
+  they need no bridge: `127.0.0.1:45987` reaches Azahar since UDP loopback between apps works
+  (checked on the Thor with `bridge/azahar_probe.py`).
 - `azahar_probe.py` speaks the protocol the way the clients do: it negotiates the version, lists processes,
   selects the game, and reads and writes. On a handheld it answers "can the session reach Azahar" without a
   world or a room.
-- To be checked per world: how the patched game reaches Azahar. Some worlds write a LayeredFS mod for the
-  title, others a patched file. On Android, Azahar's user folder is one the player picks, normally in shared
-  storage, so the launcher could write `load/mods/<title id>/` there. Check this per world before promising
-  it.
+- The patched game reaches Azahar as a LayeredFS mod in its user folder, which on Android is one the player picks,
+  normally in shared storage: the launcher writes `load/mods/<title id>/` there ("What ships for 3DS" below).
 - **Starting it.** The player starts Azahar and picks the game from its own list, as with ARMSX2. Droidipelago
   starts the client and tells the player to press Home so DroidDeck floats in picture-in-picture. On the Thor,
   the second screen can show DroidDeck or the companion instead. Azahar also needs the RPC switch turned on
@@ -455,7 +463,7 @@ rafaelvcaetano/melonDS-android, and its core is `melonDS-android-lib`.
 start screen and player guide section for a game in another app must say how to prevent that: press Home so
 DroidDeck floats in picture-in-picture and leave that window open, or set its Background behavior to Never once
 (Steam tab > Options > Session). The ARMSX2, Dolphin and RetroArch app screens say so, and the player guide has a section
-for it ("Keep DroidDeck running behind another app"); an Azahar screen must too.
+for it ("Keep DroidDeck running behind another app"); the Azahar screen says so too.
 
 What the companion could do:
 
@@ -471,12 +479,12 @@ What the companion could do:
 |---|---|---|
 | `dme_shim/dolphin_memory_engine/__init__.py` | stand-in for the memory module, over Dolphin's GDB stub | stand-in stub; Metroid Prime in desktop Dolphin 2609b (Windows), and in stock 2609b on the Thor |
 | `dolphin_probe.py` | hook, game ID, read/write round trip and read-time check | the same |
-| `azahar_probe.py` | Azahar/Citra RPC probe: version negotiation, process list, read and write | stand-in; desktop Azahar 2127.1 with ALBW (Windows) |
+| `azahar_probe.py` | Azahar/Citra RPC probe: version negotiation, process list, read and write | stand-in; desktop Azahar 2127.1 with ALBW (Windows); Azahar 2127.1 on the Thor |
 | `test_native_probes.py` | the offline tests with the stand-ins | passes (Python 3.14, Windows) |
 | `../build/patches/dolphin-gdbstub/` | the small Dolphin fix for the stub's speed | built into Dolphin 2609b (headless, x86-64 Linux) and as a test APK on the Thor, and measured |
 
 Tested: the Metroid Prime client through the shim receiving an item, on PC and on the Thor with stock Dolphin
-(see Status). Not tested: ALBW's client in a room, and anything 3DS or DS on a handheld.
+(see Status); ALBW's client in a room, on PC and on the Thor (below). Not tested: anything DS on a handheld.
 
 Of these, `05-runtime.sh` puts only `dme_shim/` in the download.
 
@@ -593,10 +601,108 @@ it back. Each start below was a fresh start of Droidipelago, with Dolphin opened
 Not tried: The Thousand-Year Door's European and Japanese discs, and another handheld. With Metroid Prime, RetroAchievements was on in Dolphin, with Hardcore at its
 default (on), so the settings file's Hardcore line was needed and worked.
 
+## What ships for 3DS
+
+The launcher route for A Link Between Worlds (ALBW), on stock Azahar. `build/files/azahar.py` does the work and its
+`GAMES` table names the games; a patch file for another 3DS game gets a message that it cannot be played yet.
+
+- **The player's game** stays one file, used by both Azahar and the patcher: in `Droidipelago/roms` or the folder
+  `N3DS_FOLDER` names. These worlds give no checksum, so it is found by the title id in the card image's header, which
+  also shows an encrypted, shortened or compressed copy before the patcher fails on it.
+- **The mod** is made by the world's own patch class under `patch_any.py` (7 seconds and 442 MB at the peak on PC) and kept as a
+  .zip in the launcher's data folder.
+- **Installing it** happens at every start, since Azahar has room for one mod per game: `azahar.py install` finds the
+  user folder (`config/config.ini` beside `nand`, `sdmc`, `sysdata` or `gpu_drivers`, up to two folders deep in shared storage, or
+  `AZAHAR_FOLDER`), and replaces a mod of its own from another room, known by a `droidipelago.txt` in it. A mod the
+  player put there is renamed to `<title id>.kept1`.
+- **Azahar must be opened afresh after a new mod.** On Android it lists a folder once and remembers that for the life of
+  the app (`DocumentsTree`), so the start screen asks for that only when the mod is new.
+- **The RPC switch** is read from `config.ini` (`enable_rpc_server`), and the start screen asks for it only when it is off.
+- **What the player is told while playing** comes from `azahar.py watch`: the client's log says connected, lost or "not
+  patched", and the RPC process list tells a closed Azahar, another game, and the right game that the client has not
+  reached (an old `.apworld` with a new Azahar, say) apart.
+- **The .apworld unpacks 75 MB into the temporary folder** each time Archipelago loads, for any game, and leaves it when
+  it is stopped. The launcher removes those folders at the next start.
+
+Tested on PC (11 Dec 2026): the launcher and client in a Linux session, desktop Azahar 2127.1 on Windows with the RPC
+packets relayed between them, and a local room. The randomized game started at 100 % speed and kept it with the client
+connected; a check was sent ("Ravio's Gift") and rupees arrived. The client connected again after the game was closed and
+started again, and after the client itself was killed. The messages for another game, for the game without the mod and
+for an Azahar that does not answer for three minutes appeared as they should.
+`tools/test-azahar.py` and the `n3ds-` cases of `tools/test-norom.sh` cover the rest with made-up games.
+
+**On the AYN Thor (11 Dec 2026), with stock Azahar 2127.1 (the "vanilla" build): ALBW played through the route.** The
+download itself was used, in a folder and data folder of its own, with a local room reached over USB, and two seeds
+one after the other. Azahar's touch buttons were pressed over adb.
+
+- `azahar_probe.py`, run from DroidDeck's Linux, reached Azahar over UDP loopback: version 2, the process list, and a
+  read in 0.4 ms. No relay is needed.
+- From the tile to the "Play in Azahar" screen took about 50 seconds, with the runtime unpacked and the mod made.
+- The folder was found, the mod loaded after Azahar was opened afresh, and a new file started in Ravio's shop. "Ravio's
+  Gift" was sent to the room; rupees sent by another slot arrived and showed on the counter, also those sent while
+  Azahar was closed, once and not twice.
+- 59.8 frames a second (displayed frames counted over 10 seconds, three times) with the client connected, and the same
+  after 13 minutes with DroidDeck in its small window.
+- The second room replaced the first one's mod. The first room's file was refused ("created for a different
+  multiworld") and got nothing.
+- Pressing the Droidipelago screen ended the session.
+
+What it showed, and what was changed:
+
+- **A lost room connection used to end the game for good.** ALBW's client reads the player's name from the game once;
+  Archipelago forgets it whenever the connection to the room ends or cannot be made, and the client then waits for it
+  for ever. `read_game_again()` in `run_client.py` makes the client look for the game anew each time the room asks who
+  is playing. Tried by stopping the room in mid-game and starting it again: the client was back within a minute and the
+  next item arrived. (Worth reporting upstream.)
+- **A fresh user folder** holds only `config`, `gpu_drivers` and `log`, and a switch nobody has touched is written
+  with no value (`enable_rpc_server = `). Both are understood now.
+- **Android closed Azahar once**, four seconds into the first start after patching, together with some twenty
+  background apps (exit reason LOW_MEMORY, on this 8 GB handheld with about 2.5 GB counted as available). Starting the
+  game again worked, and it did not happen with the second seed. (See 12 Dec below.)
+- **DroidDeck's small window covers Azahar's A button.** Dragged partly off the side of the screen it stays there and
+  the session keeps running; the guide and the screen say so.
+- Azahar for Android leaves the frame counters in its RPC answer empty, so the speed cannot be read from there.
+- **The companion's 3DS pages** were tried on an Android 16 emulator on a PC: both folder settings are written to
+  `settings.conf` (a path with a space too) and leave it when cleared, and a game's page asks for the player's `.3ds`
+  or `.cci` file. It used to ask for a `.zip`, the ending of the mod the patch makes, and to offer RetroArch.
+
+**Second round on the Thor (12 Dec 2026)**, the same game and a local room, a little over two hours:
+
+- **Android closed DroidDeck's session as the game started**, with 30 to 40 other processes: 5 of 6 starts made within
+  seconds of Droidipelago's own, also after a wait of 30 seconds, but not after 90. Azahar takes about 1 GB within two
+  seconds. Almost 4 GB counted as available, but only some 100 MB was free; the rest was mostly copies of files, which
+  Android could not give up that fast. Dropping our own files from that cache did not help. Taking 1.3 GB in small
+  steps and giving it back before the player gets to Azahar fixed it: 9 of 9 starts kept the session and closed no app,
+  the last of them a first start with a new mod (runtime `f08810ac124a9e7d`, where this was `make_room()` in
+  `azahar.py`). The same method is now `free_memory.py`, shared with the Dolphin route and run before the start screen;
+  that form was not run on the Thor for 3DS.
+- **The same happens with Dolphin.** Metroid Prime's disc was made with the merged build, Dolphin started it and the
+  client connected, and then the session was closed in the same way. After `make_room()` was run by hand, the second
+  start kept it. `launch-dolphin.sh` now runs `free_memory.py` ("Memory when the game starts" above).
+- **Sleep.** The handheld was put to sleep during play for 1 and for 10 minutes. Azahar carried on at once, but DroidDeck
+  stays paused in its small window ("Suspended") until it is opened and its play button tapped; nothing arrives before
+  that. Then the room was joined again by itself, the game again when Azahar was back in front, and the item sent in
+  the meantime arrived once. While DroidDeck is in front Azahar does not answer, so the page says that the connection
+  has stopped until the player goes back. The start screen and the guide say what to do.
+- **40 minutes with the game running and the screen on**, Link standing still: 59.8 to 59.9 frames a second in all nine
+  measurements, memory level, battery at 30 C or less, the client connected at each one. Three items were sent in the
+  first ten minutes and arrived; none was sent after that.
+- **The handheld's own buttons:** Settings > Gamepad > Auto-Map Controller sets all of them with one press. Stick, d-pad, A,
+  B, Start and Select were used in the game, as events sent to the controller's device over adb. Azahar keeps the
+  mapping outside `config.ini`.
+
+**A room on archipelago.gg (12 Dec 2026, evening)**, same handheld, runtime `f08810ac124a9e7d`: a fresh two-player
+test multiworld uploaded to the website. The game was patched, joined the room, and on a new file Ravio's Gift was sent
+from the game while an item sent by the other slot arrived (the counter went from 20 to 120). 59.8 frames a second. Android
+closed two idle apps for memory as the DroidDeck session started; Azahar and the session were not affected.
+
+**Not tested:** long active play, the buttons pressed by hand, DroidDeck's Background behavior set to Never, and
+any other handheld.
+
 ## Next steps
 
-1. **Handheld, once one is free:** run `azahar_probe.py` from the session against Azahar for Android, which
-   also tests UDP loopback between the apps. Then run the ALBW client into a solo room.
+1. **3DS:** the route ships and was played on the Thor ("What ships for 3DS"). Left: long active play and a
+   second handheld.
 2. **Dolphin with the patch:**
    - Upstream pull request: [dolphin-emu/dolphin#15106](https://github.com/dolphin-emu/dolphin/pull/15106)
      (opened 11 Dec 2026). Two rounds of review: `poll()` in place of `select()`, then no wait in the check
@@ -610,5 +716,4 @@ default (on), so the settings file's Hardcore line was needed and worked.
 3. **Handheld, Dolphin:** the route ships (see "What ships for GameCube"). Left: a long session,
    and the companion copying the settings file. Possible second upstream change: have `M` drop only the compiled
    code for the bytes written, not all of it.
-4. A launcher route and player guide section for 3DS, shaped like the GameCube one.
-   The import aliasing for TTYD and Pikmin 2 is written and tested offline.
+4. The import aliasing for TTYD and Pikmin 2 is written and tested offline.
