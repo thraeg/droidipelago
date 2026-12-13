@@ -325,8 +325,8 @@ small translator.
     - Side effect: while a debugger holds the CPU (the moment at boot, or a breakpoint), the stub's wait loop
       spins instead of sleeping. That does not matter for our use.
     - **For upstream** (8 Dec 2026): `upstream-master.patch` in the same folder is a narrower form, made on
-      Dolphin master. It zeroes the timeout only when the stub is polled during emulation. The wait while the
-      debugger holds the CPU stays as it was, so nothing spins.
+      Dolphin master. Checking for packets never waits; while the debugger holds the CPU, the command loop sleeps
+      1 ms between checks, so nothing spins. After review it uses `poll()`, retried on `EINTR`.
       - On master in the Linux build: stock fell to 34-45 % of its stub-off speed with the shim connected. The
         patched build stayed within 15 % of its own.
       - Submitted by the maintainer on 11 Dec 2026 as
@@ -547,7 +547,7 @@ earlier, Metroid Prime-only version of `gamecube.py`. The general one was then r
 `3fe4904112a273d1`, same day): the disc was made in under 20 seconds in `patched_games/gamecube`, a second start used
 it again, and stock Dolphin ran it to the title screen (opened with Open File) with the client connected. No item was
 sent in that run. DroidDeck was stopped for low memory once before that, seconds after 1.5 GB had been copied to the
-handheld and before any disc was being made; it did not happen again once the copy had settled.
+handheld and before any disc was being made.
 
 A ready-made disc was tested on PC only (Metroid Prime's, in `patch_any.py`). `tools/test-gamecube.py` covers both
 mechanisms with made-up worlds and discs.
@@ -576,11 +576,27 @@ mechanisms with made-up worlds and discs.
     from a ring in memory and writes one byte back about twice a second, and every write throws away Dolphin's compiled
     code. The byte does change, so the shim cannot skip it. The world's `multiplayer` option, on by default, turns
     that off; it has to be chosen before the room is made.
-- The first start ended with Android closing Dolphin and DroidDeck for low memory, minutes after 1.8 GB had been
-  copied over and with the room's server on the handheld too. About 20 later starts, with the server on a PC, had no
-  such trouble.
+- The first start ended with Android closing Dolphin and DroidDeck for low memory. The next part has the likely cause.
 - After those starts, Dolphin's RetroAchievements sign-in was empty and the player has to sign in again. The cause was not
   found; many starts in an hour may have to do with it.
+
+**Memory when the game starts (12 Dec 2026)**, Metroid Prime on the Thor, stock Dolphin 2609b, a local room with its server
+on a PC. Dolphin needs a lot of memory within seconds. About 4 GB counted as available, but often only 100 to 200 MB was
+free; the rest was mostly copies of files, which Android could not give up that fast, so it closed apps instead.
+`free_memory.py` now runs before the start screen appears: it takes memory in small steps until 1.3 GB is free and gives
+it back. Each start below was a fresh start of Droidipelago, with Dolphin opened within seconds of the start screen:
+
+| | DroidDeck's session kept | Starts in which Android closed any app |
+|---|---|---|
+| Without it (4 with runtime `fe304f771bfa4afc`, 6 with the new one and this step switched off) | 7 of 10 | 7 of 10 |
+| With it (runtime `efa6ed1cb4d862b0`) | 7 of 7 | 0 of 7 |
+
+- Twelve of the starts alternated between without and with, after reading the disc twice to fill the file cache. The
+  lost sessions were scattered, so a single good start says little.
+- Dolphin itself kept running each time; without the session, nothing is sent or received.
+- **Sleep.** After 75 seconds asleep DroidDeck stayed "Suspended" until its play button was tapped. The connection to the
+  game was still there and the room was joined again. No item was sent in this test. The start screens and the guide say what to do.
+- **PS2 games are untested here**: there was no PS2 game on the handheld. `launch-armsx2.sh` does not free memory.
 
 Not tried: The Thousand-Year Door's European and Japanese discs, and another handheld. With Metroid Prime, RetroAchievements was on in Dolphin, with Hardcore at its
 default (on), so the settings file's Hardcore line was needed and worked.
@@ -655,12 +671,14 @@ What it showed, and what was changed:
 - **Android closed DroidDeck's session as the game started**, with 30 to 40 other processes: 5 of 6 starts made within
   seconds of Droidipelago's own, also after a wait of 30 seconds, but not after 90. Azahar takes about 1 GB within two
   seconds. Almost 4 GB counted as available, but only some 100 MB was free; the rest was mostly copies of files, which
-  Android could not give up that fast. Dropping our own files from that cache did not help. `make_room()` in
-  `azahar.py` now takes 1.3 GB in small steps and gives it back before the player gets to Azahar: 9 of 9 starts kept
-  the session and closed no app, the last of them a first start with a new mod (runtime `f08810ac124a9e7d`).
+  Android could not give up that fast. Dropping our own files from that cache did not help. Taking 1.3 GB in small
+  steps and giving it back before the player gets to Azahar fixed it: 9 of 9 starts kept the session and closed no app,
+  the last of them a first start with a new mod (runtime `f08810ac124a9e7d`, where this was `make_room()` in
+  `azahar.py`). The same method is now `free_memory.py`, shared with the Dolphin route and run before the start screen;
+  that form was not run on the Thor for 3DS.
 - **The same happens with Dolphin.** Metroid Prime's disc was made with the merged build, Dolphin started it and the
   client connected, and then the session was closed in the same way. After `make_room()` was run by hand, the second
-  start kept it. `launch-dolphin.sh` does not call it yet.
+  start kept it. `launch-dolphin.sh` now runs `free_memory.py` ("Memory when the game starts" above).
 - **Sleep.** The handheld was put to sleep during play for 1 and for 10 minutes. Azahar carried on at once, but DroidDeck
   stays paused in its small window ("Suspended") until it is opened and its play button tapped; nothing arrives before
   that. Then the room was joined again by itself, the game again when Azahar was back in front, and the item sent in
@@ -687,8 +705,9 @@ any other handheld.
    second handheld.
 2. **Dolphin with the patch:**
    - Upstream pull request: [dolphin-emu/dolphin#15106](https://github.com/dolphin-emu/dolphin/pull/15106)
-     (opened 11 Dec 2026). Review asked for `poll()` in place of `select()`;
-     `build/patches/dolphin-gdbstub/upstream-master.patch` has it. Until it is merged and released, stock Dolphin
+     (opened 11 Dec 2026). Two rounds of review: `poll()` in place of `select()`, then no wait in the check
+     (the sleep moved to the command loop) and `EINTR` handling. Both are pushed (12 Dec 2026) and in
+     `build/patches/dolphin-gdbstub/upstream-master.patch`. Until it is merged and released, stock Dolphin
      runs with no headroom (see Status).
    - A test APK is built (7 Dec 2026): Dolphin 2609b's debug variant with only the patch, arm64 only, in 14
      minutes on x86-64 Linux with NDK 30.0.15729638. The debug variant already has its own application id

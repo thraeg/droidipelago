@@ -34,11 +34,9 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
- * Droidipelago Companion, meant for the bottom screen of a two-screen handheld. Its Running tab shows the page
+ * The Droidipelago app (the Companion in this repository), meant for the bottom screen of a two-screen handheld. Its Running tab shows the page
  * that the running Droidipelago game serves on this device (ap_panel.py, http://127.0.0.1:38290/). Its other
  * tabs (Screens) work with no game running: which game to play next, the room for it, and the settings, all
  * kept in the player's Droidipelago folder (Folder), which the player picks once.
@@ -106,7 +104,7 @@ public class MainActivity extends Activity {
     private boolean top = true;
     private volatile boolean focusable = true;
     private final Runnable retry = this::find;
-    private final ExecutorService probe = Executors.newSingleThreadExecutor();
+    private final Worker probe = new Worker();
 
     /** Called from the page. Only switches the window between "can type" and "leaves the controller alone". */
     public class Bridge {
@@ -114,20 +112,20 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean typing(boolean on) {
             boolean could = focusable;
-            handler.post(() -> setTyping(on));
+            ui(() -> setTyping(on));
             return could;
         }
 
         /** The page has stopped answering (the game ended, or a new one is on another port): look again. */
         @JavascriptInterface
         public void lost() {
-            handler.post(MainActivity.this::find);
+            ui(MainActivity.this::find);
         }
 
         /** The menu button the app adds to the page: shows or hides the tabs. */
         @JavascriptInterface
         public void menu() {
-            handler.post(() -> {
+            ui(() -> {
                 menuOpen = !menuOpen;
                 updateBar();
             });
@@ -211,6 +209,22 @@ public class MainActivity extends Activity {
         // A download started before Android re-created this screen is still running: show it again.
         if (Updates.busy()) updates.showJob();
         find();
+    }
+
+    /**
+     * This screen is closing or closed. isFinishing() alone is not enough: it stays false when Android destroys the
+     * screen itself (to free memory, or to re-create it). Android sets both on the main thread, so a check there
+     * holds until the code that made it returns; on another thread it may be out of date at once.
+     */
+    boolean gone() {
+        return isFinishing() || isDestroyed();
+    }
+
+    /** Runs {@code r} on the main thread, unless this screen is gone by then. For the results of background work. */
+    void ui(Runnable r) {
+        runOnUiThread(() -> {
+            if (!gone()) r.run();
+        });
     }
 
     boolean gameRunning() {
@@ -349,14 +363,13 @@ public class MainActivity extends Activity {
     /** Looks for the page on its ports (off the main thread), then shows it, or the waiting screen. */
     private void find() {
         handler.removeCallbacks(retry);
-        probe.execute(() -> {
+        probe.run(() -> {
             String found = null;
             for (int port = FIRST_PORT; port <= LAST_PORT && found == null; port++) {
                 if (answers(port)) found = "http://127.0.0.1:" + port + "/";
             }
             String url = found;
-            handler.post(() -> {
-                if (isFinishing()) return;
+            ui(() -> {
                 if (url != null) {
                     Log.i(TAG, "page at " + url);
                     web.loadUrl(url);
@@ -485,7 +498,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
-        probe.shutdownNow();
+        probe.close();
         screens.shutdown();
         web.destroy();
         updates.detach();

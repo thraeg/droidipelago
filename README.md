@@ -87,7 +87,7 @@ room.
 - **The newest patch file decides what starts**: the one put in the folder last, whatever date it carries. A
   short screen at the start says which game and which folder it is. To play another game or a new multiworld,
   drop its patch file into `patches` (and its ROM into `roms`). Nothing needs adding in DroidDeck again. To go back to an older one,
-  choose it in the companion app (below) or name it with `GAME=` in `settings.conf`.
+  choose it in the Droidipelago app (below) or name it with `GAME=` in `settings.conf`.
 - **Click the right stick** for the menu (save and load states, quit, connection status) and **the left stick**
   to pause.
 - **The room connection looks after itself.** If the handheld sleeps or the room was paused, it reconnects
@@ -99,9 +99,9 @@ carrying over RetroArch settings, the second screen on two-screen handhelds, and
 
 ## Two-screen handhelds
 
-On an AYN Thor or another handheld with a second screen, the **Droidipelago Companion** app shows the
+On an AYN Thor or another handheld with a second screen, the **Droidipelago** app shows the
 Archipelago client on the bottom screen while you play on the top one: items, hints, chat and the connection,
-with buttons for the common commands and a box for typing hints and chat. Download `DroidipelagoCompanion.apk`
+with buttons for the common commands and a box for typing hints and chat. Download `Droidipelago.apk`
 from the [releases page](../../releases) on the handheld and install it, then open it on the bottom screen.
 Chrome warns that the file "might be harmful", as it does for any app from outside the Play Store: press
 "Download anyway". Opening the downloaded file then shows Android's own warning about unknown apps: press

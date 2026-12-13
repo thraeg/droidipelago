@@ -1,7 +1,7 @@
 #!/bin/bash
 # Unit tests of the companion app's parts that need no Android (companion/test): reading a zip in pieces,
-# planning a folder update, ROM checksums, the game list and name matching (Catalog). Runs on a PC with a JDK 11
-# or later; no Android SDK needed.
+# planning a folder update, ROM checksums, the game list and name matching (Catalog),
+# background work that outlives its screen (Worker). Runs on a PC with a JDK 11 or later; no Android SDK needed.
 #   bash tools/test-companion.sh          # offline
 #   bash tools/test-companion.sh --net    # also reads the newest release's Droidipelago.zip from GitHub in pieces
 set -euo pipefail
@@ -16,7 +16,7 @@ W=dist/companion-tests
 rm -rf "$W"; mkdir -p "$W/classes"
 S=companion/src/org/droidipelago/companion
 "${J}javac" -encoding UTF-8 -d "$W/classes" "$S/RemoteZip.java" "$S/Net.java" "$S/Release.java" "$S/RomMatch.java" \
-  "$S/Catalog.java" "$S/Conf.java" "$S/Arrival.java" "$S/Signed.java" "$S/Parts.java" companion/test/org/droidipelago/companion/UnitTests.java
+  "$S/Catalog.java" "$S/Conf.java" "$S/Arrival.java" "$S/Signed.java" "$S/Parts.java" "$S/Worker.java" companion/test/org/droidipelago/companion/UnitTests.java
 ARGS=()
 PY=$(command -v python3 || command -v python || true)
 if [ -n "$PY" ]; then

@@ -9,11 +9,17 @@ The change in `upstream-master.patch` is made against Dolphin master (d15875a, 7
 
 - **The old patch** set the timeout to zero everywhere. That also made the wait loop spin while the debugger
   holds the CPU. It is still the patch built into the test APK.
-- **The new change** does not wait when the stub is polled during emulation. While the CPU is held it waits 1 ms
-  at a time. After review (11 Dec 2026) it uses `poll()` instead of `select()`. Built and measured on Linux; the
-  Windows branch (`WSAPoll`) has not been compiled. While held with a client connected, Dolphin used 8 % of a
-  core before (`select`, 20 us), 4 % with the 1 ms wait, and 101 % with no wait at all. Running speed was the
-  same as with the `select()` version: 306-326 VI/s against 298-327, stub off 319-335.
+- **The new change** never waits when it checks for packets. While the CPU is held for the debugger, the command
+  loop sleeps 1 ms between checks, so it does not use a full core. It uses `poll()` instead of `select()`, retried
+  on `EINTR` through `UnixUtil::RetryOnEINTR` (`WSAPoll()` on Windows).
+- **Review history:** the first review (11 Dec 2026) asked for `poll()`; that version waited 1 ms inside `poll()`
+  while the CPU was held. The second round (12 Dec 2026) asked for the check never to wait, with the sleep in
+  `ProcessCommands` instead, and for `EINTR` handling. That is the version pushed on 12 Dec 2026 (fork commit
+  0dcde72).
+- **Measured on Linux** (master d15875a, Metroid Prime, stub on): while held and idle, 2 % of a core (3 % for the
+  first version, 8 % for stock's 20 us `select()`, 101 % with no wait at all). Reads while held took the same time
+  as with the first version (median 43 ms). Running speed with the stub connected was the same as the first
+  version within the PC's load: 255-341 VI/s against 284-350. The Windows branch has not been compiled.
 
 **Dolphin's rules for this:**
 
@@ -40,9 +46,9 @@ While a GDB client is connected and the game is running, `ProcessCommands(false)
 so each poll can block the CPU thread even when nothing is waiting. It happens about 4,900 times per emulated
 second, and the real cost of each call is far above 20 µs: about 90 µs on Linux and about 1 ms on Windows.
 
-This change returns at once in that case. The loop that runs while the CPU is held for the debugger
-(`ProcessCommands(true)`) keeps a short wait (now 1 ms), so it does not use a full core. It also replaces
-`select()` with `poll()` (`WSAPoll()` on Windows).
+This change makes that check return at once. The loop that runs while the CPU is held for the debugger
+(`ProcessCommands(true)`) sleeps 1 ms between checks instead, so it does not use a full core. It also replaces
+`select()` with `poll()` (`WSAPoll()` on Windows), retried on `EINTR`.
 
 The use case is a tool that reads and writes game memory over the GDB stub while the game is played. Example:
 Archipelago randomizer clients on Android, where `dolphin_memory_engine` cannot attach to another app.

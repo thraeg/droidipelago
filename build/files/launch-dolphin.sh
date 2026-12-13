@@ -33,13 +33,17 @@ echo "== Dolphin: disc $ROM (${GAMEID:-no game id}); waiting for the game on 127
 GUIDE="Your game disc is ready: $DISC, in the $WHERE folder. Droidipelago stays connected to the room while you play.
 
 1. Press Home. DroidDeck shrinks to a small window and keeps running; leave that window open while you play. (Opening Dolphin any other way can pause DroidDeck, and then no items arrive.)
-2. Open Dolphin and start ${GTITLE:-the game} from its list. The screen stays black until Droidipelago connects, up to a minute.
+2. Open Dolphin and start ${GTITLE:-the game} from its list. The screen stays black until Droidipelago connects, up to a minute. If DroidDeck closes by itself, open the Droidipelago tile again.
+3. After the handheld has been asleep, DroidDeck is paused. Open it, tap its play button, press Home and go back to Dolphin.
 
 Before the first time: copy $INI from Droidipelago/patched_games/gamecube into Dolphin's GameSettings folder, and add the $WHERE folder to Dolphin (see GAMECUBE in the player guide, README.txt). To do without the small window, set DroidDeck's Background behavior to Never (Steam tab > Options > Session); step 1 is then not needed."
 if [ -n "${AP_SELFTEST:-}" ]; then
   "$PY" "$APP/msgbox.py" --seconds 2 --title "Play $GTITLE in Dolphin" --png "$LOGS/message.png" "$GUIDE" 2>&1 | grep '^msgbox'
   exit 0
 fi
+# Memory for Dolphin, which Android otherwise finds by closing DroidDeck's session. Before the screen that tells the
+# player to open Dolphin; it takes a few seconds.
+"$PY" "$APP/free_memory.py" 2>&1 | sed 's/^/== /'
 # The player has no client window, so the companion page is told when the client has not reached Dolphin for three
 # minutes of play time, and when a connection that was there is lost (the game was closed, or the client started
 # again: the game has to be started again for a new connection). The state comes from dme_shim.
