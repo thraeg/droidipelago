@@ -127,6 +127,9 @@ true; they are different claims.
   `mkdir` works), Python prints noise lines on stderr (parse stdout only), and x86 Go programs crash, which is
   why SNI runs as a native ARM build started by `Droidipelago.sh`.
 - Android's `grep` needs `-E` for alternation; `\|` matches nothing.
+- DroidDeck 0.8.0 starts every program a native script runs (`Droidipelago.sh`'s loops) in an Android process of its
+  own (`com.droiddeck.launcher:gNN`), set up and torn down each time. A loop there that lasts the whole game waits with
+  `nap` (bash's own `read -t`), not `sleep`.
 - DroidDeck stops every process of a session while the screen is off, so anything timing-related has to cope
   with the wall clock jumping.
 - BizHawk's "waterbox" cores (SNES, Genesis, DS, Saturn, N64, PS1) cannot load on these handhelds; that is why
