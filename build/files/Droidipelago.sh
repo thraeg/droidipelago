@@ -39,6 +39,21 @@ say() {
   return 0
 }
 # What was unpacked when, kept in the player's logs folder (a few lines per update) for whoever helps them.
+# Waiting in the native loops below. DroidDeck 0.8.0 starts every program a native script runs in an Android
+# process of its own (com.droiddeck.launcher:gNN, "GuestWorker"), which Android then tears down again, so a
+# `sleep 2` in a loop that lasts the whole game meant a new Android process every 2 seconds. nap waits with
+# bash's own read instead, on a pipe this script holds open and never writes to: no program is started.
+# Without the pipe (no mkfifo) it falls back to sleep.
+NAP_FIFO=/tmp/ap-nap-$$
+NAP_FD=
+if rm -f "$NAP_FIFO" && mkfifo "$NAP_FIFO" 2>/dev/null && [ -p "$NAP_FIFO" ]; then
+  exec {NAP_FD}<>"$NAP_FIFO" || NAP_FD=
+  rm -f "$NAP_FIFO"
+fi
+nap() {  # nap <seconds>
+  if [ -n "$NAP_FD" ]; then read -r -t "$1" -u "$NAP_FD" _; else sleep "$1"; fi
+  return 0
+}
 note() {
   echo "== $*"
   mkdir "$HERE/logs" 2>/dev/null; echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$HERE/logs/runtime-updates.txt" 2>/dev/null
@@ -374,7 +389,7 @@ if [ "$SNES" = 1 ]; then
     PLAY_PID=$$                 # becomes the launcher's PID through exec below
     ( cd "$RT/sni" && unset DBUS_SESSION_BUS_ADDRESS
       n=0; until [ -f "$AP_SNI_GO" ] || [ "$n" -ge 120 ] || ! kill -0 "$PLAY_PID" 2>/dev/null; do
-        sleep 1; n=$((n + 1)); [ -f "$AP_SNI_GO.hold" ] && n=0
+        nap 1; n=$((n + 1)); [ -f "$AP_SNI_GO.hold" ] && n=0
       done
       # Started again if it ever exits while the game is still running. The launcher stops this loop and
       # its child together (pkill -P, then kill).
@@ -400,7 +415,7 @@ if [ -x "$NATPY" ] && "$NATPY" -c 'import sys, http.server, socket; sys.exit(sys
   HELPERS_PID=$$              # becomes the launcher's PID through exec below
   ( unset DBUS_SESSION_BUS_ADDRESS
     export PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
-    until [ -f "$AP_NATIVE_REQ/go" ]; do kill -0 "$HELPERS_PID" 2>/dev/null || exit 0; sleep 1; done
+    until [ -f "$AP_NATIVE_REQ/go" ]; do kill -0 "$HELPERS_PID" 2>/dev/null || exit 0; nap 1; done
     # The request: key=value lines, read as data, never run.
     LOGS=; SERVER=; SLOT=; NOTIFY=1; RA=0; PANEL=0
     while IFS='=' read -r k v; do
@@ -415,7 +430,7 @@ if [ -x "$NATPY" ] && "$NATPY" -c 'import sys, http.server, socket; sys.exit(sys
     echo "$("$NATPY" -V 2>&1) ($NATPY)" > "$AP_NATIVE_REQ/ack"
     # They stop on the launcher's .stop file. If the launcher is killed instead (it then cannot write that file),
     # they are stopped here: ap_status.py does not watch the launcher itself.
-    while [ -n "$(jobs -pr)" ] && kill -0 "$HELPERS_PID" 2>/dev/null; do sleep 2; done
+    while [ -n "$(jobs -pr)" ] && kill -0 "$HELPERS_PID" 2>/dev/null; do nap 2; done
     kill $(jobs -pr) 2>/dev/null; wait; rm -rf "$AP_NATIVE_REQ" ) > "/tmp/ap-native-$$.log" 2>&1 &
   export AP_NATIVE_PID=$!
   echo "== native helpers waiting to start (pid $AP_NATIVE_PID)"
@@ -432,7 +447,7 @@ if [ -x "$PROTONRUN" ]; then
   export AP_PROTON_REQ=/tmp/ap-proton-$$; mkdir "$AP_PROTON_REQ"
   PROTON_FOR=$$               # becomes the launcher's PID through exec below
   ( unset DBUS_SESSION_BUS_ADDRESS
-    until [ -f "$AP_PROTON_REQ/go" ]; do kill -0 "$PROTON_FOR" 2>/dev/null || exit 0; sleep 1; done
+    until [ -f "$AP_PROTON_REQ/go" ]; do kill -0 "$PROTON_FOR" 2>/dev/null || exit 0; nap 1; done
     PREFIX=; EXE=; LOG=; ARGS=()
     while IFS='=' read -r k v; do
       case "$k" in PREFIX) PREFIX=$v ;; EXE) EXE=$v ;; LOG) LOG=$v ;; ARG) ARGS+=("$v") ;; esac
@@ -447,7 +462,7 @@ if [ -x "$PROTONRUN" ]; then
     setsid /bin/bash -c 'r=$1; shift; echo "$$" > "$r/game.tmp"; mv "$r/game.tmp" "$r/game"
       "$@"; echo "$?" > "$r/ended.tmp"; mv "$r/ended.tmp" "$r/ended"' game "$AP_PROTON_REQ" \
       "$PROTONRUN" --prefix "$PREFIX" "$EXE" "${ARGS[@]}" > "$LOG" 2>&1 &
-    n=0; until [ -f "$AP_PROTON_REQ/game" ] || [ "$n" -ge 15 ]; do sleep 1; n=$((n + 1)); done
+    n=0; until [ -f "$AP_PROTON_REQ/game" ] || [ "$n" -ge 15 ]; do nap 1; n=$((n + 1)); done
     GAME=$(cat "$AP_PROTON_REQ/game" 2>/dev/null)
     [ -n "$GAME" ] || { echo "the game's own session did not start"; echo 70 > "$AP_PROTON_REQ/rc"; exit 0; }
     echo "$GAME" > "$AP_PROTON_REQ/pid"
@@ -455,7 +470,7 @@ if [ -x "$PROTONRUN" ]; then
       if [ -f "$AP_PROTON_REQ/stop" ] || ! kill -0 "$PROTON_FOR" 2>/dev/null; then
         kill -TERM -- -"$GAME" 2>/dev/null; sleep 5; kill -KILL -- -"$GAME" 2>/dev/null; break
       fi
-      sleep 1
+      nap 1
     done
     cat "$AP_PROTON_REQ/ended" > "$AP_PROTON_REQ/rc.tmp" 2>/dev/null || echo 143 > "$AP_PROTON_REQ/rc.tmp"; mv "$AP_PROTON_REQ/rc.tmp" "$AP_PROTON_REQ/rc"
     # (Left for the launcher to read; the next start clears it.)
@@ -478,4 +493,5 @@ grep -qs '^FEX_LOG=1' "$HERE/settings.conf" "${SRC%/runtime}/settings.conf" || e
 # Odin 2 Portal). 0 keeps FEX's earlier behaviour, the one every emulator here was tested with. A value already
 # set is kept. See docs/DEVELOPMENT.md.
 export FEX_SMCHOTPAGEFAULTS=${FEX_SMCHOTPAGEFAULTS:-0}
+[ -n "$NAP_FD" ] && exec {NAP_FD}>&-   # the loops above keep their own copies
 exec "$FEXRUN" run --mode on -- /bin/bash "$RT/launch.sh" "$HERE"
