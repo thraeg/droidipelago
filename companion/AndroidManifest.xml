@@ -18,6 +18,7 @@
         <package android:name="com.retroarch.aarch64" />
         <package android:name="com.retroarch" />
         <package android:name="com.retroarch.ra32" />
+        <package android:name="com.droiddeck.launcher" />
     </queries>
 
     <application

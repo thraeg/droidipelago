@@ -67,11 +67,14 @@ final class NewGame {
         s.cancel();
         LinearLayout c = s.column();
         s.heading(c, "Add a game");
-        s.text(c, "Depending on the game, you will need either a patch file or your slot name and the room address."
-            + " Check the room page or ask your game host for them. The app will guide you through the rest of setup.",
-            16, Screens.TEXT, false);
+        s.text(c, "Most games have a patch file: on your room's page on archipelago.gg, it is the \"Download Patch File\""
+            + " link next to your name. Download it on this handheld, then choose it here.", 16, Screens.TEXT, false);
         s.button(c, "Choose a patch file", v -> a.pickFile(NewGame::patchPicked));
+        s.text(c, "No patch file for your game? PC games (DOOM, Meritous, OpenTTD...), Steam games and a few others are"
+            + " played with just your slot name (your player name in the room) and the room's address, such as"
+            + " archipelago.gg:12345.", 16, Screens.TEXT, false).setPadding(0, s.dp(18), 0, s.dp(4));
         s.button(c, "Use a slot name and room address", v -> s.showAddGame(this::showSteps));
+        s.note(c, "Either way, the app then guides you through the rest: the room, the game's files and the tracker.");
         a.setScreen(s.scroll(c));
     }
 
@@ -157,7 +160,8 @@ final class NewGame {
         summary.setOrientation(LinearLayout.VERTICAL);
         Runnable redraw = () -> drawSummary(summary, g, sum);
         Map<String, LinearLayout> boxes = new java.util.HashMap<>();
-        if (!g.gameFile) boxes.put("world", null);
+        boolean needsWorld = !g.gameFile || (!g.apName().isEmpty() && !Catalog.isCore(g.apName()));
+        if (needsWorld) boxes.put("world", null);
         for (String k : new String[] {"rom", "tracker", "save"}) boxes.put(k, null);
 
         s.heading(c, g.title());
@@ -202,19 +206,27 @@ final class NewGame {
         // ---- the emulator or PC game itself, when the folder does not have it (the smaller downloads)
         partsStep(section(c, boxes, "parts"), d, sum, redraw);
 
-        // ---- the .apworld (patch files only: the games with game files all come with Archipelago)
-        if (!g.gameFile) worldStep(section(c, boxes, "world"), g, sum, redraw);
+        // ---- the .apworld (patch files, and the game files of games that do not come with Archipelago)
+        if (needsWorld) worldStep(section(c, boxes, "world"), g, sum, redraw);
         // ---- the ROM, or the PC game's own data
         if (azahar) n3dsStep(section(c, boxes, "rom"), d, sum, redraw);
         else romStep(section(c, boxes, "rom"), g, sum, redraw);
         // ---- the tracker
         trackerStep(section(c, boxes, "tracker"), g, d, sum, redraw);
         // ---- a save from elsewhere
-        if (!azahar) saveStep(section(c, boxes, "save"), g);        // (Azahar keeps a 3DS game's saves)
+        // (Azahar keeps a 3DS game's saves, Dream Team's included)
+        if (!azahar && !Catalog.inAzahar(g.apName())) saveStep(section(c, boxes, "save"), d);
 
         s.heading(c, "Ready to play?");
         c.addView(summary);
         redraw.run();
+        s.note(c, "To play, open the Droidipelago tile on DroidDeck's Desktop tab. It starts the game ticked under Games.");
+        s.button(c, "\u25B6  Play it now in DroidDeck", v -> {
+            s.saveSetting("GAME", g.file.name, () -> {
+                a.showTab(MainActivity.PLAY);
+                AppLinks.open(a, AppLinks.DROIDDECK, AppLinks.droidDeckPage("desktop"));
+            });
+        });
         s.button(c, "Play this next", v -> {
             s.saveSetting("GAME", g.file.name, () -> {
                 s.toast(g.title() + " plays next");
@@ -347,13 +359,14 @@ final class NewGame {
         s.heading(box, "The .apworld file");
         TextView wait = s.note(box, "Looking in Droidipelago/apworlds...");
         Folder f = a.folder;
+        String game = g.apName();      // the game's name in Archipelago (a game file's GAME= is "openttd")
         bg(() -> {
             String dir = f.dir("apworlds");
-            if (dir == null || g.game.isEmpty()) return null;
+            if (dir == null || game.isEmpty()) return null;
             for (Folder.Entry e : f.list(dir)) {
                 if (e.isDir() || !e.name.toLowerCase(Locale.ROOT).endsWith(".apworld")) continue;
                 String w = worldGame(f, e);
-                if (w != null && Catalog.key(w).equals(Catalog.key(g.game))) return e.name;
+                if (w != null && Catalog.key(w).equals(Catalog.key(game))) return e.name;
             }
             return null;
         }, (found, err) -> {
@@ -361,17 +374,18 @@ final class NewGame {
             box.removeView(wait);
             String name = g.file.name;
             if (found != null) {
-                s.text(box, "Droidipelago/apworlds/" + found + " is for " + g.game + ".", 16, Screens.TEXT, false);
+                s.text(box, "Droidipelago/apworlds/" + found + " is for " + game + ".", 16, Screens.TEXT, false);
                 sum.put("world", new Line(1, ".apworld: " + found));
                 s.button(box, "Use another .apworld file", v -> a.pickFile((ng, uri) -> ng.worldPicked(name, uri)));
-            } else if (Catalog.isCore(g.game) || g.game.isEmpty()) {
-                s.note(box, g.game.isEmpty() ? "Only community games need one." : "Not needed: " + g.game
+            } else if (Catalog.isCore(game) || game.isEmpty()) {
+                s.note(box, game.isEmpty() ? "Only community games need one." : "Not needed: " + game
                     + " comes with Archipelago, which is part of Droidipelago.");
                 sum.put("world", new Line(1, ".apworld: not needed"));
             } else {
-                s.text(box, "Needed: " + g.game + " is a community game, so Droidipelago needs its .apworld file. Get it"
-                    + " from whoever made the multiworld (or from the game's own page), then choose it here. It is copied"
-                    + " into Droidipelago/apworlds.", 15, Screens.BAD, false);
+                s.text(box, "Needed: " + game + " is a community game (not part of Archipelago itself), so Droidipelago"
+                    + " needs its .apworld file, the file that teaches Archipelago the game. Get it from whoever made the"
+                    + " multiworld (or from the game's own page), then choose it here. It is copied into"
+                    + " Droidipelago/apworlds.", 15, Screens.BAD, false);
                 sum.put("world", new Line(0, ".apworld: missing"));
                 s.button(box, "Choose the .apworld file", v -> a.pickFile((ng, uri) -> ng.worldPicked(name, uri)));
             }
@@ -390,8 +404,9 @@ final class NewGame {
                 if (in == null) throw new IOException("the file could not be opened");
                 w = worldGame(in);
             }
-            if (w != null && !g.game.isEmpty() && !Catalog.key(w).equals(Catalog.key(g.game))) {
-                throw new IOException(name + " is for " + w + ", not " + g.game + ". Choose the .apworld file for " + g.game);
+            String game = g.apName();
+            if (w != null && !game.isEmpty() && !Catalog.key(w).equals(Catalog.key(game))) {
+                throw new IOException(name + " is for " + w + ", not " + game + ". Choose the .apworld file for " + game);
             }
             Folder f = a.folder;
             String dir = f.mkdir(f.rootId, "apworlds");
@@ -881,12 +896,36 @@ final class NewGame {
 
     // ---------------------------------------------------------------- a save from elsewhere
 
-    private void saveStep(LinearLayout box, Game g) {
+    private void saveStep(LinearLayout box, Data d) {
+        Game g = d.g;
+        Folder f = a.folder;
+        String folder = g.saveName();
+        bg(() -> {
+            // Droidipelago/saves has copies of the saves of the emulators in Droidipelago only (launch.sh, savesync):
+            // a PC or Steam game and a game in another emulator app keep their own.
+            Updates.PartsHere p = Updates.partsHere(f);
+            String emu = p.needs.emulator(g.pcGame, g.gameFile ? "" : Parts.ending(g.file.name),
+                g.gameFile ? Parts.ending(g.rom) : g.romEnding, setting(d, "SNES_EMULATOR"), setting(d, "RETROARCH"));
+            if (emu != null && !emu.equals("bizhawk") && !emu.equals("retroarch") && !emu.equals("snes9x")) return emu;
+            return "";
+        }, (emu, err) -> {
+            if (!box.isAttachedToWindow()) return;
+            if (emu == null || emu.isEmpty()) {         // one of Droidipelago's emulators, or not known: as before
+                saveStepHere(box, g, f, folder);
+                return;
+            }
+            s.heading(box, "Saves");
+            s.note(box, emu.equals("pcgame") ? "This game keeps its own saves (not in Droidipelago/saves), so there is"
+                + " nothing to bring in here."
+                : emu.equals("retroarch-app") ? "This game is played in the RetroArch app, which keeps its saves."
+                : "This game is played in another emulator app, which keeps its saves.");
+        });
+    }
+
+    private void saveStepHere(LinearLayout box, Game g, Folder f, String folder) {
         s.heading(box, "A save from elsewhere (optional)");
         s.note(box, "Only to carry on a game you started somewhere else: in an emulator on a PC, say.");
         TextView wait = s.note(box, "Looking in Droidipelago/saves...");
-        Folder f = a.folder;
-        String folder = g.saveName();
         bg(() -> {
             String saves = f.dir("saves");
             Folder.Entry mine = saves == null ? null : f.child(saves, folder);

@@ -64,10 +64,13 @@ public class MainActivity extends Activity {
     static final String WAITING = "<!doctype html><html><head><meta name='viewport' content='width=device-width,"
         + " initial-scale=1'><style>html,body{height:100%;margin:0;background:#101418;color:#e6e9ec;"
         + "font:18px/1.4 system-ui,sans-serif;display:flex;align-items:center;justify-content:center;"
-        + "text-align:center}div{max-width:30em;padding:16px}b{font-size:22px}</style></head><body><div>"
-        + "<b>No game is running</b><p>Start Droidipelago from its tile in DroidDeck. This screen shows the"
-        + " game's items, hints and chat as soon as it is running.</p><p>Games chooses the game, Settings has the rest,"
-        + " and Help explains how it all fits together.</p></div></body></html>";
+        + "text-align:center}div{max-width:30em;padding:16px}b{font-size:22px}button{background:#2d333b;color:inherit;"
+        + "border:1px solid #444c56;border-radius:6px;padding:10px 18px;font:inherit;cursor:pointer}</style></head><body><div>"
+        + "<b>No game is running</b><p>Start a game from the Droidipelago tile in DroidDeck. This screen shows the"
+        + " game's items, hints and chat as soon as it is running.</p>"
+        + "<p><button onclick='DroidipelagoCompanion.openDroidDeck()'>\u25B6&nbsp; Open DroidDeck</button></p>"
+        + "<p>Games chooses the game, Settings has the rest, and Help explains how it all fits together.</p>"
+        + "</div></body></html>";
 
     /**
      * Added to the game's page (next to Messages / Tracker) when it has loaded: a button that shows the tabs. Done
@@ -129,6 +132,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void lost() {
             ui(MainActivity.this::find);
+        }
+
+        /** The "No game is running" screen's button: DroidDeck's Desktop tab, where the Droidipelago tile is. */
+        @JavascriptInterface
+        public void openDroidDeck() {
+            ui(() -> AppLinks.open(MainActivity.this, AppLinks.DROIDDECK, AppLinks.droidDeckPage("desktop")));
         }
 
         /** The menu button the app adds to the page: shows or hides the tabs. */

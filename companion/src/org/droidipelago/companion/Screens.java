@@ -238,37 +238,81 @@ final class Screens {
     void showSetup(String problem) {
         token++;
         a.updateBar();
-        // Laid out like the Running tab's "No game is running": centred, larger type.
         LinearLayout c = column();
-        c.setGravity(android.view.Gravity.CENTER);
         c.setPadding(dp(24), dp(16), dp(24), dp(16));
-        text(c, "Choose or Create Your Droidipelago Folder", 22, TEXT, true);
+        text(c, "Welcome to Droidipelago", 22, TEXT, true);
         if (problem != null) text(c, problem, 17, BAD, false);
+        text(c, "Droidipelago plays Archipelago multiworld games on this handheld, inside DroidDeck. It keeps the emulators,"
+            + " your patch files, ROMs and saves in one folder, the Droidipelago folder. This app sets it up and adds your"
+            + " games; on a two-screen handheld it also shows your room's messages and hints while you play.", 17, TEXT, false)
+            .setPadding(0, dp(10), 0, dp(4));
         Folder pending = Updates.busy() ? null : Folder.pending(a);
-        TextView t = text(c, "Droidipelago needs a folder to store its components, as well as the patches and other files"
-            + " you add to it.", 18, TEXT, false);
-        t.setPadding(0, dp(12), 0, dp(12));
-        for (int i = 0; i < c.getChildCount(); i++) ((TextView) c.getChildAt(i)).setGravity(android.view.Gravity.CENTER);
         List<Button> buttons = new ArrayList<>();
         if (pending != null) {
-            text(c, "The download into " + pending.describe() + " did not finish. What it got is kept.", 17, TEXT, false)
-                .setGravity(android.view.Gravity.CENTER);
-            buttons.add(button(c, "Carry On With the Download", v -> a.updates.resume(pending)));
+            text(c, "The download into " + pending.describe() + " did not finish. What it got is kept.", 17, TEXT, false);
+            buttons.add(button(c, "Carry on with the download", v -> a.updates.resume(pending)));
         }
-        buttons.add(button(c, "Choose Existing Droidipelago Folder", v -> a.pickFolder()));
-        buttons.add(button(c, "Automatically Download Latest Droidipelago Release", v -> a.updates.showFirstRun()));
+        text(c, "New to Droidipelago? Let the app download it:", 16, TEXT, false).setPadding(0, dp(12), 0, 0);
+        buttons.add(button(c, "Download Droidipelago", v -> a.updates.showFirstRun()));
+        text(c, "Already unzipped it on this handheld?", 16, TEXT, false).setPadding(0, dp(16), 0, 0);
+        buttons.add(button(c, "Choose my Droidipelago folder", v -> a.pickFolder()));
         for (Button b : buttons) {
             b.setTextSize(17);
             LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) b.getLayoutParams();
             lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
             lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-            lp.topMargin = dp(12);
             b.setMinHeight(dp(52));
             b.setPadding(dp(16), dp(10), dp(16), dp(10));
         }
-        ScrollView sv = scroll(c);
-        c.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        a.setScreen(sv);
+        heading(c, "What else you need");
+        checklist(c, false);
+        a.setScreen(scroll(c));
+    }
+
+    /**
+     * Getting started, in order: DroidDeck (checked: the app can see whether it is installed), Steam once, Android 14's
+     * developer option, the tile, a game. Each with a button that opens the right place. Shown on the first screen,
+     * after a download and in Help. {@code haveFolder}: the steps that need the folder are shown as doable.
+     */
+    void checklist(LinearLayout c, boolean haveFolder) {
+        boolean droidDeck;
+        try {
+            a.getPackageManager().getPackageInfo(AppLinks.DROIDDECK.pkg, 0);
+            droidDeck = true;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            droidDeck = false;
+        }
+        int n = 1;
+        if (droidDeck) {
+            text(c, "\u2713  DroidDeck is installed.", 16, TEXT, false);
+        } else {
+            text(c, (n++) + ". Install DroidDeck, open it and let it finish its own setup. It runs Droidipelago's PC programs.", 16, TEXT, false);
+            button(c, "DroidDeck's page", v -> a.openOutside(Uri.parse("https://github.com/Droid-Deck/DroidDeck")));
+        }
+        text(c, (n++) + ". Once only: in DroidDeck press Play, sign in to Steam, wait for its downloads to finish, then exit"
+            + " back to DroidDeck. That gets the part that runs PC programs. (After that, Steam is needed only for the"
+            + " Steam games.)", 16, TEXT, false);
+        if (droidDeck) button(c, "Open DroidDeck's Steam tab", v -> AppLinks.open(a, AppLinks.DROIDDECK, AppLinks.droidDeckPage("steam")));
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            text(c, (n++) + ". This handheld runs Android 14 or newer: in Android's Settings > System > Developer options,"
+                + " turn on \"Disable child process restrictions\". (If Developer options is missing, tap Build number"
+                + " seven times under Settings > About first.)", 16, TEXT, false);
+            button(c, "Open Developer options", v -> {
+                try {
+                    a.startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (RuntimeException e) {
+                    toast("Open Android's Settings, then System, then Developer options.");
+                }
+            });
+        }
+        text(c, (n++) + ". Once only: add the Droidipelago tile. On DroidDeck's Desktop tab press \"+\", keep \"Script\""
+            + " selected, press \"Choose file\", open the Droidipelago folder, pick Droidipelago.sh and press \"Add\"."
+            + (haveFolder ? "" : " (Once you have the folder.)"), 16, TEXT, false);
+        if (droidDeck && haveFolder) button(c, "Open DroidDeck's Desktop tab", v -> AppLinks.open(a, AppLinks.DROIDDECK, AppLinks.droidDeckPage("desktop")));
+        text(c, (n++) + ". Add your game with \u2295 at the top: the patch file from your room's page, or your slot name and"
+            + " the room address. Then start it from the Droidipelago tile.", 16, TEXT, false);
+        if (haveFolder) button(c, "\u2295  Add a game", v -> a.showTab(MainActivity.ADD));
     }
 
     // ---------------------------------------------------------------- Games (the game to play next)
@@ -364,18 +408,20 @@ final class Screens {
         } else {
             List<RadioButton> radios = new ArrayList<>();
             radios.add(gameRow(c, "The newest file (automatic)",
-                "Now: " + d.games.get(0).title() + ". A patch file you add later is played next by itself.", null, null));
+                "Now: " + d.games.get(0).title() + ". A patch file you add later is played next by itself.", null, null, null));
             for (Game g : d.games) {
                 String when = DateFormat.getMediumDateFormat(a).format(new Date(g.file.modified)) + " "
                     + DateFormat.getTimeFormat(a).format(new Date(g.file.modified));
+                final boolean newest = g == d.games.get(0);
                 radios.add(gameRow(c, g.title(), g.file.name + "\n" + when + (g.gameFile ? ", game file" : ""),
-                    v -> a.newGame.showSteps(g.file.name), v -> confirmDelete(g, d.chosen)));
+                    v -> play(g, newest, radios), v -> a.newGame.showSteps(g.file.name), v -> confirmDelete(g, d.chosen)));
             }
             int sel = chosen == null ? 0 : 1 + d.games.indexOf(chosen);
             radios.get(sel).setChecked(true);
             for (int i = 0; i < radios.size(); i++) {
                 final Game g = i == 0 ? null : d.games.get(i - 1);
                 final RadioButton me = radios.get(i);
+                me.setTag(g);
                 me.setOnCheckedChangeListener((CompoundButton b, boolean on) -> {
                     if (!on) return;
                     for (RadioButton r : radios) if (r != me) r.setChecked(false);
@@ -388,8 +434,21 @@ final class Screens {
         a.setScreen(scroll(c));
     }
 
-    /** One game in the list: a choice (title, then smaller lines), with edit and delete buttons if given. */
-    private RadioButton gameRow(LinearLayout c, String title, String sub, View.OnClickListener edit, View.OnClickListener delete) {
+    /**
+     * The play button: makes the game the one that plays next (the newest one stays "automatic" if it was), then opens
+     * DroidDeck's Desktop tab, where the player opens the Droidipelago tile. (The tile's own page would need its id,
+     * which the app cannot know: docs/DROIDDECK-LINKS.md.)
+     */
+    private void play(Game g, boolean newest, List<RadioButton> radios) {
+        RadioButton mine = null, auto = radios.get(0);
+        for (int i = 1; i < radios.size(); i++) if (radios.get(i).getTag() == g) mine = radios.get(i);
+        if (!(newest && auto.isChecked()) && mine != null && !mine.isChecked()) mine.setChecked(true);   // saves GAME=
+        AppLinks.open(a, AppLinks.DROIDDECK, AppLinks.droidDeckPage("desktop"));
+    }
+
+    /** One game in the list: a choice (title, then smaller lines), with play, edit and delete buttons if given. */
+    private RadioButton gameRow(LinearLayout c, String title, String sub, View.OnClickListener play,
+                                View.OnClickListener edit, View.OnClickListener delete) {
         LinearLayout row = new LinearLayout(a);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -404,6 +463,7 @@ final class Screens {
         r.setTextSize(16);
         r.setPadding(dp(8), dp(10), 0, dp(10));
         row.addView(r, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (play != null) iconButton(row, android.R.drawable.ic_media_play, "Play in DroidDeck", play);
         if (edit != null) iconButton(row, android.R.drawable.ic_menu_edit, "Edit", edit);
         if (delete != null) iconButton(row, android.R.drawable.ic_menu_delete, "Delete", delete);
         c.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -484,25 +544,34 @@ final class Screens {
 
     /**
      * The games played from a game file instead of a patch file (launch.sh, "PC games"): GAME= value, name, what
-     * the player adds in Droidipelago/roms ("" nothing; a name ending in / is a folder), a note, and the game's
-     * name in Archipelago.
+     * the player adds in Droidipelago/roms ("" nothing; a name ending in / is a folder), a note, the game's name in
+     * Archipelago, and the group the add form lists it under (GROUPS). Every shipped recipe (build/files/recipes) has a
+     * row: tools/test-recipes.py checks.
      */
     static final String[][] PC_GAMES = {
-        {"meritous", "Meritous", "", "Comes with Droidipelago.", "Meritous"},
-        {"doom", "DOOM (The Ultimate DOOM)", "DOOM.WAD", "From your own copy: the version with four episodes.", "DOOM 1993"},
-        {"doom2", "DOOM II", "DOOM2.WAD", "From your own copy.", "DOOM II"},
-        {"heretic", "Heretic", "HERETIC.WAD", "From your own copy.", "Heretic"},
-        {"vvvvvv", "VVVVVV", "data.zip", "From your own copy (in roms, or roms/VVVVVV).", "VVVVVV"},
-        {"aquaria", "Aquaria", "Aquaria/", "The game's folders (data, gfx, mus, sfx...) from your own copy, in roms/Aquaria.", "Aquaria"},
-        {"apquest", "APQuest", "", "A small game that is part of Archipelago.", "APQuest"},
-        {"dreamteam", "Mario & Luigi: Dream Team (3DS, in Azahar)", "", "Its randomized game is made on a computer with Pi'illomizer: copy that folder into Droidipelago/mods/3ds, and put mldt.apworld in apworlds. See Nintendo 3DS in the player guide.", "Mario and Luigi Dream Team"},
-        {"hollowknight", "Hollow Knight (Steam)", "", "From your own copy in DroidDeck's Steam; Droidipelago helps set it up.", "Hollow Knight"},
-        {"stardew", "Stardew Valley (Steam)", "", "From your own copy in DroidDeck's Steam; Droidipelago helps set it up.", "Stardew Valley"},
-        {"undertale", "Undertale (Steam)", "", "The Windows version, from your own copy in DroidDeck's Steam.", "Undertale"},
-        {"wargroove", "Wargroove (Steam)", "", "The Windows version, from your own copy in DroidDeck's Steam, which starts it.", "Wargroove"},
-        {"openttd", "OpenTTD", "", "Free: downloaded the first time you play it. Add the world's .apworld to Droidipelago.", "OpenTTD"},
-        {"onestepfromeden", "One Step From Eden (Steam)", "", "The Windows version, from your own copy in DroidDeck's Steam, with its own saves. Add the world's .apworld.", "One Step From Eden"},
-        {"cavesofqud", "Caves of Qud (Steam)", "", "The Windows version, from your own copy in DroidDeck's Steam, with its own saves. Add the world's .apworld.", "Caves of Qud"},
+        {"meritous", "Meritous", "", "Comes with Droidipelago.", "Meritous", "built-in"},
+        {"apquest", "APQuest", "", "A small game that is part of Archipelago.", "APQuest", "built-in"},
+        {"doom", "DOOM (The Ultimate DOOM)", "DOOM.WAD", "From your own copy: the version with four episodes.", "DOOM 1993", "files"},
+        {"doom2", "DOOM II", "DOOM2.WAD", "From your own copy.", "DOOM II", "files"},
+        {"heretic", "Heretic", "HERETIC.WAD", "From your own copy.", "Heretic", "files"},
+        {"vvvvvv", "VVVVVV", "data.zip", "From your own copy (in roms, or roms/VVVVVV).", "VVVVVV", "files"},
+        {"aquaria", "Aquaria", "Aquaria/", "The game's folders (data, gfx, mus, sfx...) from your own copy, in roms/Aquaria.", "Aquaria", "files"},
+        {"hollowknight", "Hollow Knight (Steam)", "", "From your own copy in DroidDeck's Steam; Droidipelago helps set it up.", "Hollow Knight", "steam"},
+        {"stardew", "Stardew Valley (Steam)", "", "From your own copy in DroidDeck's Steam; Droidipelago helps set it up.", "Stardew Valley", "steam"},
+        {"undertale", "Undertale (Steam)", "", "The Windows version, from your own copy in DroidDeck's Steam.", "Undertale", "steam"},
+        {"wargroove", "Wargroove (Steam)", "", "The Windows version, from your own copy in DroidDeck's Steam, which starts it.", "Wargroove", "steam"},
+        {"onestepfromeden", "One Step From Eden (Steam)", "", "The Windows version, from your own copy in DroidDeck's Steam, with its own saves. Needs the world's .apworld.", "One Step From Eden", "steam"},
+        {"cavesofqud", "Caves of Qud (Steam)", "", "The Windows version, from your own copy in DroidDeck's Steam, with its own saves. Needs the world's .apworld.", "Caves of Qud", "steam"},
+        {"openttd", "OpenTTD", "", "Free: downloaded the first time you play it. Needs the world's .apworld.", "OpenTTD", "other"},
+        {"dreamteam", "Mario & Luigi: Dream Team (3DS, in Azahar)", "", "Its randomized game is made on a computer with Pi'illomizer: copy that folder into Droidipelago/mods/3ds, and put mldt.apworld in apworlds. See Nintendo 3DS in the player guide.", "Mario and Luigi Dream Team", "other"},
+    };
+
+    /** The add form's groups, in order: key, heading. */
+    static final String[][] GROUPS = {
+        {"built-in", "Comes with Droidipelago"},
+        {"files", "With your own copy of the game's files"},
+        {"steam", "From your Steam library in DroidDeck"},
+        {"other", "Others"},
     };
 
     static final class AddData {
@@ -533,18 +602,30 @@ final class Screens {
     private void buildAddGame(AddData d, java.util.function.Consumer<String> done) {
         LinearLayout c = column();
         heading(c, "A game without a patch file");
-        EditText slot = field(c, "Your slot name", "", "YourName", InputType.TYPE_CLASS_TEXT);
-        EditText server = field(c, "Room address", "", "archipelago.gg:12345", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        EditText pass = field(c, "Room password (if it has one)", "", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        EditText room = field(c, "Room page (optional)", "", "https://archipelago.gg/room/xxxxxxxx", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
 
-        // Two ways a game without a patch file is played: from a ROM as it is (any game whose Archipelago client
-        // talks to the emulator), or as one of the PC games the launcher knows (launch-pcgame.sh).
-        text(c, "How the game is played", 15, TEXT, false).setPadding(0, dp(14), 0, 0);
+        // Which game first: a PC game the launcher knows (launch-pcgame.sh), grouped, or last, a ROM played as it is
+        // (any game whose Archipelago client talks to the emulator).
+        text(c, "Which game?", 16, TEXT, true).setPadding(0, dp(10), 0, 0);
         RadioGroup how = new RadioGroup(a);
-        RadioButton romGame = radio(how, "From a ROM", "In an emulator, from a ROM you made or own");
-        RadioButton pcGame = radio(how, "As a PC game", "A game Droidipelago runs itself");
+        java.util.Map<Integer, Integer> pcOf = new java.util.HashMap<>();     // radio id -> row of PC_GAMES
+        for (String[] grp : GROUPS) {
+            TextView h = text(c, grp[1], 14, DIM, false);
+            c.removeView(h);
+            h.setPadding(0, dp(10), 0, 0);
+            how.addView(h);
+            for (int i = 0; i < PC_GAMES.length; i++) {
+                if (!PC_GAMES[i][5].equals(grp[0])) continue;
+                pcOf.put(radio(how, PC_GAMES[i][1], "").getId(), i);
+            }
+        }
+        TextView romHead = text(c, "Not listed", 14, DIM, false);
+        c.removeView(romHead);
+        romHead.setPadding(0, dp(10), 0, 0);
+        how.addView(romHead);
+        RadioButton romGame = radio(how, "A ROM game not listed here", "Played in an emulator from a ROM as it is, when its room page offers no patch file");
         c.addView(how);
+        TextView need = note(c, "");
+        need.setVisibility(View.GONE);
 
         LinearLayout romBox = new LinearLayout(a);
         romBox.setOrientation(LinearLayout.VERTICAL);
@@ -555,66 +636,45 @@ final class Screens {
         romBox.addView(rg);
         romBox.setVisibility(View.GONE);
         c.addView(romBox);
-
-        LinearLayout pcBox = new LinearLayout(a);
-        pcBox.setOrientation(LinearLayout.VERTICAL);
-        text(pcBox, "Which game", 15, TEXT, false).setPadding(0, dp(10), 0, 0);
-        List<String> names = new ArrayList<>();
-        for (String[] g : PC_GAMES) names.add(g[1]);
-        android.widget.Spinner pick = new android.widget.Spinner(a);
-        android.widget.ArrayAdapter<String> list = new android.widget.ArrayAdapter<String>(a, android.R.layout.simple_spinner_item, names) {
-            @Override
-            public View getView(int i, View old, ViewGroup parent) {
-                TextView t = (TextView) super.getView(i, old, parent);
-                t.setText(names.get(i) + "  ▾");          // a drop-down arrow: the field opens a list
-                t.setTextColor(TEXT);
-                t.setTextSize(16);
-                return t;
-            }
-        };
-        list.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        pick.setAdapter(list);
-        pick.setBackgroundColor(FIELD);
-        pcBox.addView(pick, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)));
-        TextView need = note(pcBox, "");
-        pick.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(android.widget.AdapterView<?> p, View v, int i, long id) {
-                String[] g = PC_GAMES[i];
-                if (g[2].isEmpty()) {
-                    need.setText(g[3]);
-                    need.setTextColor(DIM);
-                } else {
-                    boolean there = d.have.contains(g[2].toLowerCase(Locale.ROOT));
-                    String file = g[2].replaceAll("/$", " folder");
-                    need.setText(there ? file + " is in roms." : "Needs " + file + " in roms. " + g[3]);
-                    need.setTextColor(DIM);              // not an error: the next screen adds it
-                }
-            }
-
-            @Override
-            public void onNothingSelected(android.widget.AdapterView<?> p) {
-            }
-        });
-        pcBox.setVisibility(View.GONE);
-        c.addView(pcBox);
         how.setOnCheckedChangeListener((grp, id) -> {
             romBox.setVisibility(id == romGame.getId() ? View.VISIBLE : View.GONE);
-            pcBox.setVisibility(id == pcGame.getId() ? View.VISIBLE : View.GONE);
+            Integer i = pcOf.get(id);
+            if (i == null) {
+                need.setVisibility(View.GONE);
+                return;
+            }
+            String[] g = PC_GAMES[i];
+            if (g[2].isEmpty()) {
+                need.setText(g[3]);
+            } else {
+                boolean there = d.have.contains(g[2].toLowerCase(Locale.ROOT));
+                String file = g[2].replaceAll("/$", " folder");
+                need.setText(there ? file + " is in roms. " + g[3] : "Needs " + file + " in roms (the next screen helps). " + g[3]);
+            }
+            need.setVisibility(View.VISIBLE);
         });
+
+        text(c, "Your room", 16, TEXT, true).setPadding(0, dp(18), 0, 0);
+        EditText slot = field(c, "Your slot name (your player name in the room)", "", "YourName", InputType.TYPE_CLASS_TEXT);
+        EditText server = field(c, "Room address", "", "archipelago.gg:12345", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        EditText pass = field(c, "Room password (if it has one)", "", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        EditText room = field(c, "Room page (optional)", "", "https://archipelago.gg/room/xxxxxxxx", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        note(c, "The room page is the room's web address. With it, Droidipelago can wake a paused room and show your items and hints.");
 
         TextView err = text(c, "", 15, BAD, false);
         button(c, "Add the game", v -> {
             String s = slot.getText().toString().trim(), sv = server.getText().toString().trim();
-            boolean isRom = how.getCheckedRadioButtonId() == romGame.getId();
-            int pc = how.getCheckedRadioButtonId() == pcGame.getId() ? pick.getSelectedItemPosition() : -1;
+            int checked = how.getCheckedRadioButtonId();
+            boolean isRom = checked == romGame.getId();
+            Integer pcRow = pcOf.get(checked);
+            int pc = pcRow == null ? -1 : pcRow;
             RadioButton picked = rg.getCheckedRadioButtonId() == -1 ? null : rg.findViewById(rg.getCheckedRadioButtonId());
-            if (s.isEmpty() || sv.isEmpty()) {
-                err.setText("Fill in your slot name and the room address.");
+            if (!isRom && pc < 0) {
+                err.setText("Choose the game.");
                 return;
             }
-            if (!isRom && pc < 0) {
-                err.setText("Choose how the game is played.");
+            if (s.isEmpty() || sv.isEmpty()) {
+                err.setText("Fill in your slot name and the room address.");
                 return;
             }
             if (isRom && picked == null) {
@@ -794,8 +854,19 @@ final class Screens {
 
         // ---- the room's own tracker: what this slot has received, and its hints; works with no game running.
         // Read from the fields when pressed, so a room page just typed in works before saving.
-        text(c, "Items and hints", 16, TEXT, true).setPadding(0, dp(14), 0, 0);
-        note(c, "What you have received and your hints, from the room page. Needs internet; works with no game running.");
+        // Folded away at first: it is not part of setting a game up.
+        TextView fold = text(c, "\u25B8  Items and hints", 16, TEXT, true);
+        fold.setPadding(0, dp(14), 0, dp(6));
+        LinearLayout more = new LinearLayout(a);
+        more.setOrientation(LinearLayout.VERTICAL);
+        more.setVisibility(View.GONE);
+        c.addView(more, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        fold.setOnClickListener(v -> {
+            boolean open = more.getVisibility() != View.VISIBLE;
+            more.setVisibility(open ? View.VISIBLE : View.GONE);
+            fold.setText((open ? "\u25BE" : "\u25B8") + "  Items and hints");
+        });
+        note(more, "What you have received and your hints, from the room page. Needs internet; works with no game running.");
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
         java.util.function.Supplier<String[]> where = () -> {
@@ -813,15 +884,15 @@ final class Screens {
             }
             return new String[] {host, id};
         };
-        button(c, "Show items and hints", v -> {
+        button(more, "Show items and hints", v -> {
             String[] w = where.get();
             if (w != null) loadTracker(box, w[0], w[1], g);
         });
-        button(c, "Open the room page in the browser", v -> {
+        button(more, "Open the room page in the browser", v -> {
             String[] w = where.get();
             if (w != null) a.openOutside(Uri.parse("https://" + w[0] + "/room/" + w[1]));
         });
-        c.addView(box, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        more.addView(box, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     /** Asks the room's public API for the tracker's id and the slot's number, then shows the slot's tracker page. */
@@ -994,8 +1065,8 @@ final class Screens {
             "When a game starts, ask GitHub for Droidipelago's newest release and say so if yours is older. Nothing about you"
                 + " or your game is sent, and nothing is downloaded."),
         sw("NATIVE_HELPERS", "1", "Run small helpers natively",
-            "The status line and the Game tab's page run on the handheld's own Python instead of under x86 translation,"
-                + " which uses less memory. Turn it off only if the Game tab or the room status stops working."),
+            "The status line and the Running tab's page run on the handheld's own Python instead of under x86 translation,"
+                + " which uses less memory. Turn it off only if the Running tab or the room status stops working."),
         sw("FEX_LOG", "0", "Detailed translation logs",
             "Keeps the x86 translation's own notes in the logs. Only for looking into a crash: it makes the logs much longer."),
     };
@@ -1169,20 +1240,18 @@ final class Screens {
     void showHelp() {
         cancel();
         LinearLayout c = column();
+        heading(c, "Getting started");
+        checklist(c, a.folder != null);
+
         heading(c, "Adding a game");
         text(c, "Press ⊕. You need the patch file from your room page or, for games without one, your slot name and"
             + " the room address. The app then guides you through the rest: the ROM, any extra files and the tracker.", 16, TEXT, false);
 
         heading(c, "Starting a game");
-        text(c, "Open the Droidipelago tile in DroidDeck. It plays the game ticked under Games, or the newest one if none"
-            + " is ticked. The first start after an install or update takes a minute or two on a black screen.", 16, TEXT, false);
-        button(c, "Open DroidDeck's Desktop tab", v -> AppLinks.open(a, AppLinks.DROIDDECK, AppLinks.droidDeckPage("desktop")));
-
-        heading(c, "Putting Droidipelago in DroidDeck");
-        text(c, "Once only: on DroidDeck's Desktop tab press \"+\", keep \"Script\" selected, press \"Choose file\", open"
-            + " the Droidipelago folder, pick Droidipelago.sh and press \"Add\".", 16, TEXT, false);
-        note(c, "On Android 14 or newer, also turn on \"Disable child process restrictions\" in Android's Settings, under"
-            + " System, Developer options. After moving the Droidipelago folder, remove the tile and add it again.");
+        text(c, "Open the Droidipelago tile on DroidDeck's Desktop tab, or press \u25B6 next to a game under Games. The tile"
+            + " plays the game ticked under Games, or the newest one if none is ticked. The first start after an install or"
+            + " update takes a minute or two on a black screen. After moving the Droidipelago folder, remove the tile and"
+            + " add it again.", 16, TEXT, false);
 
         heading(c, "While you play");
         text(c, "Click the right stick (R3) for the game's menu, and the left stick (L3) to pause. The Running tab shows"
@@ -1192,9 +1261,11 @@ final class Screens {
         text(c, "A message on the game screen says what is missing and what to do. The details are in"
             + " Droidipelago/logs, in the game's launcher.log: that is the file to send to whoever is helping you.", 16, TEXT, false);
 
-        heading(c, "More");
-        text(c, "README.txt in the Droidipelago folder is the full guide: saves, trackers, controller profiles and"
-            + " every setting.", 16, TEXT, false);
+        heading(c, "The full guide");
+        text(c, "README.txt in the Droidipelago folder is the full guide: saves, trackers, the games played in other"
+            + " emulator apps, controller profiles and every setting. It is also online.", 16, TEXT, false);
+        button(c, "Open the guide online", v -> a.openOutside(Uri.parse(
+            "https://github.com/thraeg/droidipelago/blob/main/build/files/README-runtime.txt")));
 
         heading(c, "About");
         for (String line : new String[] {
