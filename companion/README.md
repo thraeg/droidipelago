@@ -53,6 +53,10 @@ decided what to build and tested it on real handhelds.
   running" and looks again every 3 seconds (on every tab); when a game appears, the app switches to the Running tab
   unless the player is typing in one of its fields; when an open page stops answering for 5 seconds the
   page asks the app to look again, so it follows the next game.
+- The game's folder: `/api/hello` names the Droidipelago folder the game was started from, and the app keeps the
+  last one it saw. When that is not the app's own folder (a handheld with two Droidipelago folders, each with its
+  tile), a bar under the tabs says so, since settings saved in the app do not reach that game; tapping it opens the
+  folder picker at the game's folder (`Places.java`).
 - Once the player has gone back to the game (Android reports that as this app no longer being the top
   activity), the window stops taking focus (`FLAG_NOT_FOCUSABLE`), so the controller stays with the game
   while the player taps the page's buttons. When the player touches the text box, the page calls

@@ -149,12 +149,16 @@ final class Folder {
 
     /** Where the folder is, for people: "Internal storage / Download / Droidipelago". */
     String describe() {
-        String id = rootId;
-        int colon = id.indexOf(':');
-        String volume = colon < 0 ? id : id.substring(0, colon);
-        String path = colon < 0 ? "" : id.substring(colon + 1);
-        String where = "primary".equals(volume) ? "Internal storage" : "SD card";
-        return path.isEmpty() ? where : where + " / " + path.replace("/", " / ");
+        return Places.describe(rootId);
+    }
+
+    /**
+     * Whether the launcher's folder (its path in DroidDeck: /root/Storage/Droidipelago) is this one: TRUE, FALSE, or
+     * null when it cannot tell (a folder from another documents provider, or no path).
+     */
+    Boolean isPath(String path) {
+        if (!"com.android.externalstorage.documents".equals(tree.getAuthority())) return null;
+        return Places.same(rootId, path);
     }
 
     List<Entry> list(String dirId) {

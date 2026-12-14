@@ -110,6 +110,9 @@ mkdir -p "$LOGS" "$DATA/save" "$DATA/bizhawk" || { DATA=$PKG/data; LOGS=$DATA/lo
 # after the player has tried again.
 rm -rf "$LOGS/previous"; mkdir "$LOGS/previous" 2>/dev/null && mv "$LOGS"/*.log "$LOGS/previous/" 2>/dev/null
 rm -f "$LOGS"/*.log "$LOGS/.stop" "$LOGS/status.txt" "$LOGS/panel.url" "$LOGS/tracker.json"
+# Which Droidipelago folder this game is from, for the companion app (ap_panel.py's /api/hello): with two folders
+# on a handheld, a setting changed in the app's folder does not reach a game started from the other one.
+printf '%s\n' "${SHARED:-}" > "$LOGS/folder.txt"
 exec > >(tee "$LOGS/launcher.log") 2>&1
 echo "== $(date) $NAME  server=$SERVER  data=$DATA  shared=${SHARED:-none}"
 echo "== $(uname -m) $(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-unknown os}") user=$(id -un 2>/dev/null)"

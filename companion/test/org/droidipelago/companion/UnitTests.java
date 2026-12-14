@@ -45,6 +45,7 @@ public class UnitTests {
         romMatch();
         catalog();
         conf();
+        places();
         trackerPacks(dir);
         manifest();
         arrival();
@@ -416,6 +417,34 @@ public class UnitTests {
     }
 
     // ---------------------------------------------------------------- tracker pack downloads (as ap_tracker.py)
+
+    // ---------------------------------------------------------------- Places: the game's folder against the app's
+
+    static void places() {
+        String[][] ids = {   // the launcher's path, its document id (null: not one on the handheld's storage)
+            {"/root/Storage/Droidipelago", "primary:Droidipelago"},
+            {"/root/Storage/Download/Droidipelago/", "primary:Download/Droidipelago"},
+            {"/sdcard/Droidipelago", "primary:Droidipelago"},
+            {"/storage/emulated/0/Droidipelago", "primary:Droidipelago"},
+            {"/storage/B036-384B/Dpgtest", "B036-384B:Dpgtest"},
+            {"/storage/B036-384B", "B036-384B:"},
+            {"/root/.local/share/archipelago-android", null},
+            {"/storage/emulated", null},
+            {"", null},
+            {null, null},
+        };
+        for (String[] t : ids) check(java.util.Objects.equals(Places.docId(t[0]), t[1]), "Places.docId(" + t[0] + ") = " + Places.docId(t[0]));
+        // The case on the Thor: the app edits the SD card's folder, the game started from internal storage.
+        check(Boolean.FALSE.equals(Places.same("B036-384B:Dpgtest", "/root/Storage/Droidipelago")), "another folder is seen");
+        check(Boolean.TRUE.equals(Places.same("primary:Droidipelago", "/root/Storage/Droidipelago")), "the same folder");
+        check(Boolean.TRUE.equals(Places.same("primary:droidipelago", "/sdcard/Droidipelago/")), "case and a last / do not count");
+        check(Boolean.TRUE.equals(Places.same("B036-384B:Droidipelago", "/storage/B036-384B/Droidipelago")), "the same folder on an SD card");
+        check(Boolean.FALSE.equals(Places.same("B036-384B:Droidipelago", "/storage/B036-384B/Droidipelago2")), "a longer name is another folder");
+        check(Places.same("primary:Droidipelago", null) == null, "no path: cannot tell");
+        check(Places.same("primary:Droidipelago", "/opt/elsewhere") == null, "a path off the handheld's storage: cannot tell");
+        check(Places.describe("B036-384B:Dpgtest").equals("SD card / Dpgtest"), "describe an SD card folder");
+        check(Places.describe("primary:Download/Droidipelago").equals("Internal storage / Download / Droidipelago"), "describe a folder in Download");
+    }
 
     static void trackerPacks(File dir) throws IOException {
         check("pinned".equals(Net.downloadMode(null)) && "pinned".equals(Net.downloadMode("1")), "TRACKER_DOWNLOAD unset or 1: pinned");

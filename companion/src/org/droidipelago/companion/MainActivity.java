@@ -2,6 +2,7 @@ package org.droidipelago.companion;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
@@ -34,6 +35,8 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /**
  * The Droidipelago app (the Companion in this repository), meant for the bottom screen of a two-screen handheld. Its Running tab shows the page
@@ -96,6 +99,12 @@ public class MainActivity extends Activity {
     private LinearLayout bar;                 // the tabs; hidden on the Running tab while a game runs
     private boolean menuOpen;                 // ... unless the player opened them with the page's menu button
     private AddIcon addIcon;
+    /**
+     * Under the tabs: the last game started from another Droidipelago folder than this app's, so what is changed here
+     * does not reach it. (ap_panel.py's /api/hello says the game's folder; it is kept until another game says otherwise.)
+     */
+    private TextView elsewhere;
+    static final String WHERE_PREFS = "where", RAN_FROM = "ran_from";
 
     private WebView web;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -201,6 +210,17 @@ public class MainActivity extends Activity {
             tabs[i] = t;
         }
         root.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, screens.dp(44)));
+        elsewhere = new TextView(this);
+        elsewhere.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        elsewhere.setTextColor(0xff000000);
+        elsewhere.setBackgroundColor(Screens.BAD);
+        elsewhere.setPadding(screens.dp(12), screens.dp(8), screens.dp(12), screens.dp(8));
+        elsewhere.setVisibility(View.GONE);
+        elsewhere.setOnClickListener(v -> {
+            String id = Places.docId(ranFrom());
+            pickFolder(id != null ? id : "primary:Droidipelago");
+        });
+        root.addView(elsewhere, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         setContentView(root);
@@ -237,7 +257,25 @@ public class MainActivity extends Activity {
      * asks for one.
      */
     void updateBar() {
-        bar.setVisibility(folder != null && (!running || tab != GAME || menuOpen) ? View.VISIBLE : View.GONE);
+        boolean shown = folder != null && (!running || tab != GAME || menuOpen);
+        bar.setVisibility(shown ? View.VISIBLE : View.GONE);
+        // The game's folder is not this app's folder: settings, the emulator choice and the next game, all saved here,
+        // do not reach it.
+        String from = ranFrom();
+        boolean other = shown && Boolean.FALSE.equals(folder.isPath(from));
+        if (other) {
+            String there = Places.describe(Places.docId(from));
+            elsewhere.setText((running ? "The game running now" : "The last game") + " was started from " + there
+                + ", but this app is set to " + folder.describe() + ". What you change here (settings, the emulator, the"
+                + " next game) does not reach a game started from " + there + ". Tap here to choose " + there
+                + " instead, or start the tile for " + folder.describe() + " in DroidDeck.");
+        }
+        elsewhere.setVisibility(other ? View.VISIBLE : View.GONE);
+    }
+
+    /** The Droidipelago folder the last game was started from, as the launcher named it, or null. */
+    String ranFrom() {
+        return getSharedPreferences(WHERE_PREFS, Context.MODE_PRIVATE).getString(RAN_FROM, null);
     }
 
     /** Puts a screen of the app's own in place of whatever the content area showed. */
@@ -279,11 +317,16 @@ public class MainActivity extends Activity {
 
     /** Android's folder picker, opened where the folder usually is. */
     void pickFolder() {
+        pickFolder("primary:Droidipelago");
+    }
+
+    /** Android's folder picker, opened at the folder {@code docId} ("primary:Droidipelago"). */
+    void pickFolder(String docId) {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         i.putExtra(DocumentsContract.EXTRA_INITIAL_URI,
-            DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Droidipelago"));
+            DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", docId));
         try {
             startActivityForResult(i, PICK_FOLDER);
         } catch (ActivityNotFoundException e) {
@@ -364,12 +407,14 @@ public class MainActivity extends Activity {
     private void find() {
         handler.removeCallbacks(retry);
         probe.run(() -> {
-            String found = null;
+            String found = null, hello = null;
             for (int port = FIRST_PORT; port <= LAST_PORT && found == null; port++) {
-                if (answers(port)) found = "http://127.0.0.1:" + port + "/";
+                hello = hello(port);
+                if (hello != null) found = "http://127.0.0.1:" + port + "/";
             }
-            String url = found;
+            String url = found, from = found != null ? folderOf(hello) : null;
             ui(() -> {
+                if (from != null) getSharedPreferences(WHERE_PREFS, Context.MODE_PRIVATE).edit().putString(RAN_FROM, from).apply();
                 if (url != null) {
                     Log.i(TAG, "page at " + url);
                     web.loadUrl(url);
@@ -388,22 +433,35 @@ public class MainActivity extends Activity {
         });
     }
 
-    static boolean answers(int port) {
+    /** What the page on {@code port} answers to /api/hello, if it is Droidipelago's page; else null. */
+    static String hello(int port) {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL("http://127.0.0.1:" + port + "/api/hello").openConnection();
             c.setConnectTimeout(400);
             c.setReadTimeout(1500);
-            if (c.getResponseCode() != 200) return false;
+            if (c.getResponseCode() != 200) return null;
             try (InputStream in = c.getInputStream()) {
-                byte[] b = new byte[512];
-                int n = in.read(b);
-                return n > 0 && new String(b, 0, n, StandardCharsets.UTF_8).contains(MARKER);
+                byte[] b = new byte[4096];
+                int n = 0, r;
+                while (n < b.length && (r = in.read(b, n, b.length - n)) > 0) n += r;
+                String s = new String(b, 0, n, StandardCharsets.UTF_8);
+                return s.contains(MARKER) ? s : null;
             }
         } catch (IOException e) {
-            return false;
+            return null;
         } finally {
             if (c != null) c.disconnect();
+        }
+    }
+
+    /** The game's Droidipelago folder from /api/hello's answer, or null (an older launcher does not say). */
+    static String folderOf(String hello) {
+        try {
+            String f = new JSONObject(hello).optString("folder", "");
+            return f.isEmpty() ? null : f;
+        } catch (JSONException | RuntimeException e) {
+            return null;
         }
     }
 

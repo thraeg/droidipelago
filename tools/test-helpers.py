@@ -253,6 +253,8 @@ def http(url, data=None, headers=None):
 with tempfile.TemporaryDirectory() as logs:
     open(os.path.join(logs, "client.log"), "w").close()
     open(os.path.join(logs, "tracker.ask"), "w").close()
+    with open(os.path.join(logs, "folder.txt"), "w") as f:
+        f.write("/root/Storage/Droidipelago\n")
     fifo = os.path.join(logs, "client.in")
     if hasattr(os, "mkfifo"):
         os.mkfifo(fifo)
@@ -266,6 +268,8 @@ with tempfile.TemporaryDirectory() as logs:
         port = url.rsplit(":", 1)[1]
         code, body = http(url + "/api/hello")
         check("panel: answers on 127.0.0.1", code == 200 and b"droidipelago" in body, f"{code} {body[:60]!r}")
+        hello = json.loads(body) if code == 200 else {}
+        check("panel: says which folder the game is from", hello.get("folder") == "/root/Storage/Droidipelago", repr(hello))
         code, _ = http(url + "/api/hello", headers={"Host": "evil.example:" + port})
         check("panel: another Host is refused", code == 403, str(code))
         code, _ = http(url + "/api/hello", headers={"Host": "localhost:" + port})
