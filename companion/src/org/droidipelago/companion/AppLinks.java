@@ -1,10 +1,15 @@
 package org.droidipelago.companion;
 
+import android.app.Activity;
+import android.app.ActivityOptions;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.hardware.display.DisplayManager;
 import android.net.Uri;
+import android.os.Bundle;
+import android.view.Display;
 import android.util.Log;
 import android.widget.Toast;
 
@@ -70,9 +75,41 @@ final class AppLinks {
         return i;
     }
 
-    /** Starts it; when the app is missing or refuses, says so in a toast and returns false. */
+    /**
+     * The screen to open another app on: on a two-screen handheld, the one this app is not on, so that the app
+     * opened (DroidDeck, say) and this one are both in view. -1 when there is no other screen or it is not known.
+     */
+    static int otherDisplay(Context c) {
+        if (!(c instanceof Activity)) return -1;
+        Display here = ((Activity) c).getWindowManager().getDefaultDisplay();   // the display this activity is on
+        DisplayManager dm = (DisplayManager) c.getSystemService(Context.DISPLAY_SERVICE);
+        if (here == null || dm == null) return -1;
+        int other = -1;
+        for (Display d : dm.getDisplays()) {
+            if (d.getDisplayId() == here.getDisplayId() || d.getState() == Display.STATE_OFF) continue;
+            if ((d.getFlags() & Display.FLAG_PRIVATE) != 0) continue;           // another app's own display
+            if (d.getDisplayId() == Display.DEFAULT_DISPLAY) return d.getDisplayId();   // the main screen first
+            if (other < 0) other = d.getDisplayId();
+        }
+        return other;
+    }
+
+    /**
+     * Starts it, on the other screen when there is one (Android moves an app that is already open there too);
+     * when the app is missing or refuses, says so in a toast and returns false.
+     */
     static boolean open(Context c, App app, Intent i) {
         try {
+            int other = otherDisplay(c);
+            if (other >= 0) {
+                Bundle there = ActivityOptions.makeBasic().setLaunchDisplayId(other).toBundle();
+                try {
+                    c.startActivity(i, there);
+                    return true;
+                } catch (SecurityException e) {     // a screen this app may not open things on: open it here
+                    Log.w(MainActivity.TAG, "could not open " + app.pkg + " on display " + other, e);
+                }
+            }
             c.startActivity(i);
             return true;
         } catch (ActivityNotFoundException e) {
