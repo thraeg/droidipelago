@@ -245,6 +245,9 @@ RetroArch are affected. Without the line nothing changes.
    anything there, a tap counts only on a button once the pointer has moved, and the second question's
    default (any key, Keep playing, or no answer in 30 s) is to go back (`aputil.StopScreen`). The Dolphin,
    Azahar and ARMSX2 screens (`app_screen` in `launch.sh`) are the same; before, any tap or key ended them.
+   On the AYN Thor (14 Dec 2026, the screen alone in a DroidDeck session): the controller's A, B, X, Y, Start and
+   Select reach it as nothing at all, the d-pad as arrow keys, which it ignores (on the question they go back);
+   A with the pointer resting on Stop playing did nothing; a drag and a tap asked, Stop then ended the session.
    It is drawn again every two minutes from `ra_wait.py --state`
    (`Droidipelago/play/retroarch-state.txt`: `STATE=waiting|answering|running`, `SINCE=`, `VERSION=`). After
    `RA_APP_WARN_AFTER` seconds (default 180) in `waiting`, it leads with "Droidipelago has not reached

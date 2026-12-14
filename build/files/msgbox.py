@@ -195,8 +195,8 @@ elif stop:
                           "sent to the room or the game until you start the game again from DroidDeck. The game in the "
                           "app is not closed, and the room keeps everything sent so far.",
                           [(yes_box, "Keep playing", GREEN), (no_box, "Stop", RED)],
-                          "Any button or key keeps playing, and so does no answer within %d seconds. To stop, drag a finger "
-                          "to move the pointer onto Stop, then tap." % aputil.StopScreen.CONFIRM_SECONDS, 0.52)[0]
+                          "Keep playing, a key or the d-pad goes back to the game, and so does no answer within %d seconds. "
+                          "To stop, drag a finger to move the pointer onto Stop, then tap." % aputil.StopScreen.CONFIRM_SECONDS, 0.52)[0]
     screen = aputil.StopScreen(mid_box, yes_box, no_box)
 else:
     img, d, body_f = compose(title, text, [], foot or ("Tap the screen or press a key to close."
