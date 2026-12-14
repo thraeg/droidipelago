@@ -140,7 +140,8 @@ author on an AYN Thor with DroidDeck.
   `logs/panel.url` while it runs, and `GET /api/hello` answers `{"droidipelago": "companion-page", ...}`,
   so the companion app tries 38290-38299 and shows the first port that answers as Droidipelago (another
   program on 38290 is never shown). In the app, after 5 failed polls the page asks the app to look again, so it
-  follows a new game to another port.
+  follows a new game to another port. The answer's `folder` is the Droidipelago folder the game was started from
+  (`logs/folder.txt`, written by the launcher).
 - Stops when the launcher's `.stop` file appears, or when the launcher process (its pid is passed in) is
   gone, so a launcher that was killed does not leave it holding the port; removes `panel.url` on exit.
 
