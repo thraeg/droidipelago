@@ -767,7 +767,8 @@ THE DROIDIPELAGO APP, AND TWO-SCREEN HANDHELDS
       file described under "Games that have no patch file"); then the .apworld file if it needs one,
       the ROM and the tracker.
     - Settings: every setting from settings.conf described in this guide, with a switch or a choice
-      each.
+      each, grouped by what they are about; the ones for looking into a problem are under Advanced at
+      the bottom. Its top part checks for new versions and downloads or removes emulators and PC games.
     - Help: the basics in short: adding a game, starting it, the DroidDeck tile, and where to look when
       a game does not start. This guide has the rest.
     Everything is saved in plain files in the Droidipelago folder (settings.conf, and a <game>.conf

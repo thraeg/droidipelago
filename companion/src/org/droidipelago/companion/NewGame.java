@@ -199,8 +199,7 @@ final class NewGame {
             s.note(c, g.game + " is played in Azahar, the 3DS emulator app. Install it first and switch on Enable RPC Server"
                 + " in its settings (Settings > Debug). More in the player guide, README.txt: Nintendo 3DS.");
         } else if (!(g.gameFile && !g.pcGame.isEmpty())) {
-            s.heading(c, "Emulator");
-            s.emulatorForm(c, g, d.settings, d.own);
+            emulatorStep(section(c, boxes, "emulator"), d);
         }
 
         // ---- the emulator or PC game itself, when the folder does not have it (the smaller downloads)
@@ -323,6 +322,28 @@ final class NewGame {
         if (server.isEmpty() && !g.gameFile) server = g.server;
         sum.put("room", server.isEmpty() ? new Line(0, "Room address: not set (fill it in above)")
             : new Line(1, "Room: " + server + (g.slot.isEmpty() ? "" : ", slot " + g.slot)));
+    }
+
+    // ---------------------------------------------------------------- which RetroArch
+
+    /**
+     * The choice between Droidipelago's RetroArch and the RetroArch app (RETROARCH= in the game's .conf), shown only for a
+     * game that runs in RetroArch, as launch.sh decides it (runtime/parts.txt), or when that cannot be told. Asked with
+     * RETROARCH= left out, so a game set to the app is still recognised as a RetroArch game.
+     */
+    private void emulatorStep(LinearLayout box, Data d) {
+        Game g = d.g;
+        Folder f = a.folder;
+        bg(() -> {
+            String emu = Updates.partsHere(f).needs.emulator(g.pcGame, g.gameFile ? "" : Parts.ending(g.file.name),
+                g.gameFile ? Parts.ending(g.rom) : g.romEnding, setting(d, "SNES_EMULATOR"), "");
+            return emu == null ? "" : emu;
+        }, (emu, err) -> {
+            if (!box.isAttachedToWindow()) return;
+            if (emu != null && !emu.isEmpty() && !emu.equals("retroarch")) return;     // BizHawk, Snes9x, an app...
+            s.heading(box, "Emulator");
+            s.emulatorForm(box, g, d.settings, d.own);
+        });
     }
 
     // ---------------------------------------------------------------- the emulator or PC game

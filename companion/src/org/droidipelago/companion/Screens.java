@@ -1092,94 +1092,130 @@ final class Screens {
         }, this::buildSettings);
     }
 
+    /**
+     * The settings by what they are about, the everyday ones first; a setting no group names goes under Advanced, so a new
+     * one is never left out. The keys and values in settings.conf are as before.
+     */
+    static final String[][] SETTING_GROUPS = {
+        {"While you play", "NOTIFY_ITEMS", "START_SCREEN", "WAKE_ROOM", "AP_PANEL"},
+        {"Emulators", "SNES_EMULATOR", "RETROARCH"},
+        {"Tracker", "TRACKER", "TRACKER_DOWNLOAD", "TRACKER_PACK"},
+        {"Games in other emulator apps (PS2, GameCube, 3DS)", "PS2_FOLDER", "GC_FOLDER", "N3DS_FOLDER", "AZAHAR_FOLDER"},
+        {"New versions", "UPDATE_CHECK"},
+    };
+
     private void buildSettings(SettingsData d) {
         LinearLayout c = column();
         heading(c, "Settings");
-        note(c, "Saved in settings.conf in the Droidipelago folder, where you can also change them by hand.");
+        note(c, "Saved in settings.conf in the Droidipelago folder, where you can also change them by hand. Each game's room"
+            + " address and password are on its edit screen under Games.");
         runningNote(c);
-        for (Opt o : OPTS) {
-            String cur = d.conf.get(o.key);
-            if (cur == null) cur = o.def;
-            if (o.choices == null && !o.packs) {
-                Switch s = new Switch(a);
-                s.setText(o.label);
-                s.setTextColor(TEXT);
-                s.setTextSize(17);
-                s.setPadding(0, dp(14), 0, 0);
-                s.setChecked("1".equals(cur));
-                s.setOnCheckedChangeListener((b, on) -> {
-                    String v = on ? "1" : "0";
-                    saveSetting(o.key, v.equals(o.def) ? null : v, () -> toast(o.label + (on ? ": on" : ": off")));
-                });
-                c.addView(s, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-                note(c, o.help);
-            } else if (o.choices == TEXT_OPT) {
-                EditText e = field(c, o.label, cur, "", InputType.TYPE_CLASS_TEXT);
-                String[] last = {cur};
-                Runnable save = () -> {
-                    String v = e.getText().toString().trim();
-                    if (v.equals(last[0])) return;
-                    // Counted as saved at once, so Done and the focus moving away do not both save it; put back
-                    // if the write fails.
-                    String before = last[0];
-                    last[0] = v;
-                    Folder f = a.folder;
-                    if (f == null) return;
-                    background(() -> {
-                        try {
-                            writeSetting(f, o.key, v.isEmpty() ? null : v);
-                            toast(o.label + " saved");
-                        } catch (IOException | RuntimeException ex) {
-                            toast("Could not save settings.conf: " + ex.getMessage());
-                            a.runOnUiThread(() -> { if (v.equals(last[0])) last[0] = before; });
-                        }
-                    });
-                };
-                e.setOnEditorActionListener((tv, id, ev) -> { save.run(); return false; });
-                e.setOnFocusChangeListener((v, has) -> { if (!has) save.run(); });
-                note(c, o.help);
-            } else {
-                String[][] ch = o.choices;
-                if (o.packs) {
-                    ch = new String[d.packs.size() + 1][];
-                    ch[0] = new String[] {"", "Automatic"};
-                    for (int i = 0; i < d.packs.size(); i++) ch[i + 1] = new String[] {d.packs.get(i), d.packs.get(i)};
-                    if (!cur.isEmpty() && !d.packs.contains(cur)) {
-                        text(c, o.key + "=" + cur + " names a pack that is not in Droidipelago/trackers.", 14, BAD, false);
-                    }
-                }
-                text(c, o.label, 17, TEXT, false).setPadding(0, dp(14), 0, 0);
-                RadioGroup rg = new RadioGroup(a);
-                for (String[] pair : ch) {
-                    RadioButton r = new RadioButton(a);
-                    r.setId(View.generateViewId());
-                    r.setText(pair[1]);
-                    r.setTextColor(TEXT);
-                    r.setTextSize(16);
-                    rg.addView(r);
-                    if (pair[0].equals(cur)) r.setChecked(true);
-                    r.setOnCheckedChangeListener((b, on) -> {
-                        if (on) saveSetting(o.key, pair[0].isEmpty() ? null : pair[0], () -> toast(o.label + ": " + pair[1]));
-                    });
-                }
-                c.addView(rg);
-                note(c, o.help);
+
+        heading(c, "Droidipelago folder");
+        note(c, a.folder.describe());
+        button(c, "Check for new versions", v -> a.updates.show());
+        button(c, "Emulators and PC games", v -> a.updates.showParts());
+        note(c, "New versions asks GitHub for a newer version of this app or of the files in your Droidipelago folder, and"
+            + " updates them here. Emulators and PC games shows which ones this handheld has, downloads the ones you want or"
+            + " removes one to free space.");
+        button(c, "Choose another folder", v -> a.pickFolder());
+
+        java.util.Set<String> placed = new java.util.HashSet<>();
+        for (String[] grp : SETTING_GROUPS) {
+            heading(c, grp[0]);
+            for (int k = 1; k < grp.length; k++) {
+                for (Opt o : OPTS) if (o.key.equals(grp[k])) { addOpt(c, o, d); placed.add(o.key); }
             }
         }
         droidDeckSection(c);
-        heading(c, "Droidipelago folder");
-        note(c, a.folder.describe());
-        button(c, "Choose another folder", v -> a.pickFolder());
-        heading(c, "Emulators and PC games");
-        note(c, "See which ones this handheld has, download the ones you want, or remove one to free space.");
-        button(c, "Emulators and PC games", v -> a.updates.showParts());
-        heading(c, "New versions");
-        note(c, "Ask GitHub whether there is a newer version of this app or of the files in your Droidipelago folder, and"
-            + " update them here.");
-        button(c, "Check for new versions", v -> a.updates.show());
-        note(c, "Each game's room address and password are on its edit screen under Games.");
         appIconSection(c);
+
+        // Advanced: folded away; for looking into a problem.
+        TextView fold = text(c, "\u25B8  Advanced", 19, TEXT, true);
+        fold.setPadding(0, dp(16), 0, dp(2));
+        LinearLayout adv = new LinearLayout(a);
+        adv.setOrientation(LinearLayout.VERTICAL);
+        adv.setVisibility(View.GONE);
+        c.addView(adv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        fold.setOnClickListener(v -> {
+            boolean open = adv.getVisibility() != View.VISIBLE;
+            adv.setVisibility(open ? View.VISIBLE : View.GONE);
+            fold.setText((open ? "\u25BE" : "\u25B8") + "  Advanced");
+        });
+        note(adv, "Only needed when something is not working, or to fine-tune the tracker.");
+        for (Opt o : OPTS) if (!placed.contains(o.key)) addOpt(adv, o, d);
         a.setScreen(scroll(c));
+    }
+
+    /** One setting: a switch, a text field or a choice, saved in settings.conf as soon as it changes. */
+    private void addOpt(LinearLayout c, Opt o, SettingsData d) {
+        String cur = d.conf.get(o.key);
+        if (cur == null) cur = o.def;
+        if (o.choices == null && !o.packs) {
+            Switch s = new Switch(a);
+            s.setText(o.label);
+            s.setTextColor(TEXT);
+            s.setTextSize(17);
+            s.setPadding(0, dp(14), 0, 0);
+            s.setChecked("1".equals(cur));
+            s.setOnCheckedChangeListener((b, on) -> {
+                String v = on ? "1" : "0";
+                saveSetting(o.key, v.equals(o.def) ? null : v, () -> toast(o.label + (on ? ": on" : ": off")));
+            });
+            c.addView(s, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            note(c, o.help);
+        } else if (o.choices == TEXT_OPT) {
+            EditText e = field(c, o.label, cur, "", InputType.TYPE_CLASS_TEXT);
+            String[] last = {cur};
+            Runnable save = () -> {
+                String v = e.getText().toString().trim();
+                if (v.equals(last[0])) return;
+                // Counted as saved at once, so Done and the focus moving away do not both save it; put back
+                // if the write fails.
+                String before = last[0];
+                last[0] = v;
+                Folder f = a.folder;
+                if (f == null) return;
+                background(() -> {
+                    try {
+                        writeSetting(f, o.key, v.isEmpty() ? null : v);
+                        toast(o.label + " saved");
+                    } catch (IOException | RuntimeException ex) {
+                        toast("Could not save settings.conf: " + ex.getMessage());
+                        a.runOnUiThread(() -> { if (v.equals(last[0])) last[0] = before; });
+                    }
+                });
+            };
+            e.setOnEditorActionListener((tv, id, ev) -> { save.run(); return false; });
+            e.setOnFocusChangeListener((v, has) -> { if (!has) save.run(); });
+            note(c, o.help);
+        } else {
+            String[][] ch = o.choices;
+            if (o.packs) {
+                ch = new String[d.packs.size() + 1][];
+                ch[0] = new String[] {"", "Automatic"};
+                for (int i = 0; i < d.packs.size(); i++) ch[i + 1] = new String[] {d.packs.get(i), d.packs.get(i)};
+                if (!cur.isEmpty() && !d.packs.contains(cur)) {
+                    text(c, o.key + "=" + cur + " names a pack that is not in Droidipelago/trackers.", 14, BAD, false);
+                }
+            }
+            text(c, o.label, 17, TEXT, false).setPadding(0, dp(14), 0, 0);
+            RadioGroup rg = new RadioGroup(a);
+            for (String[] pair : ch) {
+                RadioButton r = new RadioButton(a);
+                r.setId(View.generateViewId());
+                r.setText(pair[1]);
+                r.setTextColor(TEXT);
+                r.setTextSize(16);
+                rg.addView(r);
+                if (pair[0].equals(cur)) r.setChecked(true);
+                r.setOnCheckedChangeListener((b, on) -> {
+                    if (on) saveSetting(o.key, pair[0].isEmpty() ? null : pair[0], () -> toast(o.label + ": " + pair[1]));
+                });
+            }
+            c.addView(rg);
+            note(c, o.help);
+        }
     }
 
     /** Which icon this app has in the launcher (kept by Android, not in settings.conf). */
