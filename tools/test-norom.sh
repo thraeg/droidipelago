@@ -218,6 +218,7 @@ gamecube_check() {
   [ -f "$S/patched_games/gamecube/P1_Player_xxxxxxxx.iso" ] || why="$why the player's disc is gone;"
   grep -q "client=component emulator=dolphin" "$1" || why="$why the game was not sent to Dolphin;"
   grep -q "msgbox: " "$1" || why="$why no start screen;"
+  [ -f "$(dirname "$1")/message-confirm.png" ] || why="$why no picture of the question before stopping (msgbox.py --stop);"
   echo "$why"
 }
 WANTRC=0; POSTCHECK=gamecube_check
@@ -279,6 +280,7 @@ n3ds_check() {
   grep -q "client=component emulator=azahar" "$1" || why="$why the game was not sent to Azahar;"
   grep -q "RPC server off, mod new" "$1" || why="$why the switch or the new mod was not seen;"
   grep -q "msgbox: " "$1" || why="$why no start screen;"
+  [ -f "$(dirname "$1")/message-confirm.png" ] || why="$why no picture of the question before stopping (msgbox.py --stop);"
   echo "$why"
 }
 mkdir -p "$AZ/config" "$AZ/nand"; printf '[Debugging]\nenable_rpc_server = 0\n' > "$AZ/config/config.ini"
@@ -322,6 +324,7 @@ dt_check() {
   grep -q "client=component emulator=azahar" "$1" || why="$why the game was not sent to Azahar;"
   grep -q "RPC server on, mod new" "$1" || why="$why the switch or the new mod was not seen;"
   grep -q "msgbox: " "$1" || why="$why no start screen;"
+  [ -f "$(dirname "$1")/message-confirm.png" ] || why="$why no picture of the question before stopping (msgbox.py --stop);"
   echo "$why"
 }
 mkdir -p "$AZ/config" "$AZ/nand"; printf '[Debugging]\nenable_rpc_server = true\n' > "$AZ/config/config.ini"
@@ -431,6 +434,7 @@ android_check() {
   grep -q 'RetroArch exited' "$1" && why="$why the runtime's RetroArch was started;"
   grep -qx 'STATE=waiting' "$L/retroarch-state.txt" 2>/dev/null || why="$why play/retroarch-state.txt does not say waiting;"
   grep -q 'has not reached RetroArch' "$1" || why="$why no warning about RetroArch not answering (RA_APP_WARN_AFTER=0);"
+  [ -f "$L/retroarch-app-confirm.png" ] || why="$why no picture of the question before stopping (msgbox.py --stop);"
   ls "$S"/play/retroarch-*.txt >/dev/null 2>&1 && why="$why play/retroarch-*.txt left after the session ended;"
   echo "$why"
 }

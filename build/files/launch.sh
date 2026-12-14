@@ -1150,21 +1150,23 @@ if [ "$EMU" = pcgame ]; then . "$APP/launch-pcgame.sh"; fi
 # from the app's own list. Each launch-<app>.sh writes GUIDE, what the player is to do, and watches the connection; the
 # two helpers here are what they share. A window that stays open shows GUIDE: DroidDeck needs a window to keep the
 # session in picture-in-picture, and closing it is how the player ends the session.
-# app_selftest <app>: in the no-ROM tests, the screen as a picture, and the end.
+# app_selftest <app>: in the no-ROM tests, the screen as a picture (message.png, and message-confirm.png for the
+# question before stopping), and the end.
 app_selftest() {
   [ -n "${AP_SELFTEST:-}" ] || return 0
-  "$PY" "$APP/msgbox.py" --seconds 2 --title "Play $GTITLE in $1" --png "$LOGS/message.png" "$GUIDE" 2>&1 | grep '^msgbox'
+  "$PY" "$APP/msgbox.py" --stop --seconds 2 --title "Play $GTITLE in $1" --png "$LOGS/message.png" "$GUIDE" 2>&1 | grep '^msgbox'
   exit 0
 }
-# app_screen <app>: shows GUIDE until the player closes it (the end of the session), or, with no display for it, keeps
-# the client running until DroidDeck ends the session.
+# app_screen <app>: shows GUIDE until the player stops (the end of the session), or, with no display for it, keeps
+# the client running until DroidDeck ends the session. msgbox.py --stop: the controller's buttons and keys do nothing
+# there, and stopping takes a tap on Stop playing, then on Stop in a second question.
 app_screen() {
-  "$PY" "$APP/msgbox.py" --seconds 0 --title "Play ${GTITLE:-this game} in $1" --foot "To stop playing, come back to this screen and tap it or press a key." "$GUIDE" > "$LOGS/msgbox.log" 2>&1 &
+  "$PY" "$APP/msgbox.py" --stop --seconds 0 --title "Play ${GTITLE:-this game} in $1" "$GUIDE" > "$LOGS/msgbox.log" 2>&1 &
   GUIDE_PID=$!
   PIDS+=("$GUIDE_PID")
   wait "$GUIDE_PID"
-  if grep -q '^msgbox: closed by' "$LOGS/msgbox.log"; then
-    echo "== the player closed the $1 screen; stopping"
+  if grep -q '^msgbox: stop' "$LOGS/msgbox.log"; then
+    echo "== the player stopped on the $1 screen"
   else
     echo "== could not show the $1 screen ($(tail -1 "$LOGS/msgbox.log")); the client keeps running"
     while [ ! -f "$LOGS/.stop" ]; do nap 30; done

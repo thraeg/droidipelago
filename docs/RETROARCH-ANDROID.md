@@ -237,10 +237,15 @@ RetroArch are affected. Without the line nothing changes.
    `ap_status.py` (notifications 15 s after NetCMD), Gauntlet Legends' and Zillion's clients (`ra.ready`), SNI.
    Probes: the bridge's per-system read (`systems.py`), SNES `mem:0x7e0000:2` (WRAM as SNI reads it), Zillion
    `ram:0:2`.
-5. **The player's screen** (`msgbox.py --ask`): press Home on a one-screen handheld, open RetroArch and load the
+5. **The player's screen** (`msgbox.py --stop`): press Home on a one-screen handheld, open RetroArch and load the
    game from `Droidipelago/play/` with the named core (or tap the companion's button), network commands on.
-   It stays up as the session's window (DroidDeck needs one for picture-in-picture) until the player answers
-   Yes to "Stop playing now?". It is drawn again every two minutes from `ra_wait.py --state`
+   It stays up as the session's window (DroidDeck needs one for picture-in-picture) until the player taps
+   Stop playing and then Stop on a second question. Until December 2026 it was a Yes/No "Stop playing now?",
+   and the controller's A (Enter) answered Yes: a player ended a game that way by accident. Now no key does
+   anything there, a tap counts only on a button once the pointer has moved, and the second question's
+   default (any key, Keep playing, or no answer in 30 s) is to go back (`aputil.StopScreen`). The Dolphin,
+   Azahar and ARMSX2 screens (`app_screen` in `launch.sh`) are the same; before, any tap or key ended them.
+   It is drawn again every two minutes from `ra_wait.py --state`
    (`Droidipelago/play/retroarch-state.txt`: `STATE=waiting|answering|running`, `SINCE=`, `VERSION=`). After
    `RA_APP_WARN_AFTER` seconds (default 180) in `waiting`, it leads with "Droidipelago has not reached
    RetroArch" (Network Commands off, or 1.22.2 or older); in `answering` (VERSION answers, no game does; the

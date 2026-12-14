@@ -433,7 +433,9 @@ PLAYSTATION 2: RATCHET & CLANK 2 IN ARMSX2 (EXPERIMENTAL)
     2. A screen then tells you the disc's name. Press Home: DroidDeck shrinks to a small window and
        keeps running; leave it open. (With Background behavior set to Never, you can skip this step.)
     3. Open ARMSX2 and start that disc from its game list. Items and checks go through while you play.
-    4. To stop, close the game in ARMSX2, go back to DroidDeck and tap the Droidipelago screen.
+    4. To stop, close the game in ARMSX2, go back to DroidDeck, tap Stop playing on
+       the Droidipelago screen and then Stop. (The controller's buttons do nothing there, so the game
+       cannot be stopped by accident.)
 
   If items stop arriving, DroidDeck is probably paused, as it is each time the handheld has been asleep:
   go back to it, tap its play button if it shows one, press Home so that it shrinks to its small window,
@@ -506,7 +508,9 @@ GAMECUBE GAMES IN DOLPHIN (EXPERIMENTAL)
        play: items and checks go through while you do. If Dolphin or DroidDeck closes by itself just
        after the game starts, Android was short of memory: start the game again, or open the
        Droidipelago tile again.
-    4. To stop, close the game in Dolphin, go back to DroidDeck and tap the Droidipelago screen.
+    4. To stop, close the game in Dolphin, go back to DroidDeck, tap Stop playing on
+       the Droidipelago screen and then Stop. (The controller's buttons do nothing there, so the game
+       cannot be stopped by accident.)
 
   If the screen stays black, DroidDeck is probably paused, as it is each time the handheld has been
   asleep: go back to it, tap its play button if it shows one, press Home so that it shrinks to its small
@@ -564,7 +568,9 @@ NINTENDO 3DS: A LINK BETWEEN WORLDS IN AZAHAR (EXPERIMENTAL)
        when it is opened afresh. If Azahar or DroidDeck closes by itself just after the game starts,
        Android was short of memory: start the game again, or open the Droidipelago tile again.
     4. For a new room, start a new file in the game. A file from another room does not work.
-    5. To stop, save and close the game in Azahar, go back to DroidDeck and tap the Droidipelago screen.
+    5. To stop, save and close the game in Azahar, go back to DroidDeck, tap Stop playing on
+       the Droidipelago screen and then Stop. (The controller's buttons do nothing there, so the game
+       cannot be stopped by accident.)
 
   You can close the game and start it again while Droidipelago runs: it connects again by itself, and
   items that came in the meantime arrive once you are back in your saved file. If items
@@ -897,7 +903,9 @@ EXPERIMENTAL: PLAY IN THE RETROARCH APP INSTEAD
        folder is picked there instead). The Droidipelago app's Games tab has a "Start in RetroArch"
        button that does this for you.
     4. Droidipelago connects by itself once the game runs; RetroArch shows "Archipelago: connected
-       to the room". To stop, close the game in RetroArch, then answer Yes on Droidipelago's screen.
+       to the room". To stop, close the game in RetroArch, then tap Stop playing on Droidipelago's
+       screen and then Stop. (The controller's buttons do nothing there, so the game cannot be
+       stopped by accident.)
   If it does not connect, Droidipelago's screen (and the app's Games tab) says so after a few
   minutes: RetroArch never answering means Network Commands is off or RetroArch is too old;
   RetroArch answering with no game running usually means the core is missing (get it in RetroArch's
