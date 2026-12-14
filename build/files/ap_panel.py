@@ -289,7 +289,17 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/":
             return self.reply(200, PAGE.replace("__PAGE_ID__", PAGE_ID).encode("utf-8"), "text/html; charset=utf-8")
         if path == "/api/hello":
-            return self.json({"droidipelago": "companion-page", "version": 1})
+            # "folder": the Droidipelago folder the game was started from, as the launcher saw it (launch.sh writes
+            # folder.txt): the companion app warns when it edits another one.
+            hello = {"droidipelago": "companion-page", "version": 1}
+            try:
+                with open(os.path.join(LOGS, "folder.txt"), encoding="utf-8") as f:
+                    folder = f.readline().strip()
+                if folder:
+                    hello["folder"] = folder
+            except OSError:
+                pass
+            return self.json(hello)
         if path == "/api/log":
             params = dict(p.split("=", 1) for p in query.split("&") if "=" in p)
             try:
