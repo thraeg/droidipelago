@@ -12,6 +12,30 @@ licence, and some of them may not be sold. LICENSES.txt next to this file lists 
 licence and where its source code is. If you pass this folder on, pass on all of it.
 
 
+QUICK START
+-----------
+
+  With the Droidipelago app (one-screen and two-screen handhelds alike):
+    1. Install DroidDeck, open it, and let it finish its setup. Press Play once and sign in to
+       Steam, then exit back to DroidDeck. (Android 14 or newer: also see step 3 of "One-time
+       setup" below.)
+    2. Install the Droidipelago app (Droidipelago.apk, from the releases page) and open it. If you
+       are reading this, you already have the Droidipelago folder: press "Choose my Droidipelago
+       folder" and pick it.
+    3. Add the Droidipelago tile to DroidDeck (step 6 of "One-time setup" below).
+    4. In the app, press the add button (a + in a circle) and choose the patch file from your room
+       page. The app walks you through the rest: the room, the ROM, any extra file and the tracker.
+    5. Press the play button next to the game in the app's Games tab (or open DroidDeck yourself)
+       and open the Droidipelago tile.
+  Without the app, see "One-time setup" and "Where your files go" below.
+
+  New to Archipelago? A multiworld is one shared session: each player picks a game and its options
+  (a settings file called a YAML), and Archipelago shuffles everyone's items together. It is played
+  in a room, a page on archipelago.gg with an address such as archipelago.gg:12345. Your slot is
+  your player name in that room. For most games the room page has a "Download Patch File" link next
+  to your name: that small file turns your own copy of the game into your randomized version.
+
+
 WHAT THIS IS
 ------------
 
@@ -56,6 +80,106 @@ WHAT THIS IS
   Not yet:        other systems.
   Each game played so far, and what it needs (a particular ROM version, say), is listed at
       https://github.com/thraeg/droidipelago/blob/main/docs/COMPATIBILITY.md
+
+
+ONE-TIME SETUP (about 20 minutes, mostly waiting)
+-------------------------------------------------
+
+  1. Install DroidDeck on the handheld, open it, and let it finish its own setup.
+  2. In DroidDeck press Play once and sign in to Steam, then exit back to DroidDeck. You never need
+     Steam again; DroidDeck downloads the part that runs PC programs through it.
+  3. Android 14 or newer only: in Android's Settings > System > Developer options, turn on
+     "Disable child process restrictions".
+  4. Unzip the download (Droidipelago-core.zip, or one of the two others: see "Which download"
+     below), or let the Droidipelago app download it for you (see "The Droidipelago app"), so the whole "Droidipelago" folder sits on the handheld. The top of
+     internal storage (next to Download, DCIM, Music ...) is the easiest place to find again, but
+     anywhere works, Download or an SD card included, as long as the folder stays together.
+     To unzip it on the handheld itself, use Android's own Files app:
+       a. Open Files, go to Download and tap the zip. It opens like a folder, with one
+          folder, "Droidipelago", inside.
+       b. Press and hold that "Droidipelago" folder, open the three-dot menu (top right) and choose
+          "Extract to...".
+       c. It offers Downloads first; pressing "Extract" there is fine. For the top of internal
+          storage, first open the menu at the top left and choose your handheld's name (for example
+          "AYN Thor"). Files shows nothing when it is done; it takes under a minute.
+  5. Put your patch file in Droidipelago/patches and the ROM it is for in Droidipelago/roms (see
+     "Where your files go" below; plus the .apworld file in Droidipelago/apworlds if it is a community
+     game). Or let the Droidipelago app do it: its add button copies each file to the right place.
+  6. Add the launcher to DroidDeck:
+       a. In DroidDeck go to the "Desktop" tab.
+       b. Press the "+" button (bottom of the screen, to the right of "Open desktop").
+          A window called "Add an app" opens, with "Script" already selected at the top.
+       c. Press "Choose file", open the Droidipelago folder and pick  Droidipelago.sh
+       d. Press "Add".
+     A tile called "Droidipelago" now appears first under "Emulators & apps" on the Desktop tab.
+
+  That is the last time you need the Add screen. For a new game or a new multiworld, just put the new
+  patch file in Droidipelago/patches (and the ROM in Droidipelago/roms if it is a different game).
+
+  Which download: all three play the same games.
+      Droidipelago-core.zip     the usual choice: has the emulators for console games
+      Droidipelago-minimal.zip  the smallest: no emulators
+      Droidipelago.zip          everything, with the PC games too (Meritous, VVVVVV, and the programs
+                                for DOOM, Heretic and Aquaria)
+  What yours leaves out is downloaded once, by itself, the first time you start a game that needs it.
+  A screen shows how far it is and has a Cancel button; if it stops half way, starting the game again
+  carries on from there. If the handheld will be offline when you start a new game, take
+  Droidipelago.zip, or download the part ahead of time in the Droidipelago app (Settings tab,
+  "Emulators and PC games"; the same screen removes ones you no longer need, and your saves stay).
+
+
+PLAYING
+-------
+
+  On DroidDeck's Desktop tab, select the "Droidipelago" tile and press "Open". The very first start
+  unpacks the download and takes a minute or two on a black screen; after that a game starts in
+  about 30 to 45 seconds. The game opens full screen, already connected to your room. Your save is
+  kept between sessions, and a copy of it is kept in Droidipelago/saves (see "Your saves" below).
+
+  If something is missing or damaged (no patch file, a patch file or .apworld that did not download
+  completely, no matching ROM, the wrong version of the ROM, no .apworld), the game does not start
+  and a full-screen message says what is wrong and what to add. It stays for 90 seconds or until you
+  tap the screen (time with the screen off does not count); after it, DroidDeck shows its own "The
+  session ended" screen, which is expected. The same text is kept in Droidipelago/logs/<game>/launcher.log.
+  If the emulator or game crashes while you play, a message says so once your saves are copied to
+  Droidipelago/saves; start the game again to carry on.
+
+  The same two buttons work in every game:
+      click the right stick (R3)   open or close the menu
+      click the left stick (L3)    pause / unpause
+
+  The menu (SNES, PlayStation, Genesis, DS and N64 games show RetroArch's own menu instead, which has
+  the same things):
+      Resume game, Pause emulation, Save state, Load state, Reboot core, Quit game, connection status.
+      Move with the D-pad, choose with A, go back with B. On Save state and Load state, press left or
+      right to pick one of nine slots.
+  BizHawk's own menu bar (at the top of the window) is not on a button. To put it on one, add a line
+  such as  BIZ_MENU_KEYS="X1 RightTrigger"  to the game's .conf file (Droidipelago/<patch name>.conf).
+
+  Kirby's Dream Land 3 and Yoshi's Island run in a different emulator (Snes9x), and so do Lufia II,
+  A Link to the Past, EarthBound and SMZ3, which run faster in it. Their menu is different: clicking the right stick (R3) leaves full screen and shows a menu bar at the top, which
+  you use by touching the screen. File has Save State, Load State (ten slots each) and Quit. Click
+  the right stick again to go back to full screen. L3 pauses as usual.
+
+  Meritous is not an emulated game and has none of this: Start pauses it, and Select asks whether to
+  quit. It saves when you activate one of its save points (B). DOOM, DOOM II, Heretic, VVVVVV and
+  Aquaria have no such menu either: they have their own menus (Start in DOOM and Heretic, B in VVVVVV,
+  L3 in Aquaria), and quitting the game from its menu ends the session. APQuest has neither.
+
+  The room connection looks after itself:
+    - archipelago.gg pauses a room nobody has used for two hours. Droidipelago opens the room's web
+      page for you, which wakes it, and connects once it is up (give it up to a minute). This needs a
+      patch file downloaded from the room page, or the ROOM= setting below.
+    - When the handheld's screen turns off, or you leave the game for another app, DroidDeck freezes the
+      game and the room drops the connection. When you come back it reconnects within about half a
+      minute, and anything sent to you in the meantime arrives then.
+  The menu's status line shows whether you are connected, and to which room address. Games that run in
+  RetroArch show it as a notification at the bottom of the screen instead: once the game is up, after
+  the handheld wakes, every 30 seconds while the room is not connected (with how long it has been), and
+  once it is connected again (with how many checks went through then). Checks you make while
+  disconnected are not lost: the game keeps them and they are sent as soon as the room is back.
+  RetroArch games also show a notification for every item you send, find or receive. To turn those off,
+  put the line  NOTIFY_ITEMS=0  in  Droidipelago/settings.conf  (see "If something goes wrong").
 
 
 WHERE YOUR FILES GO
@@ -292,105 +416,6 @@ WHERE YOUR FILES GO
     someone gave you one, or you want to write one, read README.txt in the Droidipelago/recipes folder.
     Droidipelago shows what a recipe does and asks before it uses it. Say yes only if you trust where
     it came from: a game or mod can do anything a program in DroidDeck can do.
-
-
-ONE-TIME SETUP (about 20 minutes, mostly waiting)
--------------------------------------------------
-
-  1. Install DroidDeck on the handheld, open it, and let it finish its own setup.
-  2. In DroidDeck press Play once and sign in to Steam, then exit back to DroidDeck. You never need
-     Steam again; DroidDeck downloads the part that runs PC programs through it.
-  3. Android 14 or newer only: in Android's Settings > System > Developer options, turn on
-     "Disable child process restrictions".
-  4. Unzip the download (Droidipelago-core.zip, or one of the two others: see "Which download"
-     below) so the whole "Droidipelago" folder sits on the handheld. The top of
-     internal storage (next to Download, DCIM, Music ...) is the easiest place to find again, but
-     anywhere works, Download or an SD card included, as long as the folder stays together.
-     To unzip it on the handheld itself, use Android's own Files app:
-       a. Open Files, go to Download and tap the zip. It opens like a folder, with one
-          folder, "Droidipelago", inside.
-       b. Press and hold that "Droidipelago" folder, open the three-dot menu (top right) and choose
-          "Extract to...".
-       c. It offers Downloads first; pressing "Extract" there is fine. For the top of internal
-          storage, first open the menu at the top left and choose your handheld's name (for example
-          "AYN Thor"). Files shows nothing when it is done; it takes under a minute.
-  5. Put your patch file in Droidipelago/patches and the ROM it is for in Droidipelago/roms (see
-     above; plus the .apworld file in Droidipelago/apworlds if it is a community game).
-  6. Add the launcher to DroidDeck:
-       a. In DroidDeck go to the "Desktop" tab.
-       b. Press the "+" button (bottom of the screen, to the right of "Open desktop").
-          A window called "Add an app" opens, with "Script" already selected at the top.
-       c. Press "Choose file", open the Droidipelago folder and pick  Droidipelago.sh
-       d. Press "Add".
-     A tile called "Droidipelago" now appears first under "Emulators & apps" on the Desktop tab.
-
-  That is the last time you need the Add screen. For a new game or a new multiworld, just put the new
-  patch file in Droidipelago/patches (and the ROM in Droidipelago/roms if it is a different game).
-
-  Which download: all three play the same games.
-      Droidipelago-core.zip     the usual choice: has the emulators for console games
-      Droidipelago-minimal.zip  the smallest: no emulators
-      Droidipelago.zip          everything, with the PC games too (Meritous, VVVVVV, and the programs
-                                for DOOM, Heretic and Aquaria)
-  What yours leaves out is downloaded once, by itself, the first time you start a game that needs it.
-  A screen shows how far it is and has a Cancel button; if it stops half way, starting the game again
-  carries on from there. If the handheld will be offline when you start a new game, take
-  Droidipelago.zip, or download the part ahead of time in the Droidipelago app (Settings tab,
-  "Emulators and PC games"; the same screen removes ones you no longer need, and your saves stay).
-
-
-PLAYING
--------
-
-  On DroidDeck's Desktop tab, select the "Droidipelago" tile and press "Open". The very first start
-  unpacks the download and takes a minute or two on a black screen; after that a game starts in
-  about 30 to 45 seconds. The game opens full screen, already connected to your room. Your save is
-  kept between sessions, and a copy of it is kept in Droidipelago/saves (see "Your saves" below).
-
-  If something is missing or damaged (no patch file, a patch file or .apworld that did not download
-  completely, no matching ROM, the wrong version of the ROM, no .apworld), the game does not start
-  and a full-screen message says what is wrong and what to add. It stays for 90 seconds or until you
-  tap the screen (time with the screen off does not count); after it, DroidDeck shows its own "The
-  session ended" screen, which is expected. The same text is kept in Droidipelago/logs/<game>/launcher.log.
-  If the emulator or game crashes while you play, a message says so once your saves are copied to
-  Droidipelago/saves; start the game again to carry on.
-
-  The same two buttons work in every game:
-      click the right stick (R3)   open or close the menu
-      click the left stick (L3)    pause / unpause
-
-  The menu (SNES, PlayStation, Genesis, DS and N64 games show RetroArch's own menu instead, which has
-  the same things):
-      Resume game, Pause emulation, Save state, Load state, Reboot core, Quit game, connection status.
-      Move with the D-pad, choose with A, go back with B. On Save state and Load state, press left or
-      right to pick one of nine slots.
-  BizHawk's own menu bar (at the top of the window) is not on a button. To put it on one, add a line
-  such as  BIZ_MENU_KEYS="X1 RightTrigger"  to the game's .conf file (Droidipelago/<patch name>.conf).
-
-  Kirby's Dream Land 3 and Yoshi's Island run in a different emulator (Snes9x), and so do Lufia II,
-  A Link to the Past, EarthBound and SMZ3, which run faster in it. Their menu is different: clicking the right stick (R3) leaves full screen and shows a menu bar at the top, which
-  you use by touching the screen. File has Save State, Load State (ten slots each) and Quit. Click
-  the right stick again to go back to full screen. L3 pauses as usual.
-
-  Meritous is not an emulated game and has none of this: Start pauses it, and Select asks whether to
-  quit. It saves when you activate one of its save points (B). DOOM, DOOM II, Heretic, VVVVVV and
-  Aquaria have no such menu either: they have their own menus (Start in DOOM and Heretic, B in VVVVVV,
-  L3 in Aquaria), and quitting the game from its menu ends the session. APQuest has neither.
-
-  The room connection looks after itself:
-    - archipelago.gg pauses a room nobody has used for two hours. Droidipelago opens the room's web
-      page for you, which wakes it, and connects once it is up (give it up to a minute). This needs a
-      patch file downloaded from the room page, or the ROOM= setting below.
-    - When the handheld's screen turns off, or you leave the game for another app, DroidDeck freezes the
-      game and the room drops the connection. When you come back it reconnects within about half a
-      minute, and anything sent to you in the meantime arrives then.
-  The menu's status line shows whether you are connected, and to which room address. Games that run in
-  RetroArch show it as a notification at the bottom of the screen instead: once the game is up, after
-  the handheld wakes, every 30 seconds while the room is not connected (with how long it has been), and
-  once it is connected again (with how many checks went through then). Checks you make while
-  disconnected are not lost: the game keeps them and they are sent as soon as the room is back.
-  RetroArch games also show a notification for every item you send, find or receive. To turn those off,
-  put the line  NOTIFY_ITEMS=0  in  Droidipelago/settings.conf  (see "If something goes wrong").
 
 
 PLAYSTATION 2: RATCHET & CLANK 2 IN ARMSX2 (EXPERIMENTAL)
@@ -702,10 +727,10 @@ THE DROIDIPELAGO APP, AND TWO-SCREEN HANDHELDS
 
   Using it:
     - Open "Droidipelago" on the bottom screen, the same way you open any app there. The
-      first time, it asks for your Droidipelago folder: press "Choose Existing Droidipelago Folder", open
+      first time, it asks for your Droidipelago folder: press "Choose my Droidipelago folder", open
       the Droidipelago folder (the one with Droidipelago.sh in it) in Android's folder picker, press "Use
       this folder", then "Allow". The app can then read and change that folder only. If you do not have
-      the folder yet, press "Automatically Download Latest Droidipelago Release" instead,
+      the folder yet, press "Download Droidipelago" instead,
       and choose which of the three downloads you want.
     - You can open it before or after starting a game: once a game is running it switches to its
       "Running" tab and shows the game by itself (until then that tab says "No game is running"). You can leave it
@@ -730,7 +755,8 @@ THE DROIDIPELAGO APP, AND TWO-SCREEN HANDHELDS
     them.
     - Games: your patch files (and game files), and which one starts the next time you open the
       Droidipelago tile. "The newest file" is the usual way; picking another one keeps it until you
-      pick again. The pencil button next to a game shows everything it needs (room, ROM, tracker...)
+      pick again. The play button (a triangle) next to a game makes it the one that plays next
+      and opens DroidDeck's Desktop tab, where you open the Droidipelago tile. The pencil button next to a game shows everything it needs (room, ROM, tracker...)
       and lets you change it, the room included: its address and password, your room's page, and
       "Show items and hints", which shows the items you have received and the hints for your slot from
       the room's page on archipelago.gg (needs internet; works without starting the game). Leave the
@@ -989,7 +1015,7 @@ IF SOMETHING GOES WRONG
                               Past, EarthBound or SMZ3 in RetroArch with an older Droidipelago, put
                               this in that game's .conf file to carry on from your save there
       NATIVE_HELPERS=0        run the status line and the app's game page under x86 translation like
-                              the rest, instead of on the handheld's own Python; only if the Game tab
+                              the rest, instead of on the handheld's own Python; only if the Running tab
                               or the room status stops working
       FEX_LOG=1               keep the x86 translation's own notes in the logs, for looking into a
                               crash (the logs get much longer)
