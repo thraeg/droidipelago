@@ -1,23 +1,18 @@
 # Droidipelago
 
-**Play [Archipelago](https://archipelago.gg) multiworld games on an Android handheld.**
+**Play [Archipelago](https://archipelago.gg) multiworld games on an Android handheld or other device.**
 
-Droidipelago is an unofficial fan project. It is not affiliated with, or endorsed by, the Archipelago project or DroidDeck.
+**Disclaimers**
+> Droidipelago is an unofficial fan project. It is not affiliated with, or endorsed by, the Archipelago project, DroidDeck, or any of the other projects it uses. All credit to those original developers; don't blame them if something doesn't work.
+> 
+> Most of its code and documentation was written by an AI coding assistant, under the direction of an experienced human software engineer.
+> 
+> No copyrighted games, ROMs, or BIOS files are included. Any copyrighted files you use must be your own legally acquired copies.
+> 
+> Community content is automatically cataloged on a best-effort basis. It has not been vetted, and is at your own risk.
 
-Most of its code and documentation was written by an AI coding assistant, under the direction of a human who
-decided what to build and tested it on real handhelds.
-
-Archipelago shuffles the items of several players' games across all of them. For emulated games that takes an
-emulator and an Archipelago client running side by side, and those exist for PCs, not for Android.
-[DroidDeck](https://github.com/Droid-Deck/DroidDeck) can run PC (Linux) programs on a handheld, so Droidipelago
-packs the emulators and the client into one folder with a launcher that reads your patch file, finds your ROM,
-builds the randomized game, starts the right emulator and client, and connects them to your room. The
-**Droidipelago app** sets it all up with you and, on a two-screen handheld, shows the room's messages, hints and
-tracker on the second screen while you play.
-
-You bring your own ROM and the patch file from your room. No games, ROMs or BIOS files are included.
-
-> **New to Archipelago?** A *multiworld* is one shared game session: each player picks a game and its options (a
+**New to Archipelago?**
+> A *multiworld* is one shared game session: each player picks a game and its options (a
 > settings file called a *YAML*), and Archipelago shuffles everyone's items together. The multiworld is played in a
 > *room*, a page on [archipelago.gg](https://archipelago.gg) with an address such as `archipelago.gg:12345`. Your
 > *slot* is your player name in that room. For most games, the room page has a **Download Patch File** link next to
@@ -26,18 +21,23 @@ You bring your own ROM and the patch file from your room. No games, ROMs or BIOS
 > [setup guides](https://archipelago.gg/games) explain each game's options. Droidipelago takes over from the point
 > where a guide says to open the patch file on a PC.
 
+Archipelago is PC-focused, expecting players to run the game or emulator alongside a client. Droidipelago is designed to 
+bring that experience to Android handhelds, automating as much of the setup as possible. It primarily focuses on emulated
+retro console games, though a handful of PC games have also been tested.
+
+Droidipelago contains a runtime bundle that runs inside [DroidDeck](https://github.com/Droid-Deck/DroidDeck) and 
+packs the emulators and the client into one folder with a launcher that reads your patch file, finds your ROM,
+builds the randomized game, starts the right emulator and client, and connects them to your room. The
+**Droidipelago app** sets it all up with you and, on a two-screen handheld, shows the room's messages, hints and
+tracker on the second screen while you play.
+
+
 ## What works
 
 | | Systems |
 |---|---|
-| Played on a handheld | Game Boy, Game Boy Color, Game Boy Advance, NES, SNES, Nintendo 64, PlayStation, Atari 2600, Master System |
-| Should work, not yet tried | Game Gear |
-| Experimental | Genesis / Mega Drive, Nintendo DS |
-| Experimental, in another emulator app | PlayStation 2 (Ratchet & Clank 2, in ARMSX2), GameCube (Metroid Prime and Paper Mario: The Thousand-Year Door, in Dolphin), Nintendo 3DS (A Link Between Worlds, in Azahar). See the player guide. |
-
-Each of the 26 games listed in [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) has been patched, started
-and connected to a real room on an AYN Thor, and was sent an item there. Other games on the same systems
-usually work the same way.
+| Played within DroidDeck| Game Boy, Game Boy Color, Game Boy Advance, NES, SNES, Nintendo 64, PlayStation, Atari 2600, Master System, Genesis / Mega Drive, Nintendo DS  |
+| Played in a standalone emulator app | PlayStation 2 (Ratchet & Clank 2, in ARMSX2), GameCube (Metroid Prime and Paper Mario: The Thousand-Year Door, in Dolphin), Nintendo 3DS (A Link Between Worlds, in Azahar). See the player guide. |
 
 Some PC games work too. Instead of a patch file, they use your slot name and the room address, which the app asks for:
 
@@ -54,13 +54,13 @@ and please report what you find.
 
 ## What you need
 
-- An Android handheld that runs DroidDeck, with about 1 GB of free storage.
+- An Android handheld that runs DroidDeck, with about 1 GB of free storage. 
 - A place in an Archipelago multiworld: your game set up and the room hosted on
   [archipelago.gg](https://archipelago.gg) as usual. Each game's page under
   [archipelago.gg/games](https://archipelago.gg/games) has its options and setup guide.
 - Your own ROM of the game, in the exact version its setup guide asks for.
 
-## Setting up (about 20 minutes, mostly waiting)
+## Setting up
 
 1. **Install DroidDeck** on the handheld, open it, and let it finish its own setup.
 2. **Sign in to Steam once.** In DroidDeck press Play, sign in to Steam, wait for its downloads to finish, then
@@ -83,31 +83,6 @@ and please report what you find.
    you: the room, the game's `.apworld` file if it needs one, your ROM (checked against the patch file and copied
    into the folder), and the tracker.
 
-### Setting up without the app
-
-Instead of steps 4, 5 and 7:
-
-1. **Download `Droidipelago-core.zip`** from the [releases page](../../releases) and unzip it on the handheld.
-   (There are two others, which play the same games: `Droidipelago-minimal.zip` is smaller and has no
-   emulators, and `Droidipelago.zip` also has the PC games. Whatever yours leaves out is downloaded once, by
-   itself, the first time you start a game that needs it.) The top of internal storage (next to Download and
-   DCIM) is the easiest place to find again, but anywhere works, Download or an SD card included, as long as the
-   `Droidipelago` folder stays together. Android's own Files app does this:
-   1. Open Files, go to Download and tap the zip. It opens like a folder, with one folder,
-      `Droidipelago`, inside.
-   2. Press and hold that `Droidipelago` folder, then open the ⋮ menu (top right) and choose **Extract to…**.
-   3. It offers Downloads first; pressing **Extract** there is fine. For the top of internal storage, first
-      open the ☰ menu (top left) and choose your handheld's name (for example "AYN Thor").
-
-   Files shows nothing when it is done; it takes under a minute. If you unzip on a computer instead, copy the
-   whole `Droidipelago` folder across.
-2. **Add your files:**
-
-   | Folder | What goes in it |
-   |---|---|
-   | `Droidipelago/patches/` | The patch file from your room page ("Download Patch File" next to your name). Keep its name. For a PC game, a small text file instead (see `README.txt`). |
-   | `Droidipelago/roms/` | Your own ROM for that game. Any file name (a few games ask for a set one, and say so on screen); a zip is fine. For a PC game, its data file or folder. |
-   | `Droidipelago/apworlds/` | Only for community games: that game's `.apworld` file. |
 
 ## Playing
 
