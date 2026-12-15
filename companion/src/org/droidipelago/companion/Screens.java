@@ -1087,7 +1087,8 @@ final class Screens {
         sw("TRACKER_DOWNLOAD", "1", "Download tracker packs",
             "The first time you play a game, fetch its PopTracker pack from its author's page: the version"
                 + " Droidipelago's list has checked (TRACKER_DOWNLOAD=latest in settings.conf: the newest instead). Off: only"
-                + " the packs you put in Droidipelago/trackers."),
+                + " the packs you put in Droidipelago/trackers. The list of packs is gathered automatically from community"
+                + " sources, on a best-effort basis: the packs have not been vetted, and you use them at your own risk."),
         new Opt("TRACKER_PACK", "", "Tracker pack",
             "Automatic uses the pack made for your game (the newest, if there are several).", null, true),
         new Opt("TRACKER_VARIANT", "", "Tracker variant",
@@ -1141,9 +1142,11 @@ final class Screens {
 
     /**
      * Settings the tab does not show, not even under Advanced; settings.conf still takes them. START_SCREEN: rarely
-     * wanted off. TRACKER_PACK: a pack belongs to one game, so it is chosen on that game's page (its .conf).
+     * wanted off. TRACKER_PACK, TRACKER_VARIANT and TRACKER_SIZE: they
+     * belong to one game's pack, so they go in that game's .conf.
      */
-    static final java.util.Set<String> NOT_SHOWN = new java.util.HashSet<>(java.util.Arrays.asList("START_SCREEN", "TRACKER_PACK"));
+    static final java.util.Set<String> NOT_SHOWN = new java.util.HashSet<>(java.util.Arrays.asList("START_SCREEN", "TRACKER_PACK",
+        "TRACKER_VARIANT", "TRACKER_SIZE"));
 
     /** A few words under a group's heading, before its settings. */
     private void groupIntro(LinearLayout c, String group) {
@@ -1190,7 +1193,7 @@ final class Screens {
             adv.setVisibility(open ? View.VISIBLE : View.GONE);
             fold.setText((open ? "\u25BE" : "\u25B8") + "  Advanced");
         });
-        note(adv, "Only needed when something is not working, or to fine-tune the tracker.");
+        note(adv, "Only needed when something is not working.");
         for (Opt o : OPTS) if (!placed.contains(o.key) && !NOT_SHOWN.contains(o.key)) addOpt(adv, o, d);
         a.setScreen(scroll(c));
     }
