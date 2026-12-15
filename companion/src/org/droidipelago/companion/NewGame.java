@@ -365,15 +365,23 @@ final class NewGame {
     private void emulatorStep(LinearLayout box, Data d) {
         Game g = d.g;
         Folder f = a.folder;
+        String patch = g.gameFile ? "" : Parts.ending(g.file.name), rom = g.gameFile ? Parts.ending(g.rom) : g.romEnding;
         bg(() -> {
-            String emu = Updates.partsHere(f).needs.emulator(g.pcGame, g.gameFile ? "" : Parts.ending(g.file.name),
-                g.gameFile ? Parts.ending(g.rom) : g.romEnding, setting(d, "SNES_EMULATOR"), "");
-            return emu == null ? "" : emu;
-        }, (emu, err) -> {
-            if (!box.isAttachedToWindow()) return;
-            if (emu != null && !emu.isEmpty() && !emu.equals("retroarch")) return;     // BizHawk, Snes9x, an app...
+            Parts.Needs n = Updates.partsHere(f).needs;
+            return new String[] {
+                nz(n.emulator(g.pcGame, patch, rom, setting(d, "SNES_EMULATOR"), "")),      // this game, as it is set now
+                n.sni(patch, rom),                                                       // its SNES kind, or null
+                n.emulator(g.pcGame, patch, rom, nz(d.settings.get("SNES_EMULATOR")), nz(d.settings.get("RETROARCH"))),
+            };
+        }, (r, err) -> {
+            if (r == null || !box.isAttachedToWindow()) return;
+            // Without runtime/parts.txt (an older Droidipelago folder), the launcher's own rule: a ROM ending .sfc or
+            // .smc goes through SNI, so it is an SNES game.
+            if (r[1] == null && r[0].isEmpty() && (rom.equalsIgnoreCase(".sfc") || rom.equalsIgnoreCase(".smc"))) r[1] = "snes";
+            // RetroArch games (or ones the files do not tell) and SNES games; not BizHawk, PC games or other apps
+            if (r[1] == null && !r[0].isEmpty() && !r[0].equals("retroarch")) return;
             s.heading(box, "Emulator");
-            s.emulatorForm(box, g, d.settings, d.own);
+            s.emulatorForm(box, g, r[1], r[2], d.own);
         });
     }
 

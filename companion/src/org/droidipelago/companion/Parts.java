@@ -140,6 +140,19 @@ final class Parts {
             return emu;
         }
 
+        /**
+         * How a game goes through SNI (SNES games): "snes" (RetroArch unless SNES_EMULATOR says otherwise),
+         * "prefer-snes9x" (Snes9x unless it says otherwise) or "snes9x" (Snes9x only); null for other games.
+         */
+        String sni(String patch, String rom) {
+            List<String> r = row("patch", patch);
+            if (r == null && !patch.isEmpty()) r = row("result", rom);
+            if (r == null) r = row("rom", rom);
+            if (r == null || r.isEmpty()) return null;
+            String emu = r.get(0);
+            return emu.equals("snes") || emu.equals("snes9x") || emu.equals("prefer-snes9x") ? emu : null;
+        }
+
         List<String> of(String pcGame, String patch, String rom, String snes, String retroArch) {
             if (!pcGame.isEmpty()) return row("game", pcGame);
             List<String> r = row("patch", patch);

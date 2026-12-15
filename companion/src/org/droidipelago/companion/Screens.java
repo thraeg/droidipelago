@@ -743,28 +743,61 @@ final class Screens {
      * The room fields for a game: slot (a game file's own), address, password and room page. A game file keeps them
      * in itself; a patch file's go in its <game>.conf. {@code saved} runs after each save.
      */
+    static final String RA_DROIDDECK = "RetroArch (DroidDeck)", RA_ANDROID = "RetroArch (Android \u2013 manual setup required)",
+        SNES9X = "Snes9x (DroidDeck)";
+
+    /** The name an emulator from {@link Parts.Needs#emulator} goes by in the app, or null. */
+    static String emulatorName(String emu) {
+        if (emu == null) return null;
+        switch (emu) {
+            case "retroarch": return RA_DROIDDECK;
+            case "retroarch-app": return RA_ANDROID;
+            case "snes9x": return SNES9X;
+            default: return null;
+        }
+    }
+
     /**
-     * RETROARCH= for one game, in its <game>.conf (read after settings.conf): the RetroArch app, Droidipelago's own
-     * RetroArch, or whatever settings.conf says. Games that do not run in RetroArch ignore it.
+     * The emulator for one game, in its <game>.conf (read after settings.conf): RETROARCH= (Droidipelago's RetroArch
+     * or the RetroArch app) and, for SNES games, SNES_EMULATOR= (RetroArch or Snes9x); "Follow global setting"
+     * removes both. {@code sni}: the game's SNES kind from {@link Parts.Needs#sni} ("snes", "prefer-snes9x" or
+     * "snes9x"), null for other systems; {@code globalEmu}: what settings.conf alone gives it.
      */
-    void emulatorForm(LinearLayout c, Game g, Conf settings, Conf own) {
-        String cur = nz(own.get("RETROARCH")).toLowerCase(Locale.ROOT);
-        boolean global = "android".equals(nz(settings.get("RETROARCH")).toLowerCase(Locale.ROOT));
+    void emulatorForm(LinearLayout c, Game g, String sni, String globalEmu, Conf own) {
+        String ra = nz(own.get("RETROARCH")).toLowerCase(Locale.ROOT), sn = nz(own.get("SNES_EMULATOR")).toLowerCase(Locale.ROOT);
+        boolean snes = sni != null, needs9x = "snes9x".equals(sni);
+        String now = emulatorName(globalEmu);
         RadioGroup rg = new RadioGroup(a);
-        RadioButton same = radio(rg, "As in Settings", global ? "Now: the RetroArch app" : "Now: RetroArch in Droidipelago");
-        RadioButton inside = radio(rg, "RetroArch in Droidipelago", "The usual way");
-        RadioButton app = radio(rg, "The RetroArch app (experimental)",
-            "The RetroArch installed on this handheld, March 2026 or newer, with Network Commands on. Saves stay in that app.");
+        RadioButton same = radio(rg, "Follow global setting", now != null ? "Now: " + now : "As chosen in Settings");
+        RadioButton inside = null, app = null, s9 = null;
+        if (!needs9x) {
+            inside = radio(rg, RA_DROIDDECK, "A preconfigured installation of Linux RetroArch. Runs out of the box in the"
+                + " DroidDeck container.");
+            app = radio(rg, RA_ANDROID, "Uses your existing RetroArch installation on this device (including your customized"
+                + " controls, hotkeys, shaders, etc.). See Help for version and setting requirements.");
+        }
+        if (snes) s9 = radio(rg, SNES9X, needs9x
+            ? "A preconfigured Snes9x made for Archipelago (snes9x-nwa). Runs out of the box in the DroidDeck container. This"
+                + " game needs it: it does not work in RetroArch."
+            : "A preconfigured Snes9x made for Archipelago (snes9x-nwa). Runs out of the box in the DroidDeck container. Some"
+                + " SNES games run faster in it. Its saves are kept apart from RetroArch's.");
         c.addView(rg);
-        (cur.equals("android") ? app : cur.isEmpty() ? same : inside).setChecked(true);
-        note(c, "Only for games that run in RetroArch: SNES, Nintendo 64, PlayStation, Genesis, DS, Zillion, Gauntlet Legends.");
+        RadioButton checked = s9 != null && sn.equals("snes9x") ? s9
+            : app != null && (ra.equals("android") || ra.equals("app")) ? app
+            : inside != null && (ra.equals("droidipelago") || sn.equals("retroarch")) ? inside : same;
+        checked.setChecked(true);
+        final RadioButton fInside = inside, fApp = app, fS9 = s9;
         rg.setOnCheckedChangeListener((group, id) -> {
-            String v = id == app.getId() ? "android" : id == inside.getId() ? "droidipelago" : null;
+            boolean toApp = fApp != null && id == fApp.getId(), toInside = fInside != null && id == fInside.getId();
+            boolean toS9 = fS9 != null && id == fS9.getId();
+            String raValue = toApp ? "android" : toInside ? "droidipelago" : null;
+            String snesValue = !snes ? null : toS9 ? "snes9x" : toApp || toInside ? "retroarch" : null;
             Folder f = a.folder;
             background(() -> {  // folder access stays off the main thread
                 try {
                     Conf conf = new Conf(f.readText(f.rootId, g.confName()), false);
-                    conf.set("RETROARCH", v);
+                    conf.set("RETROARCH", raValue);
+                    conf.set("SNES_EMULATOR", snesValue);
                     f.writeText(f.rootId, g.confName(), conf.text());
                     toast("Saved in " + g.confName());
                 } catch (IOException | RuntimeException e) {
@@ -1027,13 +1060,13 @@ final class Screens {
         new Opt("SNES_EMULATOR", "", "Emulator for SNES games",
             "Automatic uses Snes9x for Kirby's Dream Land 3 and Yoshi's Island, which need it, and for Lufia II, A Link to the"
                 + " Past, EarthBound and SMZ3, which run faster in it; RetroArch for the rest. The two keep separate saves.",
-            new String[][] {{"", "Automatic"}, {"retroarch", "RetroArch"}, {"snes9x", "Snes9x"}}, false),
+            new String[][] {{"", "Automatic"}, {"retroarch", "RetroArch"}, {"snes9x", SNES9X}}, false),
         new Opt("RETROARCH", "", "Emulator for RetroArch games",
-            "SNES, Nintendo 64, PlayStation, Genesis, DS, Zillion and Gauntlet Legends. The RetroArch app (experimental) runs"
-                + " them in the RetroArch installed on this handheld, without x86 translation; it needs a RetroArch from March"
-                + " 2026 or newer with Network Commands on, and its saves stay in that app. Each game can also choose for"
-                + " itself in its Edit screen.",
-            new String[][] {{"", "RetroArch in Droidipelago"}, {"android", "The RetroArch app (experimental)"}}, false),
+            "SNES, Nintendo 64, PlayStation, Genesis, DS, Zillion and Gauntlet Legends. " + RA_DROIDDECK + " is a preconfigured"
+                + " Linux RetroArch that runs out of the box in the DroidDeck container. " + RA_ANDROID + " uses your existing"
+                + " RetroArch on this device, with your own controls, hotkeys and shaders, and its saves stay in that app; see"
+                + " Help for version and setting requirements. Each game can also choose for itself on its own page.",
+            new String[][] {{"", RA_DROIDDECK}, {"android", RA_ANDROID}}, false),
         new Opt("PS2_FOLDER", "", "Folder for PS2 game discs",
             "Where Droidipelago puts the PS2 game disc it makes, for ARMSX2 to open: a folder ARMSX2 already lists, such as"
                 + " ROMs/ps2 (from the top of internal storage) or /storage/XXXX-XXXX/ROMs/ps2 on an SD card. Empty: the"
@@ -1293,6 +1326,20 @@ final class Screens {
             + " plays the game ticked under Games, or the newest one if none is ticked. The first start after an install or"
             + " update takes a minute or two on a black screen. After moving the Droidipelago folder, remove the tile and"
             + " add it again.", 16, TEXT, false);
+
+        heading(c, "Playing in your own RetroArch app");
+        text(c, "Games that run in RetroArch (SNES, Nintendo 64, PlayStation, Genesis, DS, Zillion, Gauntlet Legends) can"
+            + " use the RetroArch already installed on this handheld, with your own controls, hotkeys and shaders: choose "
+            + RA_ANDROID + " in Settings, or on one game's page under Emulator. It needs:", 16, TEXT, false);
+        text(c, "\u2022  RetroArch from 25 March 2026 or later: a nightly build (buildbot.libretro.com/nightly/android/,"
+            + " RetroArch_aarch64.apk for most handhelds) or a release after 1.22.2. Older versions start the game, but"
+            + " Droidipelago never connects to it.\n"
+            + "\u2022  In RetroArch: Settings > Network > Network Commands on (port 55355).\n"
+            + "\u2022  The game's core, from Load Core > Download a Core: bsnes-mercury Performance (SNES), Mupen64Plus-Next"
+            + " (Nintendo 64), PCSX-ReARMed (PlayStation), Genesis Plus GX (Genesis, Zillion), melonDS DS (DS).\n"
+            + "\u2022  Each time: start the Droidipelago tile, then open the game in RetroArch from Droidipelago/play (the"
+            + " Running tab has a button for it). Saves stay in RetroArch.\n"
+            + "More in the player guide, README.txt: \"Play in the RetroArch app instead\".", 15, DIM, false);
 
         heading(c, "While you play");
         text(c, "Click the right stick (R3) for the game's menu, and the left stick (L3) to pause. The Running tab shows"
