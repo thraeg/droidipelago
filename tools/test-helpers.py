@@ -9,6 +9,7 @@
 - ap_panel.py, run as the launcher runs it: only 127.0.0.1/localhost as Host, POST only with X-Droidipelago,
   /connect, /disconnect and /exit refused, a line sent reaching the client's pipe, and the tracker started
   only with the header.
+- aputil.StopScreen: msgbox.py --stop's answers, which no key and no stray tap can turn into stopping the game.
 - ap_status.py, run as the launcher runs it: the status line it writes as client.log goes from connecting to
   connected to lost.
 
@@ -230,6 +231,32 @@ with tempfile.TemporaryDirectory() as d:
     check("aputil: keep_running, .stop", not aputil.keep_running(stop, os.getpid()))
 check("aputil: keep_running, launcher gone", not aputil.keep_running("/nonexistent/.stop", 2 ** 22 + 12345)
       if os.name == "posix" else True)
+
+# aputil.StopScreen: msgbox.py --stop, the screen kept up while a game runs in an Android app. Neither a key (the
+# controller's A is Enter) nor a tap where the pointer already is may stop the game; only Stop playing, then Stop.
+STOP_BOX, KEEP_BOX, SURE_BOX = (500, 500, 780, 590), (200, 500, 580, 590), (700, 500, 1080, 590)
+ss = aputil.StopScreen(STOP_BOX, KEEP_BOX, SURE_BOX)
+check("StopScreen: no key does anything on the first screen", all(ss.key(t) is None for t in (2, 5, 60)) and ss.phase == "main")
+check("StopScreen: a tap on Stop playing without moving the pointer does nothing", ss.click(640, 540, 3) is None)
+ss.motion(0.2)
+check("StopScreen: the pointer put back as the screen comes up is not a move", ss.click(640, 540, 3) is None)
+ss.motion(4)
+check("StopScreen: a tap away from Stop playing does nothing", ss.click(100, 100, 5) is None and ss.phase == "main")
+check("StopScreen: Stop playing, pointer moved, asks again", ss.click(640, 540, 6) == "confirm")
+check("StopScreen: a second tap at once does not stop", ss.click(900, 540, 6.5) is None)
+check("StopScreen: a key on the question keeps playing (A is Enter)", ss.key(8) == "main" and ss.phase == "main")
+ss.motion(9)
+ss.click(640, 540, 10)
+check("StopScreen: on the question, a tap without moving the pointer does nothing", ss.click(900, 540, 12) is None)
+ss.motion(12)
+check("StopScreen: Keep playing goes back", ss.click(300, 540, 13) == "main")
+ss.motion(14)
+ss.click(640, 540, 15)
+check("StopScreen: no answer goes back after CONFIRM_SECONDS", ss.tick(20) is None and ss.tick(15 + ss.CONFIRM_SECONDS) == "main")
+ss.motion(50)
+ss.click(640, 540, 51)
+ss.motion(52)
+check("StopScreen: Stop on the question stops", ss.click(900, 540, 53) == "stop" and ss.phase == "stop")
 
 # ---------------------------------------------------------------- ap_panel and ap_status, as the launcher runs them
 def wait_for(cond, limit=10.0):

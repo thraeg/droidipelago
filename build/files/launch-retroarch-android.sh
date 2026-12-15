@@ -87,7 +87,8 @@ if [ "${BRIDGE:-0}" = 1 ]; then
 fi
 
 # ---- what the player does, on this session's screen. It stays up (it is also the window DroidDeck needs
-# for picture-in-picture) until the player says to stop.
+# for picture-in-picture) until the player stops: msgbox.py --stop, where neither the controller nor a stray tap
+# can end the game (a tap on Stop playing, then on Stop in a second question).
 EXTRA=
 [ "${CLIENT:-}" = gl ] && EXTRA="
 Gauntlet Legends, once: in RetroArch's Quick Menu > Core Options, set Count Per Op to 1 for this game."
@@ -100,9 +101,7 @@ MSG="1. On a handheld with one screen, press Home first, and leave DroidDeck's s
 
 3. Once only, in RetroArch: Settings > Network > Network Commands ON (port 55355). This needs a RetroArch nightly from 25 March 2026 or later (it may still call itself 1.22.2), or a release after 1.22.2: the 1.22.2 release and older cannot be reached.$EXTRA
 
-Droidipelago connects to the game by itself once it is running; RetroArch then shows \"Archipelago: connected to the room\". If the screen turns off, open DroidDeck once after turning it back on, then go back to RetroArch.
-
-Stop playing now?"
+Droidipelago connects to the game by itself once it is running; RetroArch then shows \"Archipelago: connected to the room\". If the screen turns off, open DroidDeck once after turning it back on, then go back to RetroArch."
 
 # What has gone wrong, if anything, from ra_wait.py's state: nothing answering for a while (Network Commands
 # off, or a RetroArch too old to have them), or RetroArch answering with no game for a while (most often the
@@ -129,20 +128,23 @@ if [ -n "${AP_SELFTEST:-}" ]; then              # (tools/test-norom.sh: what wou
   sleep 3                                         # (ra_wait.py writes its first line and its state)
   PROBLEM=$(ra_problem); [ -n "$PROBLEM" ] && echo "!! self-test: $PROBLEM"
   cp "$SHARED/play/retroarch-start.txt" "$RA_STATE" "$LOGS/" 2>/dev/null   # (play/'s copies go when the session ends)
-  "$PY" "$APP/msgbox.py" --seconds 2 --png "$LOGS/retroarch-app.png" --title "Play in the RetroArch app" "${PROBLEM:-$SHOWN}" 2>&1 | grep '^msgbox'
+  "$PY" "$APP/msgbox.py" --stop --seconds 2 --png "$LOGS/retroarch-app.png" --title "Play in the RetroArch app" "${PROBLEM:+$PROBLEM
+
+}$MSG" 2>&1 | grep '^msgbox'
   exit 0
 fi
 
-# Shown again every two minutes (and after "No"), so a problem appears without the player doing anything.
+# Shown again every two minutes, so a problem appears without the player doing anything (never while the player is
+# being asked whether to stop: msgbox.py waits for that answer).
 while :; do
   PROBLEM=$(ra_problem); TITLE="Play in the RetroArch app"
   [ "$(ra_state STATE)" = running ] && TITLE="Playing in the RetroArch app: connected"
   [ -n "$PROBLEM" ] && { TITLE="Droidipelago cannot reach the game in RetroArch"; echo "!! $PROBLEM"; }
-  "$PY" "$APP/msgbox.py" --ask --seconds 120 --title "$TITLE" "${PROBLEM:+$PROBLEM
+  "$PY" "$APP/msgbox.py" --stop --seconds 120 --title "$TITLE" "${PROBLEM:+$PROBLEM
 
 }$MSG" > "$LOGS/msgbox.log" 2>&1
   rc=$?
-  [ "$rc" = 0 ] && break                             # yes: stop
+  [ "$rc" = 0 ] && break                             # the player stopped
   [ "$rc" = 1 ] && { echo "!! the message could not be shown; waiting until the session ends"; while [ ! -f "$LOGS/.stop" ]; do sleep 5; done; break; }
 done
 echo "== the player stopped (RetroArch app route)"
