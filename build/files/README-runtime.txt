@@ -775,6 +775,31 @@ THE DROIDIPELAGO APP, AND TWO-SCREEN HANDHELDS
     file for a game's own room settings), so you can still change them by hand. Changes are used the
     next time a game starts.
 
+  On a handheld with one screen: the app beside the game, or floating over it
+    The app's Running tab keeps showing new items and hints while you play, as long as it is on
+    the screen somewhere. Two ways to put it there:
+    - Floating over the game: press the button with two overlapping squares, next to the one with
+      three lines. The app shrinks to a small window on top of whatever is in front, showing only
+      the newest items and hints in larger text. Tap the small window for its buttons: lines (items
+      and hints), a grid (the tracker picture, for a game with a tracker), and four corners (back to
+      the full app). Drag the window to any corner; pinch it to make it bigger. Drag it to the X at the
+      bottom of the screen, or tap it and press X, to close it.
+    - Side by side: Android's split screen. Open the list of recent apps, tap the Droidipelago
+      icon above its picture, choose "Split screen" (on some handhelds "Split left" or "Open in split
+      screen view"), then pick the app to share the screen with. Drag the line between the two to change their sizes.
+    Good to know:
+    - Float the app once the game is running, not while DroidDeck is still starting it: starting a
+      game needs a lot of memory, and Android may close the small window to free some (the app is
+      gone; open it again).
+    - The small window stays on top of DroidDeck's game screen and of the RetroArch, Dolphin and
+      Azahar apps, and keeps showing new lines there. DroidDeck can share the screen in split screen
+      too.
+    - Android shows only one small window at a time. For games played in another app (RetroArch,
+      Dolphin, Azahar, ARMSX2), DroidDeck's own small window (see "Keep DroidDeck running behind another
+      app") would be closed by the app's, which pauses DroidDeck. There, set DroidDeck's Background
+      behavior to Never, or put the app beside the game in split screen instead.
+    On a handheld with two screens (AYN Thor) neither is needed: the second screen does it.
+
   Without the app: set DroidDeck's bottom screen to Terminal and type  ap  for the same messages as
   plain text, where you can type hints and chat too.
 
