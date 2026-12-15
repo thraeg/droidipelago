@@ -385,14 +385,11 @@ final class Screens {
             if (warn != null) text(c, warn, 15, BAD, false);
             else if (d.raState != null && "running".equals(d.raState.get("STATE")))
                 text(c, "Droidipelago is connected to the game in RetroArch.", 15, ACCENT, false);
-            note(c, "Starts " + req.get("ROM").replaceFirst("^/storage/emulated/0/", "") + " in RetroArch with the core "
+            note(c, "Start it with \u25B6 RetroArch at the top of the Running tab: it opens "
+                + req.get("ROM").replaceFirst("^/storage/emulated/0/", "") + " in RetroArch with the core "
                 + (req.containsKey("CORE_NAME") ? req.get("CORE_NAME") : req.get("CORE")) + ". If RetroArch is already"
                 + " open with another game, close that game first (Quick Menu > Close Content): RetroArch quits without"
-                + " saving when it is sent a different game. If it only closes, press this again.");
-            button(c, "▶  Start in RetroArch", v -> {
-                String err = RetroArchStart.start(a, req);
-                if (err != null) toast(err);
-            });
+                + " saving when it is sent a different game. If it only closes, press it again.");
         }
         Game chosen = null;
         if (d.chosen != null && !d.chosen.isEmpty()) {

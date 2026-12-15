@@ -927,8 +927,8 @@ EXPERIMENTAL: PLAY IN THE RETROARCH APP INSTEAD
        open. (Or set Background behavior to Never once, and skip this step: see "Keep DroidDeck
        running behind another app" below.)
     3. Open RetroArch, Load Content, and pick the game in  Droidipelago/play/  (a game from your roms
-       folder is picked there instead). The Droidipelago app's Games tab has a "Start in RetroArch"
-       button that does this for you.
+       folder is picked there instead). The Droidipelago app has a RetroArch button at the top of
+       its Running tab that does this for you.
     4. Droidipelago connects by itself once the game runs; RetroArch shows "Archipelago: connected
        to the room". To stop, close the game in RetroArch, then tap Stop playing on Droidipelago's
        screen and then Stop. (The controller's buttons do nothing there, so the game cannot be

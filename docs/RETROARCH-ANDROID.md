@@ -254,8 +254,9 @@ RetroArch are affected. Without the line nothing changes.
    RetroArch" (Network Commands off, or 1.22.2 or older); in `answering` (VERSION answers, no game does; the
    nightlies open the port before any game), with "the core ... is probably missing" and where to get it. The
    title says "connected" once `running`.
-6. **Companion** (`RetroArchStart.java`): on the Games tab, while a game runs and `retroarch-start.txt`
-   exists, a "Start in RetroArch" button sends the intent above (on the main display, `setLaunchDisplayId(0)`),
+6. **Companion** (`RetroArchStart.java`): while a game runs and `retroarch-start.txt` exists, a "▶ RetroArch"
+   button that the app adds to the Running tab's bar (beside ☰; on the Games tab until 14 Dec 2026, where the
+   warnings below still are) sends the intent above (on the main display, `setLaunchDisplayId(0)`),
    with the core path from the installed package's data folder. The manifest gains a `<queries>` entry for the
    three RetroArch packages. Above the button it warns when RetroArch is not installed or too old (version
    name above 1.22.2, or libretro's build-time version code at or after 25 March 2026, `FIRST_WITH_COMMANDS`;
