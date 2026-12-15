@@ -1311,7 +1311,7 @@ final class Screens {
      * press. A Droidipelago session reads the Steam tab's value, not the Desktop tab's (docs/DROIDDECK-LINKS.md).
      */
     private void keepRunningHelp(LinearLayout c) {
-        heading(c, "Keep DroidDeck running behind other apps");
+        subheading(c, "Keep DroidDeck running behind other apps");
         text(c, "For games played in another app (the RetroArch app, ARMSX2, Dolphin, Azahar), DroidDeck still runs the"
             + " part that is connected to the room: it coordinates the emulator, the Archipelago server and this app."
             + " Normally DroidDeck pauses when another app comes to the front or the screen goes off, and while it is"
@@ -1333,7 +1333,7 @@ final class Screens {
 
     /** Help: one emulator app's setup, as a heading, a line on what it is, and the steps done once. */
     private void emulatorHelp(LinearLayout c, String title, String what, String once) {
-        heading(c, title);
+        subheading(c, title);
         text(c, what, 16, TEXT, false);
         text(c, once, 15, DIM, false);
     }
@@ -1344,27 +1344,27 @@ final class Screens {
     void showHelp() {
         cancel();
         LinearLayout c = column();
-        heading(c, "Getting started");
+        heading(c, "Getting started").setTag("h1");
         checklist(c, a.folder != null);
 
-        heading(c, "Adding a game");
+        heading(c, "Adding a game").setTag("h1");
         text(c, "Press ⊕. You need the patch file from your room page or, for games without one, your slot name and"
             + " the room address. The app then guides you through the rest: the ROM, any extra files and the tracker.", 16, TEXT, false);
 
-        heading(c, "Starting a game");
+        heading(c, "Starting a game").setTag("h1");
         text(c, "Open the Droidipelago tile on DroidDeck's Desktop tab, or press \u25B6 next to a game under Games. The tile"
             + " plays the game ticked under Games, or the newest one if none is ticked. The first start after an install or"
             + " update takes a minute or two on a black screen. After moving the Droidipelago folder, remove the tile and"
             + " add it again.", 16, TEXT, false);
 
-        heading(c, "Android-native emulators");
+        heading(c, "Android-native emulators").setTag("h1");
         text(c, "Some games play in an emulator app of its own instead of inside DroidDeck: PS2 games in ARMSX2, GameCube"
             + " games in Dolphin, 3DS games in Azahar, and, if you choose, RetroArch games in your own RetroArch app. You"
             + " install and set up these apps yourself, once, as below. Each time you play: start the Droidipelago tile,"
             + " keep DroidDeck running, then open the game in the emulator app.", 16, TEXT, false);
         keepRunningHelp(c);
 
-        heading(c, "Playing in your own RetroArch app");
+        subheading(c, "Playing in your own RetroArch app");
         text(c, "Games that run in RetroArch (SNES, Nintendo 64, PlayStation, Genesis, DS, Zillion, Gauntlet Legends) can"
             + " use the RetroArch already installed on this handheld, with your own controls, hotkeys and shaders: choose "
             + RA_ANDROID + " in Settings, or on one game's page under Emulator. It needs:", 16, TEXT, false);
@@ -1413,21 +1413,21 @@ final class Screens {
                 + " Start a new file for a new room. Saves are Azahar's.");
         text(c, "The player guide, README.txt, has the details for each, and the games played so far.", 15, DIM, false);
 
-        heading(c, "While you play");
+        heading(c, "While you play").setTag("h1");
         text(c, "Click the right stick (R3) for the game's menu, and the left stick (L3) to pause. The Running tab shows"
             + " your items, hints and chat; its ☰ button brings back these tabs.", 16, TEXT, false);
 
-        heading(c, "If a game does not start");
+        heading(c, "If a game does not start").setTag("h1");
         text(c, "A message on the game screen says what is missing and what to do. The details are in"
             + " Droidipelago/logs, in the game's launcher.log: that is the file to send to whoever is helping you.", 16, TEXT, false);
 
-        heading(c, "The full guide");
+        heading(c, "The full guide").setTag("h1");
         text(c, "README.txt in the Droidipelago folder is the full guide: saves, trackers, the games played in other"
             + " emulator apps, controller profiles and every setting. It is also online.", 16, TEXT, false);
         button(c, "Open the guide online", v -> a.openOutside(Uri.parse(
             "https://github.com/thraeg/droidipelago/blob/main/build/files/README-runtime.txt")));
 
-        heading(c, "About");
+        heading(c, "About").setTag("h1");
         for (String line : new String[] {
             "Unofficial fan project; not affiliated with Archipelago or DroidDeck.",
             "Code is mostly AI-generated under human direction and testing.",
@@ -1443,7 +1443,61 @@ final class Screens {
                 0, t.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             v.setText(t);
         }
+        fold(c, "h1");
         a.setScreen(scroll(c));
+    }
+
+    /** A heading inside a Help section, folded on its own within it (fold). */
+    private TextView subheading(LinearLayout c, String s) {
+        TextView t = text(c, s, 17, TEXT, true);
+        t.setPadding(0, dp(10), 0, dp(2));
+        t.setTag("h2");
+        return t;
+    }
+
+    /**
+     * Help's sections, closed until tapped: everything after a heading (tag h1, or h2 for a heading inside a
+     * section), up to the next one of the same level, goes into a body that the heading shows and hides. Anything
+     * before the first heading stays as it is.
+     */
+    private void fold(LinearLayout c, String level) {
+        List<View> all = new ArrayList<>();
+        for (int i = 0; i < c.getChildCount(); i++) all.add(c.getChildAt(i));
+        c.removeAllViews();
+        LinearLayout body = null;
+        for (View v : all) {
+            if (level.equals(v.getTag()) && v instanceof TextView) {
+                TextView h = (TextView) v;
+                String title = h.getText().toString();
+                h.setText("\u25B8  " + title);
+                h.setContentDescription(title + ", collapsed");
+                c.addView(h, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));                 // the whole row is the tap target
+                LinearLayout b = new LinearLayout(a);
+                b.setOrientation(LinearLayout.VERTICAL);
+                b.setVisibility(View.GONE);
+                if (level.equals("h2")) b.setPadding(dp(16), 0, 0, 0);
+                c.addView(b, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+                h.setOnClickListener(x -> {
+                    boolean open = b.getVisibility() != View.VISIBLE;
+                    b.setVisibility(open ? View.VISIBLE : View.GONE);
+                    h.setText((open ? "\u25BE  " : "\u25B8  ") + title);
+                    h.setContentDescription(title + (open ? ", expanded" : ", collapsed"));
+                });
+                body = b;
+            } else if (body != null) {
+                body.addView(v);
+            } else {
+                c.addView(v);
+            }
+        }
+        if (level.equals("h1")) {
+            for (int i = 0; i < c.getChildCount(); i++) {
+                View v = c.getChildAt(i);
+                if (v instanceof LinearLayout && !(v.getTag() instanceof String)) fold((LinearLayout) v, "h2");
+            }
+        }
     }
 
     private static String nz(String s) {
