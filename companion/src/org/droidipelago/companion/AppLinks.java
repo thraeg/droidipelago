@@ -39,12 +39,19 @@ final class AppLinks {
     static final String DROIDDECK_FRONT = "com.droiddeck.launcher.FrontEndActivity";
     static final String NAV = "droiddeck.nav";
 
-    /** DroidDeck at one of its tabs or pages (see the class comment for the values it understands). */
+    /**
+     * DroidDeck at one of its tabs or pages (see the class comment for the values it understands). With NEW_TASK
+     * alone, a DroidDeck that is already open is only brought forward and never sees the page asked for (its open
+     * window was started under another name, the launcher alias MainActivity). SINGLE_TOP hands the request to
+     * that window instead, which reads it in onNewIntent, as DroidDeck's own notifications do. Not CLEAR_TOP: a
+     * running game's screen (SessionActivity) sits in the same task above the front end, and it would close it;
+     * with a game on top, DroidDeck simply comes forward showing the game.
+     */
     static Intent droidDeckPage(String nav) {
         return new Intent(Intent.ACTION_MAIN)
             .setComponent(new ComponentName(DROIDDECK.pkg, DROIDDECK_FRONT))
             .putExtra(NAV, nav)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
     }
 
     /** DroidDeck's Settings at one section: overview, performance, controller, glasses, launcher or developer. */
