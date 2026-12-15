@@ -180,14 +180,14 @@
   {
    "game": "Baldur's Gate 3",
    "repo": "jeditobe1/bg3-ap-tracker",
-   "asset": "bg3-poptracker-0.9.1+release.zip",
+   "asset": "bg3-poptracker-0.9.9+release.zip",
    "uid": "bg3-ap-tracker",
    "source": "sheet",
    "license": "MIT",
    "core": false,
-   "tag": "v0.9.1",
-   "sha256": "21733a9bc3cf918e8a60e92e1d1861353248911f1f042f4b812616dac0a59a56",
-   "published": "2026-10-24"
+   "tag": "v0.9.9",
+   "sha256": "72e9f21cf1285a223b3ae8bee07bf7c4908367b966ec72a6a739338983e0a944",
+   "published": "2026-12-11"
   },
   {
    "game": "Banjo-Tooie",
@@ -515,9 +515,9 @@
    "uid": "crash2-ap-tracker",
    "source": "sheet",
    "core": false,
-   "tag": "0.4.0",
-   "sha256": "8d30b280df7f34177aca912750b15233cc9fca281a2bc58ad5cd0b28e0aedbf6",
-   "published": "2026-08-19"
+   "tag": "0.5.2",
+   "sha256": "188e434e3f663013a4c7d515ea0743a7a009da0b593331d7d4bccf679a8baa01",
+   "published": "2026-12-13"
   },
   {
    "game": "Custom Robo",
@@ -1119,13 +1119,13 @@
   {
    "game": "Kingdom Hearts III",
    "repo": "z3xox/kh3-archipelago-poptracker",
-   "asset": "kh3-archipelago-poptracker-v1.0.1.zip",
+   "asset": "kh3-archipelago-poptracker-v1.1.0.zip",
    "uid": "kh3_archipelago_tracker",
    "source": "wiki+sheet",
    "core": false,
-   "tag": "v1.0.1",
-   "sha256": "c2b857b3210543a555debe66dbe4d0c7567a21d2f69d7b028ee945788b1509d3",
-   "published": "2026-10-24"
+   "tag": "v1.1.0",
+   "sha256": "b021d20df1637b135e56bb5b0a1577b1ed708ff2b542023031245e0d0d18912e",
+   "published": "2026-12-12"
   },
   {
    "game": "Kirby 64 - The Crystal Shards",
@@ -1229,9 +1229,9 @@
    "source": "sheet",
    "license": "MIT",
    "core": false,
-   "tag": "v1.3.3",
-   "sha256": "471c19a48edf058c81b33e12902617fc330ed15fe468ea9beeddd2b693e403da",
-   "published": "2026-12-01"
+   "tag": "v1.3.4",
+   "sha256": "8a5143145fe0e9ae44fa1a4e6b80dac671d52bc3f6ed16b27e52e3092f3c1cb3",
+   "published": "2026-12-12"
   },
   {
    "game": "Luigi's Mansion",
@@ -1682,11 +1682,11 @@
    "uid": "pokemon_hgss_ap",
    "source": "wiki",
    "core": false,
-   "tag": "0.3.2",
+   "tag": "0.3.4",
    "asset": "source",
-   "commit": "87373e13c2031014bd480b2ae2ac3f1800c9eac0",
-   "sha256": "f5feaa49670b3cd76b76a9ea3cc013c9a959eb55b0af83a530f25899d05cf8b3",
-   "published": "2026-12-01"
+   "sha256": "2e35e0679a64b5ffab00e11301223c3daa8026aa99279537f40d89264122defd",
+   "published": "2026-12-12",
+   "commit": "cafc32e5ed14f14bb60e0a48bd72968978b2a2a7"
   },
   {
    "game": "Pokemon Pinball Ruby & Sapphire",
@@ -1721,11 +1721,11 @@
    "source": "guide+wiki+packlist",
    "license": "MIT",
    "core": true,
-   "tag": "3.3.1",
+   "tag": "3.3.2",
    "asset": "source",
-   "commit": "594de097b714c131b6b0805e18d6678143ff66c2",
-   "sha256": "27ddffcd740d397b75ba869163907638b6752c6e4ac2f4a4f2476644ea920b10",
-   "published": "2026-11-10"
+   "sha256": "33c815cdbed699ea27a447b7439dd3e13ddb5ba51aba3c3a373c5bb7b9f652fc",
+   "published": "2026-12-11",
+   "commit": "82416c07e1f732d4d25aeabaf59eb1c596dde336"
   },
   {
    "game": "Pokemon Snap",
@@ -2178,14 +2178,14 @@
   {
    "game": "Spelunky 2",
    "repo": "Bogdan1000pink/Spelunky-2-Tracker",
-   "asset": "Spelunky2_AP_Tracker_4.1.zip",
+   "asset": "Spelunky2_AP_Tracker_5.0.zip",
    "uid": "spelunky2ap",
    "source": "wiki",
    "license": "MIT",
    "core": false,
-   "tag": "Release_4.1",
-   "sha256": "ca01f4a2397315f82d2f9640f660a4fa8aa8f49a1e553f2802a8dc5941204008",
-   "published": "2025-10-01"
+   "tag": "Release_5.0",
+   "sha256": "bc41f04c39236551c44d7ffbd8cda2e8dcbb288370434244f7dfdbd751a605ee",
+   "published": "2026-12-09"
   },
   {
    "game": "Spirit Tracks",
