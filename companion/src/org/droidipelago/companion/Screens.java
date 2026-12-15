@@ -471,6 +471,13 @@ final class Screens {
     }
 
     private void iconButton(LinearLayout row, int icon, String what, View.OnClickListener click) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(46), dp(46));
+        lp.leftMargin = dp(8);
+        row.addView(iconButton(icon, what, click), lp);
+    }
+
+    /** A square button with one of the standard icons (play, edit, delete, back), drawn in the text colour. */
+    android.widget.ImageButton iconButton(int icon, String what, View.OnClickListener click) {
         android.widget.ImageButton b = new android.widget.ImageButton(a);
         b.setImageResource(icon);
         b.setColorFilter(TEXT);
@@ -481,9 +488,7 @@ final class Screens {
         bg.setStroke(dp(1), Color.rgb(0x44, 0x4c, 0x56));
         b.setBackground(bg);
         b.setOnClickListener(click);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(46), dp(46));
-        lp.leftMargin = dp(8);
-        row.addView(b, lp);
+        return b;
     }
 
     /** Asks first, then removes a game's patch file (or game file) and its own settings file. */

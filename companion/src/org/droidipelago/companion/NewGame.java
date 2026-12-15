@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.OpenableColumns;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -164,7 +165,6 @@ final class NewGame {
         if (needsWorld) boxes.put("world", null);
         for (String k : new String[] {"rom", "tracker", "save"}) boxes.put(k, null);
 
-        s.heading(c, g.title());
         s.note(c, (g.dirId.equals(a.folder.rootId) ? "Droidipelago/" : "Droidipelago/patches/") + g.file.name);
         if (flash != null && (anchor == null || !boxes.containsKey(anchor))) s.text(c, flash, 15, bad ? Screens.BAD : Screens.ACCENT, false);
         if (a.gameRunning()) s.note(c, "A game is running now. Changes here are used the next time you start Droidipelago.");
@@ -220,12 +220,11 @@ final class NewGame {
         c.addView(summary);
         redraw.run();
         s.note(c, "To play, open the Droidipelago tile on DroidDeck's Desktop tab. It starts the game ticked under Games.");
-        s.button(c, "\u25B6  Play it now in DroidDeck", v -> {
-            s.saveSetting("GAME", g.file.name, () -> {
-                a.showTab(MainActivity.PLAY);
-                AppLinks.open(a, AppLinks.DROIDDECK, AppLinks.droidDeckPage("desktop"));
-            });
+        View.OnClickListener playNow = v -> s.saveSetting("GAME", g.file.name, () -> {
+            a.showTab(MainActivity.PLAY);
+            AppLinks.open(a, AppLinks.DROIDDECK, AppLinks.droidDeckPage("desktop"));
         });
+        s.button(c, "\u25B6  Play it now in DroidDeck", playNow);
         s.button(c, "Play this next", v -> {
             s.saveSetting("GAME", g.file.name, () -> {
                 s.toast(g.title() + " plays next");
@@ -234,8 +233,41 @@ final class NewGame {
         });
         s.button(c, "Done", v -> a.showTab(MainActivity.PLAY));
         ScrollView sv = s.scroll(c);
-        a.setScreen(sv);
+        a.setScreen(withHeader(g.title(), sv, playNow));
         keepPlace(sv, c, boxes, flash, bad);
+    }
+
+    /**
+     * The game's settings under a bar that stays put while they scroll: back to the list of games on the left,
+     * the game's name in the middle, play it now on the right.
+     */
+    private View withHeader(String title, ScrollView body, View.OnClickListener playNow) {
+        LinearLayout bar = new LinearLayout(a);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(Screens.PANEL);
+        bar.setPadding(s.dp(10), s.dp(6), s.dp(10), s.dp(6));
+        int size = s.dp(46);
+        bar.addView(s.iconButton(R.drawable.ic_back, "Back to Games", v -> a.showTab(MainActivity.PLAY)),
+            new LinearLayout.LayoutParams(size, size));
+        TextView t = new TextView(a);
+        t.setText(title);
+        t.setTextSize(19);
+        t.setTextColor(Screens.TEXT);
+        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        t.setGravity(android.view.Gravity.CENTER);
+        t.setMaxLines(2);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        t.setPadding(s.dp(8), 0, s.dp(8), 0);
+        bar.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        bar.addView(s.iconButton(android.R.drawable.ic_media_play, "Play it now in DroidDeck", playNow),
+            new LinearLayout.LayoutParams(size, size));
+        LinearLayout page = new LinearLayout(a);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setBackgroundColor(Screens.BG);
+        page.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        page.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        return page;
     }
 
     private LinearLayout section(LinearLayout c, Map<String, LinearLayout> boxes, String key) {
