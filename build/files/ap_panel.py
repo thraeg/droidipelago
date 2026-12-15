@@ -405,7 +405,7 @@ header { display: flex; gap: 8px; align-items: center; padding: 6px 10px; backgr
 #status { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 #status.bad { color: var(--bad); }
 header a { color: var(--accent); flex: none; }
-.seg { display: flex; flex: none; }
+.seg { display: flex; flex: none; } .seg[hidden] { display: none; }
 .seg button { background: #2d333b; color: var(--text); border: 1px solid #444c56; padding: 6px 10px; font: inherit; }
 .seg button:first-child { border-radius: 6px 0 0 6px; } .seg button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
 .seg button.on { background: var(--accent); color: #000; }
@@ -507,6 +507,14 @@ input { flex: 1; min-width: 0; background: #0d1117; color: var(--text); border: 
          padding: 0 4px; cursor: pointer; }
 body.tracker #log, body.tracker .quick, body.tracker #f, body.tracker #cbar { display: none; }
 body:not(.tracker) #tv { display: none; }
+/* The companion app's small floating window (picture-in-picture; ddPip below): nothing to tap, only the newest item
+   and hint lines in larger text, or only the tracker's picture. */
+body.pip header, body.pip .bar, body.pip .quick, body.pip #f, body.pip #err, body.pip #tmsg, body.pip #vmenu { display: none; }
+body.pip:not(.tracker) #log { overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 4px 6px;
+                font: 600 15px/1.25 system-ui, sans-serif; }
+body.pip #log div { flex: none; padding: 2px 0; }
+body.pip #log div:not(.item):not(.hint) { display: none; }
+body.pip #log div.item[hidden], body.pip #log div.hint[hidden] { display: block; }
 </style></head><body>
 <header><span id="status">Waiting for the game...</span><a id="room" target="_blank" rel="noopener" hidden>Room
  page</a><span class="seg" id="views" hidden><button id="vmsg" class="on">Messages</button><button
@@ -757,6 +765,7 @@ function tracker(t) {
   if (!mode || (mode === 'pt' && vpt.disabled) || (mode === 'web' && vweb.disabled)) mode = t.width || t.busy || t.startable ? 'pt' : 'web';
   show();
   if (views.hidden && document.body.classList.contains('tracker')) view(false);
+  if (pipWant) pipTracker();
 }
 function show() {
   const on = document.body.classList.contains('tracker');
@@ -882,6 +891,30 @@ function view(on) {
 }
 tb.onclick = () => view(true);
 vmsg.onclick = () => view(false);
+// The companion app's small floating window (picture-in-picture, MainActivity.pip): on, the page shows only the
+// newest item and hint lines ('msg') or only the tracker ('tracker'); off, the view the player had before comes back.
+// Returns whether this game has a tracker to show; when that changes later (the page learns it with its first
+// answer from the game), it tells the app (pipHasTracker) and shows the view asked for.
+let pipWas = null, pipWant = '', pipHas = null;
+window.ddPip = (on, which) => {
+  const has = !views.hidden;
+  if (on) {
+    if (pipWas === null) pipWas = document.body.classList.contains('tracker');
+    pipWant = which; pipHas = has;
+    document.body.classList.add('pip'); openCmds(false); vmenu.hidden = true;
+    view(which === 'tracker' && has);
+    stick = true; log.scrollTop = log.scrollHeight;
+  } else if (pipWas !== null) {
+    pipWant = ''; pipHas = null;
+    document.body.classList.remove('pip'); view(pipWas && has); pipWas = null;
+  }
+  return has;
+};
+function pipTracker() {
+  const has = !views.hidden, on = document.body.classList.contains('tracker');
+  if (pipWant === 'tracker' && has && !on) view(true);
+  if (has !== pipHas) { pipHas = has; if (app && app.pipHasTracker) app.pipHasTracker(has); }
+}
 trst.onclick = async () => {
   try {
     const r = await fetch('/api/tracker/restart', {method: 'POST', headers: {'X-Droidipelago': '1'}, body: '{}'});

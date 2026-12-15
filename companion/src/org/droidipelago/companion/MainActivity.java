@@ -1,10 +1,16 @@
 package org.droidipelago.companion;
 
 import android.app.Activity;
+import android.app.PendingIntent;
+import android.app.PictureInPictureParams;
+import android.app.RemoteAction;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -12,6 +18,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.DocumentsContract;
 import android.util.Log;
+import android.util.Rational;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -35,6 +42,8 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -51,6 +60,10 @@ import org.json.JSONObject;
  *
  * The window is never unfocusable while it has focus: Android then still sends this screen's key presses to
  * the app, finds no window to take them and reports the app as not responding.
+ *
+ * On a handheld with one screen it can float over the game instead, in Android's small picture-in-picture window
+ * (the page's "Float over the game" button, pip()), or sit beside it in split screen. The page keeps updating in
+ * both: it pauses only when the app cannot be seen at all (onStop).
  */
 public class MainActivity extends Activity {
     static final String TAG = "DroidipelagoCompanion";
@@ -65,7 +78,9 @@ public class MainActivity extends Activity {
         + " initial-scale=1'><style>html,body{height:100%;margin:0;background:#101418;color:#e6e9ec;"
         + "font:18px/1.4 system-ui,sans-serif;display:flex;align-items:center;justify-content:center;"
         + "text-align:center}div{max-width:30em;padding:16px}b{font-size:22px}button{background:#2d333b;color:inherit;"
-        + "border:1px solid #444c56;border-radius:6px;padding:10px 18px;font:inherit;cursor:pointer}</style></head><body><div>"
+        + "border:1px solid #444c56;border-radius:6px;padding:10px 18px;font:inherit;cursor:pointer}"
+        // In the small floating window (or any window this short), the title alone.
+        + "@media (max-height:260px){p{display:none}}</style></head><body><div>"
         + "<b>No game is running</b><p>Start a game from the Droidipelago tile in DroidDeck. This screen shows the"
         + " game's items, hints and chat as soon as it is running.</p>"
         + "<p><button onclick='DroidipelagoCompanion.openDroidDeck()'>\u25B6&nbsp; Open DroidDeck</button></p>"
@@ -96,6 +111,23 @@ public class MainActivity extends Activity {
         + "b.onclick=function(){DroidipelagoCompanion.startRetroArch()};"
         + "h.insertBefore(b,document.getElementById('ddmenu')||document.getElementById('views'));})();";
     static final String RA_BUTTON_OFF = "(function(){var b=document.getElementById('ddra');if(b)b.remove();})();";
+
+    /**
+     * On a handheld that has Android's picture-in-picture window, a button beside ☰ that floats the page over the
+     * game (Bridge.floatWindow). Only for a page that has the small view (ap_panel.py's ddPip).
+     */
+    static final String PIP_BUTTON = "(function(){if(document.getElementById('ddpip'))return;"
+        + "var h=document.querySelector('header');if(!h||!window.DroidipelagoCompanion||!window.ddPip)return;"
+        + "var b=document.createElement('button');b.id='ddpip';b.title='Float over the game';"
+        + "b.setAttribute('aria-label','Float over the game');"
+        + "b.textContent='\u29C9';b.style.cssText='background:#2d333b;color:inherit;border:1px solid #444c56;"
+        + "border-radius:6px;padding:6px 10px;font:inherit;flex:none;cursor:pointer';"
+        + "b.onclick=function(){DroidipelagoCompanion.floatWindow()};"
+        + "h.insertBefore(b,document.getElementById('ddmenu')||document.getElementById('views'));})();";
+
+    /** The floating window's buttons (pipActions) reach the app through PipAction, with PIP_DO saying which. */
+    static final String PIP_DO = "do";
+    static final String PIP_MESSAGES = "msg", PIP_TRACKER = "tracker", PIP_OPEN = "open";
 
     static final int GAME = 0, PLAY = 1, SETTINGS = 2, HELP = 3, ADD = 4;
     static final int PICK_FOLDER = 1, PICK_PLACE = 2, PICK_FILE = 3;
@@ -129,6 +161,30 @@ public class MainActivity extends Activity {
     private boolean top = true;
     private volatile boolean focusable = true;
     private final Runnable retry = this::find;
+    /** In the floating window (picture-in-picture), and what it shows there: PIP_MESSAGES or PIP_TRACKER. */
+    private boolean pip;
+    private String pipView = PIP_MESSAGES;
+    /** Whether the game shown has a tracker (the page says, ddPip); the floating window's Tracker button is off without. */
+    private boolean pipTracker = true;
+    /** The app's screen while it exists, for PipAction (main thread only). */
+    private static java.lang.ref.WeakReference<MainActivity> current = new java.lang.ref.WeakReference<>(null);
+
+    static MainActivity current() {
+        MainActivity a = current.get();
+        return a == null || a.gone() ? null : a;
+    }
+
+    /** One of the floating window's buttons (PipAction). */
+    void pipAction(String what) {
+        if (PIP_OPEN.equals(what)) {
+            // Back to full size: bringing the app's own screen to the front takes it out of the small window.
+            startActivity(new Intent(this, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+        } else if (PIP_MESSAGES.equals(what) || PIP_TRACKER.equals(what)) {
+            pipView = what;
+            applyPip();
+        }
+    }
     private final Worker probe = new Worker();
 
     /** Called from the page. Only switches the window between "can type" and "leaves the controller alone". */
@@ -167,6 +223,18 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** The page's "Float over the game" button (PIP_BUTTON). */
+        @JavascriptInterface
+        public void floatWindow() {
+            ui(MainActivity.this::pip);
+        }
+
+        /** In the floating window, the page has learnt whether the game has a tracker: the Tracker button follows. */
+        @JavascriptInterface
+        public void pipHasTracker(boolean has) {
+            ui(() -> setPipTracker(has));
+        }
+
         /** The menu button the app adds to the page: shows or hides the tabs. */
         @JavascriptInterface
         public void menu() {
@@ -199,6 +267,11 @@ public class MainActivity extends Activity {
         web.setLongClickable(false);
         web.setHapticFeedbackEnabled(false);
         web.setOnLongClickListener(v -> true);
+        // Back from the floating window, the WebView keeps a larger zoom than the page asks for (seen on Android 14),
+        // which cuts off the right and the bottom of the page: once it has its new width, put the zoom back.
+        web.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (!pip && r - l != or - ol) handler.postDelayed(this::fixZoom, 400);
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -223,7 +296,9 @@ public class MainActivity extends Activity {
                 if (isGamePage(Uri.parse(url))) {
                     waiting = false;
                     view.evaluateJavascript(MENU_BUTTON, null);
+                    if (canPip()) view.evaluateJavascript(PIP_BUTTON, null);
                     checkRetroArch();
+                    if (pip) applyPip();
                 }
             }
         });
@@ -265,6 +340,7 @@ public class MainActivity extends Activity {
         showTab(folder == null ? SETTINGS : PLAY);
         // A download started before Android re-created this screen is still running: show it again.
         if (Updates.busy()) updates.showJob();
+        current = new java.lang.ref.WeakReference<>(this);
         find();
     }
 
@@ -294,7 +370,7 @@ public class MainActivity extends Activity {
      * asks for one.
      */
     void updateBar() {
-        boolean shown = folder != null && (!running || tab != GAME || menuOpen);
+        boolean shown = !pip && folder != null && (!running || tab != GAME || menuOpen);
         bar.setVisibility(shown ? View.VISIBLE : View.GONE);
         // The game's folder is not this app's folder: settings, the emulator choice and the next game, all saved here,
         // do not reach it.
@@ -588,13 +664,27 @@ public class MainActivity extends Activity {
         });
     }
 
+    // The page is paused only once the app cannot be seen (onStop), not when it loses focus (onPause): in split screen
+    // beside the game, or floating over it, it keeps showing new items and hints.
+    @Override
+    protected void onStart() {
+        super.onStart();
+        web.onResume();
+        handler.removeCallbacks(raTick);
+        handler.post(raTick);
+    }
+
+    @Override
+    protected void onStop() {
+        handler.removeCallbacks(raTick);
+        web.onPause();
+        super.onStop();
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
         hideBars();
-        web.onResume();
-        handler.removeCallbacks(raTick);
-        handler.post(raTick);
         // The game may have started or ended while this was in the background, and the folder may have changed.
         if (waiting) {
             find();
@@ -606,20 +696,88 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onPause() {
-        handler.removeCallbacks(raTick);
-        web.onPause();
-        super.onPause();
-    }
-
-    @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        if (current.get() == this) current.clear();
         probe.close();
         screens.shutdown();
         web.destroy();
         updates.detach();
         super.onDestroy();
+    }
+
+    /** Whether this handheld has Android's floating picture-in-picture window (some leave it out). */
+    boolean canPip() {
+        return getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
+    }
+
+    /** The game's page in Android's small floating window, over the game, showing only what is new (applyPip). */
+    void pip() {
+        if (!canPip() || isInPictureInPictureMode()) return;
+        if (tab != GAME) showTab(GAME);
+        try {
+            if (!enterPictureInPictureMode(pipParams())) screens.toast("Android did not let the app float over the game.");
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            Log.w(TAG, "picture-in-picture", e);
+            screens.toast("Android did not let the app float over the game.");
+        }
+    }
+
+    /** The floating window: 4:3, wide enough for a few lines of items and hints, with its three buttons. */
+    private PictureInPictureParams pipParams() {
+        return new PictureInPictureParams.Builder().setAspectRatio(new Rational(4, 3)).setActions(pipActions()).build();
+    }
+
+    private List<RemoteAction> pipActions() {
+        List<RemoteAction> a = new ArrayList<>();
+        a.add(pipAction(PIP_MESSAGES, R.drawable.ic_pip_messages, "Items and hints", 1));
+        RemoteAction t = pipAction(PIP_TRACKER, R.drawable.ic_pip_tracker, "Tracker", 2);
+        t.setEnabled(pipTracker);
+        a.add(t);
+        a.add(pipAction(PIP_OPEN, R.drawable.ic_pip_open, "Open the app", 3));
+        return a;
+    }
+
+    private RemoteAction pipAction(String what, int icon, String title, int code) {
+        Intent i = new Intent(this, PipAction.class).putExtra(PIP_DO, what);
+        PendingIntent p = PendingIntent.getBroadcast(this, code, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        return new RemoteAction(Icon.createWithResource(this, icon), title, title, p);
+    }
+
+    /** Tells the page whether it is in the floating window, and what to show there (ap_panel.py's ddPip). */
+    private void applyPip() {
+        if (waiting) return;
+        web.evaluateJavascript("window.ddPip?ddPip(" + pip + ",'" + pipView + "'):null", has -> {
+            if (!gone()) setPipTracker(!"false".equals(has));
+        });
+    }
+
+    private void setPipTracker(boolean has) {
+        if (!pip || has == pipTracker) return;
+        pipTracker = has;
+        try {
+            setPictureInPictureParams(pipParams());
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            Log.w(TAG, "picture-in-picture", e);
+        }
+    }
+
+    /** The page at its own zoom (one CSS pixel to one dp), as it was before the floating window. */
+    @SuppressWarnings("deprecation")
+    private void fixZoom() {
+        float want = getResources().getDisplayMetrics().density, have = web.getScale();
+        if (pip || have <= 0 || Math.abs(have - want) < 0.01f) return;
+        Log.i(TAG, "zoom " + have + " -> " + want);
+        web.zoomBy(want / have);
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean in, Configuration config) {
+        super.onPictureInPictureModeChanged(in, config);
+        pip = in;
+        Log.i(TAG, "picture-in-picture " + in);
+        updateBar();
+        applyPip();
     }
 
     private void hideBars() {
