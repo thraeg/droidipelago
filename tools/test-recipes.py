@@ -123,6 +123,10 @@ with open(os.path.join(HERE, "..", "companion", "src", "org", "droidipelago", "c
 listed = set(re.findall(r'^\s*\{"([a-z0-9]+)", "', screens.split("PC_GAMES = {", 1)[1].split("};", 1)[0], re.M))
 shipped = {os.path.basename(p)[:-5] for p in glob.glob(os.path.join(FILES, "recipes", "*.yaml"))}
 check("the companion's PC_GAMES lists every shipped recipe", shipped <= listed, sorted(shipped - listed))
+rows = re.findall(r'^\s*\{"[a-z0-9]+", .*\},?$', screens.split("PC_GAMES = {", 1)[1].split("};", 1)[0], re.M)
+groups = set(re.findall(r'^\s*\{"([a-z-]+)", "', screens.split("GROUPS = {", 1)[1].split("};", 1)[0], re.M))
+ungrouped = [r.strip() for r in rows if re.search(r'"([a-z-]+)"\},?$', r).group(1) not in groups]
+check("every PC_GAMES row has a group the add form lists (GROUPS)", rows and not ungrouped, ungrouped)
 import game_routes                                 # (3DS games from a game file are listed there too, not recipes)
 mods = {v["game_file"] for v in game_routes.AZAHAR_GAMES.values() if "game_file" in v}
 check("the companion's PC_GAMES lists only shipped recipes and 3DS mods", listed <= shipped | mods, sorted(listed - shipped - mods))

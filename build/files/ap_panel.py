@@ -69,13 +69,16 @@ room_page = ""
 
 
 def clean(raw: str):
+    """The lines worth showing, with the client's colour codes kept (the page draws them, as the main client's
+    window does); which lines to keep is decided on the text without them."""
     global room_page
     out = []
     for line in raw.splitlines():
-        line = ANSI.sub("", line).rstrip()
-        if not line or NOISE.search(line):
+        line = line.rstrip()
+        plain = ANSI.sub("", line)
+        if not plain or NOISE.search(plain):
             continue
-        m = ROOM_PAGE.match(line)
+        m = ROOM_PAGE.match(plain)
         if m:
             room_page = m.group(1)
         out.append(line)
@@ -416,6 +419,10 @@ header a { color: var(--accent); flex: none; }
    tracker's state, its tools, and which tracker (Pop or Room), lined up under the Tracker button (lineUp). */
 #tnav { flex: 1; min-width: 0; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
 #tnav button { flex: none; }
+/* A thin line between PopTracker's own buttons on the left and the page's fixed ones on the right (none while there
+   are no PopTracker buttons). */
+#tdiv { flex: none; align-self: stretch; width: 1px; margin: 3px 6px; background: #6e7681; }
+#tnav:empty + #tdiv { visibility: hidden; }
 /* The "..." of a view that has views of its own (one per tab of the pack's own tab set), and their list. */
 #tnav button.sub { padding: 4px 8px; }
 #vmenu { position: fixed; max-height: 60vh; overflow-y: auto; background: var(--panel); border: 1px solid #444c56;
@@ -463,6 +470,9 @@ form button, .quick button, #fs { background: #2d333b; color: var(--text); borde
        white-space: pre-wrap; word-break: break-word; }
 #log div { padding: 1px 0; }
 .item { color: var(--item); } .hint { color: var(--hint); } .note { color: var(--note); }
+/* A line the client coloured itself (player, item and location names, as in the main client's window): the rest of it
+   in the usual text colour. */
+#log div.ansi { color: var(--text); }
 .quick { display: flex; gap: 4px; padding: 4px 10px 0; flex-wrap: wrap; position: relative; }
 .quick #more.on { background: var(--accent); color: #000; }
 /* The other commands: a list that opens upwards from the More button, over the messages. */
@@ -504,7 +514,7 @@ body:not(.tracker) #tv { display: none; }
 <div class="bar" id="cbar"><nav><button data-f="all" class="on">All</button><button data-f="item">Items</button><button
  data-f="hint">Hints</button></nav></div>
 <div id="log"></div>
-<div id="tv"><div class="bar" id="tbar"><div id="tnav"></div><span id="tconn" role="img"></span><button
+<div id="tv"><div class="bar" id="tbar"><div id="tnav"></div><span id="tdiv" aria-hidden="true"></span><span id="tconn" role="img"></span><button
  id="fit" hidden disabled>Fit</button><button id="rbtn" class="icon" title="Right click: while on, every tap is a right click (it switches tracker items off)"
  aria-label="Right click" hidden><svg viewBox="0 0 16 20" aria-hidden="true"><rect x="1.5"
  y="1.5" width="13" height="17" rx="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 1.5V9M1.5
@@ -535,13 +545,55 @@ function say(text, ms) { notice = text; noticeUntil = Date.now() + (ms || 8000);
 // the handheld sleeps, when a size change would otherwise leave the view stuck above the newest lines).
 log.addEventListener('scroll', () => { stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 30; });
 addEventListener('resize', () => { if (stick) log.scrollTop = log.scrollHeight; });
+// The client's colour codes (SGR): the eight basic colours as the main client's window draws them
+// (NetUtils.JSONtoTextParser.color_codes), and the exact 24-bit colour patch_ap.py (12) has it write after each.
+const BASIC = {30: '#000000', 31: '#EE0000', 32: '#00FF7F', 33: '#FAFAD2', 34: '#6495ED', 35: '#EE00EE', 36: '#00EEEE',
+               37: '#FFFFFF'};
+// Fills d with the line as text and coloured spans; returns the line's text without the codes, and whether it had colour.
+function paint(l, d) {
+  const re = /\x1b\[([\d;]*)m/g;
+  let last = 0, st = {}, m, plain = '', any = false;
+  const put = t => {
+    if (!t) return;
+    plain += t;
+    if (!st.fg && !st.bg && !st.b && !st.u) { d.append(t); return; }
+    any = true;
+    const s = document.createElement('span'); s.textContent = t;
+    if (st.fg) s.style.color = st.fg;
+    if (st.bg) s.style.background = st.bg;
+    if (st.b) s.style.fontWeight = 'bold';
+    if (st.u) s.style.textDecoration = 'underline';
+    d.append(s);
+  };
+  while ((m = re.exec(l))) {
+    put(l.slice(last, m.index)); last = re.lastIndex;
+    const p = m[1] === '' ? [0] : m[1].split(';').map(Number);
+    for (let i = 0; i < p.length; i++) {
+      const c = p[i];
+      if (c === 0) st = {};
+      else if (c === 1) st.b = 1;
+      else if (c === 4) st.u = 1;
+      else if (c >= 30 && c <= 37) st.fg = BASIC[c];
+      else if (c === 39) delete st.fg;
+      else if (c >= 40 && c <= 47) st.bg = BASIC[c - 10];
+      else if (c === 49) delete st.bg;
+      else if ((c === 38 || c === 48) && p[i + 1] === 2) {
+        const v = 'rgb(' + p.slice(i + 2, i + 5).join(',') + ')';
+        if (c === 38) st.fg = v; else st.bg = v;
+        i += 4;
+      }
+    }
+  }
+  put(l.slice(last).replace(/\x1b\[[\d;]*[A-Za-z]/g, ''));
+  return [plain, any];
+}
 function kind(l) {
   if (/\[Hint\]:/.test(l)) return 'hint';
   if (/ sent .+ to .+ \(.+\)$| found their .+ \(.+\)$|^Received /.test(l)) return 'item';
   if (/^== /.test(l)) return 'note';
   return '';
 }
-function show(d) { d.hidden = filter !== 'all' && d.className !== filter; }
+function show(d) { d.hidden = filter !== 'all' && !d.classList.contains(filter); }
 async function poll() {
   try {
     const r = await fetch('/api/log?from=' + from + (document.body.classList.contains('tracker') ? '&tracker=1' : ''),
@@ -553,7 +605,8 @@ async function poll() {
     failed = 0;
     if (j.lines.length) askedAt = 0;
     for (const l of j.lines) {
-      const d = document.createElement('div'); d.textContent = l; d.className = kind(l); show(d); log.append(d);
+      const d = document.createElement('div'), [plain, coloured] = paint(l, d);
+      d.className = kind(plain); if (coloured) d.classList.add('ansi'); show(d); log.append(d);
     }
     while (log.childElementCount > 3000) log.firstChild.remove();
     from = j.next;

@@ -122,6 +122,37 @@ final class Parts {
          * @param snes       SNES_EMULATOR=, or ""
          * @param retroArch  RETROARCH=, or ""
          */
+        /**
+         * Which emulator plays a game, as launch.sh decides it: "pcgame" (a PC or Steam game), "bizhawk", "retroarch",
+         * "snes9x", "retroarch-app" (RETROARCH=android), "armsx2" (an emulator app), or null when the files do not say.
+         */
+        String emulator(String pcGame, String patch, String rom, String snes, String retroArch) {
+            if (!pcGame.isEmpty()) return "pcgame";
+            List<String> r = row("patch", patch);
+            if (r == null && !patch.isEmpty()) r = row("result", rom);
+            if (r == null) r = row("rom", rom);
+            if (r == null || r.isEmpty()) return null;
+            String emu = r.get(0);
+            boolean viaSni = emu.equals("snes") || emu.equals("snes9x") || emu.equals("prefer-snes9x");
+            if (viaSni) emu = snes.equals("snes9x") || snes.equals("retroarch") ? snes : emu.equals("snes") ? "retroarch" : "snes9x";
+            String ra = retroArch.toLowerCase(Locale.ROOT);
+            if (emu.equals("retroarch") && (ra.equals("android") || ra.equals("app"))) return "retroarch-app";
+            return emu;
+        }
+
+        /**
+         * How a game goes through SNI (SNES games): "snes" (RetroArch unless SNES_EMULATOR says otherwise),
+         * "prefer-snes9x" (Snes9x unless it says otherwise) or "snes9x" (Snes9x only); null for other games.
+         */
+        String sni(String patch, String rom) {
+            List<String> r = row("patch", patch);
+            if (r == null && !patch.isEmpty()) r = row("result", rom);
+            if (r == null) r = row("rom", rom);
+            if (r == null || r.isEmpty()) return null;
+            String emu = r.get(0);
+            return emu.equals("snes") || emu.equals("snes9x") || emu.equals("prefer-snes9x") ? emu : null;
+        }
+
         List<String> of(String pcGame, String patch, String rom, String snes, String retroArch) {
             if (!pcGame.isEmpty()) return row("game", pcGame);
             List<String> r = row("patch", patch);

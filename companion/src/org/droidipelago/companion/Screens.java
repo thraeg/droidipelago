@@ -238,37 +238,81 @@ final class Screens {
     void showSetup(String problem) {
         token++;
         a.updateBar();
-        // Laid out like the Running tab's "No game is running": centred, larger type.
         LinearLayout c = column();
-        c.setGravity(android.view.Gravity.CENTER);
         c.setPadding(dp(24), dp(16), dp(24), dp(16));
-        text(c, "Choose or Create Your Droidipelago Folder", 22, TEXT, true);
+        text(c, "Welcome to Droidipelago", 22, TEXT, true);
         if (problem != null) text(c, problem, 17, BAD, false);
+        text(c, "Droidipelago plays Archipelago multiworld games on this handheld, inside DroidDeck. It keeps the emulators,"
+            + " your patch files, ROMs and saves in one folder, the Droidipelago folder. This app sets it up and adds your"
+            + " games; on a two-screen handheld it also shows your room's messages and hints while you play.", 17, TEXT, false)
+            .setPadding(0, dp(10), 0, dp(4));
         Folder pending = Updates.busy() ? null : Folder.pending(a);
-        TextView t = text(c, "Droidipelago needs a folder to store its components, as well as the patches and other files"
-            + " you add to it.", 18, TEXT, false);
-        t.setPadding(0, dp(12), 0, dp(12));
-        for (int i = 0; i < c.getChildCount(); i++) ((TextView) c.getChildAt(i)).setGravity(android.view.Gravity.CENTER);
         List<Button> buttons = new ArrayList<>();
         if (pending != null) {
-            text(c, "The download into " + pending.describe() + " did not finish. What it got is kept.", 17, TEXT, false)
-                .setGravity(android.view.Gravity.CENTER);
-            buttons.add(button(c, "Carry On With the Download", v -> a.updates.resume(pending)));
+            text(c, "The download into " + pending.describe() + " did not finish. What it got is kept.", 17, TEXT, false);
+            buttons.add(button(c, "Carry on with the download", v -> a.updates.resume(pending)));
         }
-        buttons.add(button(c, "Choose Existing Droidipelago Folder", v -> a.pickFolder()));
-        buttons.add(button(c, "Automatically Download Latest Droidipelago Release", v -> a.updates.showFirstRun()));
+        text(c, "New to Droidipelago? Let the app download it:", 16, TEXT, false).setPadding(0, dp(12), 0, 0);
+        buttons.add(button(c, "Download Droidipelago", v -> a.updates.showFirstRun()));
+        text(c, "Already unzipped it on this handheld?", 16, TEXT, false).setPadding(0, dp(16), 0, 0);
+        buttons.add(button(c, "Choose my Droidipelago folder", v -> a.pickFolder()));
         for (Button b : buttons) {
             b.setTextSize(17);
             LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) b.getLayoutParams();
             lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
             lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-            lp.topMargin = dp(12);
             b.setMinHeight(dp(52));
             b.setPadding(dp(16), dp(10), dp(16), dp(10));
         }
-        ScrollView sv = scroll(c);
-        c.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        a.setScreen(sv);
+        heading(c, "What else you need");
+        checklist(c, false);
+        a.setScreen(scroll(c));
+    }
+
+    /**
+     * Getting started, in order: DroidDeck (checked: the app can see whether it is installed), Steam once, Android 14's
+     * developer option, the tile, a game. Each with a button that opens the right place. Shown on the first screen,
+     * after a download and in Help. {@code haveFolder}: the steps that need the folder are shown as doable.
+     */
+    void checklist(LinearLayout c, boolean haveFolder) {
+        boolean droidDeck;
+        try {
+            a.getPackageManager().getPackageInfo(AppLinks.DROIDDECK.pkg, 0);
+            droidDeck = true;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            droidDeck = false;
+        }
+        int n = 1;
+        if (droidDeck) {
+            text(c, "\u2713  DroidDeck is installed.", 16, TEXT, false);
+        } else {
+            text(c, (n++) + ". Install DroidDeck, open it and let it finish its own setup. It runs Droidipelago's PC programs.", 16, TEXT, false);
+            button(c, "DroidDeck's page", v -> a.openOutside(Uri.parse("https://github.com/Droid-Deck/DroidDeck")));
+        }
+        text(c, (n++) + ". Once only: in DroidDeck press Play, sign in to Steam, wait for its downloads to finish, then exit"
+            + " back to DroidDeck. That gets the part that runs PC programs. (After that, Steam is needed only for the"
+            + " Steam games.)", 16, TEXT, false);
+        if (droidDeck) button(c, "Open DroidDeck's Steam tab", v -> AppLinks.open(a, AppLinks.DROIDDECK, AppLinks.droidDeckPage("steam")));
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            text(c, (n++) + ". This handheld runs Android 14 or newer: in Android's Settings > System > Developer options,"
+                + " turn on \"Disable child process restrictions\". (If Developer options is missing, tap Build number"
+                + " seven times under Settings > About first.)", 16, TEXT, false);
+            button(c, "Open Developer options", v -> {
+                try {
+                    a.startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (RuntimeException e) {
+                    toast("Open Android's Settings, then System, then Developer options.");
+                }
+            });
+        }
+        text(c, (n++) + ". Once only: add the Droidipelago tile. On DroidDeck's Desktop tab press \"+\", keep \"Script\""
+            + " selected, press \"Choose file\", open the Droidipelago folder, pick Droidipelago.sh and press \"Add\"."
+            + (haveFolder ? "" : " (Once you have the folder.)"), 16, TEXT, false);
+        if (droidDeck && haveFolder) button(c, "Open DroidDeck's Desktop tab", v -> AppLinks.open(a, AppLinks.DROIDDECK, AppLinks.droidDeckPage("desktop")));
+        text(c, (n++) + ". Add your game with \u2295 at the top: the patch file from your room's page, or your slot name and"
+            + " the room address. Then start it from the Droidipelago tile.", 16, TEXT, false);
+        if (haveFolder) button(c, "\u2295  Add a game", v -> a.showTab(MainActivity.ADD));
     }
 
     // ---------------------------------------------------------------- Games (the game to play next)
@@ -290,7 +334,7 @@ final class Screens {
         android.content.pm.PackageManager pm = a.getPackageManager();
         String pkg = RetroArchStart.installed(pm);
         if (pkg == null) return "RetroArch is not installed on this handheld. Install it, or play without RETROARCH=android"
-            + " (Settings, \"Emulator for RetroArch games\").";
+            + " (Settings, \"RetroArch Environment\").";
         if (RetroArchStart.support(pm, pkg) == RetroArchStart.Support.NO) return "This RetroArch is too old: Droidipelago can"
             + " reach only RetroArch builds from 25 March 2026 on (nightlies, which may still say 1.22.2, or a release after 1.22.2), which have network commands. The guide"
             + " (README.txt, \"Play in the RetroArch app instead\") says where to get one.";
@@ -341,14 +385,11 @@ final class Screens {
             if (warn != null) text(c, warn, 15, BAD, false);
             else if (d.raState != null && "running".equals(d.raState.get("STATE")))
                 text(c, "Droidipelago is connected to the game in RetroArch.", 15, ACCENT, false);
-            note(c, "Starts " + req.get("ROM").replaceFirst("^/storage/emulated/0/", "") + " in RetroArch with the core "
+            note(c, "Start it with \u25B6 RetroArch at the top of the Running tab: it opens "
+                + req.get("ROM").replaceFirst("^/storage/emulated/0/", "") + " in RetroArch with the core "
                 + (req.containsKey("CORE_NAME") ? req.get("CORE_NAME") : req.get("CORE")) + ". If RetroArch is already"
                 + " open with another game, close that game first (Quick Menu > Close Content): RetroArch quits without"
-                + " saving when it is sent a different game. If it only closes, press this again.");
-            button(c, "▶  Start in RetroArch", v -> {
-                String err = RetroArchStart.start(a, req);
-                if (err != null) toast(err);
-            });
+                + " saving when it is sent a different game. If it only closes, press it again.");
         }
         Game chosen = null;
         if (d.chosen != null && !d.chosen.isEmpty()) {
@@ -364,18 +405,20 @@ final class Screens {
         } else {
             List<RadioButton> radios = new ArrayList<>();
             radios.add(gameRow(c, "The newest file (automatic)",
-                "Now: " + d.games.get(0).title() + ". A patch file you add later is played next by itself.", null, null));
+                "Now: " + d.games.get(0).title() + ". A patch file you add later is played next by itself.", null, null, null));
             for (Game g : d.games) {
                 String when = DateFormat.getMediumDateFormat(a).format(new Date(g.file.modified)) + " "
                     + DateFormat.getTimeFormat(a).format(new Date(g.file.modified));
+                final boolean newest = g == d.games.get(0);
                 radios.add(gameRow(c, g.title(), g.file.name + "\n" + when + (g.gameFile ? ", game file" : ""),
-                    v -> a.newGame.showSteps(g.file.name), v -> confirmDelete(g, d.chosen)));
+                    v -> play(g, newest, radios), v -> a.newGame.showSteps(g.file.name), v -> confirmDelete(g, d.chosen)));
             }
             int sel = chosen == null ? 0 : 1 + d.games.indexOf(chosen);
             radios.get(sel).setChecked(true);
             for (int i = 0; i < radios.size(); i++) {
                 final Game g = i == 0 ? null : d.games.get(i - 1);
                 final RadioButton me = radios.get(i);
+                me.setTag(g);
                 me.setOnCheckedChangeListener((CompoundButton b, boolean on) -> {
                     if (!on) return;
                     for (RadioButton r : radios) if (r != me) r.setChecked(false);
@@ -388,8 +431,21 @@ final class Screens {
         a.setScreen(scroll(c));
     }
 
-    /** One game in the list: a choice (title, then smaller lines), with edit and delete buttons if given. */
-    private RadioButton gameRow(LinearLayout c, String title, String sub, View.OnClickListener edit, View.OnClickListener delete) {
+    /**
+     * The play button: makes the game the one that plays next (the newest one stays "automatic" if it was), then opens
+     * DroidDeck's Desktop tab, where the player opens the Droidipelago tile. (The tile's own page would need its id,
+     * which the app cannot know: docs/DROIDDECK-LINKS.md.)
+     */
+    private void play(Game g, boolean newest, List<RadioButton> radios) {
+        RadioButton mine = null, auto = radios.get(0);
+        for (int i = 1; i < radios.size(); i++) if (radios.get(i).getTag() == g) mine = radios.get(i);
+        if (!(newest && auto.isChecked()) && mine != null && !mine.isChecked()) mine.setChecked(true);   // saves GAME=
+        AppLinks.open(a, AppLinks.DROIDDECK, AppLinks.droidDeckPage("desktop"));
+    }
+
+    /** One game in the list: a choice (title, then smaller lines), with play, edit and delete buttons if given. */
+    private RadioButton gameRow(LinearLayout c, String title, String sub, View.OnClickListener play,
+                                View.OnClickListener edit, View.OnClickListener delete) {
         LinearLayout row = new LinearLayout(a);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -404,6 +460,7 @@ final class Screens {
         r.setTextSize(16);
         r.setPadding(dp(8), dp(10), 0, dp(10));
         row.addView(r, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (play != null) iconButton(row, android.R.drawable.ic_media_play, "Play in DroidDeck", play);
         if (edit != null) iconButton(row, android.R.drawable.ic_menu_edit, "Edit", edit);
         if (delete != null) iconButton(row, android.R.drawable.ic_menu_delete, "Delete", delete);
         c.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -411,6 +468,13 @@ final class Screens {
     }
 
     private void iconButton(LinearLayout row, int icon, String what, View.OnClickListener click) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(46), dp(46));
+        lp.leftMargin = dp(8);
+        row.addView(iconButton(icon, what, click), lp);
+    }
+
+    /** A square button with one of the standard icons (play, edit, delete, back), drawn in the text colour. */
+    android.widget.ImageButton iconButton(int icon, String what, View.OnClickListener click) {
         android.widget.ImageButton b = new android.widget.ImageButton(a);
         b.setImageResource(icon);
         b.setColorFilter(TEXT);
@@ -421,9 +485,7 @@ final class Screens {
         bg.setStroke(dp(1), Color.rgb(0x44, 0x4c, 0x56));
         b.setBackground(bg);
         b.setOnClickListener(click);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(46), dp(46));
-        lp.leftMargin = dp(8);
-        row.addView(b, lp);
+        return b;
     }
 
     /** Asks first, then removes a game's patch file (or game file) and its own settings file. */
@@ -484,25 +546,34 @@ final class Screens {
 
     /**
      * The games played from a game file instead of a patch file (launch.sh, "PC games"): GAME= value, name, what
-     * the player adds in Droidipelago/roms ("" nothing; a name ending in / is a folder), a note, and the game's
-     * name in Archipelago.
+     * the player adds in Droidipelago/roms ("" nothing; a name ending in / is a folder), a note, the game's name in
+     * Archipelago, and the group the add form lists it under (GROUPS). Every shipped recipe (build/files/recipes) has a
+     * row: tools/test-recipes.py checks.
      */
     static final String[][] PC_GAMES = {
-        {"meritous", "Meritous", "", "Comes with Droidipelago.", "Meritous"},
-        {"doom", "DOOM (The Ultimate DOOM)", "DOOM.WAD", "From your own copy: the version with four episodes.", "DOOM 1993"},
-        {"doom2", "DOOM II", "DOOM2.WAD", "From your own copy.", "DOOM II"},
-        {"heretic", "Heretic", "HERETIC.WAD", "From your own copy.", "Heretic"},
-        {"vvvvvv", "VVVVVV", "data.zip", "From your own copy (in roms, or roms/VVVVVV).", "VVVVVV"},
-        {"aquaria", "Aquaria", "Aquaria/", "The game's folders (data, gfx, mus, sfx...) from your own copy, in roms/Aquaria.", "Aquaria"},
-        {"apquest", "APQuest", "", "A small game that is part of Archipelago.", "APQuest"},
-        {"dreamteam", "Mario & Luigi: Dream Team (3DS, in Azahar)", "", "Its randomized game is made on a computer with Pi'illomizer: copy that folder into Droidipelago/mods/3ds, and put mldt.apworld in apworlds. See Nintendo 3DS in the player guide.", "Mario and Luigi Dream Team"},
-        {"hollowknight", "Hollow Knight (Steam)", "", "From your own copy in DroidDeck's Steam; Droidipelago helps set it up.", "Hollow Knight"},
-        {"stardew", "Stardew Valley (Steam)", "", "From your own copy in DroidDeck's Steam; Droidipelago helps set it up.", "Stardew Valley"},
-        {"undertale", "Undertale (Steam)", "", "The Windows version, from your own copy in DroidDeck's Steam.", "Undertale"},
-        {"wargroove", "Wargroove (Steam)", "", "The Windows version, from your own copy in DroidDeck's Steam, which starts it.", "Wargroove"},
-        {"openttd", "OpenTTD", "", "Free: downloaded the first time you play it. Add the world's .apworld to Droidipelago.", "OpenTTD"},
-        {"onestepfromeden", "One Step From Eden (Steam)", "", "The Windows version, from your own copy in DroidDeck's Steam, with its own saves. Add the world's .apworld.", "One Step From Eden"},
-        {"cavesofqud", "Caves of Qud (Steam)", "", "The Windows version, from your own copy in DroidDeck's Steam, with its own saves. Add the world's .apworld.", "Caves of Qud"},
+        {"meritous", "Meritous", "", "Comes with Droidipelago.", "Meritous", "built-in"},
+        {"apquest", "APQuest", "", "A small game that is part of Archipelago.", "APQuest", "built-in"},
+        {"doom", "DOOM (The Ultimate DOOM)", "DOOM.WAD", "From your own copy: the version with four episodes.", "DOOM 1993", "files"},
+        {"doom2", "DOOM II", "DOOM2.WAD", "From your own copy.", "DOOM II", "files"},
+        {"heretic", "Heretic", "HERETIC.WAD", "From your own copy.", "Heretic", "files"},
+        {"vvvvvv", "VVVVVV", "data.zip", "From your own copy (in roms, or roms/VVVVVV).", "VVVVVV", "files"},
+        {"aquaria", "Aquaria", "Aquaria/", "The game's folders (data, gfx, mus, sfx...) from your own copy, in roms/Aquaria.", "Aquaria", "files"},
+        {"hollowknight", "Hollow Knight (Steam)", "", "From your own copy in DroidDeck's Steam; Droidipelago helps set it up.", "Hollow Knight", "steam"},
+        {"stardew", "Stardew Valley (Steam)", "", "From your own copy in DroidDeck's Steam; Droidipelago helps set it up.", "Stardew Valley", "steam"},
+        {"undertale", "Undertale (Steam)", "", "The Windows version, from your own copy in DroidDeck's Steam.", "Undertale", "steam"},
+        {"wargroove", "Wargroove (Steam)", "", "The Windows version, from your own copy in DroidDeck's Steam, which starts it.", "Wargroove", "steam"},
+        {"onestepfromeden", "One Step From Eden (Steam)", "", "The Windows version, from your own copy in DroidDeck's Steam, with its own saves. Needs the world's .apworld.", "One Step From Eden", "steam"},
+        {"cavesofqud", "Caves of Qud (Steam)", "", "The Windows version, from your own copy in DroidDeck's Steam, with its own saves. Needs the world's .apworld.", "Caves of Qud", "steam"},
+        {"openttd", "OpenTTD", "", "Free: downloaded the first time you play it. Needs the world's .apworld.", "OpenTTD", "other"},
+        {"dreamteam", "Mario & Luigi: Dream Team (3DS, in Azahar)", "", "Its randomized game is made on a computer with Pi'illomizer: copy that folder into Droidipelago/mods/3ds, and put mldt.apworld in apworlds. See Nintendo 3DS in the player guide.", "Mario and Luigi Dream Team", "other"},
+    };
+
+    /** The add form's groups, in order: key, heading. */
+    static final String[][] GROUPS = {
+        {"built-in", "Comes with Droidipelago"},
+        {"files", "With your own copy of the game's files"},
+        {"steam", "From your Steam library in DroidDeck"},
+        {"other", "Others"},
     };
 
     static final class AddData {
@@ -533,18 +604,30 @@ final class Screens {
     private void buildAddGame(AddData d, java.util.function.Consumer<String> done) {
         LinearLayout c = column();
         heading(c, "A game without a patch file");
-        EditText slot = field(c, "Your slot name", "", "YourName", InputType.TYPE_CLASS_TEXT);
-        EditText server = field(c, "Room address", "", "archipelago.gg:12345", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        EditText pass = field(c, "Room password (if it has one)", "", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        EditText room = field(c, "Room page (optional)", "", "https://archipelago.gg/room/xxxxxxxx", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
 
-        // Two ways a game without a patch file is played: from a ROM as it is (any game whose Archipelago client
-        // talks to the emulator), or as one of the PC games the launcher knows (launch-pcgame.sh).
-        text(c, "How the game is played", 15, TEXT, false).setPadding(0, dp(14), 0, 0);
+        // Which game first: a PC game the launcher knows (launch-pcgame.sh), grouped, or last, a ROM played as it is
+        // (any game whose Archipelago client talks to the emulator).
+        text(c, "Which game?", 16, TEXT, true).setPadding(0, dp(10), 0, 0);
         RadioGroup how = new RadioGroup(a);
-        RadioButton romGame = radio(how, "From a ROM", "In an emulator, from a ROM you made or own");
-        RadioButton pcGame = radio(how, "As a PC game", "A game Droidipelago runs itself");
+        java.util.Map<Integer, Integer> pcOf = new java.util.HashMap<>();     // radio id -> row of PC_GAMES
+        for (String[] grp : GROUPS) {
+            TextView h = text(c, grp[1], 14, DIM, false);
+            c.removeView(h);
+            h.setPadding(0, dp(10), 0, 0);
+            how.addView(h);
+            for (int i = 0; i < PC_GAMES.length; i++) {
+                if (!PC_GAMES[i][5].equals(grp[0])) continue;
+                pcOf.put(radio(how, PC_GAMES[i][1], "").getId(), i);
+            }
+        }
+        TextView romHead = text(c, "Not listed", 14, DIM, false);
+        c.removeView(romHead);
+        romHead.setPadding(0, dp(10), 0, 0);
+        how.addView(romHead);
+        RadioButton romGame = radio(how, "A ROM game not listed here", "Played in an emulator from a ROM as it is, when its room page offers no patch file");
         c.addView(how);
+        TextView need = note(c, "");
+        need.setVisibility(View.GONE);
 
         LinearLayout romBox = new LinearLayout(a);
         romBox.setOrientation(LinearLayout.VERTICAL);
@@ -555,66 +638,45 @@ final class Screens {
         romBox.addView(rg);
         romBox.setVisibility(View.GONE);
         c.addView(romBox);
-
-        LinearLayout pcBox = new LinearLayout(a);
-        pcBox.setOrientation(LinearLayout.VERTICAL);
-        text(pcBox, "Which game", 15, TEXT, false).setPadding(0, dp(10), 0, 0);
-        List<String> names = new ArrayList<>();
-        for (String[] g : PC_GAMES) names.add(g[1]);
-        android.widget.Spinner pick = new android.widget.Spinner(a);
-        android.widget.ArrayAdapter<String> list = new android.widget.ArrayAdapter<String>(a, android.R.layout.simple_spinner_item, names) {
-            @Override
-            public View getView(int i, View old, ViewGroup parent) {
-                TextView t = (TextView) super.getView(i, old, parent);
-                t.setText(names.get(i) + "  ▾");          // a drop-down arrow: the field opens a list
-                t.setTextColor(TEXT);
-                t.setTextSize(16);
-                return t;
-            }
-        };
-        list.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        pick.setAdapter(list);
-        pick.setBackgroundColor(FIELD);
-        pcBox.addView(pick, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)));
-        TextView need = note(pcBox, "");
-        pick.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(android.widget.AdapterView<?> p, View v, int i, long id) {
-                String[] g = PC_GAMES[i];
-                if (g[2].isEmpty()) {
-                    need.setText(g[3]);
-                    need.setTextColor(DIM);
-                } else {
-                    boolean there = d.have.contains(g[2].toLowerCase(Locale.ROOT));
-                    String file = g[2].replaceAll("/$", " folder");
-                    need.setText(there ? file + " is in roms." : "Needs " + file + " in roms. " + g[3]);
-                    need.setTextColor(DIM);              // not an error: the next screen adds it
-                }
-            }
-
-            @Override
-            public void onNothingSelected(android.widget.AdapterView<?> p) {
-            }
-        });
-        pcBox.setVisibility(View.GONE);
-        c.addView(pcBox);
         how.setOnCheckedChangeListener((grp, id) -> {
             romBox.setVisibility(id == romGame.getId() ? View.VISIBLE : View.GONE);
-            pcBox.setVisibility(id == pcGame.getId() ? View.VISIBLE : View.GONE);
+            Integer i = pcOf.get(id);
+            if (i == null) {
+                need.setVisibility(View.GONE);
+                return;
+            }
+            String[] g = PC_GAMES[i];
+            if (g[2].isEmpty()) {
+                need.setText(g[3]);
+            } else {
+                boolean there = d.have.contains(g[2].toLowerCase(Locale.ROOT));
+                String file = g[2].replaceAll("/$", " folder");
+                need.setText(there ? file + " is in roms. " + g[3] : "Needs " + file + " in roms (the next screen helps). " + g[3]);
+            }
+            need.setVisibility(View.VISIBLE);
         });
+
+        text(c, "Your room", 16, TEXT, true).setPadding(0, dp(18), 0, 0);
+        EditText slot = field(c, "Your slot name (your player name in the room)", "", "YourName", InputType.TYPE_CLASS_TEXT);
+        EditText server = field(c, "Room address", "", "archipelago.gg:12345", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        EditText pass = field(c, "Room password (if it has one)", "", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        EditText room = field(c, "Room page (optional)", "", "https://archipelago.gg/room/xxxxxxxx", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        note(c, "The room page is the room's web address. With it, Droidipelago can wake a paused room and show your items and hints.");
 
         TextView err = text(c, "", 15, BAD, false);
         button(c, "Add the game", v -> {
             String s = slot.getText().toString().trim(), sv = server.getText().toString().trim();
-            boolean isRom = how.getCheckedRadioButtonId() == romGame.getId();
-            int pc = how.getCheckedRadioButtonId() == pcGame.getId() ? pick.getSelectedItemPosition() : -1;
+            int checked = how.getCheckedRadioButtonId();
+            boolean isRom = checked == romGame.getId();
+            Integer pcRow = pcOf.get(checked);
+            int pc = pcRow == null ? -1 : pcRow;
             RadioButton picked = rg.getCheckedRadioButtonId() == -1 ? null : rg.findViewById(rg.getCheckedRadioButtonId());
-            if (s.isEmpty() || sv.isEmpty()) {
-                err.setText("Fill in your slot name and the room address.");
+            if (!isRom && pc < 0) {
+                err.setText("Choose the game.");
                 return;
             }
-            if (!isRom && pc < 0) {
-                err.setText("Choose how the game is played.");
+            if (s.isEmpty() || sv.isEmpty()) {
+                err.setText("Fill in your slot name and the room address.");
                 return;
             }
             if (isRom && picked == null) {
@@ -678,28 +740,61 @@ final class Screens {
      * The room fields for a game: slot (a game file's own), address, password and room page. A game file keeps them
      * in itself; a patch file's go in its <game>.conf. {@code saved} runs after each save.
      */
+    static final String RA_DROIDDECK = "RetroArch (DroidDeck)", RA_ANDROID = "RetroArch (Android \u2013 manual setup required)",
+        SNES9X = "Snes9x (DroidDeck)";
+
+    /** The name an emulator from {@link Parts.Needs#emulator} goes by in the app, or null. */
+    static String emulatorName(String emu) {
+        if (emu == null) return null;
+        switch (emu) {
+            case "retroarch": return RA_DROIDDECK;
+            case "retroarch-app": return RA_ANDROID;
+            case "snes9x": return SNES9X;
+            default: return null;
+        }
+    }
+
     /**
-     * RETROARCH= for one game, in its <game>.conf (read after settings.conf): the RetroArch app, Droidipelago's own
-     * RetroArch, or whatever settings.conf says. Games that do not run in RetroArch ignore it.
+     * The emulator for one game, in its <game>.conf (read after settings.conf): RETROARCH= (Droidipelago's RetroArch
+     * or the RetroArch app) and, for SNES games, SNES_EMULATOR= (RetroArch or Snes9x); "Follow global setting"
+     * removes both. {@code sni}: the game's SNES kind from {@link Parts.Needs#sni} ("snes", "prefer-snes9x" or
+     * "snes9x"), null for other systems; {@code globalEmu}: what settings.conf alone gives it.
      */
-    void emulatorForm(LinearLayout c, Game g, Conf settings, Conf own) {
-        String cur = nz(own.get("RETROARCH")).toLowerCase(Locale.ROOT);
-        boolean global = "android".equals(nz(settings.get("RETROARCH")).toLowerCase(Locale.ROOT));
+    void emulatorForm(LinearLayout c, Game g, String sni, String globalEmu, Conf own) {
+        String ra = nz(own.get("RETROARCH")).toLowerCase(Locale.ROOT), sn = nz(own.get("SNES_EMULATOR")).toLowerCase(Locale.ROOT);
+        boolean snes = sni != null, needs9x = "snes9x".equals(sni);
+        String now = emulatorName(globalEmu);
         RadioGroup rg = new RadioGroup(a);
-        RadioButton same = radio(rg, "As in Settings", global ? "Now: the RetroArch app" : "Now: RetroArch in Droidipelago");
-        RadioButton inside = radio(rg, "RetroArch in Droidipelago", "The usual way");
-        RadioButton app = radio(rg, "The RetroArch app (experimental)",
-            "The RetroArch installed on this handheld, March 2026 or newer, with Network Commands on. Saves stay in that app.");
+        RadioButton same = radio(rg, "Follow global setting", now != null ? "Now: " + now : "As chosen in Settings");
+        RadioButton inside = null, app = null, s9 = null;
+        if (!needs9x) {
+            inside = radio(rg, RA_DROIDDECK, "A preconfigured installation of Linux RetroArch. Runs out of the box in the"
+                + " DroidDeck container.");
+            app = radio(rg, RA_ANDROID, "Uses your existing RetroArch installation on this device (including your customized"
+                + " controls, hotkeys, shaders, etc.). See Help for version and setting requirements.");
+        }
+        if (snes) s9 = radio(rg, SNES9X, needs9x
+            ? "A preconfigured Snes9x made for Archipelago (snes9x-nwa). Runs out of the box in the DroidDeck container. This"
+                + " game needs it: it does not work in RetroArch."
+            : "A preconfigured Snes9x made for Archipelago (snes9x-nwa). Runs out of the box in the DroidDeck container. Some"
+                + " SNES games run faster in it. Its saves are kept apart from RetroArch's.");
         c.addView(rg);
-        (cur.equals("android") ? app : cur.isEmpty() ? same : inside).setChecked(true);
-        note(c, "Only for games that run in RetroArch: SNES, Nintendo 64, PlayStation, Genesis, DS, Zillion, Gauntlet Legends.");
+        RadioButton checked = s9 != null && sn.equals("snes9x") ? s9
+            : app != null && (ra.equals("android") || ra.equals("app")) ? app
+            : inside != null && (ra.equals("droidipelago") || sn.equals("retroarch")) ? inside : same;
+        checked.setChecked(true);
+        final RadioButton fInside = inside, fApp = app, fS9 = s9;
         rg.setOnCheckedChangeListener((group, id) -> {
-            String v = id == app.getId() ? "android" : id == inside.getId() ? "droidipelago" : null;
+            boolean toApp = fApp != null && id == fApp.getId(), toInside = fInside != null && id == fInside.getId();
+            boolean toS9 = fS9 != null && id == fS9.getId();
+            String raValue = toApp ? "android" : toInside ? "droidipelago" : null;
+            String snesValue = !snes ? null : toS9 ? "snes9x" : toApp || toInside ? "retroarch" : null;
             Folder f = a.folder;
             background(() -> {  // folder access stays off the main thread
                 try {
                     Conf conf = new Conf(f.readText(f.rootId, g.confName()), false);
-                    conf.set("RETROARCH", v);
+                    conf.set("RETROARCH", raValue);
+                    conf.set("SNES_EMULATOR", snesValue);
                     f.writeText(f.rootId, g.confName(), conf.text());
                     toast("Saved in " + g.confName());
                 } catch (IOException | RuntimeException e) {
@@ -794,8 +889,19 @@ final class Screens {
 
         // ---- the room's own tracker: what this slot has received, and its hints; works with no game running.
         // Read from the fields when pressed, so a room page just typed in works before saving.
-        text(c, "Items and hints", 16, TEXT, true).setPadding(0, dp(14), 0, 0);
-        note(c, "What you have received and your hints, from the room page. Needs internet; works with no game running.");
+        // Folded away at first: it is not part of setting a game up.
+        TextView fold = text(c, "\u25B8  Items and hints", 16, TEXT, true);
+        fold.setPadding(0, dp(14), 0, dp(6));
+        LinearLayout more = new LinearLayout(a);
+        more.setOrientation(LinearLayout.VERTICAL);
+        more.setVisibility(View.GONE);
+        c.addView(more, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        fold.setOnClickListener(v -> {
+            boolean open = more.getVisibility() != View.VISIBLE;
+            more.setVisibility(open ? View.VISIBLE : View.GONE);
+            fold.setText((open ? "\u25BE" : "\u25B8") + "  Items and hints");
+        });
+        note(more, "What you have received and your hints, from the room page. Needs internet; works with no game running.");
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
         java.util.function.Supplier<String[]> where = () -> {
@@ -813,15 +919,15 @@ final class Screens {
             }
             return new String[] {host, id};
         };
-        button(c, "Show items and hints", v -> {
+        button(more, "Show items and hints", v -> {
             String[] w = where.get();
             if (w != null) loadTracker(box, w[0], w[1], g);
         });
-        button(c, "Open the room page in the browser", v -> {
+        button(more, "Open the room page in the browser", v -> {
             String[] w = where.get();
             if (w != null) a.openOutside(Uri.parse("https://" + w[0] + "/room/" + w[1]));
         });
-        c.addView(box, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        more.addView(box, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     /** Asks the room's public API for the tracker's id and the slot's number, then shows the slot's tracker page. */
@@ -951,13 +1057,13 @@ final class Screens {
         new Opt("SNES_EMULATOR", "", "Emulator for SNES games",
             "Automatic uses Snes9x for Kirby's Dream Land 3 and Yoshi's Island, which need it, and for Lufia II, A Link to the"
                 + " Past, EarthBound and SMZ3, which run faster in it; RetroArch for the rest. The two keep separate saves.",
-            new String[][] {{"", "Automatic"}, {"retroarch", "RetroArch"}, {"snes9x", "Snes9x"}}, false),
-        new Opt("RETROARCH", "", "Emulator for RetroArch games",
-            "SNES, Nintendo 64, PlayStation, Genesis, DS, Zillion and Gauntlet Legends. The RetroArch app (experimental) runs"
-                + " them in the RetroArch installed on this handheld, without x86 translation; it needs a RetroArch from March"
-                + " 2026 or newer with Network Commands on, and its saves stay in that app. Each game can also choose for"
-                + " itself in its Edit screen.",
-            new String[][] {{"", "RetroArch in Droidipelago"}, {"android", "The RetroArch app (experimental)"}}, false),
+            new String[][] {{"", "Automatic"}, {"retroarch", "RetroArch"}, {"snes9x", SNES9X}}, false),
+        new Opt("RETROARCH", "", "RetroArch Environment",
+            "Where games that run in RetroArch play: SNES, Nintendo 64, PlayStation, Genesis, DS, Zillion and Gauntlet"
+                + " Legends. " + RA_DROIDDECK + " is a preconfigured Linux RetroArch that runs out of the box in the DroidDeck"
+                + " container. " + RA_ANDROID + " uses your existing RetroArch on this device, with your own controls, hotkeys"
+                + " and shaders, and its saves stay in that app. Each game can also choose for itself on its own page.",
+            new String[][] {{"", RA_DROIDDECK}, {"android", RA_ANDROID}}, false),
         new Opt("PS2_FOLDER", "", "Folder for PS2 game discs",
             "Where Droidipelago puts the PS2 game disc it makes, for ARMSX2 to open: a folder ARMSX2 already lists, such as"
                 + " ROMs/ps2 (from the top of internal storage) or /storage/XXXX-XXXX/ROMs/ps2 on an SD card. Empty: the"
@@ -981,7 +1087,8 @@ final class Screens {
         sw("TRACKER_DOWNLOAD", "1", "Download tracker packs",
             "The first time you play a game, fetch its PopTracker pack from its author's page: the version"
                 + " Droidipelago's list has checked (TRACKER_DOWNLOAD=latest in settings.conf: the newest instead). Off: only"
-                + " the packs you put in Droidipelago/trackers."),
+                + " the packs you put in Droidipelago/trackers. The list of packs is gathered automatically from community"
+                + " sources, on a best-effort basis: the packs have not been vetted, and you use them at your own risk."),
         new Opt("TRACKER_PACK", "", "Tracker pack",
             "Automatic uses the pack made for your game (the newest, if there are several).", null, true),
         new Opt("TRACKER_VARIANT", "", "Tracker variant",
@@ -994,8 +1101,8 @@ final class Screens {
             "When a game starts, ask GitHub for Droidipelago's newest release and say so if yours is older. Nothing about you"
                 + " or your game is sent, and nothing is downloaded."),
         sw("NATIVE_HELPERS", "1", "Run small helpers natively",
-            "The status line and the Game tab's page run on the handheld's own Python instead of under x86 translation,"
-                + " which uses less memory. Turn it off only if the Game tab or the room status stops working."),
+            "The status line and the Running tab's page run on the handheld's own Python instead of under x86 translation,"
+                + " which uses less memory. Turn it off only if the Running tab or the room status stops working."),
         sw("FEX_LOG", "0", "Detailed translation logs",
             "Keeps the x86 translation's own notes in the logs. Only for looking into a crash: it makes the logs much longer."),
     };
@@ -1021,94 +1128,145 @@ final class Screens {
         }, this::buildSettings);
     }
 
+    /**
+     * The settings by what they are about, the everyday ones first; a setting no group names goes under Advanced, so a new
+     * one is never left out. The keys and values in settings.conf are as before.
+     */
+    static final String[][] SETTING_GROUPS = {
+        {"While you play", "NOTIFY_ITEMS", "WAKE_ROOM", "AP_PANEL"},
+        {"Emulators", "SNES_EMULATOR"},
+        {"Tracker", "TRACKER", "TRACKER_DOWNLOAD"},
+        {"Android-native emulators", "RETROARCH", "PS2_FOLDER", "GC_FOLDER", "N3DS_FOLDER", "AZAHAR_FOLDER"},
+        {"New versions", "UPDATE_CHECK"},
+    };
+
+    /**
+     * Settings the tab does not show, not even under Advanced; settings.conf still takes them. START_SCREEN: rarely
+     * wanted off. TRACKER_PACK, TRACKER_VARIANT and TRACKER_SIZE: they
+     * belong to one game's pack, so they go in that game's .conf.
+     */
+    static final java.util.Set<String> NOT_SHOWN = new java.util.HashSet<>(java.util.Arrays.asList("START_SCREEN", "TRACKER_PACK",
+        "TRACKER_VARIANT", "TRACKER_SIZE"));
+
+    /** A few words under a group's heading, before its settings. */
+    private void groupIntro(LinearLayout c, String group) {
+        if (!group.equals("Android-native emulators")) return;
+        note(c, "These games play in emulator apps of their own (the RetroArch app, ARMSX2, Dolphin, Azahar), which you"
+            + " install and set up yourself. DroidDeck has to keep running in the background while you play: it"
+            + " coordinates the emulator, the Archipelago server and this app. Help has the setup for each one.");
+        button(c, "Setup in Help", v -> a.showTab(MainActivity.HELP));
+    }
+
     private void buildSettings(SettingsData d) {
         LinearLayout c = column();
         heading(c, "Settings");
-        note(c, "Saved in settings.conf in the Droidipelago folder, where you can also change them by hand.");
         runningNote(c);
-        for (Opt o : OPTS) {
-            String cur = d.conf.get(o.key);
-            if (cur == null) cur = o.def;
-            if (o.choices == null && !o.packs) {
-                Switch s = new Switch(a);
-                s.setText(o.label);
-                s.setTextColor(TEXT);
-                s.setTextSize(17);
-                s.setPadding(0, dp(14), 0, 0);
-                s.setChecked("1".equals(cur));
-                s.setOnCheckedChangeListener((b, on) -> {
-                    String v = on ? "1" : "0";
-                    saveSetting(o.key, v.equals(o.def) ? null : v, () -> toast(o.label + (on ? ": on" : ": off")));
-                });
-                c.addView(s, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-                note(c, o.help);
-            } else if (o.choices == TEXT_OPT) {
-                EditText e = field(c, o.label, cur, "", InputType.TYPE_CLASS_TEXT);
-                String[] last = {cur};
-                Runnable save = () -> {
-                    String v = e.getText().toString().trim();
-                    if (v.equals(last[0])) return;
-                    // Counted as saved at once, so Done and the focus moving away do not both save it; put back
-                    // if the write fails.
-                    String before = last[0];
-                    last[0] = v;
-                    Folder f = a.folder;
-                    if (f == null) return;
-                    background(() -> {
-                        try {
-                            writeSetting(f, o.key, v.isEmpty() ? null : v);
-                            toast(o.label + " saved");
-                        } catch (IOException | RuntimeException ex) {
-                            toast("Could not save settings.conf: " + ex.getMessage());
-                            a.runOnUiThread(() -> { if (v.equals(last[0])) last[0] = before; });
-                        }
-                    });
-                };
-                e.setOnEditorActionListener((tv, id, ev) -> { save.run(); return false; });
-                e.setOnFocusChangeListener((v, has) -> { if (!has) save.run(); });
-                note(c, o.help);
-            } else {
-                String[][] ch = o.choices;
-                if (o.packs) {
-                    ch = new String[d.packs.size() + 1][];
-                    ch[0] = new String[] {"", "Automatic"};
-                    for (int i = 0; i < d.packs.size(); i++) ch[i + 1] = new String[] {d.packs.get(i), d.packs.get(i)};
-                    if (!cur.isEmpty() && !d.packs.contains(cur)) {
-                        text(c, o.key + "=" + cur + " names a pack that is not in Droidipelago/trackers.", 14, BAD, false);
-                    }
-                }
-                text(c, o.label, 17, TEXT, false).setPadding(0, dp(14), 0, 0);
-                RadioGroup rg = new RadioGroup(a);
-                for (String[] pair : ch) {
-                    RadioButton r = new RadioButton(a);
-                    r.setId(View.generateViewId());
-                    r.setText(pair[1]);
-                    r.setTextColor(TEXT);
-                    r.setTextSize(16);
-                    rg.addView(r);
-                    if (pair[0].equals(cur)) r.setChecked(true);
-                    r.setOnCheckedChangeListener((b, on) -> {
-                        if (on) saveSetting(o.key, pair[0].isEmpty() ? null : pair[0], () -> toast(o.label + ": " + pair[1]));
-                    });
-                }
-                c.addView(rg);
-                note(c, o.help);
-            }
-        }
-        droidDeckSection(c);
+
         heading(c, "Droidipelago folder");
         note(c, a.folder.describe());
         button(c, "Choose another folder", v -> a.pickFolder());
-        heading(c, "Emulators and PC games");
-        note(c, "See which ones this handheld has, download the ones you want, or remove one to free space.");
-        button(c, "Emulators and PC games", v -> a.updates.showParts());
-        heading(c, "New versions");
-        note(c, "Ask GitHub whether there is a newer version of this app or of the files in your Droidipelago folder, and"
-            + " update them here.");
         button(c, "Check for new versions", v -> a.updates.show());
-        note(c, "Each game's room address and password are on its edit screen under Games.");
+        button(c, "Emulators and PC games", v -> a.updates.showParts());
+        note(c, "New versions asks GitHub for a newer version of this app or of the files in your Droidipelago folder, and"
+            + " updates them here. Emulators and PC games shows which ones this handheld has, downloads the ones you want or"
+            + " removes one to free space.");
+
+        java.util.Set<String> placed = new java.util.HashSet<>();
+        for (String[] grp : SETTING_GROUPS) {
+            heading(c, grp[0]);
+            groupIntro(c, grp[0]);
+            for (int k = 1; k < grp.length; k++) {
+                for (Opt o : OPTS) if (o.key.equals(grp[k])) { addOpt(c, o, d); placed.add(o.key); }
+            }
+        }
         appIconSection(c);
+
+        // Advanced: folded away; for looking into a problem.
+        TextView fold = text(c, "\u25B8  Advanced", 19, TEXT, true);
+        fold.setPadding(0, dp(16), 0, dp(2));
+        LinearLayout adv = new LinearLayout(a);
+        adv.setOrientation(LinearLayout.VERTICAL);
+        adv.setVisibility(View.GONE);
+        c.addView(adv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        fold.setOnClickListener(v -> {
+            boolean open = adv.getVisibility() != View.VISIBLE;
+            adv.setVisibility(open ? View.VISIBLE : View.GONE);
+            fold.setText((open ? "\u25BE" : "\u25B8") + "  Advanced");
+        });
+        note(adv, "Only needed when something is not working.");
+        for (Opt o : OPTS) if (!placed.contains(o.key) && !NOT_SHOWN.contains(o.key)) addOpt(adv, o, d);
         a.setScreen(scroll(c));
+    }
+
+    /** One setting: a switch, a text field or a choice, saved in settings.conf as soon as it changes. */
+    private void addOpt(LinearLayout c, Opt o, SettingsData d) {
+        String cur = d.conf.get(o.key);
+        if (cur == null) cur = o.def;
+        if (o.choices == null && !o.packs) {
+            Switch s = new Switch(a);
+            s.setText(o.label);
+            s.setTextColor(TEXT);
+            s.setTextSize(17);
+            s.setPadding(0, dp(14), 0, 0);
+            s.setChecked("1".equals(cur));
+            s.setOnCheckedChangeListener((b, on) -> {
+                String v = on ? "1" : "0";
+                saveSetting(o.key, v.equals(o.def) ? null : v, () -> toast(o.label + (on ? ": on" : ": off")));
+            });
+            c.addView(s, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            note(c, o.help);
+        } else if (o.choices == TEXT_OPT) {
+            EditText e = field(c, o.label, cur, "", InputType.TYPE_CLASS_TEXT);
+            String[] last = {cur};
+            Runnable save = () -> {
+                String v = e.getText().toString().trim();
+                if (v.equals(last[0])) return;
+                // Counted as saved at once, so Done and the focus moving away do not both save it; put back
+                // if the write fails.
+                String before = last[0];
+                last[0] = v;
+                Folder f = a.folder;
+                if (f == null) return;
+                background(() -> {
+                    try {
+                        writeSetting(f, o.key, v.isEmpty() ? null : v);
+                        toast(o.label + " saved");
+                    } catch (IOException | RuntimeException ex) {
+                        toast("Could not save settings.conf: " + ex.getMessage());
+                        a.runOnUiThread(() -> { if (v.equals(last[0])) last[0] = before; });
+                    }
+                });
+            };
+            e.setOnEditorActionListener((tv, id, ev) -> { save.run(); return false; });
+            e.setOnFocusChangeListener((v, has) -> { if (!has) save.run(); });
+            note(c, o.help);
+        } else {
+            String[][] ch = o.choices;
+            if (o.packs) {
+                ch = new String[d.packs.size() + 1][];
+                ch[0] = new String[] {"", "Automatic"};
+                for (int i = 0; i < d.packs.size(); i++) ch[i + 1] = new String[] {d.packs.get(i), d.packs.get(i)};
+                if (!cur.isEmpty() && !d.packs.contains(cur)) {
+                    text(c, o.key + "=" + cur + " names a pack that is not in Droidipelago/trackers.", 14, BAD, false);
+                }
+            }
+            text(c, o.label, 17, TEXT, false).setPadding(0, dp(14), 0, 0);
+            RadioGroup rg = new RadioGroup(a);
+            for (String[] pair : ch) {
+                RadioButton r = new RadioButton(a);
+                r.setId(View.generateViewId());
+                r.setText(pair[1]);
+                r.setTextColor(TEXT);
+                r.setTextSize(16);
+                rg.addView(r);
+                if (pair[0].equals(cur)) r.setChecked(true);
+                r.setOnCheckedChangeListener((b, on) -> {
+                    if (on) saveSetting(o.key, pair[0].isEmpty() ? null : pair[0], () -> toast(o.label + ": " + pair[1]));
+                });
+            }
+            c.addView(rg);
+            note(c, o.help);
+        }
     }
 
     /** Which icon this app has in the launcher (kept by Android, not in settings.conf). */
@@ -1148,19 +1306,36 @@ final class Screens {
     }
 
     /**
-     * DroidDeck's setting that decides whether a game keeps running behind another app. The Companion cannot change
-     * it (Android gives other apps no way to), so it opens the right tab and says what to press. A Droidipelago
-     * session reads the Steam tab's value, not the Desktop tab's (docs/DROIDDECK-LINKS.md).
+     * Help: keeping DroidDeck running while a game plays in another app. DroidDeck's Background behavior setting decides
+     * it; the Companion cannot change it (Android gives other apps no way to), so it opens the right tab and says what to
+     * press. A Droidipelago session reads the Steam tab's value, not the Desktop tab's (docs/DROIDDECK-LINKS.md).
      */
-    private void droidDeckSection(LinearLayout c) {
-        heading(c, "Keep the game running behind other apps");
-        note(c, "DroidDeck pauses Droidipelago while another app is in front or the screen is off. That is fine for most"
-            + " games, but a game played in a separate emulator app needs Droidipelago to keep running. To change it:"
-            + " press the button below, then Options under Play Steam (or swipe up), choose Session and set Background"
-            + " behavior to Never. This also applies to Steam games, and uses more battery while a game is left open.");
-        note(c, "If you don't see Options or Session there, start Droidipelago and change the same setting from"
-            + " DroidDeck's in-game menu, under Session.");
+    private void keepRunningHelp(LinearLayout c) {
+        subheading(c, "Keep DroidDeck running behind other apps");
+        text(c, "For games played in another app (the RetroArch app, ARMSX2, Dolphin, Azahar), DroidDeck still runs the"
+            + " part that is connected to the room: it coordinates the emulator, the Archipelago server and this app."
+            + " Normally DroidDeck pauses when another app comes to the front or the screen goes off, and while it is"
+            + " paused no items arrive and your checks are not sent. There are two ways to keep it running:", 16, TEXT, false);
+        text(c, "\u2022  Always, set once (easiest): set DroidDeck's Background behavior to Never. Press the button below,"
+            + " then Options under Play Steam (or swipe up), choose Session, then Background behavior. Use the one on the"
+            + " Steam tab, not the Desktop tab. If you don't see Options or Session there, start Droidipelago and change it"
+            + " from DroidDeck's in-game menu, under Session. DroidDeck then keeps running behind any app and with the screen"
+            + " off, which uses more battery, and it applies to Steam games too. Stop Droidipelago when you are done.\n"
+            + "\u2022  The small window, each time: once Droidipelago's screen says what to do next, press Home. DroidDeck"
+            + " shrinks to a small window on top of the other app. Drag it to a corner where it covers nothing you need and"
+            + " leave it open; don't drop it on the X that appears while you drag, which closes it. After the handheld"
+            + " sleeps, the window says Suspended: open DroidDeck, tap its play button, press Home and go back to your game.",
+            15, DIM, false);
         button(c, "Open DroidDeck's Steam tab", v -> AppLinks.open(a, AppLinks.DROIDDECK, AppLinks.droidDeckPage("steam")));
+        text(c, "If items stop arriving, DroidDeck is probably paused: open it once so it carries on, then go back to your"
+            + " game. If it opens on its front page, pull down Android's notifications and tap DroidDeck's.", 16, TEXT, false);
+    }
+
+    /** Help: one emulator app's setup, as a heading, a line on what it is, and the steps done once. */
+    private void emulatorHelp(LinearLayout c, String title, String what, String once) {
+        subheading(c, title);
+        text(c, what, 16, TEXT, false);
+        text(c, once, 15, DIM, false);
     }
 
     // ---------------------------------------------------------------- Help
@@ -1169,34 +1344,90 @@ final class Screens {
     void showHelp() {
         cancel();
         LinearLayout c = column();
-        heading(c, "Adding a game");
+        heading(c, "Getting started").setTag("h1");
+        checklist(c, a.folder != null);
+
+        heading(c, "Adding a game").setTag("h1");
         text(c, "Press ⊕. You need the patch file from your room page or, for games without one, your slot name and"
             + " the room address. The app then guides you through the rest: the ROM, any extra files and the tracker.", 16, TEXT, false);
 
-        heading(c, "Starting a game");
-        text(c, "Open the Droidipelago tile in DroidDeck. It plays the game ticked under Games, or the newest one if none"
-            + " is ticked. The first start after an install or update takes a minute or two on a black screen.", 16, TEXT, false);
-        button(c, "Open DroidDeck's Desktop tab", v -> AppLinks.open(a, AppLinks.DROIDDECK, AppLinks.droidDeckPage("desktop")));
+        heading(c, "Starting a game").setTag("h1");
+        text(c, "Open the Droidipelago tile on DroidDeck's Desktop tab, or press \u25B6 next to a game under Games. The tile"
+            + " plays the game ticked under Games, or the newest one if none is ticked. The first start after an install or"
+            + " update takes a minute or two on a black screen. After moving the Droidipelago folder, remove the tile and"
+            + " add it again.", 16, TEXT, false);
 
-        heading(c, "Putting Droidipelago in DroidDeck");
-        text(c, "Once only: on DroidDeck's Desktop tab press \"+\", keep \"Script\" selected, press \"Choose file\", open"
-            + " the Droidipelago folder, pick Droidipelago.sh and press \"Add\".", 16, TEXT, false);
-        note(c, "On Android 14 or newer, also turn on \"Disable child process restrictions\" in Android's Settings, under"
-            + " System, Developer options. After moving the Droidipelago folder, remove the tile and add it again.");
+        heading(c, "Android-native emulators").setTag("h1");
+        text(c, "Some games play in an emulator app of its own instead of inside DroidDeck: PS2 games in ARMSX2, GameCube"
+            + " games in Dolphin, 3DS games in Azahar, and, if you choose, RetroArch games in your own RetroArch app. You"
+            + " install and set up these apps yourself, once, as below. Each time you play: start the Droidipelago tile,"
+            + " keep DroidDeck running, then open the game in the emulator app.", 16, TEXT, false);
+        keepRunningHelp(c);
 
-        heading(c, "While you play");
+        subheading(c, "Playing in your own RetroArch app");
+        text(c, "Games that run in RetroArch (SNES, Nintendo 64, PlayStation, Genesis, DS, Zillion, Gauntlet Legends) can"
+            + " use the RetroArch already installed on this handheld, with your own controls, hotkeys and shaders: choose "
+            + RA_ANDROID + " in Settings, or on one game's page under Emulator. It needs:", 16, TEXT, false);
+        text(c, "\u2022  RetroArch from 25 March 2026 or later: a nightly build (buildbot.libretro.com/nightly/android/,"
+            + " RetroArch_aarch64.apk for most handhelds) or a release after 1.22.2. Older versions start the game, but"
+            + " Droidipelago never connects to it.\n"
+            + "\u2022  In RetroArch: Settings > Network > Network Commands on (port 55355).\n"
+            + "\u2022  The game's core, from Load Core > Download a Core: bsnes-mercury Performance (SNES), Mupen64Plus-Next"
+            + " (Nintendo 64), PCSX-ReARMed (PlayStation), Genesis Plus GX (Genesis, Zillion), melonDS DS (DS).\n"
+            + "\u2022  Each time: start the Droidipelago tile, then open the game in RetroArch from Droidipelago/play (the"
+            + " Running tab has a button for it). Saves stay in RetroArch.\n"
+            + "More in the player guide, README.txt: \"Play in the RetroArch app instead\".", 15, DIM, false);
+
+        emulatorHelp(c, "PS2 games in ARMSX2",
+            "Install ARMSX2 and give it your PS2 BIOS, as its guide says. Droidipelago makes the game disc from your own"
+                + " plain .iso in Droidipelago/roms.",
+            "Once:\n"
+                + "\u2022  In ARMSX2's settings, turn PINE on (port 28011).\n"
+                + "\u2022  Turn RetroAchievements Hardcore mode off: it turns PINE off when a game starts.\n"
+                + "\u2022  Add Droidipelago/patched_games/ps2 to ARMSX2's game folders, or set Folder for PS2 game discs in"
+                + " Settings to a folder ARMSX2 already lists.\n"
+                + "Each time: start the tile (the first start with a new room copies the disc, a few minutes), then start"
+                + " the disc it names in ARMSX2. Saves are ARMSX2's memory cards.");
+        emulatorHelp(c, "GameCube games in Dolphin",
+            "Install Dolphin. Droidipelago makes the room's disc from your own plain .iso in Droidipelago/roms when the"
+                + " game's .apworld can; otherwise make it on a computer and copy it into Droidipelago/patched_games/gamecube"
+                + " with the patch file's name (.iso or .rvz).",
+            "Once for each game:\n"
+                + "\u2022  Start the tile with the patch file in place: it puts a small settings file (such as GM8E01.ini) in"
+                + " Droidipelago/patched_games/gamecube and names it on screen.\n"
+                + "\u2022  Open Dolphin once, then copy that file into Dolphin's GameSettings folder with the handheld's own"
+                + " Files app (its menu lists Dolphin Emulator as a place).\n"
+                + "\u2022  Add Droidipelago/patched_games/gamecube to Dolphin's game list, or set Folder for GameCube game"
+                + " discs in Settings to a folder Dolphin already lists.\n"
+                + "Each time: start the tile, then the game in Dolphin. Its screen stays black until Droidipelago connects,"
+                + " up to a minute. Saves are Dolphin's memory cards.");
+        emulatorHelp(c, "3DS games in Azahar",
+            "Install Azahar, version 2126 or newer. Your own game must be a decrypted .3ds or .cci file, in"
+                + " Droidipelago/roms or in a folder Azahar lists (then set Folder with your 3DS games in Settings).",
+            "Once:\n"
+                + "\u2022  Open Azahar and make a new user folder for it, named azahar, say. If Droidipelago cannot find it,"
+                + " set Azahar's user folder in Settings.\n"
+                + "\u2022  In Azahar: Settings > Debug > Enable RPC Server on.\n"
+                + "\u2022  Settings > Gamepad > Auto-Map Controller, for the handheld's own buttons; system language English.\n"
+                + "Each time: start the tile, then close Azahar completely if the room is new, and start the game in it."
+                + " Start a new file for a new room. Saves are Azahar's.");
+        text(c, "The player guide, README.txt, has the details for each, and the games played so far.", 15, DIM, false);
+
+        heading(c, "While you play").setTag("h1");
         text(c, "Click the right stick (R3) for the game's menu, and the left stick (L3) to pause. The Running tab shows"
             + " your items, hints and chat; its ☰ button brings back these tabs.", 16, TEXT, false);
 
-        heading(c, "If a game does not start");
+        heading(c, "If a game does not start").setTag("h1");
         text(c, "A message on the game screen says what is missing and what to do. The details are in"
             + " Droidipelago/logs, in the game's launcher.log: that is the file to send to whoever is helping you.", 16, TEXT, false);
 
-        heading(c, "More");
-        text(c, "README.txt in the Droidipelago folder is the full guide: saves, trackers, controller profiles and"
-            + " every setting.", 16, TEXT, false);
+        heading(c, "The full guide").setTag("h1");
+        text(c, "README.txt in the Droidipelago folder is the full guide: saves, trackers, the games played in other"
+            + " emulator apps, controller profiles and every setting. It is also online.", 16, TEXT, false);
+        button(c, "Open the guide online", v -> a.openOutside(Uri.parse(
+            "https://github.com/thraeg/droidipelago/blob/main/build/files/README-runtime.txt")));
 
-        heading(c, "About");
+        heading(c, "About").setTag("h1");
         for (String line : new String[] {
             "Unofficial fan project; not affiliated with Archipelago or DroidDeck.",
             "Code is mostly AI-generated under human direction and testing.",
@@ -1212,7 +1443,61 @@ final class Screens {
                 0, t.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             v.setText(t);
         }
+        fold(c, "h1");
         a.setScreen(scroll(c));
+    }
+
+    /** A heading inside a Help section, folded on its own within it (fold). */
+    private TextView subheading(LinearLayout c, String s) {
+        TextView t = text(c, s, 17, TEXT, true);
+        t.setPadding(0, dp(10), 0, dp(2));
+        t.setTag("h2");
+        return t;
+    }
+
+    /**
+     * Help's sections, closed until tapped: everything after a heading (tag h1, or h2 for a heading inside a
+     * section), up to the next one of the same level, goes into a body that the heading shows and hides. Anything
+     * before the first heading stays as it is.
+     */
+    private void fold(LinearLayout c, String level) {
+        List<View> all = new ArrayList<>();
+        for (int i = 0; i < c.getChildCount(); i++) all.add(c.getChildAt(i));
+        c.removeAllViews();
+        LinearLayout body = null;
+        for (View v : all) {
+            if (level.equals(v.getTag()) && v instanceof TextView) {
+                TextView h = (TextView) v;
+                String title = h.getText().toString();
+                h.setText("\u25B8  " + title);
+                h.setContentDescription(title + ", collapsed");
+                c.addView(h, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));                 // the whole row is the tap target
+                LinearLayout b = new LinearLayout(a);
+                b.setOrientation(LinearLayout.VERTICAL);
+                b.setVisibility(View.GONE);
+                if (level.equals("h2")) b.setPadding(dp(16), 0, 0, 0);
+                c.addView(b, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+                h.setOnClickListener(x -> {
+                    boolean open = b.getVisibility() != View.VISIBLE;
+                    b.setVisibility(open ? View.VISIBLE : View.GONE);
+                    h.setText((open ? "\u25BE  " : "\u25B8  ") + title);
+                    h.setContentDescription(title + (open ? ", expanded" : ", collapsed"));
+                });
+                body = b;
+            } else if (body != null) {
+                body.addView(v);
+            } else {
+                c.addView(v);
+            }
+        }
+        if (level.equals("h1")) {
+            for (int i = 0; i < c.getChildCount(); i++) {
+                View v = c.getChildAt(i);
+                if (v instanceof LinearLayout && !(v.getTag() instanceof String)) fold((LinearLayout) v, "h2");
+            }
+        }
     }
 
     private static String nz(String s) {

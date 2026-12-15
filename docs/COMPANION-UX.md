@@ -212,7 +212,7 @@ OpenTTD, One Step From Eden and Caves of Qud, the games Droidipelago ships recip
 
 ## 8. Opening DroidDeck from the Companion
 
-- Settings has a section "Keep the game running behind other apps": what DroidDeck's Background behavior does,
+- Help has a section "Keep DroidDeck running behind other apps" (Settings, under Android-native emulators, points to it): what DroidDeck's Background behavior does,
   where to set it (Steam tab, Options, Session; a Droidipelago session reads the Steam tab's value), a fallback
   through the in-game menu, and a button "Open DroidDeck's Steam tab". The app cannot change the setting itself.
 - Help has "Open DroidDeck's Desktop tab" under "Starting a game", where the tile is.

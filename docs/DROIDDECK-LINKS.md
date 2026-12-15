@@ -11,7 +11,7 @@ is Never (or the session is in picture-in-picture). See also "What another app c
 
 | Way in | What it does | Use for Droidipelago |
 |---|---|---|
-| Extra `droiddeck.nav` (string) on `com.droiddeck.launcher/.FrontEndActivity` | Selects a tab or page. Read in `FrontEndActivity.readGameIntent`, also from `onNewIntent`, so it works when DroidDeck is already open. Values: any tab key (`steam`, `desktop`, `games`, `downloads`, `setup`, `updates`, `stores`, ..., `ui/NavTabs.kt`), `settings:<section>`, `setup:launcher`, `setup:integration`, `app:<id>` (a library game's page), and `user:script:<id>` (a Desktop-tab script's own page, with its Open button; `ui/FrontEndContent.kt`). Not documented by DroidDeck; DroidDeck uses it internally (`StoreDownloadService.EXTRA_NAV`). | **Used.** Opens the Steam tab (Background behavior) and the Desktop tab (the tile). |
+| Extra `droiddeck.nav` (string) on `com.droiddeck.launcher/.FrontEndActivity` | Selects a tab or page. Read in `FrontEndActivity.readGameIntent`, also from `onNewIntent`, so it works when DroidDeck is already open, but only with `FLAG_ACTIVITY_SINGLE_TOP` as well as `NEW_TASK`: DroidDeck's open window was started through the launcher alias `.MainActivity`, and a plain `NEW_TASK` start of `.FrontEndActivity` only brings that window forward without passing the extra on (found on the Thor, 14 Dec 2026). `CLEAR_TOP` would also pass it on, but it closes a running game's `SessionActivity`, which shares the task. Values: any tab key (`steam`, `desktop`, `games`, `downloads`, `setup`, `updates`, `stores`, ..., `ui/NavTabs.kt`), `settings:<section>`, `setup:launcher`, `setup:integration`, `app:<id>` (a library game's page), and `user:script:<id>` (a Desktop-tab script's own page, with its Open button; `ui/FrontEndContent.kt`). Not documented by DroidDeck; DroidDeck uses it internally (`StoreDownloadService.EXTRA_NAV`). | **Used.** Opens the Steam tab (Background behavior) and the Desktop tab (the tile). |
 | `droiddeck://settings/<section>` (VIEW) | Opens Settings at a section: `overview`, `performance`, `controller`, `glasses`, `launcher`, `developer` (`ui/SettingsIndex.kt`, `SettingsSection`), plus `storage`, `sync`, `downloads`, `decky`, `boot-movies`. An unknown section opens Overview. No values are passed. | None of these pages holds Background behavior (below). |
 | `com.droiddeck.launcher.LAUNCH_GAME` (extras `app_id`, `game_source`), `droiddeck://game/<id>`, `.pcgame` files | Starts a library game. | No: the Droidipelago tile is a Desktop-tab script, not a library game. |
 | VIEW on an `.exe` / `.bat` file | Runs it under Proton. | No: `.sh` is not accepted. |
@@ -56,7 +56,7 @@ process's command line) and write it where the Companion can read it; not done.
   one app, with read permission for `content:` URIs); `open()` starts it and shows a toast when the app is
   missing or refuses. ARMSX2, Dolphin and other emulator apps are meant to be added as further `App`s using
   `launch` / `view`.
-- Settings tab: a "Keep the game running behind other apps" section that explains the setting and has "Open
+- Help tab: a "Keep DroidDeck running behind other apps" section that explains the setting and has "Open
   DroidDeck's Steam tab".
 - Help tab: "Open DroidDeck's Desktop tab" under "Starting a game".
 - Built with `tools/build-companion.sh` (debug key) and `tools/test-companion.sh` passes (48; it does not cover

@@ -59,7 +59,8 @@ final class Catalog {
         WORKS.addAll(AZAHAR);
         NOT_HERE.put(key("Ocarina of Time"), "Ocarina of Time does not run with Droidipelago yet: the emulator it needs"
             + " cannot run Nintendo 64 games on these handhelds.");
-        NOT_HERE.put(key("The Wind Waker"), "The Wind Waker is a GameCube game, which Droidipelago does not run.");
+        NOT_HERE.put(key("The Wind Waker"), "The Wind Waker has not been tried with Droidipelago. Its disc is made on a computer by its own"
+            + " randomizer; such a disc may play in the Dolphin app (see \"GameCube games\" in the player guide, README.txt).");
         NOT_HERE.put(key("Landstalker - The Treasures of King Nole"), "Landstalker's Archipelago client only runs on Windows.");
         NOT_HERE.put(key("Shivers"), "Shivers' Archipelago client only runs on Windows.");
     }

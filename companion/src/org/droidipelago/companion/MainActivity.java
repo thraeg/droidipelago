@@ -64,10 +64,13 @@ public class MainActivity extends Activity {
     static final String WAITING = "<!doctype html><html><head><meta name='viewport' content='width=device-width,"
         + " initial-scale=1'><style>html,body{height:100%;margin:0;background:#101418;color:#e6e9ec;"
         + "font:18px/1.4 system-ui,sans-serif;display:flex;align-items:center;justify-content:center;"
-        + "text-align:center}div{max-width:30em;padding:16px}b{font-size:22px}</style></head><body><div>"
-        + "<b>No game is running</b><p>Start Droidipelago from its tile in DroidDeck. This screen shows the"
-        + " game's items, hints and chat as soon as it is running.</p><p>Games chooses the game, Settings has the rest,"
-        + " and Help explains how it all fits together.</p></div></body></html>";
+        + "text-align:center}div{max-width:30em;padding:16px}b{font-size:22px}button{background:#2d333b;color:inherit;"
+        + "border:1px solid #444c56;border-radius:6px;padding:10px 18px;font:inherit;cursor:pointer}</style></head><body><div>"
+        + "<b>No game is running</b><p>Start a game from the Droidipelago tile in DroidDeck. This screen shows the"
+        + " game's items, hints and chat as soon as it is running.</p>"
+        + "<p><button onclick='DroidipelagoCompanion.openDroidDeck()'>\u25B6&nbsp; Open DroidDeck</button></p>"
+        + "<p>Games chooses the game, Settings has the rest, and Help explains how it all fits together.</p>"
+        + "</div></body></html>";
 
     /**
      * Added to the game's page (next to Messages / Tracker) when it has loaded: a button that shows the tabs. Done
@@ -80,6 +83,19 @@ public class MainActivity extends Activity {
         + "border-radius:6px;padding:6px 12px;font:inherit;flex:none;cursor:pointer';"
         + "b.onclick=function(){DroidipelagoCompanion.menu()};"
         + "h.insertBefore(b,document.getElementById('views'));})();";
+
+    /**
+     * While the game waits for the RetroArch app (RETROARCH=android: play/retroarch-start.txt), a button the app adds
+     * to the page's bar, beside ☰, that starts it there; removed again when there is no such request.
+     */
+    static final String RA_BUTTON_ON = "(function(){var h=document.querySelector('header');"
+        + "if(!h||!window.DroidipelagoCompanion||document.getElementById('ddra'))return;"
+        + "var b=document.createElement('button');b.id='ddra';b.title='Start the game in the RetroArch app';"
+        + "b.textContent='\u25B6 RetroArch';b.style.cssText='background:#2d333b;color:inherit;border:1px solid #444c56;"
+        + "border-radius:6px;padding:6px 12px;font:inherit;flex:none;cursor:pointer;margin-right:6px';"
+        + "b.onclick=function(){DroidipelagoCompanion.startRetroArch()};"
+        + "h.insertBefore(b,document.getElementById('ddmenu')||document.getElementById('views'));})();";
+    static final String RA_BUTTON_OFF = "(function(){var b=document.getElementById('ddra');if(b)b.remove();})();";
 
     static final int GAME = 0, PLAY = 1, SETTINGS = 2, HELP = 3, ADD = 4;
     static final int PICK_FOLDER = 1, PICK_PLACE = 2, PICK_FILE = 3;
@@ -129,6 +145,26 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void lost() {
             ui(MainActivity.this::find);
+        }
+
+        /** The "No game is running" screen's button: DroidDeck's Desktop tab, where the Droidipelago tile is. */
+        @JavascriptInterface
+        public void openDroidDeck() {
+            ui(() -> AppLinks.open(MainActivity.this, AppLinks.DROIDDECK, AppLinks.droidDeckPage("desktop")));
+        }
+
+        /** The page's "▶ RetroArch" button (RA_BUTTON_ON): the game in the RetroArch app, as the launcher asked. */
+        @JavascriptInterface
+        public void startRetroArch() {
+            Folder f = folder;
+            if (f == null) return;
+            probe.run(() -> {
+                java.util.Map<String, String> req = RetroArchStart.read(f);
+                ui(() -> {
+                    String err = req == null ? "No game is waiting for the RetroArch app." : RetroArchStart.start(MainActivity.this, req);
+                    if (err != null) android.widget.Toast.makeText(MainActivity.this, err, android.widget.Toast.LENGTH_LONG).show();
+                });
+            });
         }
 
         /** The menu button the app adds to the page: shows or hides the tabs. */
@@ -187,6 +223,7 @@ public class MainActivity extends Activity {
                 if (isGamePage(Uri.parse(url))) {
                     waiting = false;
                     view.evaluateJavascript(MENU_BUTTON, null);
+                    checkRetroArch();
                 }
             }
         });
@@ -532,11 +569,32 @@ public class MainActivity extends Activity {
         focusable = false;
     }
 
+    /** The launcher asks for the RetroArch app a little after the page is up: look again every few seconds. */
+    private final Runnable raTick = new Runnable() {
+        @Override
+        public void run() {
+            checkRetroArch();
+            handler.postDelayed(this, 5000);
+        }
+    };
+
+    /** Adds the page's "▶ RetroArch" button while the launcher waits for the RetroArch app, and removes it after. */
+    void checkRetroArch() {
+        Folder f = folder;
+        if (f == null || waiting) return;
+        probe.run(() -> {
+            boolean on = RetroArchStart.read(f) != null;
+            ui(() -> { if (!waiting) web.evaluateJavascript(on ? RA_BUTTON_ON : RA_BUTTON_OFF, null); });
+        });
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
         hideBars();
         web.onResume();
+        handler.removeCallbacks(raTick);
+        handler.post(raTick);
         // The game may have started or ended while this was in the background, and the folder may have changed.
         if (waiting) {
             find();
@@ -549,6 +607,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        handler.removeCallbacks(raTick);
         web.onPause();
         super.onPause();
     }

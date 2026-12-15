@@ -5,7 +5,7 @@
    Linux's ephemeral range, so while nothing is listening a connect attempt will sooner or later be given
    the same number as its own source port and "succeed" by connecting to itself. Everything the client sends
    is then echoed back, int("VERSION") raises, and the watcher task dies for good. Seen on slow starts.
-(2-10 are explained where they are applied.)
+(2-12 are explained where they are applied.)
 """
 import pathlib
 import sys
@@ -333,3 +333,31 @@ elif ls_.count(old11) == 1:
     print("patch_ap: added in-process client launch")
 else:
     sys.exit("patch_ap: LauncherComponents.launch_subprocess no longer matches; review the patch")
+
+# 12. The main client's own colours in the text client's output. Its terminal colours are only the eight basic ones, so a
+#     progression item looks like your own name (both magenta) and a useful item like an entrance (both blue). After
+#     each basic colour the text client also writes the main client's exact one (JSONtoTextParser.color_codes, the hex
+#     colours its window uses) as a 24-bit colour code. The app's page (ap_panel.py) shows those; a terminal that
+#     does not know such codes ignores them and keeps the basic colour.
+nu = root / "NetUtils.py"
+ns = nu.read_text(encoding="utf-8")
+old12 = '''    def _handle_color(self, node: JSONMessagePart):
+        codes = node["color"].split(";")
+        buffer = "".join(color_code(code) for code in codes if code in color_codes)
+        return buffer + self._handle_text(node) + color_code("reset")
+'''
+new12 = '''    def _handle_color(self, node: JSONMessagePart):
+        codes = node["color"].split(";")
+        buffer = "".join(color_code(code) for code in codes if code in color_codes)
+        # patch_ap.py (12): the main client's exact colour after the basic one
+        buffer += "".join("\\033[38;2;%d;%d;%dm" % tuple(int(self.color_codes[code][i:i + 2], 16) for i in (0, 2, 4))
+                          for code in codes if code in self.color_codes)
+        return buffer + self._handle_text(node) + color_code("reset")
+'''
+if "patch_ap.py (12)" in ns:
+    print("patch_ap: exact text colours already present")
+elif ns.count(old12) == 1:
+    nu.write_text(ns.replace(old12, new12), encoding="utf-8")
+    print("patch_ap: added exact text colours")
+else:
+    sys.exit("patch_ap: NetUtils.JSONtoTextParser._handle_color no longer matches; review the patch")
