@@ -31,6 +31,7 @@
             android:name="org.droidipelago.companion.MainActivity"
             android:exported="true"
             android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|density|navigation|uiMode|locale|layoutDirection|fontScale" />
         <!-- One launcher entry per icon, one of them on; Settings switches them (AppIcon.java). Do not remove or
              rename an entry: a player who uses it would lose the app from their launcher. Names in full, as below. -->
@@ -60,6 +61,10 @@
              PendingIntent reaches it. Named in full so the test build (another package name) finds the class. -->
         <receiver
             android:name="org.droidipelago.companion.InstallStatus"
+            android:exported="false" />
+        <!-- The floating window's buttons (PipAction.java). Not exported: only this app's own PendingIntents reach it. -->
+        <receiver
+            android:name="org.droidipelago.companion.PipAction"
             android:exported="false" />
     </application>
 </manifest>

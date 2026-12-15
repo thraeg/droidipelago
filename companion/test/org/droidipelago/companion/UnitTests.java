@@ -474,8 +474,9 @@ public class UnitTests {
     }
 
     /**
-     * Rules that keep the app robust and closed to other apps. The installer's report goes to a receiver no other
-     * app can send to, on every Android version (a receiver registered at run time is exported below Android 13);
+     * Rules that keep the app robust and closed to other apps. The installer's report and the floating window's
+     * buttons go to receivers no other app can send to, on every Android version (a receiver registered at run time
+     * is exported below Android 13);
      * changing the theme, language or text size does not re-create the screen; and the folder download is not
      * owned by one screen.
      */
@@ -487,7 +488,8 @@ public class UnitTests {
             receivers++;
             check(r.group().contains("android:exported=\"false\""), "receiver not exported: " + r.group());
         }
-        check(receivers == 1 && m.contains("org.droidipelago.companion.InstallStatus"), "InstallStatus is the one receiver");
+        check(receivers == 2 && m.contains("org.droidipelago.companion.InstallStatus")
+            && m.contains("org.droidipelago.companion.PipAction"), "InstallStatus and PipAction are the only receivers");
         java.util.regex.Matcher cc = java.util.regex.Pattern.compile("android:configChanges=\"([^\"]*)\"").matcher(m);
         check(cc.find(), "configChanges");
         List<String> kept = Arrays.asList(cc.group(1).split("\\|"));

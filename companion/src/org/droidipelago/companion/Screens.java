@@ -1415,7 +1415,9 @@ final class Screens {
 
         heading(c, "While you play").setTag("h1");
         text(c, "Click the right stick (R3) for the game's menu, and the left stick (L3) to pause. The Running tab shows"
-            + " your items, hints and chat; its ☰ button brings back these tabs.", 16, TEXT, false);
+            + " your items, hints and chat; its ☰ button brings back these tabs. On a handheld with one screen, its ⧉"
+            + " button floats a small window with the newest items and hints (or the tracker) over the game; Android's"
+            + " split screen works too.", 16, TEXT, false);
 
         heading(c, "If a game does not start").setTag("h1");
         text(c, "A message on the game screen says what is missing and what to do. The details are in"
