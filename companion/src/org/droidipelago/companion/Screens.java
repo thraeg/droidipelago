@@ -334,7 +334,7 @@ final class Screens {
         android.content.pm.PackageManager pm = a.getPackageManager();
         String pkg = RetroArchStart.installed(pm);
         if (pkg == null) return "RetroArch is not installed on this handheld. Install it, or play without RETROARCH=android"
-            + " (Settings, \"Emulator for RetroArch games\").";
+            + " (Settings, \"RetroArch Environment\").";
         if (RetroArchStart.support(pm, pkg) == RetroArchStart.Support.NO) return "This RetroArch is too old: Droidipelago can"
             + " reach only RetroArch builds from 25 March 2026 on (nightlies, which may still say 1.22.2, or a release after 1.22.2), which have network commands. The guide"
             + " (README.txt, \"Play in the RetroArch app instead\") says where to get one.";
@@ -1058,11 +1058,11 @@ final class Screens {
             "Automatic uses Snes9x for Kirby's Dream Land 3 and Yoshi's Island, which need it, and for Lufia II, A Link to the"
                 + " Past, EarthBound and SMZ3, which run faster in it; RetroArch for the rest. The two keep separate saves.",
             new String[][] {{"", "Automatic"}, {"retroarch", "RetroArch"}, {"snes9x", SNES9X}}, false),
-        new Opt("RETROARCH", "", "Emulator for RetroArch games",
-            "SNES, Nintendo 64, PlayStation, Genesis, DS, Zillion and Gauntlet Legends. " + RA_DROIDDECK + " is a preconfigured"
-                + " Linux RetroArch that runs out of the box in the DroidDeck container. " + RA_ANDROID + " uses your existing"
-                + " RetroArch on this device, with your own controls, hotkeys and shaders, and its saves stay in that app; see"
-                + " Help for version and setting requirements. Each game can also choose for itself on its own page.",
+        new Opt("RETROARCH", "", "RetroArch Environment",
+            "Where games that run in RetroArch play: SNES, Nintendo 64, PlayStation, Genesis, DS, Zillion and Gauntlet"
+                + " Legends. " + RA_DROIDDECK + " is a preconfigured Linux RetroArch that runs out of the box in the DroidDeck"
+                + " container. " + RA_ANDROID + " uses your existing RetroArch on this device, with your own controls, hotkeys"
+                + " and shaders, and its saves stay in that app. Each game can also choose for itself on its own page.",
             new String[][] {{"", RA_DROIDDECK}, {"android", RA_ANDROID}}, false),
         new Opt("PS2_FOLDER", "", "Folder for PS2 game discs",
             "Where Droidipelago puts the PS2 game disc it makes, for ARMSX2 to open: a folder ARMSX2 already lists, such as"
@@ -1132,37 +1132,50 @@ final class Screens {
      * one is never left out. The keys and values in settings.conf are as before.
      */
     static final String[][] SETTING_GROUPS = {
-        {"While you play", "NOTIFY_ITEMS", "START_SCREEN", "WAKE_ROOM", "AP_PANEL"},
-        {"Emulators", "SNES_EMULATOR", "RETROARCH"},
-        {"Tracker", "TRACKER", "TRACKER_DOWNLOAD", "TRACKER_PACK"},
-        {"Games in other emulator apps (PS2, GameCube, 3DS)", "PS2_FOLDER", "GC_FOLDER", "N3DS_FOLDER", "AZAHAR_FOLDER"},
+        {"While you play", "NOTIFY_ITEMS", "WAKE_ROOM", "AP_PANEL"},
+        {"Emulators", "SNES_EMULATOR"},
+        {"Tracker", "TRACKER", "TRACKER_DOWNLOAD"},
+        {"Android-native emulators", "RETROARCH", "PS2_FOLDER", "GC_FOLDER", "N3DS_FOLDER", "AZAHAR_FOLDER"},
         {"New versions", "UPDATE_CHECK"},
     };
+
+    /**
+     * Settings the tab does not show, not even under Advanced; settings.conf still takes them. START_SCREEN: rarely
+     * wanted off. TRACKER_PACK: a pack belongs to one game, so it is chosen on that game's page (its .conf).
+     */
+    static final java.util.Set<String> NOT_SHOWN = new java.util.HashSet<>(java.util.Arrays.asList("START_SCREEN", "TRACKER_PACK"));
+
+    /** A few words under a group's heading, before its settings. */
+    private void groupIntro(LinearLayout c, String group) {
+        if (!group.equals("Android-native emulators")) return;
+        note(c, "These games play in emulator apps of their own (the RetroArch app, ARMSX2, Dolphin, Azahar), which you"
+            + " install and set up yourself. DroidDeck has to keep running in the background while you play: it"
+            + " coordinates the emulator, the Archipelago server and this app. Help has the setup for each one.");
+        button(c, "Setup in Help", v -> a.showTab(MainActivity.HELP));
+    }
 
     private void buildSettings(SettingsData d) {
         LinearLayout c = column();
         heading(c, "Settings");
-        note(c, "Saved in settings.conf in the Droidipelago folder, where you can also change them by hand. Each game's room"
-            + " address and password are on its edit screen under Games.");
         runningNote(c);
 
         heading(c, "Droidipelago folder");
         note(c, a.folder.describe());
+        button(c, "Choose another folder", v -> a.pickFolder());
         button(c, "Check for new versions", v -> a.updates.show());
         button(c, "Emulators and PC games", v -> a.updates.showParts());
         note(c, "New versions asks GitHub for a newer version of this app or of the files in your Droidipelago folder, and"
             + " updates them here. Emulators and PC games shows which ones this handheld has, downloads the ones you want or"
             + " removes one to free space.");
-        button(c, "Choose another folder", v -> a.pickFolder());
 
         java.util.Set<String> placed = new java.util.HashSet<>();
         for (String[] grp : SETTING_GROUPS) {
             heading(c, grp[0]);
+            groupIntro(c, grp[0]);
             for (int k = 1; k < grp.length; k++) {
                 for (Opt o : OPTS) if (o.key.equals(grp[k])) { addOpt(c, o, d); placed.add(o.key); }
             }
         }
-        droidDeckSection(c);
         appIconSection(c);
 
         // Advanced: folded away; for looking into a problem.
@@ -1178,7 +1191,7 @@ final class Screens {
             fold.setText((open ? "\u25BE" : "\u25B8") + "  Advanced");
         });
         note(adv, "Only needed when something is not working, or to fine-tune the tracker.");
-        for (Opt o : OPTS) if (!placed.contains(o.key)) addOpt(adv, o, d);
+        for (Opt o : OPTS) if (!placed.contains(o.key) && !NOT_SHOWN.contains(o.key)) addOpt(adv, o, d);
         a.setScreen(scroll(c));
     }
 
@@ -1290,19 +1303,36 @@ final class Screens {
     }
 
     /**
-     * DroidDeck's setting that decides whether a game keeps running behind another app. The Companion cannot change
-     * it (Android gives other apps no way to), so it opens the right tab and says what to press. A Droidipelago
-     * session reads the Steam tab's value, not the Desktop tab's (docs/DROIDDECK-LINKS.md).
+     * Help: keeping DroidDeck running while a game plays in another app. DroidDeck's Background behavior setting decides
+     * it; the Companion cannot change it (Android gives other apps no way to), so it opens the right tab and says what to
+     * press. A Droidipelago session reads the Steam tab's value, not the Desktop tab's (docs/DROIDDECK-LINKS.md).
      */
-    private void droidDeckSection(LinearLayout c) {
-        heading(c, "Keep the game running behind other apps");
-        note(c, "DroidDeck pauses Droidipelago while another app is in front or the screen is off. That is fine for most"
-            + " games, but a game played in a separate emulator app needs Droidipelago to keep running. To change it:"
-            + " press the button below, then Options under Play Steam (or swipe up), choose Session and set Background"
-            + " behavior to Never. This also applies to Steam games, and uses more battery while a game is left open.");
-        note(c, "If you don't see Options or Session there, start Droidipelago and change the same setting from"
-            + " DroidDeck's in-game menu, under Session.");
+    private void keepRunningHelp(LinearLayout c) {
+        heading(c, "Keep DroidDeck running behind other apps");
+        text(c, "For games played in another app (the RetroArch app, ARMSX2, Dolphin, Azahar), DroidDeck still runs the"
+            + " part that is connected to the room: it coordinates the emulator, the Archipelago server and this app."
+            + " Normally DroidDeck pauses when another app comes to the front or the screen goes off, and while it is"
+            + " paused no items arrive and your checks are not sent. There are two ways to keep it running:", 16, TEXT, false);
+        text(c, "\u2022  Always, set once (easiest): set DroidDeck's Background behavior to Never. Press the button below,"
+            + " then Options under Play Steam (or swipe up), choose Session, then Background behavior. Use the one on the"
+            + " Steam tab, not the Desktop tab. If you don't see Options or Session there, start Droidipelago and change it"
+            + " from DroidDeck's in-game menu, under Session. DroidDeck then keeps running behind any app and with the screen"
+            + " off, which uses more battery, and it applies to Steam games too. Stop Droidipelago when you are done.\n"
+            + "\u2022  The small window, each time: once Droidipelago's screen says what to do next, press Home. DroidDeck"
+            + " shrinks to a small window on top of the other app. Drag it to a corner where it covers nothing you need and"
+            + " leave it open; don't drop it on the X that appears while you drag, which closes it. After the handheld"
+            + " sleeps, the window says Suspended: open DroidDeck, tap its play button, press Home and go back to your game.",
+            15, DIM, false);
         button(c, "Open DroidDeck's Steam tab", v -> AppLinks.open(a, AppLinks.DROIDDECK, AppLinks.droidDeckPage("steam")));
+        text(c, "If items stop arriving, DroidDeck is probably paused: open it once so it carries on, then go back to your"
+            + " game. If it opens on its front page, pull down Android's notifications and tap DroidDeck's.", 16, TEXT, false);
+    }
+
+    /** Help: one emulator app's setup, as a heading, a line on what it is, and the steps done once. */
+    private void emulatorHelp(LinearLayout c, String title, String what, String once) {
+        heading(c, title);
+        text(c, what, 16, TEXT, false);
+        text(c, once, 15, DIM, false);
     }
 
     // ---------------------------------------------------------------- Help
@@ -1324,6 +1354,13 @@ final class Screens {
             + " update takes a minute or two on a black screen. After moving the Droidipelago folder, remove the tile and"
             + " add it again.", 16, TEXT, false);
 
+        heading(c, "Android-native emulators");
+        text(c, "Some games play in an emulator app of its own instead of inside DroidDeck: PS2 games in ARMSX2, GameCube"
+            + " games in Dolphin, 3DS games in Azahar, and, if you choose, RetroArch games in your own RetroArch app. You"
+            + " install and set up these apps yourself, once, as below. Each time you play: start the Droidipelago tile,"
+            + " keep DroidDeck running, then open the game in the emulator app.", 16, TEXT, false);
+        keepRunningHelp(c);
+
         heading(c, "Playing in your own RetroArch app");
         text(c, "Games that run in RetroArch (SNES, Nintendo 64, PlayStation, Genesis, DS, Zillion, Gauntlet Legends) can"
             + " use the RetroArch already installed on this handheld, with your own controls, hotkeys and shaders: choose "
@@ -1337,6 +1374,41 @@ final class Screens {
             + "\u2022  Each time: start the Droidipelago tile, then open the game in RetroArch from Droidipelago/play (the"
             + " Running tab has a button for it). Saves stay in RetroArch.\n"
             + "More in the player guide, README.txt: \"Play in the RetroArch app instead\".", 15, DIM, false);
+
+        emulatorHelp(c, "PS2 games in ARMSX2",
+            "Install ARMSX2 and give it your PS2 BIOS, as its guide says. Droidipelago makes the game disc from your own"
+                + " plain .iso in Droidipelago/roms.",
+            "Once:\n"
+                + "\u2022  In ARMSX2's settings, turn PINE on (port 28011).\n"
+                + "\u2022  Turn RetroAchievements Hardcore mode off: it turns PINE off when a game starts.\n"
+                + "\u2022  Add Droidipelago/patched_games/ps2 to ARMSX2's game folders, or set Folder for PS2 game discs in"
+                + " Settings to a folder ARMSX2 already lists.\n"
+                + "Each time: start the tile (the first start with a new room copies the disc, a few minutes), then start"
+                + " the disc it names in ARMSX2. Saves are ARMSX2's memory cards.");
+        emulatorHelp(c, "GameCube games in Dolphin",
+            "Install Dolphin. Droidipelago makes the room's disc from your own plain .iso in Droidipelago/roms when the"
+                + " game's .apworld can; otherwise make it on a computer and copy it into Droidipelago/patched_games/gamecube"
+                + " with the patch file's name (.iso or .rvz).",
+            "Once for each game:\n"
+                + "\u2022  Start the tile with the patch file in place: it puts a small settings file (such as GM8E01.ini) in"
+                + " Droidipelago/patched_games/gamecube and names it on screen.\n"
+                + "\u2022  Open Dolphin once, then copy that file into Dolphin's GameSettings folder with the handheld's own"
+                + " Files app (its menu lists Dolphin Emulator as a place).\n"
+                + "\u2022  Add Droidipelago/patched_games/gamecube to Dolphin's game list, or set Folder for GameCube game"
+                + " discs in Settings to a folder Dolphin already lists.\n"
+                + "Each time: start the tile, then the game in Dolphin. Its screen stays black until Droidipelago connects,"
+                + " up to a minute. Saves are Dolphin's memory cards.");
+        emulatorHelp(c, "3DS games in Azahar",
+            "Install Azahar, version 2126 or newer. Your own game must be a decrypted .3ds or .cci file, in"
+                + " Droidipelago/roms or in a folder Azahar lists (then set Folder with your 3DS games in Settings).",
+            "Once:\n"
+                + "\u2022  Open Azahar and make a new user folder for it, named azahar, say. If Droidipelago cannot find it,"
+                + " set Azahar's user folder in Settings.\n"
+                + "\u2022  In Azahar: Settings > Debug > Enable RPC Server on.\n"
+                + "\u2022  Settings > Gamepad > Auto-Map Controller, for the handheld's own buttons; system language English.\n"
+                + "Each time: start the tile, then close Azahar completely if the room is new, and start the game in it."
+                + " Start a new file for a new room. Saves are Azahar's.");
+        text(c, "The player guide, README.txt, has the details for each, and the games played so far.", 15, DIM, false);
 
         heading(c, "While you play");
         text(c, "Click the right stick (R3) for the game's menu, and the left stick (L3) to pause. The Running tab shows"

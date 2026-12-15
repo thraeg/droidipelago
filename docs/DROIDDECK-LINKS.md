@@ -56,7 +56,7 @@ process's command line) and write it where the Companion can read it; not done.
   one app, with read permission for `content:` URIs); `open()` starts it and shows a toast when the app is
   missing or refuses. ARMSX2, Dolphin and other emulator apps are meant to be added as further `App`s using
   `launch` / `view`.
-- Settings tab: a "Keep the game running behind other apps" section that explains the setting and has "Open
+- Help tab: a "Keep DroidDeck running behind other apps" section that explains the setting and has "Open
   DroidDeck's Steam tab".
 - Help tab: "Open DroidDeck's Desktop tab" under "Starting a game".
 - Built with `tools/build-companion.sh` (debug key) and `tools/test-companion.sh` passes (48; it does not cover
