@@ -335,9 +335,8 @@ final class NewGame {
                 sum.put("fit", new Line(0, game + " does not run with Droidipelago yet"));
                 break;
             case COMMUNITY:
-                s.note(c, game + " is a community game: Droidipelago has not tried it. Community games for Game Boy, Game"
-                    + " Boy Advance, NES, SNES, Nintendo 64, Master System and Atari 2600 often work. It needs its .apworld"
-                    + " file (below).");
+                s.note(c, game + " is a community game, and requires an .apworld file (see below). Community games for"
+                    + " emulated consoles generally work, but have not been tested.");
                 sum.put("fit", new Line(-1, game + " has not been tried with Droidipelago"));
                 break;
             default:
