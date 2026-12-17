@@ -1,6 +1,6 @@
 #!/bin/bash
 # Writes the release notes for a tag to stdout: what the assets are, the runtime id and its layers, the commit,
-# the unofficial-project disclaimer and the AI disclosure (AGENTS.md, Releasing). If docs/release-notes/<tag>.md
+# and the download table. If docs/release-notes/<tag>.md
 # exists, its text (what changed, what was tested and on what) goes in after the first line.
 # usage: release-notes.sh <tag> <runtime id> <commit> [layers.txt] [updates list] [folder with the zips]
 # The updates list is what tools/make-updates.sh prints: "<update zip> <the release it is from>" per line.
@@ -19,12 +19,6 @@ if [ -f "$H/docs/release-notes/$TAG.md" ]; then cat "$H/docs/release-notes/$TAG.
 else echo "What has been tested, on PC and on handhelds, is recorded in docs/DEVELOPMENT.md."; echo; fi
 # zipsize <name>: " (87 MB)" when the zip is in the folder given, as GitHub shows it (MB of 1,048,576 bytes)
 zipsize() { [ -n "$ZIPS" ] && [ -f "$ZIPS/$1" ] && echo " ($(( ($(stat -c %s "$ZIPS/$1") + 524288) / 1048576 )) MB)" || true; }
-cat <<'EOF'
-Unofficial fan project. Not affiliated with, or endorsed by, the Archipelago project or DroidDeck.
-
-Most of its code and documentation was written by an AI coding assistant, under the direction of a human who decided what to build and tested it on real handhelds.
-
-EOF
 cat <<EOF
 **Which download?** All three play the same games. What one leaves out is downloaded once, by itself, the first time you start a game that needs it.
 

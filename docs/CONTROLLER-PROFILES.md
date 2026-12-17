@@ -3,8 +3,6 @@
 Can DroidDeck's own controller profiles make keyboard-only games playable on a handheld, and do they help
 emulated games too? Started for Meritous, which reads only the keyboard ([PC-GAMES.md](PC-GAMES.md)).
 
-Droidipelago is an unofficial fan project, not affiliated with or endorsed by Archipelago or DroidDeck.
-
 Everything below was **read** from DroidDeck's source and docs at `main` `4ab9635` (2 Dec 2026). Profiles
 arrived in 0.7.0; the Thor runs 0.7.11. **Nothing here has been tried on a handheld yet**; the test plan is at
 the end.

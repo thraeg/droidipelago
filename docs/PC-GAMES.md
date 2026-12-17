@@ -5,8 +5,6 @@ for each kind of PC game. It also covers what DroidDeck already provides, the on
 player would supply each kind of game. The game list and each game's facts come from [CATALOG.md](CATALOG.md)
 (Archipelago 0.6.8).
 
-Droidipelago is an unofficial fan project, not affiliated with or endorsed by Archipelago or DroidDeck.
-
 > Since recipes ([RECIPES.md](RECIPES.md)), each game's details are in `build/files/recipes/<game>.yaml`, and `pcgame.py`
 > does what `steam_mods.py prepare` and `launch-pcgame.sh` are said to do for single games below.
 

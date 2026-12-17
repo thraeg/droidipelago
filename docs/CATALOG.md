@@ -7,8 +7,6 @@ links to its guide. Anything that is not in the guide is marked *(not in guide)*
 (roadmap workstream 1): nothing here was run on a handheld for this sweep. The "Droidipelago" column says what
 has been tested and cites [DEVELOPMENT.md](DEVELOPMENT.md) where something was.
 
-Droidipelago is an unofficial fan project, not affiliated with or endorsed by Archipelago or DroidDeck.
-
 ## Summary
 
 **How the 81 games run**

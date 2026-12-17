@@ -1,7 +1,5 @@
 # Contributing to Droidipelago
 
-Droidipelago is an unofficial fan project. It is not affiliated with or endorsed by Archipelago or DroidDeck.
-
 **Reporting a problem:** open an issue with the "Something went wrong" form. It asks for the handheld and
 Android version, the first line of `Droidipelago/runtime/release.txt` and the game's `launcher.log`. Leave out
 anything private: your room's address and id, passwords, and other players' names. Never attach ROMs, BIOS

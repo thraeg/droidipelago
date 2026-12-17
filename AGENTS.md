@@ -161,8 +161,7 @@ true; they are different claims.
    source of RetroArch, the GPL cores and pyevermizer that `tools/fetch-sources.sh` fetches and checks against
    `build/sources.lock`, stopping the release if one is missing or changed (PopTracker and Meritous are GPL and
    built with changes, APDOOM and the Aquaria randomizer are GPL, V6AP is a changed VVVVVV whose source licence allows only
-   non-commercial passing on, and snes9x-nwa has LGPL and GPL parts compiled in, so their source goes with them). Its notes (`tools/release-notes.sh`) carry the unofficial-project
-   disclaimer, the AI disclosure, the runtime id and its layers, and the commit. It never changes an existing release: a tag
+   non-commercial passing on, and snes9x-nwa has LGPL and GPL parts compiled in, so their source goes with them). Its notes (`tools/release-notes.sh`) carry the runtime id and its layers, and the commit. It never changes an existing release: a tag
    that already has one fails, so do not move tags; make a new one.
 4. If the cores changed, change the `# pinned zips:` line in `cores.lock` to the new release afterwards.
 5. If `companion/` changed: raise `versionCode` in its manifest, build it with `tools/build-companion.sh` signed

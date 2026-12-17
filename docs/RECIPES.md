@@ -1,9 +1,5 @@
 # Game recipes: adding a PC game
 
-Droidipelago is an unofficial fan project. It is not affiliated with or endorsed by Archipelago or DroidDeck. Most of
-its code and documentation was written by an AI coding assistant, under the direction of a human who decided what to
-build and tested it on real handhelds.
-
 Droidipelago starts each PC game from a recipe: a text file that says which game it is, what it needs and how to start it.
 This guide is for someone who wants to try a game Droidipelago does not know, such as the author of an `.apworld`. You
 need a PC, a handheld with Droidipelago, and no knowledge of Droidipelago's scripts. ROM games do not use recipes.
