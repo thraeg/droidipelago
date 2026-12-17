@@ -1431,8 +1431,6 @@ final class Screens {
 
         heading(c, "About").setTag("h1");
         for (String line : new String[] {
-            "Unofficial fan project; not affiliated with Archipelago or DroidDeck.",
-            "Code is mostly AI-generated under human direction and testing.",
             "Use only your own legally acquired copyrighted material.",
             "Downloads are community-sourced but not vetted, and are at your own risk.",
             "All thanks and credit to all community developers whose work this is built on top of.",
