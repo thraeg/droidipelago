@@ -8,10 +8,10 @@
 > don't blame them if something doesn't work.
 >
 > **AI Usage:** I am an experienced software engineer, albeit in a different domain, and I used AI assistance to
-> get up to speed and produce working code much quicker than would be possible unaided. This is not vibe-coded; I
-> used deliberate agentic development practices, breaking work into manageable and documented chunks, reviewing and
-> modifying the output, redirecting poor choices, and following engineering best practices to produce a
-> maintainable and understandable codebase.
+> get up to speed and produce working code much quicker than would be possible unaided. Most of the code and
+> documentation was written by an AI assistant, but it was not vibe-coded. I used deliberate agentic development
+> practices, breaking work into manageable and documented chunks, reviewing and modifying the output, redirecting
+> poor choices, and following engineering best practices to produce a maintainable and understandable codebase.
 >
 > **Copyright:** No copyrighted games, ROMs, or BIOS files are included. Any copyrighted files you use must be your
 > own legally acquired copies.
@@ -36,8 +36,8 @@ primarily focuses on emulated retro console games, though a handful of PC games 
 
 Droidipelago contains a runtime bundle that runs inside [DroidDeck](https://github.com/Droid-Deck/DroidDeck). It
 consists of bundled, preconfigured linux versions of existing clients and emulators alongside some small helper
-scripts that read your patch file, find your ROM, builds the randomized game, starts the right emulator and client,
-and connects them to your room. The **Droidipelago app** helps you download or update the runtime bundle and add
+scripts that read your patch file, find your ROM, build the randomized game, start the right emulator and client,
+and connect them to your room. The **Droidipelago app** helps you download or update the runtime bundle and add
 and configure your games. On a two-screen handheld, it also shows the room's messages, hints, and tracker on the
 second screen while you play.
 
@@ -137,8 +137,7 @@ The app works on any handheld, with or without a game running:
 one. By default, DroidDeck puts its own menu on the bottom screen -- you can close it by clicking the X, or disable
 it in DroidDeck's menu. Its **Running** tab shows the Archipelago client: items, hints, chat and the connection,
 with buttons for the common commands and a box for typing hints and chat. It waits for a game and connects by
-itself. During a game, close DroidDeck's own bottom-screen menu with its X to see it. `README.txt` explains typing
-and the controller.
+itself. `README.txt` explains typing and the controller.
 
 If your game has a PopTracker pack (a map and item tracker), the Running tab also gets a **Tracker** button showing
 PopTracker (included), already following your room and slot. The app downloads a known pack for you, or you can put

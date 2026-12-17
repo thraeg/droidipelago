@@ -9,11 +9,10 @@ rules. `README.md` is for players only: keep it about getting set up, and put de
 One download, `Droidipelago.zip` (and two smaller ones without the PC games or the emulators, which are fetched when a
 game needs them), that lets a player run Archipelago multiworld games on an Android handheld
 inside DroidDeck's x86-64 Linux environment. The player adds their own ROM and the patch file from their room;
-`Droidipelago.sh` does the rest. It is an unofficial fan project: every public-facing document (README, player guide,
-release notes, `LICENSES.txt`) must say it is not affiliated with or endorsed by Archipelago or DroidDeck.
-The README, player guide and release notes also carry the AI disclosure next to that disclaimer: most of the
-code and documentation was written by an AI coding assistant, under the direction of a human who decided what
-to build and tested it on real handhelds. Keep both statements when editing those documents.
+`Droidipelago.sh` does the rest. It is an unofficial fan project. The disclaimers at the top of `README.md` say so once,
+for the whole project: not affiliated with or endorsed by Archipelago, DroidDeck or the other projects it uses, and
+most of the code and documentation written by an AI assistant under a human's direction. Keep them there when editing
+the README. Other documents, release notes and pull requests need not repeat them.
 
 ## Layout
 
