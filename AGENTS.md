@@ -9,11 +9,10 @@ rules. `README.md` is for players only: keep it about getting set up, and put de
 One download, `Droidipelago.zip` (and two smaller ones without the PC games or the emulators, which are fetched when a
 game needs them), that lets a player run Archipelago multiworld games on an Android handheld
 inside DroidDeck's x86-64 Linux environment. The player adds their own ROM and the patch file from their room;
-`Droidipelago.sh` does the rest. It is an unofficial fan project: every public-facing document (README, player guide,
-release notes, `LICENSES.txt`) must say it is not affiliated with or endorsed by Archipelago or DroidDeck.
-The README, player guide and release notes also carry the AI disclosure next to that disclaimer: most of the
-code and documentation was written by an AI coding assistant, under the direction of a human who decided what
-to build and tested it on real handhelds. Keep both statements when editing those documents.
+`Droidipelago.sh` does the rest. It is an unofficial fan project. The disclaimers at the top of `README.md` say so once,
+for the whole project: not affiliated with or endorsed by Archipelago, DroidDeck or the other projects it uses, and
+most of the code and documentation written by an AI assistant under a human's direction. Keep them there when editing
+the README. Other documents, release notes and pull requests need not repeat them.
 
 ## Layout
 
@@ -162,8 +161,7 @@ true; they are different claims.
    source of RetroArch, the GPL cores and pyevermizer that `tools/fetch-sources.sh` fetches and checks against
    `build/sources.lock`, stopping the release if one is missing or changed (PopTracker and Meritous are GPL and
    built with changes, APDOOM and the Aquaria randomizer are GPL, V6AP is a changed VVVVVV whose source licence allows only
-   non-commercial passing on, and snes9x-nwa has LGPL and GPL parts compiled in, so their source goes with them). Its notes (`tools/release-notes.sh`) carry the unofficial-project
-   disclaimer, the AI disclosure, the runtime id and its layers, and the commit. It never changes an existing release: a tag
+   non-commercial passing on, and snes9x-nwa has LGPL and GPL parts compiled in, so their source goes with them). Its notes (`tools/release-notes.sh`) carry the runtime id and its layers, and the commit. It never changes an existing release: a tag
    that already has one fails, so do not move tags; make a new one.
 4. If the cores changed, change the `# pinned zips:` line in `cores.lock` to the new release afterwards.
 5. If `companion/` changed: raise `versionCode` in its manifest, build it with `tools/build-companion.sh` signed

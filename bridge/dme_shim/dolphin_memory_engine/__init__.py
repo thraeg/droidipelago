@@ -1,7 +1,5 @@
 """Stand-in for the `dolphin_memory_engine` Python module that talks to Dolphin's GDB stub over TCP.
 
-Unofficial; not affiliated with or endorsed by Archipelago, Dolphin or Dolphin Memory Engine.
-
 The GameCube Archipelago clients read and write Dolphin's memory through `dolphin_memory_engine`, which opens
 the emulator's process memory. That is impossible for another app on Android (and for a client in DroidDeck's
 session talking to Dolphin for Android). Dolphin, including its Android build, compiles in a GDB remote stub

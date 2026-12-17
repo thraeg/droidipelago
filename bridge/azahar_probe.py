@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """Talk to Azahar's (or Citra's) scripting RPC server the way the 3DS Archipelago clients do.
 
-Unofficial; not affiliated with or endorsed by Archipelago, Azahar or Citra.
-
 The 3DS clients (A Link Between Worlds, Mario & Luigi: Dream Team) send UDP packets to port 45987:
 a 16-byte header (version, id, type, data length; little-endian u32s) and two u32 arguments. Azahar 2127 and
 later speak version 2 and answer any other version with an empty reply; 2126 and earlier, and Citra, speak

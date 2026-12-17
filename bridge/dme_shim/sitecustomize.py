@@ -1,7 +1,5 @@
 """Send every import of a `dolphin_memory_engine*` module to the shim next to this file.
 
-Unofficial; not affiliated with or endorsed by Archipelago, Dolphin or Dolphin Memory Engine.
-
 Python imports `sitecustomize` at startup from the first folder on sys.path that has one, so putting this
 folder on PYTHONPATH is enough. Most GameCube clients `import dolphin_memory_engine` and find the shim through
 PYTHONPATH alone, but some bring their own build of the module:

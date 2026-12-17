@@ -6,8 +6,6 @@ TCP ports (43055-43059), speaks the same line protocol (one JSON list of request
 the script version), and turns memory requests into RetroArch network commands (UDP, default port 55355:
 READ_CORE_MEMORY, WRITE_CORE_MEMORY, SHOW_MSG). See README.md in this folder.
 
-Unofficial; not affiliated with or endorsed by Archipelago, BizHawk, RetroArch or DroidDeck.
-
 usage: ra_bridge.py --rom GAME [--system GBA] [--core mgba] [--ra-port 55355] [--port 43055]
                     [--wait-log retroarch.log | --wait-version] [--wait-file FILE] [--debug]
 """

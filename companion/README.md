@@ -11,10 +11,6 @@ Archipelago client's items, hints and chat, the room status, a link to the room'
 files, which one starts, and edit and delete for each), ⊕ (adding a game step by step: patch file or game file, room, .apworld, ROM, tracker, save), Settings (the
 options in `settings.conf`) and Help (the basics, short; `README.txt` has the rest). Background, design and test results: [docs/SECOND-SCREEN.md](../docs/SECOND-SCREEN.md).
 
-Droidipelago is an unofficial fan project, not affiliated with or endorsed by Archipelago or DroidDeck. Most
-of its code, this app included, was written by an AI coding assistant under the direction of a human who
-decided what to build and tested it on real handhelds.
-
 ## What it does
 
 - `MainActivity.java`: the tab bar (not shown until the player has chosen or downloaded their Droidipelago

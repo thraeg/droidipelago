@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """Check Dolphin's GDB stub through the dolphin_memory_engine stand-in in dme_shim/, the way a client uses it.
 
-Unofficial; not affiliated with or endorsed by Archipelago or Dolphin.
-
 usage: dolphin_probe.py [--addr 127.0.0.1:2345] [--seconds 30] [--scratch 0x80001800]
 
 Hooks, prints the game id (the first 6 bytes of MEM1), reads 64 KiB of MEM1 and times it, writes a word to a

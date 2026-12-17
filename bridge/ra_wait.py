@@ -31,8 +31,6 @@ loading, or a game that failed to load, such as a missing core) or running; SINC
 usage: ra_wait.py [--ra-port 55355] [--settle 6] [--system N64 [--core C] | --probe mem:0x80000000:4]
                   [--confirm FILE] [--log FILE] [--ready FILE ...] [--state FILE] [--stop FILE] [--once]
                   [--timeout SECONDS]
-
-Unofficial; not affiliated with or endorsed by Archipelago, RetroArch or DroidDeck.
 """
 from __future__ import annotations
 

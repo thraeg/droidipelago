@@ -1,7 +1,5 @@
 # Droidipelago bridge: BizHawk Client games in RetroArch
 
-Unofficial. Not affiliated with, or endorsed by, Archipelago, BizHawk, RetroArch or DroidDeck.
-
 Archipelago's `BizHawkClient.py` expects BizHawk running `connector_bizhawk_generic.lua`. BizHawk cannot run
 Genesis, DS, N64 or PS1 on Android (its cores for those need "waterbox"). `ra_bridge.py` takes the Lua
 connector's place: it listens on the same ports, speaks the same protocol, and turns memory requests into
