@@ -1,9 +1,9 @@
 Droidipelago: Archipelago on an Android handheld, through DroidDeck
 ===================================================================
 
-Droidipelago is free and must stay free: it passes on other projects' emulators and tools, each under its own
-licence, and some of them may not be sold. LICENSES.txt next to this file lists every part, its
-licence and where its source code is. If you pass this folder on, pass on all of it.
+Droidipelago is free and must stay free: it passes on other projects' emulators and tools, each
+under its own licence, and some of them may not be sold. LICENSES.txt next to this file lists every
+part, its licence and where its source code is. If you pass this folder on, pass on all of it.
 
 
 QUICK START
