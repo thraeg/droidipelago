@@ -180,14 +180,14 @@
   {
    "game": "Baldur's Gate 3",
    "repo": "jeditobe1/bg3-ap-tracker",
-   "asset": "bg3-poptracker-0.9.1+release.zip",
+   "asset": "bg3-poptracker-0.9.18+release.zip",
    "uid": "bg3-ap-tracker",
    "source": "sheet",
    "license": "MIT",
    "core": false,
-   "tag": "v0.9.1",
-   "sha256": "21733a9bc3cf918e8a60e92e1d1861353248911f1f042f4b812616dac0a59a56",
-   "published": "2026-10-24"
+   "tag": "v0.9.18",
+   "sha256": "aaef9b8acdf06f2facfe9054822338daf0c5190b28f5b3844e8df961da3be26d",
+   "published": "2026-12-23"
   },
   {
    "game": "Banjo-Tooie",
@@ -515,9 +515,9 @@
    "uid": "crash2-ap-tracker",
    "source": "sheet",
    "core": false,
-   "tag": "0.4.0",
-   "sha256": "8d30b280df7f34177aca912750b15233cc9fca281a2bc58ad5cd0b28e0aedbf6",
-   "published": "2026-08-19"
+   "tag": "0.5.3",
+   "sha256": "70a871807b4c1de9ff7a18c5d5389b2979c208316f3610522ba0fca19f1850ca",
+   "published": "2026-12-28"
   },
   {
    "game": "Custom Robo",
@@ -562,9 +562,9 @@
    "source": "wiki",
    "license": "MIT",
    "core": false,
-   "tag": "v1.4.3",
-   "sha256": "b6e3855d9a8c798e15e239e97f575b4233f022ced089f08c10c08e0020afa27c",
-   "published": "2026-11-27"
+   "tag": "v1.4.4",
+   "sha256": "a18f6b6002ad038c06b5d7a77b44eed452e35239a26336ee64f6841e88ad3008",
+   "published": "2026-12-17"
   },
   {
    "game": "Deadlock",
@@ -597,9 +597,9 @@
    "source": "sheet",
    "license": "MIT",
    "core": false,
-   "tag": "v0.0.10",
-   "sha256": "458d5ec9c843d0bd09ad0b62b66568b071c110180433d6822cf8cd4a2b243d3f",
-   "published": "2026-11-28"
+   "tag": "v0.0.12",
+   "sha256": "4c9474683a3ce71a3902f49615f723b0ab7f6e01fa8f6dbe618344ff49d7d836",
+   "published": "2026-12-22"
   },
   {
    "game": "Diddy Kong Racing",
@@ -1119,13 +1119,13 @@
   {
    "game": "Kingdom Hearts III",
    "repo": "z3xox/kh3-archipelago-poptracker",
-   "asset": "kh3-archipelago-poptracker-v1.0.1.zip",
+   "asset": "kh3-archipelago-poptracker-v1.2.1.zip",
    "uid": "kh3_archipelago_tracker",
    "source": "wiki+sheet",
    "core": false,
-   "tag": "v1.0.1",
-   "sha256": "c2b857b3210543a555debe66dbe4d0c7567a21d2f69d7b028ee945788b1509d3",
-   "published": "2026-10-24"
+   "tag": "v1.2.1",
+   "sha256": "db9fc498045a3cf36c85169b646170ffe69389d3f44cba25ada3aa7206a147f6",
+   "published": "2026-12-21"
   },
   {
    "game": "Kirby 64 - The Crystal Shards",
@@ -1189,14 +1189,14 @@
   {
    "game": "La-Mulana 2",
    "repo": "Crownmuri/LaMulana2AP-PopTracker",
-   "asset": "LaMulana2AP-PopTracker.v2.1.3.zip",
+   "asset": "LaMulana2AP-PopTracker.v2.2.0.zip",
    "uid": "lm2_archipelago_tracker",
    "source": "wiki",
    "license": "MIT",
    "core": false,
-   "tag": "v2.1.3",
-   "sha256": "a30bf34f206ffca4a735ea004414ac62e8f133675f1a80015c9e460d8c4533ef",
-   "published": "2026-11-06"
+   "tag": "v2.2.0",
+   "sha256": "b95c2a7648c87b3387c42828f5acab6e64e552bc7323ad81e2bf003edad6eb20",
+   "published": "2026-12-19"
   },
   {
    "game": "Lego Star Wars: The Complete Saga",
@@ -1229,9 +1229,9 @@
    "source": "sheet",
    "license": "MIT",
    "core": false,
-   "tag": "v1.3.3",
-   "sha256": "471c19a48edf058c81b33e12902617fc330ed15fe468ea9beeddd2b693e403da",
-   "published": "2026-12-01"
+   "tag": "v1.3.4",
+   "sha256": "8a5143145fe0e9ae44fa1a4e6b80dac671d52bc3f6ed16b27e52e3092f3c1cb3",
+   "published": "2026-12-12"
   },
   {
    "game": "Luigi's Mansion",
@@ -1261,13 +1261,13 @@
   {
    "game": "Mario Golf 64",
    "repo": "PangaeaPanga/mario_golf_64_poptracker",
-   "asset": "mario_golf_64_ap_v0.1.0.zip",
+   "asset": "mario_golf_64_ap_v0.2.0.zip",
    "uid": "ap_mariogolf64",
    "source": "wiki",
    "core": false,
-   "tag": "v0.1.0",
-   "sha256": "2e654573ebc5f5f7ac309daf7d1746b89a9f1b92f4024ebef4fe950b4ef3c6ea",
-   "published": "2026-08-30"
+   "tag": "v0.2.0",
+   "sha256": "5d7ba38f25d4915afd1eb5b14e48dbbc854db17baeee86d576167665bdb86089",
+   "published": "2026-12-20"
   },
   {
    "game": "Mario Golf: Toadstool Tour",
@@ -1443,13 +1443,13 @@
   {
    "game": "Metroid Fusion",
    "repo": "RunInAWeek/Metroid-Fusion-AP-Tracker",
-   "asset": "Metroid.Fusion.Pack.zip",
+   "asset": "Metroid.Fusion.pack.zip",
    "uid": "Metroid Fusion AP",
    "source": "wiki",
    "core": false,
-   "tag": "v1.0.13",
-   "sha256": "a7751c240072f6c2ba6f5a2c188d8c18f4149ebc6944bd90789f9800460f82dc",
-   "published": "2026-11-22"
+   "tag": "v1.1.0",
+   "sha256": "0b6fbf36e8e2044f8d854e5641737fbbbc3fcd925de51ae0255fc6d9062d3fbc",
+   "published": "2026-12-21"
   },
   {
    "game": "Metroid Prime",
@@ -1635,9 +1635,9 @@
    "source": "wiki+sheet",
    "license": "MIT",
    "core": false,
-   "tag": "4.1.1",
-   "sha256": "e61322252380900fb6972e7cf3043b41d4a2c68d01b83cd4d268c806fd0df727",
-   "published": "2026-11-13"
+   "tag": "4.2.1",
+   "sha256": "3ed3e195f0a7a91f48df906a27da2c47d37b6534af7f6dbf25c7a6f25194d1cc",
+   "published": "2026-12-19"
   },
   {
    "game": "Pokemon Crystal",
@@ -1672,9 +1672,9 @@
    "uid": "pokemon_frlg",
    "source": "wiki+sheet",
    "core": false,
-   "tag": "4.1.3",
-   "sha256": "494e93dc24c83f6da4fac62c9358492d15b1319be4c4f625a2f15b84911daafc",
-   "published": "2026-09-28"
+   "tag": "4.1.4",
+   "sha256": "39297144f34f44a0c3c8636f8a8e9192f8e80c7bbcd3d7a0dfaedd197f1453c1",
+   "published": "2026-12-28"
   },
   {
    "game": "Pokemon HeartGold and SoulSilver",
@@ -1682,11 +1682,11 @@
    "uid": "pokemon_hgss_ap",
    "source": "wiki",
    "core": false,
-   "tag": "0.3.2",
+   "tag": "0.3.5",
    "asset": "source",
-   "commit": "87373e13c2031014bd480b2ae2ac3f1800c9eac0",
-   "sha256": "f5feaa49670b3cd76b76a9ea3cc013c9a959eb55b0af83a530f25899d05cf8b3",
-   "published": "2026-12-01"
+   "sha256": "bf10f8eb66e563848e7d253d583793dbfe305e1185aca7991c9058c5dfa03475",
+   "published": "2026-12-17",
+   "commit": "a1188a20a9c9c0ee4b06c4b5df8207b9e29e7f0d"
   },
   {
    "game": "Pokemon Pinball Ruby & Sapphire",
@@ -1721,11 +1721,11 @@
    "source": "guide+wiki+packlist",
    "license": "MIT",
    "core": true,
-   "tag": "3.3.1",
+   "tag": "3.3.3",
    "asset": "source",
-   "commit": "594de097b714c131b6b0805e18d6678143ff66c2",
-   "sha256": "27ddffcd740d397b75ba869163907638b6752c6e4ac2f4a4f2476644ea920b10",
-   "published": "2026-11-10"
+   "sha256": "3f18f62b5c03888c2b4ba4b8fb6fb79deb99e43267c8f71ab90aabe2f377a44a",
+   "published": "2026-12-19",
+   "commit": "a2c811c7aa1b1d1dc8657f25cff8932fd13060fd"
   },
   {
    "game": "Pokemon Snap",
@@ -1836,14 +1836,14 @@
   {
    "game": "Rain World",
    "repo": "jdmccork/Rain-World-PopTracker",
-   "asset": "Rain-World-PopTracker-0.7.8.zip",
+   "asset": "Rain-World-PopTracker-0.8.1.zip",
    "uid": "rain_world_poptracker",
    "source": "sheet",
    "license": "NOASSERTION",
    "core": false,
-   "tag": "v0.7.8",
-   "sha256": "f0fdfe62f03b4be6fa6f2cad639d63d4ad135159877cb194e5ad871568c34943",
-   "published": "2026-11-12"
+   "tag": "v0.8.1",
+   "sha256": "102045b32010ca46a2364126e972134e0103bbf19ca3e5a471209f6e1b342bb3",
+   "published": "2026-12-24"
   },
   {
    "game": "Ratchet & Clank 2 - Going Commando",
@@ -1958,14 +1958,14 @@
   {
    "game": "Satisfactory",
    "repo": "snileaf/Satisfactory-poptracker",
-   "asset": "Satisfactory-PopTracker.v0.1.4.zip",
+   "asset": "Satisfactory-PopTracker.v0.1.5.zip",
    "uid": "satisfactory_ap",
    "source": "wiki+packlist",
    "license": "MIT",
    "core": true,
-   "tag": "v0.1.4",
-   "sha256": "60aa528c0f688373e4a1326a4c3647b97914ef16fbd5fe7ef56cc91f0e5e1c7d",
-   "published": "2026-11-28"
+   "tag": "v0.1.5",
+   "sha256": "d89a223adddb3f0f2858a03b0e215eed48cac61994ab2c31e993d44256e2e936",
+   "published": "2026-12-15"
   },
   {
    "game": "Schedule I",
@@ -1993,14 +1993,14 @@
   {
    "game": "Sekiro: Shadows Die Twice",
    "repo": "vonTungsten/Sekiro-Poptracker",
-   "asset": "Sekiro-PopTracker-v0.1.0.zip",
+   "asset": "Sekiro-PopTracker-v0.2.0.zip",
    "uid": "sekiro: shadows die twice_ap",
    "source": "sheet",
    "license": "MIT",
    "core": false,
-   "tag": "v0.1.0",
-   "sha256": "67be824f0ae8133bb3029452a9fff649f9e0dcfbe2c3c1a29792dabc2046df0e",
-   "published": "2026-08-19"
+   "tag": "v0.2.0",
+   "sha256": "5b4c8a975f14147770e354feb57252f93b278b37f8e31900b79a3e734c1a1279",
+   "published": "2026-12-16"
   },
   {
    "game": "Ship of Harkinian",
@@ -2178,14 +2178,14 @@
   {
    "game": "Spelunky 2",
    "repo": "Bogdan1000pink/Spelunky-2-Tracker",
-   "asset": "Spelunky2_AP_Tracker_4.1.zip",
+   "asset": "Spelunky2_AP_Tracker_5.0.zip",
    "uid": "spelunky2ap",
    "source": "wiki",
    "license": "MIT",
    "core": false,
-   "tag": "Release_4.1",
-   "sha256": "ca01f4a2397315f82d2f9640f660a4fa8aa8f49a1e553f2802a8dc5941204008",
-   "published": "2025-10-01"
+   "tag": "Release_5.0",
+   "sha256": "bc41f04c39236551c44d7ffbd8cda2e8dcbb288370434244f7dfdbd751a605ee",
+   "published": "2026-12-09"
   },
   {
    "game": "Spirit Tracks",
@@ -2381,9 +2381,9 @@
    "source": "wiki+sheet",
    "license": "GPL-3.0",
    "core": false,
-   "tag": "0.2.15",
-   "sha256": "7460eb2aab1508919450f6d4bc48391777cbe479f3f02172ba7da14d1ac6a0f9",
-   "published": "2026-10-16"
+   "tag": "0.3.0",
+   "sha256": "ef5dad5b2f36215e7e053621ab25decb54b748260690a0826a56fe623f937a58",
+   "published": "2026-12-28"
   },
   {
    "game": "Taz Wanted",
@@ -2487,9 +2487,9 @@
    "uid": "witness_ap_tracker_newsoupvi",
    "source": "guide+wiki",
    "core": true,
-   "tag": "v0.6.8.2",
-   "sha256": "a8f86fc60985f8e858b6d39995ec35665c545a4fe2ef150d09b46dffb28134be",
-   "published": "2026-11-23"
+   "tag": "v0.6.8.3",
+   "sha256": "098a7c9f03d817b2f94366f4b7fa5798a3c5c2c0593de7e6a322a86cf55ba71f",
+   "published": "2026-12-19"
   },
   {
    "game": "ToeJam and Earl",
@@ -2639,9 +2639,9 @@
    "uid": "uk",
    "source": "wiki",
    "core": false,
-   "tag": "0.7.8",
-   "sha256": "f0df36d3b6caed94b4bcaaa308fe235eb16cf8cd7cf352c233b93fe943cd88fc",
-   "published": "2026-08-13"
+   "tag": "0.7.9",
+   "sha256": "20b3b410bd425303c36e805b89c9019275c3ac691ef4c90f13142c37b49d5db2",
+   "published": "2026-12-21"
   },
   {
    "game": "Undertale",
@@ -2657,14 +2657,14 @@
   {
    "game": "Unfair Flips",
    "repo": "lighting8282/Unfair-Flips-PopTracker",
-   "asset": "Unfair-Flips-PopTracker-v0.0.4.zip",
+   "asset": "Unfair-Flips-PopTracker-v0.0.5.zip",
    "uid": "unfair_flips_ap",
    "source": "sheet",
    "license": "MIT",
    "core": false,
-   "tag": "v0.0.4",
-   "sha256": "b36671f11eeb9d2029f8b59fd3c7056c82a1dc97a34a9165dc885fcec58851aa",
-   "published": "2026-07-26"
+   "tag": "v0.0.5",
+   "sha256": "70c074860af2e00607e5df653be8c875f6f83be3454f1fb0bcc52f2014ee5dce",
+   "published": "2026-12-21"
   },
   {
    "game": "Vision Soft Reset",
@@ -2767,9 +2767,9 @@
    "source": "wiki",
    "license": "MIT",
    "core": false,
-   "tag": "v2.5",
-   "sha256": "4c8ef6b7a9d7a4eab00051ec38516cb1f9d9d9886486b7c10f28c4195e6ae7c3",
-   "published": "2026-12-06"
+   "tag": "v2.6",
+   "sha256": "d736327b0ec06f45fe1f5f21190c74441e3bc00e0a5080be03e6dca3d3c4ebe0",
+   "published": "2026-12-27"
   },
   {
    "game": "Yu-Gi-Oh! 2006",
